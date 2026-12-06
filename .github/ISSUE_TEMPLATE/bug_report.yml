@@ -1,0 +1,56 @@
+name: Bug report
+description: Something in the module, loader, or tooling is wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report security problems here. See SECURITY.md.
+
+        A report without log lines usually cannot be acted on. The module logs
+        lines prefixed `CEM`; paste the relevant ones.
+  - type: input
+    id: chrome-version
+    attributes:
+      label: Chrome version
+      description: "`adb shell dumpsys package com.android.chrome | grep versionName`"
+      placeholder: "158.0.8127.107"
+    validations:
+      required: true
+  - type: dropdown
+    id: abi
+    attributes:
+      label: Device ABI
+      options:
+        - arm64-v8a
+        - armeabi-v7a
+        - x86_64
+        - other (say below)
+    validations:
+      required: true
+  - type: input
+    id: module-version
+    attributes:
+      label: Module version
+      description: From the APK filename, or the build output line.
+      placeholder: "2.0.0-alpha1"
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Output of `adb logcat -d | grep CEM`.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: LSPosed version, Android version, anything non-stock.

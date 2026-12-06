@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: tests (python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      # The default run must be green on a fresh clone. Checks whose inputs
+      # are deliberately not in git (NDK, multi-GB analysis evidence, the
+      # upstream Chromium tree) skip with an explicit reason.
+      - name: Run tests
+        run: python tests/run_tests.py --verbose
+
+      - name: License files present
+        shell: bash
+        run: |
+          test -s LICENSE
+          test -s NOTICE
+          python - <<'EOF'
+          import json, pathlib
+          src = json.loads(pathlib.Path("licenses/SOURCES.json").read_text(encoding="utf-8"))
+          for entry in src["sources"]:
+              p = pathlib.Path(entry["license_file"])
+              assert p.exists(), f"missing license text: {p}"
+          print("license texts present for every source")
+          EOF
+
+      - name: No committed secrets or build output
+        shell: bash
+        run: |
+          set -e
+          if git ls-files | grep -E '\.(keystore|jks|p12)$|(^|/)builds/|\.apk$|\.idsig$'; then
+            echo "::error::committed signing material or build output"; exit 1
+          fi
+          # The large evidence and any upstream checkout must not be tracked.
+          if git ls-files | grep -E '^artifacts/(elf/libchrome\.so|orderfile/|dex-scratch/|cipd/|chrome-)|^upstream/'; then
+            echo "::error::committed bulk artifact or upstream tree"; exit 1
+          fi
+          echo "no signing material, build output, or bulk artifacts tracked"

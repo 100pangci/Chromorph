@@ -1,0 +1,29 @@
+name: Feature or research proposal
+description: Propose a capability or an experiment, not an implementation shortcut.
+labels: ["proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read CONTRIBUTING.md and docs/NATIVE_GRAFT.md first. Proposals that
+        reimplement the extension system, call unverified native addresses, or
+        load a second libchrome are out of scope and will be closed.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve
+      description: The measurement or user need, not the implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: approach
+    attributes:
+      label: Proposed approach
+      description: How it respects the graft rules. Name the files or subsystems involved.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: What would prove it works
+      description: The observable result, the log line, or the test that would lock it.

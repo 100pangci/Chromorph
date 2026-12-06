@@ -70,6 +70,13 @@ python chromorph.py build-module
 - 引擎需要在 Linux 主机上针对打了补丁的 Chromium 构建，Windows 上只能构建模块与原生 loader；
 - 按 GPL-3.0 分发，**不提供任何担保**。
 
+## 参与贡献
+
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — 贡献规则，尤其是嫁接层必须遵守的边界
+- [`SECURITY.md`](SECURITY.md) — 安全问题的报告方式（请勿公开提 issue）
+- [`CHANGELOG.md`](CHANGELOG.md) — 变更记录
+- [`docs/NATIVE_GRAFT.md`](docs/NATIVE_GRAFT.md) — 原生嫁接的规范性规则，改动前必读
+
 ## 许可证
 
 [GPL-3.0-or-later](LICENSE)。第三方归属见 [NOTICE](NOTICE) 与 [`licenses/SOURCES.json`](licenses/SOURCES.json)。
