@@ -1,0 +1,43 @@
+{
+  "abi_version": 1,
+  "engine": "cem_engine",
+  "chromium_tag": "159.0.8154.58",
+  "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+  "map_file": "engine/exports/cem_engine.map",
+  "header": "engine/exports/cem_engine_api.h",
+  "note": "Every exported symbol must appear in the version script, the C header and this file. tools/build/verify_exports.py enforces the three-way match.",
+  "symbols": [
+    { "name": "cem_engine_init", "kind": "function", "purpose": "Initialise engine singletons inside the host process." },
+    { "name": "cem_engine_shutdown", "kind": "function", "purpose": "Reverse cem_engine_init; safe to call twice." },
+    { "name": "cem_engine_abi_version", "kind": "function", "purpose": "Return ABI version; loader refuses mismatched engines." },
+    { "name": "cem_engine_build_id", "kind": "function", "purpose": "Return the build stamp hash for cache invalidation." },
+
+    { "name": "cem_profile_create", "kind": "function", "purpose": "Create an ExtensionRegistry bound to a host BrowserContext." },
+    { "name": "cem_profile_destroy", "kind": "function", "purpose": "Tear down a profile binding." },
+    { "name": "cem_profile_get_pref_service", "kind": "function", "purpose": "Expose the profile PrefService to the Java layer." },
+
+    { "name": "cem_extension_registry_get", "kind": "function", "purpose": "Look up an Extension by ID." },
+    { "name": "cem_extension_registry_get_ids", "kind": "function", "purpose": "Enumerate installed extensions." },
+    { "name": "cem_extension_registry_install_unpacked", "kind": "function", "purpose": "Install an unpacked extension from a host-visible path." },
+    { "name": "cem_extension_registry_uninstall", "kind": "function", "purpose": "Uninstall an extension." },
+    { "name": "cem_extension_registry_set_enabled", "kind": "function", "purpose": "Enable/disable an extension." },
+
+    { "name": "cem_extension_action_get", "kind": "function", "purpose": "Fetch toolbar action state for an extension." },
+    { "name": "cem_extension_action_click", "kind": "function", "purpose": "Dispatch an action click to the extension." },
+    { "name": "cem_extension_action_popup_show", "kind": "function", "purpose": "Open the extension popup surface." },
+    { "name": "cem_extension_action_popup_close", "kind": "function", "purpose": "Close the extension popup surface." },
+
+    { "name": "cem_webui_register_bindings", "kind": "function", "purpose": "Register chrome://extensions WebUI resources with the host." },
+    { "name": "cem_webui_get_extension_page_url", "kind": "function", "purpose": "Return the WebUI URL to open." },
+
+    { "name": "cem_mojom_register_interfaces", "kind": "function", "purpose": "Register CEM mojom interfaces on the host binder map." },
+    { "name": "cem_messages_init", "kind": "function", "purpose": "Wire extension messaging into host IPC." },
+
+    { "name": "cem_resource_load_pak", "kind": "function", "purpose": "Map a CEM .pak resource bundle." },
+    { "name": "cem_resource_get_by_id", "kind": "function", "purpose": "Resolve a resource id to bytes." },
+
+    { "name": "cem_host_probe", "kind": "function", "purpose": "Probe which host capabilities are present." },
+    { "name": "cem_host_bind_at_runtime", "kind": "function", "purpose": "Bind host-provided symbols collected by the loader." },
+    { "name": "cem_host_last_error", "kind": "function", "purpose": "Return the last binding error for diagnostics." }
+  ]
+}

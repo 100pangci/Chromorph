@@ -1,0 +1,84 @@
+{
+  "generated_at": "2026-12-06",
+  "note": "Machine-checked by tools/sync/verify_upstream.py. Every redistributed source tree and patch must have an entry here. License text files live next to this index.",
+  "sources": [
+    {
+      "name": "Chromium",
+      "role": "engine-source",
+      "url": "https://chromium.googlesource.com/chromium/src.git",
+      "tag": "159.0.8154.58",
+      "commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "license": "BSD-3-Clause",
+      "license_file": "licenses/BSD-3-Clause.txt",
+      "copyright": "Copyright 2015 The Chromium Authors",
+      "redistributed": true,
+      "notes": "Full checkout under upstream/chromium/src. Not committed to CEM git history; fetched via pinned tag."
+    },
+    {
+      "name": "Thorium (Alex313031)",
+      "role": "android-extension-patches",
+      "url": "https://github.com/Alex313031/thorium.git",
+      "branch": "main",
+      "commit": "95f35c9152e0f8ee83f9d9d795a6aa59663377e4",
+      "milestone": 159,
+      "license": "BSD-3-Clause",
+      "license_file": "licenses/BSD-3-Clause.txt",
+      "copyright": "Copyright 2023 Alex313031 and contributors",
+      "redistributed": true,
+      "notes": "Patch files vendored into patches/vendor/thorium. The android-extensions-support patch is the primary source of Android extension enablement."
+    },
+    {
+      "name": "Titanium Browser for Android (jqssun)",
+      "role": "reference-only",
+      "url": "https://github.com/jqssun/android-titanium-browser.git",
+      "branch": "main",
+      "commit": "b6a348897bff951d4990563c700856784b9f8e1e",
+      "license": "GPL-2.0",
+      "license_file": "licenses/GPL-2.0.txt",
+      "copyright": "Copyright 2024-2026 jqssun and contributors",
+      "redistributed": false,
+      "notes": "REFERENCE ONLY. GPL-2.0 code must not be linked into CEM release builds unless the whole distribution is GPL-2.0 compliant. Its extension-staging approach informs CEM's design but is not copied.",
+      "submodule": {
+        "path": "vanadium",
+        "url": "https://github.com/GrapheneOS/Vanadium.git",
+        "tag": "158.0.8127.107.0",
+        "commit": "5e0db42336624b5bd95c3f1985c9dc722c528543"
+      }
+    },
+    {
+      "name": "Vanadium (GrapheneOS)",
+      "role": "reference-only",
+      "url": "https://github.com/GrapheneOS/Vanadium.git",
+      "tag": "158.0.8127.107.0",
+      "commit": "5e0db42336624b5bd95c3f1985c9dc722c528543",
+      "license": "GPL-2.0",
+      "license_file": "licenses/GPL-2.0.txt",
+      "copyright": "Copyright 2016-2026 GrapheneOS",
+      "redistributed": false,
+      "notes": "REFERENCE ONLY. Hardening patch ideas reviewed; no code is incorporated into BSD-licensed CEM artifacts."
+    },
+    {
+      "name": "Xposed API",
+      "role": "build-dependency",
+      "url": "https://api.xposed.info/de/robv/android/xposed/api/82/api-82.jar",
+      "version": "82",
+      "license": "Apache-2.0",
+      "license_file": "licenses/Apache-2.0.txt",
+      "copyright": "Copyright 2013 rovo89",
+      "redistributed": true,
+      "notes": "Compile-time only jar for the LSPosed module; not embedded in shipped APKs."
+    }
+  ],
+  "release_policy": {
+    "project_license": "GPL-3.0-or-later",
+    "gpl_allowed_in_release": true,
+    "gpl_note": "Chromorph as a whole is distributed under GPL-3.0-or-later (see LICENSE). This is compatible with the GPL-2.0 reference sources and with the BSD/Apache build inputs below; the BSD and Apache license texts are retained because the code they cover remains under those licenses.",
+    "required_attribution": [
+      "Chromium Authors (BSD-3-Clause)",
+      "Alex313031/Thorium (BSD-3-Clause)",
+      "Rovo89 / Xposed API (Apache-2.0)",
+      "jqssun / Titanium Browser (GPL-2.0, reference only)",
+      "GrapheneOS / Vanadium (GPL-2.0, reference only)"
+    ]
+  }
+}

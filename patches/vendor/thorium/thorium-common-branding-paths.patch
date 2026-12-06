@@ -1,0 +1,193 @@
+diff --git a/base/version_info/nix/version_extra_utils.cc b/base/version_info/nix/version_extra_utils.cc
+index bbdbe3a74ca68..e984cac1cd233 100644
+--- a/base/version_info/nix/version_extra_utils.cc
++++ b/base/version_info/nix/version_extra_utils.cc
+@@ -40,7 +40,7 @@ std::string GetAppName(base::Environment& env) {
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   static constexpr std::string_view kAppName = "com.google.Chrome";
+ #else
+-  static constexpr std::string_view kAppName = "org.chromium.Chromium";
++  static constexpr std::string_view kAppName = "org.chromium.Thorium";
+ #endif
+ 
+   std::string_view suffix;
+@@ -65,7 +65,7 @@ std::string GetSessionNamePrefix(base::Environment& env) {
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   static constexpr std::string_view kSessionNamePrefix = "chrome";
+ #else
+-  static constexpr std::string_view kSessionNamePrefix = "chromium";
++  static constexpr std::string_view kSessionNamePrefix = "thorium";
+ #endif
+ 
+   std::string_view suffix;
+@@ -116,7 +116,7 @@ std::string GetDesktopName(base::Environment& env) {
+   if (!name.empty()) {
+     return name;
+   }
+-  return "chromium-browser.desktop";
++  return "thorium-browser.desktop";
+ #endif
+ }
+ 
+diff --git a/chrome/browser/extensions/api/messaging/launch_context_win.cc b/chrome/browser/extensions/api/messaging/launch_context_win.cc
+index bde1be53e4cc2..ccf07f56e3d45 100644
+--- a/chrome/browser/extensions/api/messaging/launch_context_win.cc
++++ b/chrome/browser/extensions/api/messaging/launch_context_win.cc
+@@ -64,7 +64,7 @@ bool GetManifestPathWithFlags(HKEY root_key,
+                               std::wstring* result) {
+ #if BUILDFLAG(CHROMIUM_BRANDING)
+   static constexpr wchar_t kChromiumNativeMessagingRegistryKey[] =
+-      L"SOFTWARE\\Chromium\\NativeMessagingHosts";
++      L"SOFTWARE\\Thorium\\NativeMessagingHosts";
+ 
+   // Try to read the path using the Chromium-specific registry for Chromium.
+   // If that fails, fallback to Chrome-specific registry key below.
+diff --git a/chrome/common/chrome_constants.cc b/chrome/common/chrome_constants.cc
+index 1a6b899b4bc3a..1b5159d3fec19 100644
+--- a/chrome/common/chrome_constants.cc
++++ b/chrome/common/chrome_constants.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -32,9 +32,9 @@ const char kChromeVersion[] = CHROME_VERSION_STRING;
+ 
+ #if BUILDFLAG(IS_WIN)
+ const base::FilePath::CharType kBrowserProcessExecutableName[] =
+-    FPL("chrome.exe");
++    FPL("thorium.exe");
+ const base::FilePath::CharType kHelperProcessExecutableName[] =
+-    FPL("chrome.exe");
++    FPL("thorium.exe");
+ #elif BUILDFLAG(IS_MAC)
+ const base::FilePath::CharType kBrowserProcessExecutableName[] =
+     FPL(PRODUCT_FULLNAME_STRING);
+@@ -42,11 +42,11 @@ const base::FilePath::CharType kHelperProcessExecutableName[] =
+     FPL(PRODUCT_FULLNAME_STRING " Helper");
+ #elif BUILDFLAG(IS_ANDROID)
+ // NOTE: Keep it synced with the process names defined in AndroidManifest.xml.
+-const base::FilePath::CharType kBrowserProcessExecutableName[] = FPL("chrome");
++const base::FilePath::CharType kBrowserProcessExecutableName[] = FPL("thorium");
+ const base::FilePath::CharType kHelperProcessExecutableName[] =
+     FPL("sandboxed_process");
+ #elif BUILDFLAG(IS_POSIX)
+-const base::FilePath::CharType kBrowserProcessExecutableName[] = FPL("chrome");
++const base::FilePath::CharType kBrowserProcessExecutableName[] = FPL("thorium");
+ // Helper processes end up with a name of "exe" due to execing via
+ // /proc/self/exe.  See bug 22703.
+ const base::FilePath::CharType kHelperProcessExecutableName[] = FPL("exe");
+@@ -54,9 +54,9 @@ const base::FilePath::CharType kHelperProcessExecutableName[] = FPL("exe");
+ 
+ #if BUILDFLAG(IS_WIN)
+ const base::FilePath::CharType kBrowserProcessExecutablePath[] =
+-    FPL("chrome.exe");
++    FPL("thorium.exe");
+ const base::FilePath::CharType kHelperProcessExecutablePath[] =
+-    FPL("chrome.exe");
++    FPL("thorium.exe");
+ #elif BUILDFLAG(IS_MAC)
+ const base::FilePath::CharType kBrowserProcessExecutablePath[] =
+     FPL(PRODUCT_FULLNAME_STRING ".app/Contents/MacOS/" PRODUCT_FULLNAME_STRING);
+@@ -67,16 +67,16 @@ const base::FilePath::CharType
+ const base::FilePath::CharType kGoogleChromeBrowserProcessExecutablePath[] =
+     FPL("Google Chrome.app/Contents/MacOS/Google Chrome");
+ const base::FilePath::CharType kChromiumBrowserProcessExecutablePath[] =
+-    FPL("Chromium.app/Contents/MacOS/Chromium");
++    FPL("Thorium.app/Contents/MacOS/Thorium");
+ const base::FilePath::CharType kHelperProcessExecutablePath[] =
+     FPL(PRODUCT_FULLNAME_STRING
+         " Helper.app/Contents/MacOS/" PRODUCT_FULLNAME_STRING " Helper");
+ #elif BUILDFLAG(IS_ANDROID)
+-const base::FilePath::CharType kBrowserProcessExecutablePath[] = FPL("chrome");
+-const base::FilePath::CharType kHelperProcessExecutablePath[] = FPL("chrome");
++const base::FilePath::CharType kBrowserProcessExecutablePath[] = FPL("thorium");
++const base::FilePath::CharType kHelperProcessExecutablePath[] = FPL("thorium");
+ #elif BUILDFLAG(IS_POSIX)
+-const base::FilePath::CharType kBrowserProcessExecutablePath[] = FPL("chrome");
+-const base::FilePath::CharType kHelperProcessExecutablePath[] = FPL("chrome");
++const base::FilePath::CharType kBrowserProcessExecutablePath[] = FPL("thorium");
++const base::FilePath::CharType kHelperProcessExecutablePath[] = FPL("thorium");
+ #endif  // OS_*
+ 
+ #if BUILDFLAG(IS_MAC)
+diff --git a/chrome/common/chrome_paths.cc b/chrome/common/chrome_paths.cc
+index b2e5bf21e15c4..8e401621f6e7e 100644
+--- a/chrome/common/chrome_paths.cc
++++ b/chrome/common/chrome_paths.cc
+@@ -59,7 +59,7 @@ const base::FilePath::CharType kFilepathSinglePrefExtensions[] =
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+     FILE_PATH_LITERAL("/usr/share/google-chrome/extensions");
+ #else
+-    FILE_PATH_LITERAL("/usr/share/chromium/extensions");
++    FILE_PATH_LITERAL("/usr/share/thorium/extensions");
+ #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+ 
+ #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+@@ -443,8 +443,7 @@ bool PathProvider(int key, base::FilePath* result) {
+         return false;
+       }
+ 
+-      cur = cur.Append(FILE_PATH_LITERAL("Google"))
+-                .Append(FILE_PATH_LITERAL("Chrome"))
++      cur = cur.Append(FILE_PATH_LITERAL("Thorium"))
+                 .Append(FILE_PATH_LITERAL("External Extensions"));
+ #else
+       if (!base::PathService::Get(base::DIR_MODULE, &cur)) {
+@@ -469,7 +468,7 @@ bool PathProvider(int key, base::FilePath* result) {
+           "/Library/Google/ChromeForTesting/NativeMessagingHosts"));
+ #else
+       cur = base::FilePath(FILE_PATH_LITERAL(
+-          "/Library/Application Support/Chromium/NativeMessagingHosts"));
++          "/Library/Application Support/Thorium/NativeMessagingHosts"));
+ #endif
+ #else  // BUILDFLAG(IS_MAC)
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+@@ -480,7 +479,7 @@ bool PathProvider(int key, base::FilePath* result) {
+           "/etc/opt/chrome_for_testing/native-messaging-hosts"));
+ #else
+       cur = base::FilePath(
+-          FILE_PATH_LITERAL("/etc/chromium/native-messaging-hosts"));
++          FILE_PATH_LITERAL("/etc/thorium/native-messaging-hosts"));
+ #endif
+ #endif  // !BUILDFLAG(IS_MAC)
+       break;
+diff --git a/chrome/common/chrome_paths_linux.cc b/chrome/common/chrome_paths_linux.cc
+index e8dd514534929..13f9ab4811aac 100644
+--- a/chrome/common/chrome_paths_linux.cc
++++ b/chrome/common/chrome_paths_linux.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -96,7 +96,7 @@ bool GetDefaultUserDataDirectory(base::FilePath* result) {
+ #elif BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   std::string data_dir_basename = "google-chrome";
+ #else
+-  std::string data_dir_basename = "chromium";
++  std::string data_dir_basename = "thorium";
+ #endif
+   // LINT.ThenChange(//chrome/installer/linux/snap/build.py:ConfigDirName)
+   *result = config_dir.Append(data_dir_basename + GetChannelSuffixForDataDir());
+diff --git a/chrome/common/chrome_paths_mac.mm b/chrome/common/chrome_paths_mac.mm
+index 6829c9cb92c22..b351e495f9e28 100644
+--- a/chrome/common/chrome_paths_mac.mm
++++ b/chrome/common/chrome_paths_mac.mm
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -37,7 +37,7 @@ char* ProductDirNameForBundle(NSBundle* chrome_bundle) {
+ #elif BUILDFLAG(GOOGLE_CHROME_BRANDING)
+       product_dir_name = "Google/Chrome";
+ #else
+-      product_dir_name = "Chromium";
++      product_dir_name = "Thorium";
+ #endif
+     }
+ 

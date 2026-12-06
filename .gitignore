@@ -1,0 +1,59 @@
+# ---------------------------------------------------------------------------
+# CEM build and analysis outputs. Nothing in this list is source.
+# ---------------------------------------------------------------------------
+
+# Build products: module APKs, intermediate classes/dex, signed artifacts,
+# and the generated debug keystore. The keystore is a private signing key and
+# must never be committed.
+builds/
+
+# Analysis evidence: extracted APKs, dumpeds, disassemblies, pulled devices
+# files, CIPD download cache, and generated profiles. 2+ GiB, and much of it
+# is derived from Google binaries. Regenerate with the tools in tools/.
+#
+# The curated result files are whitelisted at the bottom of this file: they
+# are the measured evidence the documentation cites, and they are small.
+artifacts/*
+!artifacts/*.json
+!artifacts/*.md
+!artifacts/elf-evidence.txt
+# Large evidence stays out even when it matches the extensions above.
+artifacts/cft-versions.json
+artifacts/elf/fde_starts.json
+
+# ---------------------------------------------------------------------------
+# Upstream checkouts. Fetched by `python cem.py sync-upstream` from the
+# commits pinned in upstream.lock; each is a full repository with its own
+# .git and is far too large for this repository.
+# ---------------------------------------------------------------------------
+upstream/
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+
+# ---------------------------------------------------------------------------
+# Editors and OS
+# ---------------------------------------------------------------------------
+.idea/
+.vscode/
+*.iml
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------------------------------------------------------------------------
+# Local machine state that must never reach a public repository
+# ---------------------------------------------------------------------------
+*.keystore
+*.jks
+*.p12
+.env
+*.local.json

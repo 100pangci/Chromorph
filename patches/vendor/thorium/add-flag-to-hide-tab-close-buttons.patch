@@ -1,0 +1,70 @@
+diff --git a/chrome/browser/ui/views/tabs/common/tab_view_horizontal_layout.cc b/chrome/browser/ui/views/tabs/common/tab_view_horizontal_layout.cc
+index 1f74e4994463f..0b3b3c9b555cd 100644
+--- a/chrome/browser/ui/views/tabs/common/tab_view_horizontal_layout.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_view_horizontal_layout.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/views/tabs/common/tab_view_horizontal_layout.h"
+ 
++#include "base/command_line.h"
+ #include "chrome/browser/glic/browser_ui/tab_underline_view.h"
+ #include "chrome/browser/ui/layout_constants.h"
+ #include "chrome/browser/ui/ui_features.h"
+@@ -317,6 +318,10 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
+   }
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+ 
++  should_show_close_button &=
++      !base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "hide-tab-close-buttons");
++
+   if (TabView().active_) {
+     const bool active_tab_declutter_eligible =
+         declutter_eligible &&
+diff --git a/chrome/browser/ui/views/tabs/common/tab_view_vertical_layout.cc b/chrome/browser/ui/views/tabs/common/tab_view_vertical_layout.cc
+index d2b935e0c80a1..c3acc5634bf33 100644
+--- a/chrome/browser/ui/views/tabs/common/tab_view_vertical_layout.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_view_vertical_layout.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/views/tabs/common/tab_view_vertical_layout.h"
+ 
++#include "base/command_line.h"
+ #include "chrome/browser/glic/browser_ui/tab_underline_view.h"
+ #include "chrome/browser/ui/layout_constants.h"
+ #include "chrome/browser/ui/tabs/vertical_tab_strip_state.h"
+@@ -168,6 +169,11 @@ bool TabViewVerticalLayout::IsChildVisible(const views::View* child_view,
+   }
+ 
+   if (child_view == TabView().close_button_) {
++    if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++            "hide-tab-close-buttons")) {
++      return false;
++    }
++
+     if (TabView().pinned_) {
+       return false;
+     }
+diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/tab.cc
+index d954eb38b447c..c4e580f50b6b1 100644
+--- a/chrome/browser/ui/views/tabs/tab.cc
++++ b/chrome/browser/ui/views/tabs/tab.cc
+@@ -1458,12 +1458,16 @@ void Tab::UpdateIconVisibility() {
+ #if BUILDFLAG(IS_CHROMEOS)
+   // Hide tab close button for OnTask if locked. Only applicable for non-web
+   // browser scenarios.
+-  const bool should_show_close_button =
++  bool should_show_close_button =
+       !IsLockedForOnTask(controller_->GetBrowserWindowInterface());
+ #else
+-  const bool should_show_close_button = true;
++  bool should_show_close_button = true;
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+ 
++  should_show_close_button &=
++      !base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "hide-tab-close-buttons");
++
+   if (IsActive()) {
+     const bool active_tab_declutter_eligible =
+         declutter_eligible &&

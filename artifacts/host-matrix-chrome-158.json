@@ -1,0 +1,130 @@
+{
+  "apk": "base.apk",
+  "extension_system_compiled": false,
+  "impl_classes_present": [],
+  "conclusion": "host does NOT contain the compiled extension system; engine must supply it and grafting requires replacing stub factories",
+  "classes": [
+    {
+      "class": "org.chromium.chrome.browser.ui.extensions.ExtensionUi",
+      "label": "extension_ui",
+      "kind": "stub-surface",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    },
+    {
+      "class": "org.chromium.chrome.browser.ui.extensions.ExtensionUiBackend",
+      "label": "backend_interface",
+      "kind": "stub-surface",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    },
+    {
+      "class": "org.chromium.chrome.browser.ui.extensions.ExtensionUiBackendImpl",
+      "label": "extension_ui_impl",
+      "kind": "impl",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    },
+    {
+      "class": "org.chromium.chrome.browser.ui.extensions.ExtensionAction",
+      "label": "extension_action",
+      "kind": "impl",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    },
+    {
+      "class": "org.chromium.chrome.browser.ui.extensions.ExtensionActionsBridge",
+      "label": "actions_bridge",
+      "kind": "impl",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    },
+    {
+      "class": "org.chromium.chrome.browser.ui.extensions.ExtensionActionPopupContents",
+      "label": "popup",
+      "kind": "impl",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    },
+    {
+      "class": "org.chromium.chrome.browser.ui.extensions.ExtensionsMenuBridge",
+      "label": "menu_bridge",
+      "kind": "impl",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    },
+    {
+      "class": "org.chromium.chrome.browser.ui.extensions.ExtensionsToolbarBridge",
+      "label": "toolbar_bridge",
+      "kind": "impl",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    },
+    {
+      "class": "org.chromium.chrome.browser.ui.extensions.ExtensionInstallDialogBridge",
+      "label": "install_dialog",
+      "kind": "impl",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    },
+    {
+      "class": "org.chromium.chrome.browser.ui.extensions.ExtensionDeveloperPrivateBridge",
+      "label": "developer_private",
+      "kind": "impl",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    },
+    {
+      "class": "org.chromium.chrome.browser.ui.extensions.browser_window_helper.ExtensionBrowserWindowHelperBridgeFactory",
+      "label": "window_helper_factory",
+      "kind": "factory",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    },
+    {
+      "class": "org.chromium.chrome.browser.ui.extensions.side_panel.ExtensionSidePanelManagerBridgeFactory",
+      "label": "side_panel_factory",
+      "kind": "factory",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    },
+    {
+      "class": "org.chromium.chrome.browser.ui.extensions.windowing.ExtensionWindowControllerBridgeFactory",
+      "label": "windowing_factory",
+      "kind": "factory",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    },
+    {
+      "class": "org.chromium.chrome.browser.profiles.Profile",
+      "label": "profile",
+      "kind": "core",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    },
+    {
+      "class": "org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager",
+      "label": "browser_controls",
+      "kind": "core",
+      "present": false,
+      "category": "4-absent-must-come-from-cem"
+    }
+  ],
+  "native": [
+    {
+      "lib": "libchrome.so",
+      "symbols_present": 0,
+      "symbols_total": 7,
+      "missing": [
+        "_Znwm",
+        "_ZdlPv",
+        "_ZN4base11CommandLine17ForCurrentProcessEv",
+        "_ZN4base11PathService3GetEiPNS_8FilePathE",
+        "_ZNK4base11FeatureList9IsEnabledERKNS_7FeatureE",
+        "_ZN10extensions17ExtensionRegistry3GetEPN7content14BrowserContextE",
+        "_ZN10extensions15ExtensionSystem3GetEPN7content14BrowserContextE"
+      ],
+      "category": "5-not-attachable-as-separate-lib"
+    }
+  ]
+}

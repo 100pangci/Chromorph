@@ -1,0 +1,109 @@
+{
+  "lock_version": 1,
+  "generated_by": "tools/sync/gen_lock.py",
+  "generated_for": "CEM 2.0",
+  "host_target": {
+    "chrome_package": "com.android.chrome",
+    "chrome_channel": "stable",
+    "chrome_version": "159.0.8154.58",
+    "milestone": 159,
+    "chromium_tag": "159.0.8154.58",
+    "chromium_main_branch_position": 1739869,
+    "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+    "abi_primary": "arm64-v8a",
+    "abi_secondary": ["armeabi-v7a"],
+    "verified_on": "2026-12-06",
+    "verification_source": "chromiumdash.appspot.com/fetch_releases?platform=Android&channel=Stable"
+  },
+  "upstreams": {
+    "chromium": {
+      "url": "https://chromium.googlesource.com/chromium/src.git",
+      "ref": "refs/tags/159.0.8154.58",
+      "tag": "159.0.8154.58",
+      "commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "license": "BSD-3-Clause",
+      "role": "engine-source",
+      "checkout": "upstream/chromium/src",
+      "fetch": {
+        "depth": 1,
+        "target_os": ["android"],
+        "custom_vars": {
+          "checkout_pgo_profiles": true,
+          "checkout_telemetry_dependencies": false
+        }
+      }
+    },
+    "thorium": {
+      "url": "https://github.com/Alex313031/thorium.git",
+      "ref": "refs/heads/main",
+      "branch": "main",
+      "commit": "95f35c9152e0f8ee83f9d9d795a6aa59663377e4",
+      "milestone": 159,
+      "license": "BSD-3-Clause",
+      "role": "android-extension-patches",
+      "checkout": "upstream/thorium",
+      "notes": "main is M159; supplies is_desktop_android_thorium extension enablement and phone-UI patches"
+    },
+    "titanium": {
+      "url": "https://github.com/jqssun/android-titanium-browser.git",
+      "ref": "refs/heads/main",
+      "branch": "main",
+      "commit": "b6a348897bff951d4990563c700856784b9f8e1e",
+      "license": "GPL-2.0",
+      "role": "reference-only",
+      "checkout": "upstream/titanium",
+      "notes": "Reference for Android extension UI glue and bundled-extension staging. GPL-2.0: must not be linked into release artifacts unless the whole distribution is GPL-2.0-compliant.",
+      "submodule": {
+        "path": "vanadium",
+        "url": "https://github.com/GrapheneOS/Vanadium.git",
+        "commit": "5e0db42336624b5bd95c3f1985c9dc722c528543",
+        "tag": "158.0.8127.107.0"
+      }
+    },
+    "vanadium": {
+      "url": "https://github.com/GrapheneOS/Vanadium.git",
+      "ref": "refs/tags/158.0.8127.107.0",
+      "tag": "158.0.8127.107.0",
+      "commit": "5e0db42336624b5bd95c3f1985c9dc722c528543",
+      "license": "GPL-2.0",
+      "role": "reference-only",
+      "checkout": "upstream/titanium/vanadium",
+      "checkout_via": "titanium submodule",
+      "notes": "GPL-2.0 reference for hardening patches only. Never mixed into BSD-licensed release builds without explicit GPL review. Checked out as Titanium's pinned submodule, which is the same commit."
+    }
+  },
+  "toolchain": {
+    "jdk": {
+      "vendor": "Oracle/OpenJDK",
+      "version": "21.0.12.1",
+      "note": "Set JAVA_HOME, or add a \"home\" entry here for a pinned local install."
+    },
+    "android_sdk": {
+      "note": "Set ANDROID_SDK_ROOT (or ANDROID_HOME), or add a \"home\" entry here.",
+      "platform": "android-36",
+      "build_tools": "36.0.0",
+      "platform_tools_present": true
+    },
+    "android_ndk": {
+      "version": "28.2.13676358",
+      "note": "Set ANDROID_NDK_HOME, or add a \"home\" entry here for a pinned local install.",
+      "api_level": 31
+    },
+    "engine_build_host": {
+      "required_os": "linux-x86_64",
+      "reason": "Chromium Android builds require a Linux host (depot_tools, sysroot, i386 multilib). Windows host is used for module/native-loader builds and host analysis only.",
+      "min_requirements": {
+        "cpu_cores": 8,
+        "ram_gb": 64,
+        "disk_gb": 300
+      }
+    }
+  },
+  "policy": {
+    "release_allow_gpl": true,
+    "project_license": "GPL-3.0-or-later",
+    "allow_unpinned_dependencies": false,
+    "require_patch_apply_check": true,
+    "require_license_record": true
+  }
+}

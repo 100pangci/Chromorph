@@ -1,0 +1,92 @@
+{
+  "note": "Symbols the loader expects the HOST process to provide. This file is the single source of truth: loader/native/host_symbols.cpp is generated from it (via tools/build/gen_host_symbols.py), and verify_mangling.py checks every mangled literal against llvm-cxxfilt. If a symbol is absent, the loader records the capability gap instead of crashing.",
+  "chromium_tag": "159.0.8154.58",
+  "categories": {
+    "allocator": {
+      "required": true,
+      "reason": "Engine objects must be allocated and freed by the host's partition allocator; mixing allocators corrupts the heap.",
+      "symbols": [
+        {
+          "logical": "allocator_new",
+          "candidates": ["_Znwm", "_ZnwmSt11align_val_t"]
+        },
+        {
+          "logical": "allocator_new_array",
+          "candidates": ["_Znam", "_ZnamSt11align_val_t"]
+        },
+        {
+          "logical": "allocator_delete",
+          "candidates": ["_ZdlPv", "_ZdlPvSt11align_val_t"]
+        },
+        {
+          "logical": "allocator_delete_array",
+          "candidates": ["_ZdaPv", "_ZdaPvSt11align_val_t"]
+        }
+      ]
+    },
+    "base_core": {
+      "required": false,
+      "reason": "Engine code runs on host threads and prefers the host's task runners and feature state, but can fall back to its own.",
+      "symbols": [
+        {
+          "logical": "base_commandline",
+          "candidates": ["_ZN4base11CommandLine17ForCurrentProcessEv"]
+        },
+        {
+          "logical": "base_pathservice_get",
+          "candidates": ["_ZN4base11PathService3GetEiPNS_8FilePathE"]
+        },
+        {
+          "logical": "base_featurelist_is_enabled",
+          "candidates": ["_ZNK4base11FeatureList9IsEnabledERKNS_7FeatureE"]
+        },
+        {
+          "logical": "base_sequenced_task_runner",
+          "candidates": [
+            "_ZN4base25SequencedTaskRunnerHandle3GetEv",
+            "_ZN4base22ThreadTaskRunnerHandle3GetEv"
+          ]
+        }
+      ]
+    },
+    "content_browser": {
+      "required": false,
+      "reason": "Profile and WebContents grafting. Absent symbols are recorded as gaps.",
+      "symbols": [
+        {
+          "logical": "content_web_contents_from_java",
+          "candidates": [
+            "_ZN7content11WebContents19FromJavaWebContentsERKN4base7android7JavaRefIPvEE"
+          ]
+        },
+        {
+          "logical": "content_render_process_host_count",
+          "candidates": ["_ZN7content17RenderProcessHost25GetProcessCountForTestingEv"]
+        }
+      ]
+    },
+    "extensions": {
+      "required": false,
+      "reason": "Present only in an engine-carrying host; absent in official Chrome. Absence drives the 'engine must supply them' path.",
+      "symbols": [
+        {
+          "logical": "extensions_registry_get",
+          "candidates": ["_ZN10extensions17ExtensionRegistry3GetEPN7content14BrowserContextE"]
+        },
+        {
+          "logical": "extensions_system_get",
+          "candidates": ["_ZN10extensions15ExtensionSystem3GetEPN7content14BrowserContextE"]
+        },
+        {
+          "logical": "extensions_action_manager_get",
+          "candidates": ["_ZN10extensions22ExtensionActionManager3GetEPN7content14BrowserContextE"]
+        }
+      ]
+    }
+  },
+  "resolution": {
+    "method": "dlsym(RTLD_DEFAULT) then per-library handles (libchrome/libmonochrome), RTLD_NOLOAD",
+    "unresolved_policy": "record + degrade; never fabricate an address",
+    "note": "Force-calling an unverified address is forbidden (see docs/NATIVE_FEASIBILITY.md)."
+  }
+}

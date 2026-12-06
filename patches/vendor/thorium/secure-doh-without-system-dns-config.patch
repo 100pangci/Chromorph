@@ -1,0 +1,76 @@
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+index be3d72e92c9f9..bdf3b26fe32b9 100644
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -423,6 +423,7 @@
+ #include "mojo/public/cpp/bindings/remote.h"
+ #include "net/base/data_url.h"
+ #include "net/base/features.h"
++#include "net/base/switches.h"
+ #include "net/base/url_util.h"
+ #include "net/cookies/cookie_setting_override.h"
+ #include "net/cookies/site_for_cookies.h"
+@@ -3313,6 +3314,12 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
+ 
+     command_line->CopySwitchesFrom(browser_command_line, kSwitchNames);
+ #endif
++    static const char* const kThoriumNetworkSwitchNames[] = {
++        net::switches::kDisableThoriumDohWithoutSystemConfig,
++    };
++    command_line->CopySwitchesFrom(browser_command_line,
++                                   kThoriumNetworkSwitchNames);
++
+     MaybeAppendSecureOriginsAllowlistSwitch(command_line);
+   } else if (process_type == switches::kZygoteProcess) {
+ #if BUILDFLAG(IS_CHROMEOS)
+diff --git a/net/base/switches.h b/net/base/switches.h
+index 6c919002d24e9..d6c114bcbcfe8 100644
+--- a/net/base/switches.h
++++ b/net/base/switches.h
+@@ -9,6 +9,9 @@
+ 
+ namespace net::switches {
+ 
++inline constexpr char kDisableThoriumDohWithoutSystemConfig[] =
++    "disable-thorium-dns-config";
++
+ inline constexpr char kLogNetLog[] = "log-net-log";
+ inline constexpr char kUnsafelyTreatInsecureOriginAsSecure[] =
+     "unsafely-treat-insecure-origin-as-secure";
+diff --git a/net/dns/dns_client.cc b/net/dns/dns_client.cc
+index cc88bf4e53621..d061265bd06d8 100644
+--- a/net/dns/dns_client.cc
++++ b/net/dns/dns_client.cc
+@@ -10,6 +10,7 @@
+ #include <string>
+ #include <utility>
+ 
++#include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/logging.h"
+@@ -22,6 +23,7 @@
+ #include "net/base/features.h"
+ #include "net/base/ip_address.h"
+ #include "net/base/ip_endpoint.h"
++#include "net/base/switches.h"
+ #include "net/dns/address_sorter.h"
+ #include "net/dns/dns_session.h"
+ #include "net/dns/dns_transaction.h"
+@@ -363,6 +365,16 @@ class DnsClientImpl : public DnsClient {
+     DnsConfig config;
+     if (config_overrides_.OverridesEverything()) {
+       config = config_overrides_.ApplyOverrides(DnsConfig());
++    } else if (!system_config_ &&
++               base::CommandLine::ForCurrentProcess()->HasSwitch(
++                   switches::kDisableThoriumDohWithoutSystemConfig) &&
++               config_overrides_.dns_over_https_config &&
++               !config_overrides_.dns_over_https_config->servers().empty() &&
++               config_overrides_.secure_dns_mode == SecureDnsMode::kSecure) {
++      // Chromium supports DoH overrides without a system DNS configuration.
++      // Keep Thorium's escape hatch for this explicit Secure DoH fallback.
++      // An empty config has no DoH servers and disables secure transactions.
++      return DnsConfig();
+     } else {
+       config = config_overrides_.ApplyOverrides(
+           system_config_.value_or(DnsConfig()));

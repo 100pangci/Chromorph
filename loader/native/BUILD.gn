@@ -1,0 +1,41 @@
+# CEM native loader build graph.
+#
+# The loader has no Chromium dependency by construction: it uses <jni.h> from
+# the NDK and dlfcn/link from the platform, and talks to the engine only
+# through engine/exports/cem_engine_api.h. That is what lets
+# tools/build/build_loader_native.py build it with a bare NDK, outside GN, and
+# ship it inside the module APK.
+#
+# This target exists for builders that prefer the Chromium GN graph. It must
+# not depend on //base: base/android has no standalone jni_android/jni_string
+# targets (those sources live in //base), and pulling //base in would make the
+# loader unbuildable standalone.
+
+shared_library("cem_loader") {
+  output_name = "cem_loader"
+
+  sources = [
+    "cem_loader.cpp",
+    "cem_loader_jni.cpp",
+    "host_symbols.cpp",
+  ]
+
+  defines = [
+    "CEM_EXPECTED_CHROMIUM_TAG=\"159.0.8154.58\"",
+  ]
+
+  cflags_cc = [
+    "-fvisibility=hidden",
+    "-fvisibility-inlines-hidden",
+  ]
+
+  # Keep exports minimal: only the JNI functions the Java class declares.
+  ldflags = [
+    "-Wl,--version-script=" +
+        rebase_path("//loader/native/cem_loader.map", root_build_dir),
+    "-Wl,-z,max-page-size=16384",
+  ]
+
+  # The map file must invalidate the link when it changes.
+  inputs = [ "cem_loader.map" ]
+}

@@ -1,0 +1,2594 @@
+diff --git a/chrome/app/chromium_strings.grd b/chrome/app/chromium_strings.grd
+index 1cbf3e728d748..fec094765be64 100644
+--- a/chrome/app/chromium_strings.grd
++++ b/chrome/app/chromium_strings.grd
+@@ -751,6 +751,27 @@ Chromium is unable to recover your settings.
+         <message name="IDS_INSTALL_OS_NOT_SUPPORTED" desc="Error displayed if OS is not supported">
+           Chromium requires Windows 10 version 1809 or higher.
+         </message>
++        <message name="IDS_INSTALL_CPU_NOT_SUPPORTED" desc="Error displayed when the processor lacks features required by this build.">
++          This processor is not supported by this version of <ph name="PRODUCT_NAME">$1<ex>Thorium</ex></ph>.
++        </message>
++        <message name="IDS_MINI_INSTALLER_CONFIRM_INSTALL" desc="Question shown by the Windows mini installer before installation begins.">
++          Do you want to install <ph name="PRODUCT_NAME">$1<ex>Thorium</ex></ph>?
++        </message>
++        <message name="IDS_MINI_INSTALLER_INSTALL_BUTTON" desc="Button that starts installation in the Windows mini installer.">
++          Install
++        </message>
++        <message name="IDS_MINI_INSTALLER_CANCEL_BUTTON" desc="Button that cancels installation in the Windows mini installer.">
++          Cancel
++        </message>
++        <message name="IDS_MINI_INSTALLER_LAUNCH_BUTTON" desc="Button on the final page of the Windows mini installer that starts the browser and closes the installer.">
++          Launch
++        </message>
++        <message name="IDS_MINI_INSTALLER_EXIT_BUTTON" desc="Button on the final page of the Windows mini installer that closes the installer without starting the browser.">
++          Exit
++        </message>
++        <message name="IDS_MINI_INSTALLER_ERROR_TITLE" desc="Title shown when the Windows mini installer fails.">
++          Installation failed.
++        </message>
+         <message name="IDS_INSTALL_OS_ERROR" desc="Error displayed when any Windows API call fails and we do not have more specific information.">
+           An operating system error occurred during installation. Please download Chromium again.
+         </message>
+diff --git a/chrome/installer/mini_installer/BUILD.gn b/chrome/installer/mini_installer/BUILD.gn
+index df9408bb1666c..237fcf4bb1c9f 100644
+--- a/chrome/installer/mini_installer/BUILD.gn
++++ b/chrome/installer/mini_installer/BUILD.gn
+@@ -1,8 +1,9 @@
+-# Copyright 2015 The Chromium Authors
++# Copyright 2026 The Chromium Authors and Alex313031
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
+-import("//build/config/compiler/compiler.gni")
++import("//build/config/compiler_opt.gni")
++import("//build/config/win/manifest.gni")
+ import("//build/config/python.gni")
+ import("//build/config/ui.gni")
+ import("//build/timestamp.gni")
+@@ -34,9 +35,13 @@ declare_args() {
+   enable_uncompressed_archive = false
+ }
+ 
+-config("mini_installer_compiler_flags") {
+-  # Disable buffer security checking.
+-  cflags = [ "/GS-" ]
++windows_manifest("mini_installer_exe_manifest") {
++  sources = [
++    as_invoker_manifest,
++    common_controls_manifest,
++    default_compatibility_manifest,
++    "mini_installer_dpi.manifest",
++  ]
+ }
+ 
+ source_set("lib") {
+@@ -59,6 +64,8 @@ source_set("lib") {
+     "mini_installer.rc",
+     "mini_installer_constants.cc",
+     "mini_installer_constants.h",
++    "mini_installer_localization.cc",
++    "mini_installer_localization.h",
+     "mini_installer_resource.h",
+     "mini_string.cc",
+     "mini_string.h",
+@@ -70,21 +77,26 @@ source_set("lib") {
+   ]
+ 
+   deps = [
++    ":mini_installer_product_version",
+     "//base:compiler_specific",
+     "//build:branding_buildflags",
++    "//chrome/installer/util:strings",
+   ]
+ 
+-  # Initialization may insert unexpected memset calls.
+-  configs -= [ "//build/config/compiler:default_init_stack_vars" ]
+-  configs += [ ":mini_installer_compiler_flags" ]
+-
+-  # Because it changes the stack protector.
++  # This executable is the CPU compatibility gate for setup and the browser.
++  # Keep all of its runtime code at the Chromium/Windows ABI baseline. The
++  # strings dependency contributes generated resources only.
++  configs -= [ "//build/config/compiler:thorium_x86_isa" ]
++  # The shared system PCM uses the browser ISA, not the installer baseline.
+   use_libcxx_modules = false
+ }
+ 
+-process_version_rc_template("version") {
+-  template_file = "mini_installer_exe_version.rc.version"
+-  output = "$root_out_dir/mini_installer_exe_version.rc"
++process_version("mini_installer_product_version") {
++  process_only = true
++  visibility = [ ":*" ]
++  template_file = "mini_installer_version.h.template"
++  sources = [ "//chrome/VERSION" ]
++  output = "$target_gen_dir/mini_installer_version.h"
+ }
+ 
+ source_set("unit_tests") {
+@@ -151,7 +163,7 @@ action("mini_installer_archive") {
+   inputs = [
+     "$root_out_dir/chrome.dll",
+     "$root_out_dir/chrome_elf.dll",
+-    "$root_out_dir/chrome.exe",
++    "$root_out_dir/thorium.exe",
+     "$root_out_dir/locales/en-US.pak",
+     "$root_out_dir/setup.exe",
+     "//chrome/tools/build/win/makecab.py",
+@@ -183,9 +195,6 @@ action("mini_installer_archive") {
+     rebase_path(setup_runtime_deps, root_build_dir),
+     "--build_time",
+     build_timestamp,
+-
+-    # Optional argument for verbose archiving output.
+-    #"--verbose",
+   ]
+ 
+   deps = [
+@@ -242,6 +251,7 @@ action("mini_installer_archive") {
+     }
+     if (!use_v8_context_snapshot || include_both_v8_snapshots) {
+       inputs += [ "$root_out_dir/snapshot_blob.bin" ]
++      deps += [ "//v8:run_mksnapshot_default" ]
+       args += [ "--include_snapshotblob=1" ]
+     }
+   }
+@@ -261,14 +271,13 @@ source_set("mini_installer_sources") {
+   sources = [ "mini_installer_exe_main.cc" ]
+   deps = [
+     ":lib",
+-    "//base:clang_profiling_buildflags",
+-    "//base:compiler_specific",
++    "//chrome/installer/util:thorium_cpu_features",
+   ]
+-  configs -= [ "//build/config/compiler:default_init_stack_vars" ]
+-  configs += [ ":mini_installer_compiler_flags" ]
+-
+-  # Because it changes the stack protector.
++  configs -= [ "//build/config/compiler:thorium_x86_isa" ]
++  # The shared system PCM uses the browser ISA, not the installer baseline.
+   use_libcxx_modules = false
++  defines =
++      [ "THORIUM_INSTALLER_CPU_FEATURES=$thorium_x86_required_cpu_features" ]
+ }
+ 
+ copy("copy_signing") {
+@@ -279,66 +288,74 @@ copy("copy_signing") {
+ # Generates a mini_installer executable containing the resources provided in the
+ # caller's `rc_file`.
+ template("generate_mini_installer") {
++  _installer_target_name = target_name
++  _version_target = "${_installer_target_name}_version"
++  process_version_rc_template(_version_target) {
++    template_file = "mini_installer_exe_version.rc.version"
++    output = "$target_gen_dir/${_installer_target_name}_version.rc"
++    if (defined(invoker.version_output)) {
++      output = invoker.version_output
++    }
++    extra_args = [
++      "-e",
++      "INTERNAL_NAME=\"${invoker.internal_name}\"",
++      "-e",
++      "ORIGINAL_FILENAME=\"${invoker.original_filename}\"",
++    ]
++  }
++
+   executable(target_name) {
+     sources = [ invoker.rc_file ]
++    if (defined(invoker.output_name)) {
++      output_name = invoker.output_name
++    }
+ 
+-    # This target is special so we manually override most linker flags and
+-    # specify our own to keep the size down.
+     configs -= [
+-      "//build/config/compiler:cet_shadow_stack",
+-      "//build/config:executable_config",
++      "//build/config/compiler:thorium_x86_isa",
+       "//build/config/win:console",
+     ]
+-    configs += [
+-      "//build/config/win:sdk_link",
+-      "//build/config/win:windowed",
++    configs += [ "//build/config/win:windowed" ]
++    use_libcxx_modules = false
++
++    # The Thorium installer UI uses the CRT, C++ standard library, and task
++    # dialog APIs. Unlike Chromium's minimal installer, it cannot use a custom
++    # CRT-free entry point.
++    libs = [
++      "comctl32.lib",
++      "setupapi.lib",
+     ]
+ 
+-    ldflags = [
+-      "/FIXED:NO",
+-      "/ignore:4199",
+-      "/NXCOMPAT",
+-    ]
+-
+-    libs = [ "setupapi.lib" ]
+-
+     deps = [
++      ":$_version_target",
+       ":copy_signing",
+       ":lib",
+       ":mini_installer_archive",
+       ":mini_installer_sources",
+-      ":version",
+-      "//build/win:default_exe_manifest",
++      ":mini_installer_exe_manifest",
+     ]
+-
+-    # In general, mini_installer tries to avoid depending on the C++ standard
+-    # library for size reasons. This is achieved by:
+-    #   1. setting a custom entry point which avoids pulling in the standard
+-    #      library via a link dependency.
+-    #   2. setting no_default_deps=true to avoid including the implicit
+-    #      dependency on //buildtools/third_party/libc++ in builds that set
+-    #      use_custom_libcxx=true.
+-    #
+-    # The net result is similar to linking with /NODEFAULTLIB, but more precise
+-    # as it just excludes the CRT.
+-    #
+-    # But in asan and clang profiling builds we need to link against a runtime
+-    # library, which in turn depends on the standard library and relies on it
+-    # to run initializers.
+-    if (!is_asan && !use_clang_profiling) {
+-      no_default_deps = true
+-      ldflags += [ "/ENTRY:MainEntryPoint" ]
+-    }
+   }
+ }
+ 
++_thorium_mini_installer_target = "thorium_mini_installer"
++if (current_cpu == "arm64") {
++  _thorium_mini_installer_target = "thorium_ARM64_installer"
++} else if (thorium_windows_installer_label != "") {
++  _thorium_mini_installer_target =
++      "thorium_${thorium_windows_installer_label}_mini_installer"
++}
++
+ generate_mini_installer("mini_installer") {
+   rc_file = packed_files_rc_file
++  output_name = _thorium_mini_installer_target
++  internal_name = _thorium_mini_installer_target
++  original_filename = "${_thorium_mini_installer_target}.exe"
+ }
+ 
+ if (enable_uncompressed_archive) {
+   generate_mini_installer("mini_installer_uncompressed") {
+     rc_file = packed_files_rc_file_uncompressed
++    internal_name = "mini_installer_uncompressed"
++    original_filename = "mini_installer_uncompressed.exe"
+   }
+ }
+ 
+@@ -365,14 +382,14 @@ if (!(is_component_build && is_debug && target_cpu == "x86") &&
+             root_out_dir)
+     inputs = [
+       "$root_out_dir/" + alternate_version_generator_rel_path,
+-      "$root_out_dir/mini_installer.exe",
++      "$root_out_dir/${_thorium_mini_installer_target}.exe",
+     ]
+     outputs = [ "$root_out_dir/$target_name.exe" ]
+     args = [
+       "--alternate_version_generator",
+       alternate_version_generator_rel_path,
+       "--mini_installer",
+-      "mini_installer.exe",
++      "${_thorium_mini_installer_target}.exe",
+       "--out",
+       "$target_name.exe",
+       "--path_7za",
+diff --git a/chrome/installer/mini_installer/chrome.release b/chrome/installer/mini_installer/chrome.release
+index 33e8546206ba6..adb6a07f9c927 100644
+--- a/chrome/installer/mini_installer/chrome.release
++++ b/chrome/installer/mini_installer/chrome.release
+@@ -1,4 +1,4 @@
+-# Copyright 2012 The Chromium Authors
++# Copyright 2026 The Chromium Authors, Alex313031, ltguillaume, and gz83
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
+@@ -6,8 +6,10 @@
+ #
+ # Chrome Application dir entries, sorted alphabetically.
+ #
+-chrome.exe: %(ChromeDir)s\
++thorium.exe: %(ChromeDir)s\
+ chrome_proxy.exe: %(ChromeDir)s\
++# thor_ver for Thorium-WinUpdater
++thor_ver: %(ChromeDir)s\
+ #
+ # Chrome version dir assembly manifest.
+ # The name of this file must match the name of the version dir, so we cannot
+@@ -20,11 +22,14 @@ chrome_proxy.exe: %(ChromeDir)s\
+ #
+ chrome.dll: %(VersionDir)s\
+ chrome_100_percent.pak: %(VersionDir)s\
++chromedriver.exe: %(VersionDir)s\
+ chrome_child.dll: %(VersionDir)s\
+ chrome_elf.dll: %(VersionDir)s\
+ chrome_pwa_launcher.exe: %(VersionDir)s\
+ chrome_renderer.dll: %(VersionDir)s\
+ chrome_wer.dll: %(VersionDir)s\
++content_resources.pak: %(VersionDir)s\
++content_shell.pak: %(VersionDir)s\
+ d3dcompiler_47.dll: %(VersionDir)s\
+ eventlog_provider.dll: %(VersionDir)s\
+ icudtl.dat: %(VersionDir)s\
+@@ -34,15 +39,45 @@ libLiteRtWebGpuAccelerator.dll: %(VersionDir)s\
+ notification_helper.exe: %(VersionDir)s\
+ optimization_guide_internal.dll: %(VersionDir)s\
+ resources.pak: %(VersionDir)s\
++shell_resources.pak: %(VersionDir)s\
++thorium_shell.exe: %(VersionDir)s\
++thorium_shell.ico: %(VersionDir)s\
++ui_resources_100_percent.pak: %(VersionDir)s\
++resources\inspector_overlay\*.*: %(VersionDir)s\resources\inspector_overlay\
+ vk_swiftshader.dll: %(VersionDir)s\
+ vk_swiftshader_icd.json: %(VersionDir)s\
+ vulkan-1.dll: %(VersionDir)s\
+ v8_context_snapshot.bin: %(VersionDir)s\
+ #
++# Add pak to Thorium.
++#
++pack.bat: %(VersionDir)s\
++unpack.bat: %(VersionDir)s\
++pak_mingw32.exe: %(VersionDir)s\
++pak_mingw64.exe: %(VersionDir)s\
++#
+ # Sub directories living in the version dir
+ #
+ Extensions\*.*: %(VersionDir)s\Extensions\
+ locales\*.pak: %(VersionDir)s\Locales
++#
++# ClearKey CDM sub-dir
++#
++ClearKeyCdm\_platform_specific\win_x64\clearkeycdm.dll: %(VersionDir)s\ClearKeyCdm\_platform_specific\win_x64\
++ClearKeyCdm\_platform_specific\win_x86\clearkeycdm.dll: %(VersionDir)s\ClearKeyCdm\_platform_specific\win_x86\
++ClearKeyCdm\_platform_specific\win_arm64\clearkeycdm.dll: %(VersionDir)s\ClearKeyCdm\_platform_specific\win_arm64\
++
++#
++# Widevine CDM sub-dir
++#
++WidevineCdm\manifest.json: %(VersionDir)s\WidevineCdm\
++WidevineCdm\LICENSE: %(VersionDir)s\WidevineCdm\
++WidevineCdm\_platform_specific\win_x86\widevinecdm.dll: %(VersionDir)s\WidevineCdm\_platform_specific\win_x86\
++WidevineCdm\_platform_specific\win_x86\widevinecdm.dll.sig: %(VersionDir)s\WidevineCdm\_platform_specific\win_x86\
++WidevineCdm\_platform_specific\win_x64\widevinecdm.dll: %(VersionDir)s\WidevineCdm\_platform_specific\win_x64\
++WidevineCdm\_platform_specific\win_x64\widevinecdm.dll.sig: %(VersionDir)s\WidevineCdm\_platform_specific\win_x64\
++WidevineCdm\_platform_specific\win_arm64\widevinecdm.dll: %(VersionDir)s\WidevineCdm\_platform_specific\win_arm64\
++WidevineCdm\_platform_specific\win_arm64\widevinecdm.dll.sig: %(VersionDir)s\WidevineCdm\_platform_specific\win_arm64\
+ 
+ #
+ # VisualElements sub-dir.
+@@ -67,6 +102,8 @@ IwaKeyDistribution\manifest.json: %(VersionDir)s\IwaKeyDistribution\
+ 
+ [HIDPI]
+ chrome_200_percent.pak: %(VersionDir)s\
++thorium.ico: %(VersionDir)s\
++thorium.svg: %(VersionDir)s\
+ 
+ [FFMPEG]
+ ffmpeg.dll: %(VersionDir)s\
+diff --git a/chrome/installer/mini_installer/configuration.cc b/chrome/installer/mini_installer/configuration.cc
+index c23d61dfd8376..2794e1dac56df 100644
+--- a/chrome/installer/mini_installer/configuration.cc
++++ b/chrome/installer/mini_installer/configuration.cc
+@@ -14,7 +14,6 @@
+ #include "build/branding_buildflags.h"
+ #include "chrome/installer/mini_installer/appid.h"
+ #include "chrome/installer/mini_installer/mini_installer_constants.h"
+-#include "chrome/installer/mini_installer/mini_installer_resource.h"
+ #include "chrome/installer/mini_installer/mini_string.h"
+ #include "chrome/installer/mini_installer/regkey.h"
+ 
+@@ -60,6 +59,9 @@ void Configuration::Clear() {
+   command_line_ = nullptr;
+   argument_count_ = 0;
+   is_system_level_ = false;
++  is_silent_install_ = false;
++  is_debug_mode_ = false;
++  should_not_launch_chrome_ = false;
+   has_invalid_switch_ = false;
+   should_delete_extracted_files_ = true;
+ }
+@@ -76,6 +78,12 @@ bool Configuration::ParseCommandLine(const wchar_t* command_line) {
+   for (int i = 1; i < argument_count_; ++i) {
+     if (0 == ::lstrcmpi(UNSAFE_TODO(args_[i]), L"--system-level")) {
+       is_system_level_ = true;
++    } else if (0 == ::lstrcmpi(UNSAFE_TODO(args_[i]), L"--silent")) {
++      is_silent_install_ = true;
++    } else if (0 == ::lstrcmpi(UNSAFE_TODO(args_[i]), L"--debug")) {
++      is_debug_mode_ = true;
++    } else if (0 == ::lstrcmpi(UNSAFE_TODO(args_[i]), L"--do-not-launch-chrome")) {
++      should_not_launch_chrome_ = true;
+     }
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+     else if (0 == ::lstrcmpi(UNSAFE_TODO(args_[i]), L"--chrome-beta")) {
+diff --git a/chrome/installer/mini_installer/configuration.h b/chrome/installer/mini_installer/configuration.h
+index e2b6155fe43fc..3b191fbeb73b6 100644
+--- a/chrome/installer/mini_installer/configuration.h
++++ b/chrome/installer/mini_installer/configuration.h
+@@ -36,6 +36,15 @@ class Configuration {
+   // GoogleUpdateIsMachine=1 is set in the process's environment.
+   bool is_system_level() const { return is_system_level_; }
+ 
++  // Returns true if --silent is on the command line.
++  bool is_silent_install() const { return is_silent_install_; }
++
++  // Returns true if --debug is on the command line.
++  bool is_debug_mode() const { return is_debug_mode_; }
++
++  // Returns true if --do-not-launch-chrome is on the command line.
++  bool should_not_launch_chrome() const { return should_not_launch_chrome_; }
++
+   // Returns true if any invalid switch is found on the command line.
+   bool has_invalid_switch() const { return has_invalid_switch_; }
+ 
+@@ -54,6 +63,9 @@ class Configuration {
+   const wchar_t* command_line_;
+   int argument_count_;
+   bool is_system_level_;
++  bool is_silent_install_;
++  bool is_debug_mode_;
++  bool should_not_launch_chrome_;
+   bool has_invalid_switch_;
+   bool should_delete_extracted_files_;
+ 
+diff --git a/chrome/installer/mini_installer/exit_code.h b/chrome/installer/mini_installer/exit_code.h
+index fc23ed716a20e..e18eec1993f04 100644
+--- a/chrome/installer/mini_installer/exit_code.h
++++ b/chrome/installer/mini_installer/exit_code.h
+@@ -42,6 +42,8 @@ enum ExitCode {
+   RUN_SETUP_FAILED_FILE_NOT_FOUND = 122,            // ERROR_FILE_NOT_FOUND.
+   RUN_SETUP_FAILED_PATH_NOT_FOUND = 123,            // ERROR_PATH_NOT_FOUND.
+   RUN_SETUP_FAILED_COULD_NOT_CREATE_PROCESS = 124,  // All other errors.
++  INSTALL_CANCELLED = 125,
++  CPU_NOT_SUPPORTED = 126,
+ };
+ 
+ }  // namespace mini_installer
+diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installer/mini_installer/mini_installer.cc
+index c37d8d1409b30..3f99d7bceab07 100644
+--- a/chrome/installer/mini_installer/mini_installer.cc
++++ b/chrome/installer/mini_installer/mini_installer.cc
+@@ -1,29 +1,20 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+-// mini_installer.exe is the first exe that is run when chrome is being
+-// installed or upgraded. It is designed to be extremely small (~5KB with no
+-// extra resources linked) and it has two main jobs:
++// mini_installer.exe is the first executable run when the browser is installed
++// or upgraded. It has two main jobs:
+ //   1) unpack the resources (possibly decompressing some)
+ //   2) run the real installer (setup.exe) with appropriate flags.
+ //
+-// In order to be really small the app doesn't link against the CRT and
+-// defines the following compiler/linker flags:
+-//   EnableIntrinsicFunctions="true" compiler: /Oi
+-//   BasicRuntimeChecks="0"
+-//   BufferSecurityCheck="false" compiler: /GS-
+-//   EntryPointSymbol="MainEntryPoint" linker: /ENTRY
+-//       /ENTRY also stops the CRT from being pulled in and does this more
+-//       precisely than /NODEFAULTLIB
+-//   OptimizeForWindows98="1" linker: /OPT:NOWIN98
+-//   linker: /SAFESEH:NO
++// Thorium links the CRT because its mini installer provides a task-dialog UI.
+ 
+ #include "chrome/installer/mini_installer/mini_installer.h"
+ 
+ #include <windows.h>
+ 
+-#include "base/compiler_specific.h"
++#include <commctrl.h>
++#include <process.h>
+ 
+ // #define needed to link in RtlGenRandom(), a.k.a. SystemFunction036.  See the
+ // "Community Additions" comment on MSDN here:
+@@ -39,7 +30,12 @@
+ #include <stdlib.h>
+ 
+ #include <algorithm>
++#include <atomic>
++#include <cerrno>
+ #include <initializer_list>
++#include <iterator>
++#include <string>
++#include <string_view>
+ 
+ #include "build/branding_buildflags.h"
+ #include "chrome/installer/mini_installer/appid.h"
+@@ -50,6 +46,10 @@
+ #include "chrome/installer/mini_installer/memory_range.h"
+ #include "chrome/installer/mini_installer/mini_file.h"
+ #include "chrome/installer/mini_installer/mini_installer_constants.h"
++#include "chrome/installer/mini_installer/mini_installer_localization.h"
++#include "chrome/installer/mini_installer/mini_installer_resource.h"
++#include "chrome/installer/mini_installer/mini_installer_version.h"
++#include "chrome/installer/util/installer_util_strings.h"
+ #include "chrome/installer/mini_installer/regkey.h"
+ #include "chrome/installer/mini_installer/write_to_disk.h"
+ 
+@@ -210,41 +210,29 @@ void AppendCommandLineFlags(const wchar_t* command_line,
+   // GetCommandLine). See
+   // http://www.windowsinspired.com/how-a-windows-programs-splits-its-command-line-into-individual-arguments/
+   // for gory details regarding how CommandLineToArgvW works.
+-  wchar_t a_char = 0;
+-  if (*command_line == L'"') {
+-    // Scan forward past the closing double quote.
+-    UNSAFE_TODO(++command_line);
+-    while (true) {
+-      a_char = *command_line;
+-      if (!a_char) {
+-        break;
+-      }
+-      UNSAFE_TODO(++command_line);
+-      if (a_char == L'"') {
+-        a_char = *command_line;
+-        break;
+-      }
+-    }  // postcondition: |a_char| contains the character at *command_line.
++  const std::wstring_view command_line_view(command_line);
++  size_t flags_offset;
++  if (command_line_view.starts_with(L'"')) {
++    const size_t closing_quote = command_line_view.find(L'"', 1);
++    if (closing_quote == std::wstring_view::npos) {
++      return;
++    }
++    flags_offset = closing_quote + 1;
+   } else {
+-    // Scan forward for the first space or tab character.
+-    while (true) {
+-      a_char = *command_line;
+-      if (!a_char || a_char == L' ' || a_char == L'\t') {
+-        break;
+-      }
+-      UNSAFE_TODO(++command_line);
+-    }  // postcondition: |a_char| contains the character at *command_line.
++    flags_offset = command_line_view.find_first_of(L" \t");
+   }
+ 
+-  if (!a_char) {
++  if (flags_offset >= command_line_view.size()) {
+     return;
+   }
+ 
+-  // Append a space if |command_line| doesn't begin with one.
+-  if (a_char != ' ' && a_char != '\t' && !buffer->append(L" ")) {
++  const std::wstring_view flags = command_line_view.substr(flags_offset);
++  // Append a space if the flags don't begin with one.
++  if (!flags.starts_with(L' ') && !flags.starts_with(L'\t') &&
++      !buffer->append(L" ")) {
+     return;
+   }
+-  buffer->append(command_line);
++  buffer->append(flags.data());
+ }
+ 
+ namespace {
+@@ -457,7 +445,8 @@ ProcessExitResult RunSetup(const Configuration& configuration,
+                            HMODULE module,
+                            const wchar_t* archive_name,
+                            const wchar_t* archive_type,
+-                           const wchar_t* setup_path) {
++                           const wchar_t* setup_path,
++                           bool suppress_post_install_launch) {
+   // Get the path to mini_installer.
+   PathString mini_installer_path;
+   DWORD len =
+@@ -499,6 +488,14 @@ ProcessExitResult RunSetup(const Configuration& configuration,
+   // on to setup.exe
+   AppendCommandLineFlags(configuration.command_line(), &cmd_line);
+ 
++  // In an interactive install, keep setup.exe from launching the browser. The
++  // success page of the mini installer lets the user choose whether to launch
++  // it.
++  if (suppress_post_install_launch &&
++      !cmd_line.append(L" --do-not-launch-chrome")) {
++    return ProcessExitResult(COMMAND_STRING_OVERFLOW);
++  }
++
+   return RunProcessAndWait(setup_exe.get(), cmd_line.get(),
+                            RUN_SETUP_FAILED_FILE_NOT_FOUND,
+                            RUN_SETUP_FAILED_PATH_NOT_FOUND,
+@@ -664,8 +661,11 @@ bool CreateWorkDir(const wchar_t* base_path,
+     // because of little endianness, but we don't care since it's just
+     // a name. Since we checked capaity at the front end, we don't need to
+     // duplicate it here.
+-    HexEncode(&id, sizeof(id), UNSAFE_TODO(work_dir->get() + end),
+-              work_dir->capacity() - end);
++    wchar_t encoded_id[sizeof(id) * 2 + 1];
++    if (!HexEncode(&id, sizeof(id), encoded_id, std::size(encoded_id)) ||
++        !work_dir->append(encoded_id)) {
++      return false;
++    }
+ 
+     // We only want the first 5 digits to remain within the 8.3 file name
+     // format (compliant with previous implementation).
+@@ -705,20 +705,354 @@ bool GetWorkDir(HMODULE module,
+          CreateWorkDir(base_path.get(), work_dir, exit_code);
+ }
+ 
+-ProcessExitResult WMain(HMODULE module) {
+-  ProcessExitResult exit_code = ProcessExitResult(SUCCESS_EXIT_CODE);
++namespace {
+ 
+-  // Parse configuration from the command line and resources.
+-  Configuration configuration;
+-  if (!configuration.Initialize()) {
+-    return ProcessExitResult(GENERIC_INITIALIZATION_FAILURE, ::GetLastError());
++ProcessExitResult WMainImpl(HMODULE module,
++                            const Configuration& configuration,
++                            bool suppress_post_install_launch);
++
++std::wstring ProductVersion() {
++  return std::wstring(kProductName) + L" " + kVersionString;
++}
++
++// Reads the browser directory from the Add/Remove Programs entry created by
++// setup.exe. A missing or empty value means this is a first install.
++bool GetInstallLocation(const Configuration& configuration,
++                        PathString* location) {
++  const HKEY root_key =
++      configuration.is_system_level() ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
++  RegKey key;
++  return key.Open(root_key, kUninstallRegistryKey,
++                  KEY_QUERY_VALUE | KEY_WOW64_32KEY) == ERROR_SUCCESS &&
++         key.ReadSZValue(L"InstallLocation", location->get(),
++                         location->capacity()) == ERROR_SUCCESS &&
++         !location->empty();
++}
++
++// Returns true if this process was elevated through UAC. A browser started
++// from such a process would run with the administrator token.
++bool IsElevatedByUac() {
++  HANDLE token = nullptr;
++  if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &token)) {
++    return false;
+   }
++  TOKEN_ELEVATION_TYPE elevation_type = TokenElevationTypeDefault;
++  DWORD size = 0;
++  const bool succeeded =
++      ::GetTokenInformation(token, TokenElevationType, &elevation_type,
++                            sizeof(elevation_type), &size) != 0;
++  ::CloseHandle(token);
++  return succeeded && elevation_type == TokenElevationTypeFull;
++}
+ 
+-  // Exit early if an invalid switch (e.g., "--chrome-frame") was found on the
+-  // command line.
+-  if (configuration.has_invalid_switch()) {
+-    return ProcessExitResult(INVALID_OPTION);
++// Launches the browser in the same way setup.exe normally does after a new
++// install. This runs only when the user picks Launch on the success page.
++bool LaunchInstalledBrowser(const Configuration& configuration) {
++  PathString executable;
++  if (!GetInstallLocation(configuration, &executable) ||
++      !executable.append(L"\\") || !executable.append(kBrowserExe)) {
++    return false;
++  }
++
++  CommandString command_line;
++  if (!command_line.assign(L"\"") || !command_line.append(executable.get()) ||
++      !command_line.append(L"\" --from-installer")) {
++    return false;
++  }
++
++  STARTUPINFOW startup_info = {sizeof(startup_info)};
++  PROCESS_INFORMATION process_info = {};
++  if (!::CreateProcessW(executable.get(), command_line.get(), nullptr, nullptr,
++                        FALSE, 0, nullptr, nullptr, &startup_info,
++                        &process_info)) {
++    return false;
++  }
++  ::CloseHandle(process_info.hThread);
++  ::CloseHandle(process_info.hProcess);
++  return true;
++}
++
++struct InstallerDialogState {
++  InstallerDialogState(HMODULE module_in, const Configuration& configuration_in)
++      : module(module_in),
++        configuration(configuration_in),
++        language_offset(GetInstallerLanguageOffset()) {}
++
++  HMODULE module;
++  const Configuration& configuration;
++  int language_offset;
++  HWND dialog = nullptr;
++  HANDLE install_thread = nullptr;
++  bool install_started = false;
++  bool result_shown = false;
++  bool can_launch_browser = false;
++  std::atomic_bool install_finished = false;
++  ProcessExitResult install_result =
++      ProcessExitResult(GENERIC_INITIALIZATION_FAILURE);
++  TASKDIALOGCONFIG result_page = {};
++  std::wstring title;
++  std::wstring prompt;
++  std::wstring installing_message;
++  std::wstring result_title;
++  std::wstring result_message;
++  std::wstring install_button_text;
++  std::wstring cancel_button_text;
++  std::wstring launch_button_text;
++  std::wstring exit_button_text;
++  TASKDIALOG_BUTTON buttons[2] = {};
++  TASKDIALOG_BUTTON result_buttons[2] = {};
++};
++
++HRESULT CALLBACK TaskDialogCallbackProc(HWND hwnd,
++                                        UINT notification,
++                                        WPARAM button,
++                                        LPARAM,
++                                        LONG_PTR callback_data);
++
++int GetInstallFailureMessageId(DWORD exit_code) {
++  switch (exit_code) {
++    // setup.exe's installer::InstallStatus values from util_constants.h.
++    // Do not link //chrome/installer/util:constants (and //base) into this
++    // baseline-ISA executable just to reference these status values.
++    case 28:  // INSTALL_DIR_IN_USE
++      return IDS_UNINSTALL_CLOSE_APP_BASE;
++    case 31:  // SAME_VERSION_REPAIR_FAILED
++      return IDS_SAME_VERSION_REPAIR_FAILED_BASE;
++    case 10:  // OS_ERROR
++      return IDS_INSTALL_OS_ERROR_BASE;
++    case PATCH_NOT_FOR_INSTALLED_VERSION:
++    case UNABLE_TO_EXTRACT_CHROME_ARCHIVE:
++    case UNABLE_TO_EXTRACT_SETUP_EXE:
++    case UNABLE_TO_EXTRACT_SETUP:
++    case SETUP_PATCH_FAILED_FILE_NOT_FOUND:
++    case SETUP_PATCH_FAILED_PATH_NOT_FOUND:
++    case SETUP_PATCH_FAILED_COULD_NOT_CREATE_PROCESS:
++      return IDS_INSTALL_INVALID_ARCHIVE_BASE;
++    case GENERIC_INITIALIZATION_FAILURE:
++    case COMMAND_STRING_OVERFLOW:
++    case WAIT_FOR_PROCESS_FAILED:
++    case PATH_STRING_OVERFLOW:
++    case UNABLE_TO_GET_WORK_DIRECTORY:
++    case UNABLE_TO_FIND_REGISTRY_KEY:
++    case UNABLE_TO_SET_DIRECTORY_ACL:
++    case RUN_SETUP_FAILED_FILE_NOT_FOUND:
++    case RUN_SETUP_FAILED_PATH_NOT_FOUND:
++    case RUN_SETUP_FAILED_COULD_NOT_CREATE_PROCESS:
++      return IDS_INSTALL_OS_ERROR_BASE;
++    default:
++      return IDS_INSTALL_FAILED_BASE;
+   }
++}
++
++void ShowInstallResult(InstallerDialogState* state) {
++  const bool success = state->install_result.IsSuccess();
++  state->result_title = GetInstallerLocalizedString(
++      state->module,
++      success ? IDS_BUNDLE_INSTALLED_SUCCESSFULLY_BASE
++              : IDS_MINI_INSTALLER_ERROR_TITLE_BASE,
++      state->language_offset);
++  if (success) {
++    state->result_message = ProductVersion();
++  } else {
++    state->result_message = GetInstallerLocalizedString(
++        state->module,
++        GetInstallFailureMessageId(state->install_result.exit_code),
++        state->language_offset);
++    const std::wstring error_code = FormatInstallerLocalizedString(
++        state->module, IDS_EXTRA_CODE_BASE, state->language_offset,
++        std::to_wstring(state->install_result.windows_error
++                            ? state->install_result.windows_error
++                            : state->install_result.exit_code));
++    if (!error_code.empty()) {
++      if (!state->result_message.empty()) {
++        state->result_message.append(L"\n\n");
++      }
++      state->result_message.append(error_code);
++    }
++  }
++
++  TASKDIALOGCONFIG& page = state->result_page;
++  page.cbSize = sizeof(page);
++  page.hwndParent = state->dialog;
++  page.hInstance = state->module;
++  page.dwFlags = TDF_CAN_BE_MINIMIZED | TDF_SIZE_TO_CONTENT;
++  if (success) {
++    // Launch is offered only when the browser can be started from here. Exit
++    // uses IDCANCEL so that Esc and the close button also leave without
++    // launching.
++    if (state->can_launch_browser) {
++      state->result_buttons[0] = {IDOK, state->launch_button_text.c_str()};
++      state->result_buttons[1] = {IDCANCEL, state->exit_button_text.c_str()};
++      page.cButtons = 2;
++    } else {
++      state->result_buttons[0] = {IDCANCEL, state->exit_button_text.c_str()};
++      page.cButtons = 1;
++    }
++    page.pButtons = state->result_buttons;
++    page.nDefaultButton = state->can_launch_browser ? IDOK : IDCANCEL;
++  } else {
++    page.dwCommonButtons = TDCBF_CLOSE_BUTTON;
++    page.nDefaultButton = IDCLOSE;
++  }
++  page.pszMainIcon =
++      success ? MAKEINTRESOURCE(IDI_MINI_INSTALLER) : TD_ERROR_ICON;
++  page.pszWindowTitle = state->title.c_str();
++  page.pszMainInstruction = state->result_title.c_str();
++  page.pszContent = state->result_message.c_str();
++  page.pfCallback = TaskDialogCallbackProc;
++  page.lpCallbackData = reinterpret_cast<LONG_PTR>(state);
++
++  SendMessageW(state->dialog, TDM_SET_PROGRESS_BAR_MARQUEE, FALSE, 0);
++  SendMessageW(state->dialog, TDM_NAVIGATE_PAGE, 0,
++               reinterpret_cast<LPARAM>(&page));
++}
++
++unsigned __stdcall InstallThreadProc(void* parameter) {
++  auto* state = static_cast<InstallerDialogState*>(parameter);
++  state->install_result = WMainImpl(state->module, state->configuration,
++                                    /*suppress_post_install_launch=*/true);
++  state->install_finished.store(true, std::memory_order_release);
++  return state->install_result.IsSuccess() ? 0 : 1;
++}
++
++HRESULT CALLBACK TaskDialogCallbackProc(HWND hwnd,
++                                        UINT notification,
++                                        WPARAM button,
++                                        LPARAM,
++                                        LONG_PTR callback_data) {
++  auto* state = reinterpret_cast<InstallerDialogState*>(callback_data);
++  if (!state) {
++    return S_OK;
++  }
++
++  if (notification == TDN_CREATED) {
++    state->dialog = hwnd;
++    SendMessageW(hwnd, TDM_SET_MARQUEE_PROGRESS_BAR, TRUE, 0);
++    SendMessageW(hwnd, TDM_SET_PROGRESS_BAR_MARQUEE, FALSE, 0);
++    return S_OK;
++  }
++
++  if (notification == TDN_TIMER && state->install_started &&
++      state->install_finished.load(std::memory_order_acquire) &&
++      !state->result_shown) {
++    state->result_shown = true;
++    ShowInstallResult(state);
++    return S_OK;
++  }
++
++  if (notification != TDN_BUTTON_CLICKED) {
++    return S_OK;
++  }
++
++  if (button == IDYES && !state->install_started) {
++    state->install_started = true;
++    SendMessageW(hwnd, TDM_SET_PROGRESS_BAR_MARQUEE, TRUE, 30);
++    SendMessageW(hwnd, TDM_SET_ELEMENT_TEXT, TDE_CONTENT,
++                 reinterpret_cast<LPARAM>(state->installing_message.c_str()));
++    SendMessageW(hwnd, TDM_ENABLE_BUTTON, IDYES, FALSE);
++    SendMessageW(hwnd, TDM_ENABLE_BUTTON, IDNO, FALSE);
++
++    state->install_thread = reinterpret_cast<HANDLE>(
++        _beginthreadex(nullptr, 0, InstallThreadProc, state, 0, nullptr));
++    if (!state->install_thread) {
++      state->install_result = ProcessExitResult(GENERIC_ERROR, errno);
++      state->install_finished.store(true, std::memory_order_release);
++      state->result_shown = true;
++      ShowInstallResult(state);
++    }
++    return S_FALSE;
++  }
++
++  if (state->install_started &&
++      !state->install_finished.load(std::memory_order_acquire)) {
++    return S_FALSE;
++  }
++  return S_OK;
++}
++
++ProcessExitResult RunInstallerDialog(HMODULE module,
++                                     const Configuration& configuration) {
++  INITCOMMONCONTROLSEX common_controls = {
++      .dwSize = sizeof(INITCOMMONCONTROLSEX),
++      .dwICC = ICC_STANDARD_CLASSES | ICC_PROGRESS_CLASS,
++  };
++  if (!InitCommonControlsEx(&common_controls)) {
++    return ProcessExitResult(GENERIC_INITIALIZATION_FAILURE);
++  }
++
++  InstallerDialogState state(module, configuration);
++  // A system-level install started from an elevated process cannot start the
++  // browser as the regular user, so Launch is not offered there. When setup.exe
++  // elevates itself, this process stays unelevated and can launch normally.
++  state.can_launch_browser =
++      !configuration.should_not_launch_chrome() &&
++      !(configuration.is_system_level() && IsElevatedByUac());
++  state.title = FormatInstallerLocalizedString(
++      module, IDS_INSTALLER_DISPLAY_NAME_BASE, state.language_offset,
++      ProductVersion());
++  if (state.title.empty()) {
++    state.title = ProductVersion();
++  }
++  state.prompt =
++      FormatInstallerLocalizedString(module,
++                                     IDS_MINI_INSTALLER_CONFIRM_INSTALL_BASE,
++                                     state.language_offset, kProductName);
++  state.installing_message = GetInstallerLocalizedString(
++      module, IDS_INSTALLING_BASE, state.language_offset);
++  state.install_button_text = GetInstallerLocalizedString(
++      module, IDS_MINI_INSTALLER_INSTALL_BUTTON_BASE, state.language_offset);
++  state.cancel_button_text = GetInstallerLocalizedString(
++      module, IDS_MINI_INSTALLER_CANCEL_BUTTON_BASE, state.language_offset);
++  state.launch_button_text = GetInstallerLocalizedString(
++      module, IDS_MINI_INSTALLER_LAUNCH_BUTTON_BASE, state.language_offset);
++  state.exit_button_text = GetInstallerLocalizedString(
++      module, IDS_MINI_INSTALLER_EXIT_BUTTON_BASE, state.language_offset);
++  state.buttons[0] = {IDYES, state.install_button_text.c_str()};
++  state.buttons[1] = {IDNO, state.cancel_button_text.c_str()};
++
++  TASKDIALOGCONFIG dialog = {};
++  dialog.cbSize = sizeof(dialog);
++  dialog.hInstance = module;
++  dialog.dwFlags = TDF_SHOW_MARQUEE_PROGRESS_BAR | TDF_CAN_BE_MINIMIZED |
++                   TDF_SIZE_TO_CONTENT | TDF_CALLBACK_TIMER;
++  dialog.cButtons = static_cast<UINT>(std::size(state.buttons));
++  dialog.pButtons = state.buttons;
++  dialog.nDefaultButton = IDNO;
++  dialog.pszMainIcon = MAKEINTRESOURCE(IDI_MINI_INSTALLER);
++  dialog.pszWindowTitle = state.title.c_str();
++  dialog.pszContent = state.prompt.c_str();
++  dialog.pfCallback = TaskDialogCallbackProc;
++  dialog.lpCallbackData = reinterpret_cast<LONG_PTR>(&state);
++
++  int selected_button = 0;
++  const HRESULT dialog_result =
++      TaskDialogIndirect(&dialog, &selected_button, nullptr, nullptr);
++  if (state.install_thread) {
++    if (WaitForSingleObject(state.install_thread, INFINITE) != WAIT_OBJECT_0) {
++      // The worker owns references to `state`. Terminate rather than returning
++      // and allowing the stack object to be destroyed while it may still run.
++      ExitProcess(GENERIC_ERROR);
++    }
++    CloseHandle(state.install_thread);
++  }
++  if (state.install_started) {
++    if (state.install_result.IsSuccess() && state.can_launch_browser &&
++        selected_button == IDOK) {
++      LaunchInstalledBrowser(configuration);
++    }
++    return state.install_result;
++  }
++  if (FAILED(dialog_result)) {
++    return ProcessExitResult(GENERIC_ERROR, static_cast<DWORD>(dialog_result));
++  }
++  return ProcessExitResult(selected_button == IDNO ? INSTALL_CANCELLED
++                                                   : GENERIC_ERROR);
++}
++
++ProcessExitResult WMainImpl(HMODULE module,
++                            const Configuration& configuration,
++                            bool suppress_post_install_launch) {
++  ProcessExitResult exit_code = ProcessExitResult(SUCCESS_EXIT_CODE);
+ 
+   // First get a path where we can extract payload
+   PathString base_path;
+@@ -742,7 +1076,8 @@ ProcessExitResult WMain(HMODULE module) {
+ 
+   if (exit_code.IsSuccess()) {
+     exit_code = RunSetup(configuration, module, archive_name.get(),
+-                         archive_type.get(), setup_path.get());
++                         archive_type.get(), setup_path.get(),
++                         suppress_post_install_launch);
+   }
+ 
+   if (configuration.should_delete_extracted_files()) {
+@@ -766,4 +1101,42 @@ ProcessExitResult WMain(HMODULE module) {
+   return exit_code;
+ }
+ 
++// In debug mode setup.exe logs to the console of its parent process. The mini
++// installer is a GUI program without a console, so setup.exe would otherwise
++// open its own window, which closes as soon as setup.exe exits. Attach to the
++// console the mini installer was started from, or create one that stays open
++// until the mini installer exits.
++void PrepareDebugConsole() {
++  if (::AttachConsole(ATTACH_PARENT_PROCESS) ||
++      ::GetLastError() == ERROR_ACCESS_DENIED) {
++    return;
++  }
++  ::AllocConsole();
++}
++
++}  // namespace
++
++ProcessExitResult WMain(HMODULE module) {
++  Configuration configuration;
++  if (!configuration.Initialize()) {
++    return ProcessExitResult(GENERIC_INITIALIZATION_FAILURE, ::GetLastError());
++  }
++
++  if (configuration.has_invalid_switch()) {
++    return ProcessExitResult(INVALID_OPTION);
++  }
++
++  if (configuration.is_debug_mode()) {
++    PrepareDebugConsole();
++  }
++
++  if (configuration.is_silent_install()) {
++    // Silent installs keep Chromium's behaviour: setup.exe launches the browser
++    // after a first user-level install and not after an update or repair.
++    return WMainImpl(module, configuration,
++                     /*suppress_post_install_launch=*/false);
++  }
++  return RunInstallerDialog(module, configuration);
++}
++
+ }  // namespace mini_installer
+diff --git a/chrome/installer/mini_installer/mini_installer_constants.cc b/chrome/installer/mini_installer/mini_installer_constants.cc
+index ed578609ad4b6..dc849ba780cca 100644
+--- a/chrome/installer/mini_installer/mini_installer_constants.cc
++++ b/chrome/installer/mini_installer/mini_installer_constants.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2014 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -11,6 +11,8 @@ namespace mini_installer {
+ // Various filenames and prefixes.
+ // The target name of the installer extracted from resources.
+ const wchar_t kSetupExe[] = L"setup.exe";
++// The browser executable launched after a successful first install.
++const wchar_t kBrowserExe[] = L"thorium.exe";
+ // The prefix of the chrome archive resource.
+ const wchar_t kChromeArchivePrefix[] = L"chrome";
+ // The prefix of the installer resource.
+@@ -22,7 +24,7 @@ const wchar_t kCmdArchiveResourceName[] = L"archive-resource-name";
+ const wchar_t kCmdArchiveResourceType[] = L"archive-resource-type";
+ 
+ // Temp directory prefix that this process creates.
+-const wchar_t kTempPrefix[] = L"CR_";
++const wchar_t kTempPrefix[] = L"TH_";
+ 
+ // The resource types that would be unpacked from the mini installer.
+ // Uncompressed binary.
+@@ -68,12 +70,16 @@ const wchar_t kCleanupRegistryKey[] = L"Software\\Chrome for Testing";
+ #else
+ // The path to the key containing each app's Clients registry key.
+ // No trailing slash on this one because the app's GUID is not appended.
+-const wchar_t kClientsKeyBase[] = L"Software\\Chromium";
++const wchar_t kClientsKeyBase[] = L"Software\\Thorium";
+ // The path to the key containing each app's Client State registry key.
+ // No trailing slash on this one because the app's GUID is not appended.
+-const wchar_t kClientStateKeyBase[] = L"Software\\Chromium";
++const wchar_t kClientStateKeyBase[] = L"Software\\Thorium";
+ // The path to the key in which kCleanupRegistryValue is found.
+-const wchar_t kCleanupRegistryKey[] = L"Software\\Chromium";
++const wchar_t kCleanupRegistryKey[] = L"Software\\Thorium";
+ #endif
+ 
++// The Add/Remove Programs entry written by Thorium's setup.exe.
++const wchar_t kUninstallRegistryKey[] =
++    L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Thorium";
++
+ }  // namespace mini_installer
+diff --git a/chrome/installer/mini_installer/mini_installer_constants.h b/chrome/installer/mini_installer/mini_installer_constants.h
+index 47e6327737c81..80a06dd34a823 100644
+--- a/chrome/installer/mini_installer/mini_installer_constants.h
++++ b/chrome/installer/mini_installer/mini_installer_constants.h
+@@ -9,6 +9,7 @@ namespace mini_installer {
+ 
+ // Various filenames and prefixes.
+ extern const wchar_t kSetupExe[];
++extern const wchar_t kBrowserExe[];
+ extern const wchar_t kChromeArchivePrefix[];
+ extern const wchar_t kSetupPrefix[];
+ 
+@@ -45,6 +46,7 @@ extern const wchar_t kUninstallRegistryValue[];
+ extern const wchar_t kClientsKeyBase[];
+ extern const wchar_t kClientStateKeyBase[];
+ extern const wchar_t kCleanupRegistryKey[];
++extern const wchar_t kUninstallRegistryKey[];
+ 
+ }  // namespace mini_installer
+ 
+diff --git a/chrome/installer/mini_installer/mini_installer_dpi.manifest b/chrome/installer/mini_installer/mini_installer_dpi.manifest
+new file mode 100644
+index 0000000000000..a275d7f9f9c57
+--- /dev/null
++++ b/chrome/installer/mini_installer/mini_installer_dpi.manifest
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
++<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"
++          xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
++  <asmv3:application>
++    <asmv3:windowsSettings>
++      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
++      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2, PerMonitor</dpiAwareness>
++    </asmv3:windowsSettings>
++  </asmv3:application>
++</assembly>
+diff --git a/chrome/installer/mini_installer/mini_installer_exe_main.cc b/chrome/installer/mini_installer/mini_installer_exe_main.cc
+index ba2febbbbb2b0..097ac98acdbb4 100644
+--- a/chrome/installer/mini_installer/mini_installer_exe_main.cc
++++ b/chrome/installer/mini_installer/mini_installer_exe_main.cc
+@@ -1,71 +1,142 @@
+-// Copyright 2017 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++#include <windows.h>
++
++#include <intrin.h>
++#include <shellapi.h>
+ #include <stdint.h>
++#include <span>
+ 
+-#include "base/clang_profiling_buildflags.h"
+-#include "base/compiler_specific.h"
+ #include "build/build_config.h"
+ #include "chrome/installer/mini_installer/mini_installer.h"
++#include "chrome/installer/mini_installer/mini_installer_localization.h"
++#include "chrome/installer/util/thorium_cpu_features.h"
+ 
+-// http://blogs.msdn.com/oldnewthing/archive/2004/10/25/247180.aspx
+-extern "C" IMAGE_DOS_HEADER __ImageBase;
++namespace {
+ 
+-extern "C" int __stdcall MainEntryPoint() {
+-  mini_installer::ProcessExitResult result =
+-      mini_installer::WMain(reinterpret_cast<HMODULE>(&__ImageBase));
+-  ::ExitProcess(result.exit_code);
+-}
++__declspec(noinline) bool IsProcessorSupported() {
++#if defined(ARCH_CPU_X86_FAMILY)
++  constexpr uint32_t kRequired = THORIUM_INSTALLER_CPU_FEATURES;
++  uint32_t available = 0;
++  int cpu_info[4] = {};
++  __cpuid(cpu_info, 0);
++  const int max_leaf = cpu_info[0];
++  if (max_leaf < 1) {
++    return kRequired == 0;
++  }
+ 
+-#if defined(ADDRESS_SANITIZER) || BUILDFLAG(CLANG_PROFILING)
+-// Executables instrumented with ASAN need CRT functions. We do not use
+-// the /ENTRY switch for ASAN instrumented executable and a "main" function
+-// is required.
+-extern "C" int WINAPI wWinMain(HINSTANCE /* instance */,
+-                               HINSTANCE /* previous_instance */,
+-                               LPWSTR /* command_line */,
+-                               int /* command_show */) {
+-  return MainEntryPoint();
+-}
++  __cpuid(cpu_info, 1);
++  const uint32_t ecx = static_cast<uint32_t>(cpu_info[2]);
++  const uint32_t edx = static_cast<uint32_t>(cpu_info[3]);
++  if (edx & (1U << 26)) {
++    available |= installer::kSse2;
++  }
++  if (ecx & (1U << 0)) {
++    available |= installer::kSse3;
++  }
++  if (ecx & (1U << 9)) {
++    available |= installer::kSsse3;
++  }
++  if (ecx & (1U << 19)) {
++    available |= installer::kSse41;
++  }
++  if (ecx & (1U << 20)) {
++    available |= installer::kSse42;
++  }
++
++  if constexpr ((kRequired & installer::kAvx) == 0) {
++    return (available & kRequired) == kRequired;
++  }
++
++  constexpr uint32_t kXsaveOsxsaveAvx = (1U << 26) | (1U << 27) | (1U << 28);
++  if ((ecx & kXsaveOsxsaveAvx) != kXsaveOsxsaveAvx) {
++    return false;
++  }
++  // Kernel32 exports this function starting with Windows 7 SP1.
++  const auto get_enabled_xstate_features =
++      reinterpret_cast<decltype(&::GetEnabledXStateFeatures)>(
++          ::GetProcAddress(::GetModuleHandleW(L"kernel32.dll"),
++                           "GetEnabledXStateFeatures"));
++  if (!get_enabled_xstate_features) {
++    return false;
++  }
++  const uint64_t enabled_xstate = get_enabled_xstate_features();
++  if ((enabled_xstate & 0x6) != 0x6) {
++    return false;
++  }
++  available |= installer::kAvx;
++  if (ecx & (1U << 12)) {
++    available |= installer::kFma3;
++  }
++  if (ecx & (1U << 29)) {
++    available |= installer::kF16c;
++  }
++
++  if (max_leaf >= 7) {
++    __cpuidex(cpu_info, 7, 0);
++    const uint32_t ebx = static_cast<uint32_t>(cpu_info[1]);
++    if (ebx & (1U << 5)) {
++      available |= installer::kAvx2;
++    }
++    if ((enabled_xstate & 0xe6) == 0xe6) {
++      if (ebx & (1U << 16)) {
++        available |= installer::kAvx512F;
++      }
++      if (ebx & (1U << 17)) {
++        available |= installer::kAvx512Dq;
++      }
++      if (ebx & (1U << 28)) {
++        available |= installer::kAvx512Cd;
++      }
++      if (ebx & (1U << 30)) {
++        available |= installer::kAvx512Bw;
++      }
++      if (ebx & (1U << 31)) {
++        available |= installer::kAvx512Vl;
++      }
++    }
++  }
++  return (available & kRequired) == kRequired;
++#else
++  return true;
+ #endif
++}
+ 
+-// We don't link with the CRT (this is enforced through use of the /ENTRY linker
+-// flag) so we have to implement CRT functions that the compiler generates calls
+-// to.
++bool IsSilentInstall() {
++  int argument_count = 0;
++  wchar_t** arguments =
++      CommandLineToArgvW(GetCommandLineW(), &argument_count);
++  if (!arguments) {
++    return false;
++  }
++  if (argument_count <= 0) {
++    LocalFree(arguments);
++    return false;
++  }
+ 
+-// VC Express editions don't come with the memset CRT obj file and linking to
+-// the obj files between versions becomes a bit problematic. Therefore,
+-// simply implement memset.
+-//
+-// This also avoids having to explicitly set the __sse2_available hack when
+-// linking with both the x64 and x86 obj files which is required when not
+-// linking with the std C lib in certain instances (including Chromium) with
+-// MSVC.  __sse2_available determines whether to use SSE2 instructions with
+-// std C lib routines, and is set by MSVC's std C lib implementation normally.
+-extern "C" {
+-// Marking memset as used is necessary in order to link with LLVM link-time
+-// optimization (LTO). It prevents LTO from discarding the memset symbol,
+-// allowing for compiler-generated references to memset to be satisfied.
+-__attribute__((used))
+-void* memset(void* dest, int c, size_t count) {
+-  uint8_t* scan = reinterpret_cast<uint8_t*>(dest);
+-  while (count--)
+-    *UNSAFE_TODO(scan++) = static_cast<uint8_t>(c);
+-  return dest;
++  bool is_silent = false;
++  const std::span<wchar_t*> argument_span(
++      arguments, static_cast<size_t>(argument_count));
++  for (wchar_t* argument : argument_span.subspan(1)) {
++    if (lstrcmpiW(argument, L"--silent") == 0) {
++      is_silent = true;
++      break;
++    }
++  }
++  LocalFree(arguments);
++  return is_silent;
+ }
+ 
+-#if defined(_DEBUG) && defined(ARCH_CPU_ARM64)
+-// The compiler generates calls to memcpy for ARM64 debug builds so we need to
+-// supply a memcpy implementation in that configuration.
+-// See comments above for why we do this incantation.
+-__attribute__((used))
+-void* memcpy(void* destination, const void* source, size_t count) {
+-  auto* dst = reinterpret_cast<uint8_t*>(destination);
+-  auto* src = reinterpret_cast<const uint8_t*>(source);
+-  while (count--)
+-    *UNSAFE_TODO(dst++) = *UNSAFE_TODO(src++);
+-  return destination;
++}  // namespace
++
++extern "C" int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR, int) {
++  if (!IsProcessorSupported()) {
++    if (!IsSilentInstall()) {
++      mini_installer::ShowUnsupportedProcessorError(hInstance);
++    }
++    return mini_installer::CPU_NOT_SUPPORTED;
++  }
++  return mini_installer::WMain(hInstance).exit_code;
+ }
+-#endif
+-}  // extern "C"
+diff --git a/chrome/installer/mini_installer/mini_installer_exe_version.rc.version b/chrome/installer/mini_installer/mini_installer_exe_version.rc.version
+index 2862d6b50a550..51fbce7746fc1 100644
+--- a/chrome/installer/mini_installer/mini_installer_exe_version.rc.version
++++ b/chrome/installer/mini_installer/mini_installer_exe_version.rc.version
+@@ -27,7 +27,8 @@ BEGIN
+             VALUE "CompanyName", "@COMPANY_FULLNAME@"
+             VALUE "FileDescription", "@PRODUCT_INSTALLER_FULLNAME@"
+             VALUE "FileVersion", "@MAJOR@.@MINOR@.@BUILD@.@PATCH@"
+-            VALUE "InternalName", "mini_installer"
++            VALUE "InternalName", "@INTERNAL_NAME@"
++            VALUE "OriginalFilename", "@ORIGINAL_FILENAME@"
+             VALUE "LegalCopyright", "@COPYRIGHT@"
+             VALUE "ProductName", "@PRODUCT_INSTALLER_FULLNAME@"
+             VALUE "ProductVersion", "@MAJOR@.@MINOR@.@BUILD@.@PATCH@"
+@@ -35,6 +36,7 @@ BEGIN
+             VALUE "ProductShortName", "@PRODUCT_INSTALLER_SHORTNAME@"
+             VALUE "LastChange", "@LASTCHANGE@"
+             VALUE "Official Build", "@OFFICIAL_BUILD@"
++            VALUE "Comments", "https://github.com/Alex313031/Thorium"
+         END
+     END
+     BLOCK "VarFileInfo"
+diff --git a/chrome/installer/mini_installer/mini_installer_localization.cc b/chrome/installer/mini_installer/mini_installer_localization.cc
+new file mode 100644
+index 0000000000000..bc180abc50dc8
+--- /dev/null
++++ b/chrome/installer/mini_installer/mini_installer_localization.cc
+@@ -0,0 +1,229 @@
++// Copyright 2026 The Chromium Authors and Alex313031
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "chrome/installer/mini_installer/mini_installer_localization.h"
++
++#include <string>
++#include <string_view>
++#include <vector>
++
++#include "chrome/installer/mini_installer/mini_installer_version.h"
++#include "chrome/installer/util/installer_util_strings.h"
++
++namespace mini_installer {
++
++namespace {
++
++struct LanguageOffset {
++  const wchar_t* language;
++  int offset;
++};
++
++constexpr LanguageOffset kLanguages[] = {
++#define HANDLE_LANGUAGE(language, offset) {L## #language, offset},
++    DO_LANGUAGES
++#undef HANDLE_LANGUAGE
++};
++
++std::wstring ToLowerASCII(std::wstring_view value) {
++  std::wstring result(value);
++  for (wchar_t& character : result) {
++    if (character >= L'A' && character <= L'Z') {
++      character += L'a' - L'A';
++    }
++  }
++  return result;
++}
++
++int FindExactLanguageOffset(std::wstring_view language) {
++  for (const auto& entry : kLanguages) {
++    if (language == entry.language) {
++      return entry.offset;
++    }
++  }
++  return -1;
++}
++
++bool IsLanguageOrVariant(std::wstring_view language,
++                         std::wstring_view base_language) {
++  return language == base_language ||
++         (language.size() > base_language.size() &&
++          language.substr(0, base_language.size()) == base_language &&
++          language[base_language.size()] == L'-');
++}
++
++int FindAliasedLanguageOffset(std::wstring_view language) {
++  if (IsLanguageOrVariant(language, L"sr-latn")) {
++    return FindExactLanguageOffset(L"sr-latn");
++  }
++  if (IsLanguageOrVariant(language, L"sr-cyrl")) {
++    return FindExactLanguageOffset(L"sr");
++  }
++  if (IsLanguageOrVariant(language, L"zh-hans") ||
++      IsLanguageOrVariant(language, L"zh-chs")) {
++    return FindExactLanguageOffset(L"zh-cn");
++  }
++  if (IsLanguageOrVariant(language, L"zh-hant") ||
++      IsLanguageOrVariant(language, L"zh-cht")) {
++    return FindExactLanguageOffset(L"zh-tw");
++  }
++  if (language == L"en-au" || language == L"en-ca" || language == L"en-nz" ||
++      language == L"en-za") {
++    return FindExactLanguageOffset(L"en-gb");
++  }
++  if (language == L"es-es") {
++    return FindExactLanguageOffset(L"es");
++  }
++  if (language == L"he" || language == L"iw") {
++    return FindExactLanguageOffset(L"iw");
++  }
++  if (language == L"nb" || language == L"nn" || language == L"no") {
++    return FindExactLanguageOffset(L"no");
++  }
++  if (language == L"tl" || language == L"fil") {
++    return FindExactLanguageOffset(L"fil");
++  }
++  if (language == L"zh-chs" || language == L"zh-hans" || language == L"zh-sg") {
++    return FindExactLanguageOffset(L"zh-cn");
++  }
++  if (language == L"zh-cht" || language == L"zh-hant" || language == L"zh-hk" ||
++      language == L"zh-mo") {
++    return FindExactLanguageOffset(L"zh-tw");
++  }
++  return -1;
++}
++
++int FindCompatibleNeutralLanguageOffset(std::wstring_view language) {
++  if (language == L"en") {
++    return FindExactLanguageOffset(L"en-us");
++  }
++  if (language == L"es") {
++    return FindExactLanguageOffset(L"es-419");
++  }
++  if (language == L"pt") {
++    return FindExactLanguageOffset(L"pt-br");
++  }
++  if (language == L"zh") {
++    return FindExactLanguageOffset(L"zh-cn");
++  }
++  return FindAliasedLanguageOffset(language);
++}
++
++std::vector<std::wstring> GetPreferredUILanguages() {
++  std::vector<std::wstring> languages;
++  constexpr DWORD kLanguageFlags =
++      MUI_LANGUAGE_NAME | MUI_MERGE_SYSTEM_FALLBACK | MUI_MERGE_USER_FALLBACK;
++  ULONG language_count = 0;
++  ULONG buffer_size = 0;
++  if (GetThreadPreferredUILanguages(kLanguageFlags, &language_count, nullptr,
++                                    &buffer_size) &&
++      buffer_size > 1) {
++    std::vector<wchar_t> buffer(buffer_size);
++    if (GetThreadPreferredUILanguages(kLanguageFlags, &language_count,
++                                      buffer.data(), &buffer_size)) {
++      std::wstring_view remaining(buffer.data(), buffer.size());
++      while (!remaining.empty() && remaining.front() != L'\0') {
++        const size_t terminator = remaining.find(L'\0');
++        if (terminator == std::wstring_view::npos) {
++          break;
++        }
++        languages.emplace_back(remaining.substr(0, terminator));
++        remaining.remove_prefix(terminator + 1);
++      }
++    }
++  }
++
++  if (languages.empty()) {
++    wchar_t locale_name[LOCALE_NAME_MAX_LENGTH] = {};
++    if (GetUserDefaultLocaleName(locale_name, LOCALE_NAME_MAX_LENGTH)) {
++      languages.emplace_back(locale_name);
++    }
++  }
++  return languages;
++}
++
++}  // namespace
++
++int GetInstallerLanguageOffset() {
++  const std::vector<std::wstring> candidates = GetPreferredUILanguages();
++
++  for (const std::wstring& candidate : candidates) {
++    const std::wstring language = ToLowerASCII(candidate);
++    int offset = FindExactLanguageOffset(language);
++    if (offset < 0) {
++      offset = FindAliasedLanguageOffset(language);
++    }
++    if (offset >= 0) {
++      return offset;
++    }
++  }
++
++  for (const std::wstring& candidate : candidates) {
++    const std::wstring language = ToLowerASCII(candidate);
++    const std::wstring_view neutral_language =
++        std::wstring_view(language).substr(0, language.find(L'-'));
++    int offset = FindCompatibleNeutralLanguageOffset(neutral_language);
++    if (offset < 0) {
++      offset = FindExactLanguageOffset(neutral_language);
++    }
++    if (offset >= 0) {
++      return offset;
++    }
++  }
++
++  const int fallback = FindExactLanguageOffset(L"en-us");
++  return fallback >= 0 ? fallback : 0;
++}
++
++std::wstring GetInstallerLocalizedString(HMODULE module,
++                                         int base_message_id,
++                                         int language_offset) {
++  wchar_t* resource = nullptr;
++  const int length = LoadStringW(module, base_message_id + language_offset,
++                                 reinterpret_cast<wchar_t*>(&resource), 0);
++  if (length > 0) {
++    return std::wstring(resource, length);
++  }
++
++  const int fallback_offset = FindExactLanguageOffset(L"en-us");
++  if (fallback_offset >= 0 && fallback_offset != language_offset) {
++    resource = nullptr;
++    const int fallback_length =
++        LoadStringW(module, base_message_id + fallback_offset,
++                    reinterpret_cast<wchar_t*>(&resource), 0);
++    if (fallback_length > 0) {
++      return std::wstring(resource, fallback_length);
++    }
++  }
++  return std::wstring();
++}
++
++std::wstring FormatInstallerLocalizedString(HMODULE module,
++                                            int base_message_id,
++                                            int language_offset,
++                                            std::wstring_view replacement) {
++  std::wstring result =
++      GetInstallerLocalizedString(module, base_message_id, language_offset);
++  constexpr std::wstring_view kPlaceholder = L"$1";
++  size_t position = 0;
++  while ((position = result.find(kPlaceholder, position)) !=
++         std::wstring::npos) {
++    result.replace(position, kPlaceholder.size(), replacement);
++    position += replacement.size();
++  }
++  return result;
++}
++
++void ShowUnsupportedProcessorError(HMODULE module) {
++  const int language_offset = GetInstallerLanguageOffset();
++  const std::wstring title = GetInstallerLocalizedString(
++      module, IDS_MINI_INSTALLER_ERROR_TITLE_BASE, language_offset);
++  const std::wstring message = FormatInstallerLocalizedString(
++      module, IDS_INSTALL_CPU_NOT_SUPPORTED_BASE, language_offset,
++      kProductName);
++  MessageBoxW(nullptr, message.c_str(), title.c_str(),
++              MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
++}
++
++}  // namespace mini_installer
+diff --git a/chrome/installer/mini_installer/mini_installer_localization.h b/chrome/installer/mini_installer/mini_installer_localization.h
+new file mode 100644
+index 0000000000000..9dbc294ae0ad3
+--- /dev/null
++++ b/chrome/installer/mini_installer/mini_installer_localization.h
+@@ -0,0 +1,34 @@
++// Copyright 2026 The Chromium Authors and Alex313031
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CHROME_INSTALLER_MINI_INSTALLER_MINI_INSTALLER_LOCALIZATION_H_
++#define CHROME_INSTALLER_MINI_INSTALLER_MINI_INSTALLER_LOCALIZATION_H_
++
++#include <windows.h>
++
++#include <string>
++#include <string_view>
++
++namespace mini_installer {
++
++// Returns the resource offset for the best supported Windows UI language.
++int GetInstallerLanguageOffset();
++
++// Loads a string from the mini installer's embedded translation resources.
++std::wstring GetInstallerLocalizedString(HMODULE module,
++                                         int base_message_id,
++                                         int language_offset);
++
++// Loads a localized string and replaces each $1 placeholder.
++std::wstring FormatInstallerLocalizedString(HMODULE module,
++                                            int base_message_id,
++                                            int language_offset,
++                                            std::wstring_view replacement);
++
++// Shows the localized unsupported-processor error for interactive installs.
++void ShowUnsupportedProcessorError(HMODULE module);
++
++}  // namespace mini_installer
++
++#endif  // CHROME_INSTALLER_MINI_INSTALLER_MINI_INSTALLER_LOCALIZATION_H_
+diff --git a/chrome/installer/mini_installer/mini_installer_version.h.template b/chrome/installer/mini_installer/mini_installer_version.h.template
+new file mode 100644
+index 0000000000000..8c97032d04a87
+--- /dev/null
++++ b/chrome/installer/mini_installer/mini_installer_version.h.template
+@@ -0,0 +1,15 @@
++#ifndef CHROME_INSTALLER_MINI_INSTALLER_MINI_INSTALLER_VERSION_H_
++#define CHROME_INSTALLER_MINI_INSTALLER_MINI_INSTALLER_VERSION_H_
++
++// Copyright 2026 The Chromium Authors and Alex313031
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++namespace mini_installer {
++
++static constexpr wchar_t kVersionString[] = L"@MAJOR@.@MINOR@.@BUILD@.@PATCH@";
++static constexpr wchar_t kProductName[] = L"Thorium";
++
++}  // namespace mini_installer
++
++#endif  // CHROME_INSTALLER_MINI_INSTALLER_MINI_INSTALLER_VERSION_H_
+diff --git a/chrome/installer/setup/BUILD.gn b/chrome/installer/setup/BUILD.gn
+index e7e695f652355..5d86e36c76d4b 100644
+--- a/chrome/installer/setup/BUILD.gn
++++ b/chrome/installer/setup/BUILD.gn
+@@ -4,6 +4,7 @@
+ 
+ import("//build/buildflag_header.gni")
+ import("//build/config/chrome_build.gni")
++import("//build/config/compiler_opt.gni")
+ import("//chrome/process_version_rc_template.gni")
+ import("//services/webnn/features.gni")
+ import("//testing/test.gni")
+@@ -71,6 +72,8 @@ if (is_win) {
+       "install_params.h",
+       "install_worker.cc",
+       "install_worker.h",
++      "installed_browser_shutdown.cc",
++      "installed_browser_shutdown.h",
+       "installer_crash_reporter_client.cc",
+       "installer_crash_reporter_client.h",
+       "installer_crash_reporting.cc",
+@@ -106,11 +109,19 @@ if (is_win) {
+       "wof_compression.h",
+     ]
+ 
++    if (current_cpu == "x86" || current_cpu == "x64") {
++      defines = [
++        "THORIUM_INSTALLER_CPU_FEATURES=$thorium_x86_required_cpu_features",
++      ]
++    }
++
+     public_deps = [
+       "//base",
+       "//chrome/installer/util:with_rc_strings",
+     ]
+ 
++    libs = [ "rstrtmgr.lib" ]
++
+     deps = [
+       "//base",
+       "//build:branding_buildflags",
+@@ -119,6 +130,7 @@ if (is_win) {
+       "//chrome/common/child_module",
+       "//chrome/install_static:buildflags",
+       "//chrome/install_static:install_static_util",
++      "//chrome/installer/util:thorium_cpu_features",
+       "//chrome/updater:public_util",
+       "//components/base32",
+       "//components/crash/core/app",
+diff --git a/chrome/installer/setup/install.cc b/chrome/installer/setup/install.cc
+index a1e330eba1253..fd6c34390e216 100644
+--- a/chrome/installer/setup/install.cc
++++ b/chrome/installer/setup/install.cc
+@@ -28,6 +28,7 @@
+ #include "chrome/install_static/install_util.h"
+ #include "chrome/installer/setup/install_params.h"
+ #include "chrome/installer/setup/install_worker.h"
++#include "chrome/installer/setup/installed_browser_shutdown.h"
+ #include "chrome/installer/setup/installer_crash_reporting.h"
+ #include "chrome/installer/setup/installer_state.h"
+ #include "chrome/installer/setup/setup_constants.h"
+@@ -207,6 +208,21 @@ InstallStatus InstallNewVersion(const InstallParams& install_params,
+   const base::Version& current_version = *install_params.current_version;
+   const base::Version& new_version = *install_params.new_version;
+ 
++  // A manually launched mini installer should finish the upgrade while its
++  // dialog is open. Silent per-user updates can stage the in-use executable.
++  const auto& command_line = *base::CommandLine::ForCurrentProcess();
++  const bool interactive_mini_installer =
++      command_line.HasSwitch(switches::kMiniInstallerPath) &&
++      !command_line.HasSwitch("silent");
++  const bool close_browser =
++      installer_state.system_install() ||
++      (current_version.IsValid() &&
++       (current_version == new_version ||
++        (interactive_mini_installer && current_version < new_version)));
++  if (close_browser && !CloseInstalledBrowser(installer_state.target_path())) {
++    return INSTALL_DIR_IN_USE;
++  }
++
+   installer_state.SetStage(BUILDING);
+ 
+   SetCurrentVersionCrashKey(current_version);
+diff --git a/chrome/installer/setup/install_worker.cc b/chrome/installer/setup/install_worker.cc
+index a8e1e6e39477d..a36440723ab53 100644
+--- a/chrome/installer/setup/install_worker.cc
++++ b/chrome/installer/setup/install_worker.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors, Hibiki Tachibana, and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ //
+@@ -83,6 +83,9 @@ namespace installer {
+ 
+ namespace {
+ 
++// Version marker consumed by Thorium-WinUpdater.
++constexpr wchar_t kThorVer[] = L"thor_ver";
++
+ void AddInstallerCopyTasks(const InstallParams& install_params,
+                            WorkItemList* install_list) {
+   DCHECK(install_list);
+@@ -110,6 +113,7 @@ void AddInstallerCopyTasks(const InstallParams& install_params,
+   }
+ }
+ 
++#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+ // Adds work items to register the Elevation Service with Windows. Only for
+ // system level installs.
+ void AddElevationServiceWorkItems(const base::FilePath& elevation_service_path,
+@@ -133,6 +137,7 @@ void AddElevationServiceWorkItems(const base::FilePath& elevation_service_path,
+       install_static::GetOldElevatorIids());
+   list->AddWorkItem(install_service_work_item);
+ }
++#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+ 
+ // Create Version key for a product (if not already present) and sets the new
+ // product version as the last step.
+@@ -293,9 +298,10 @@ void AddChromeWorkItems(const InstallParams& install_params,
+     delete_old_archive_work_item->set_rollback_enabled(false);
+   }
+ 
+-  // Move the version directory into place. Unconditionally check for duplicates
+-  // to avoid failing on in-use repair runs or overinstall retries if the
+-  // version directory already exists.
++  // Always replace the version directory. Duplicate checking only compares
++  // file sizes in official builds, so it can silently retain an older binary
++  // with the same version and size. InstallNewVersion closes running processes
++  // before starting a system-level or same-version installation.
+   const base::FilePath target_version_dir =
+       target_path.AppendASCII(new_version.GetString());
+   // Allow items in `src_path` to be left behind. It is in a temporary directory
+@@ -303,7 +309,7 @@ void AddChromeWorkItems(const InstallParams& install_params,
+   install_list->AddMoveTreeWorkItem(
+       src_path.AppendASCII(new_version.GetString()), target_version_dir,
+       temp_path,
+-      WorkItem::MoveTreeOptions{.check_for_duplicates = true,
++      WorkItem::MoveTreeOptions{.check_for_duplicates = false,
+                                 .lenient_deletion = true});
+ 
+   // Compress the locale packs now that they are in their final location.
+@@ -315,12 +321,18 @@ void AddChromeWorkItems(const InstallParams& install_params,
+   // Copy installer in install directory.
+   AddInstallerCopyTasks(install_params, install_list);
+ 
++  // Add Thorium-specific files.
++  install_list->AddCopyTreeWorkItem(src_path.Append(kThorVer),
++                                    target_path.Append(kThorVer), temp_path);
++
++#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   if (installer_state.system_install()) {
+     // Register the elevation service, which is required for proper browser
+     // operation.
+     AddElevationServiceWorkItems(
+         GetElevationServicePath(target_path, new_version), install_list);
+   }
++#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+ 
+   // Move chrome.exe to new_chrome.exe if the target is in use; otherwise,
+   // delete a pre-existing new_chrome.exe and overwrite the target.
+@@ -372,6 +384,7 @@ void AddChromeWorkItems(const InstallParams& install_params,
+   install_list->AddWorkItem(manifest_item.release());
+ }
+ 
++#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+ // Adds work items to register or unregister the elevated tracing service.
+ void AddTracingServiceWorkItems(const InstallationState& original_state,
+                                 const base::FilePath& tracing_service_path,
+@@ -434,7 +447,6 @@ void AddTracingServiceWorkItems(const InstallationState& original_state,
+   }
+ }
+ 
+-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+ // Adds work items to add the "store-dmtoken" command to Chrome's version key.
+ // This method is a no-op if this is anything other than system-level Chrome.
+ // The command is used when enrolling Chrome browser instances into enterprise
+@@ -1391,10 +1403,12 @@ void AddFinalizeUpdateWorkItems(const InstallationState& original_state,
+   AddWerHelperRegistration(installer_state.root_key(),
+                            GetWerHelperPath(target_path, new_version), list);
+ 
++#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+   if (installer_state.system_install()) {
+     AddTracingServiceWorkItems(
+         original_state, GetTracingServicePath(target_path, new_version), list);
+   }
++#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
+ 
+   const std::wstring client_state_key = install_static::GetClientStateKeyPath();
+ 
+diff --git a/chrome/installer/setup/installed_browser_shutdown.cc b/chrome/installer/setup/installed_browser_shutdown.cc
+new file mode 100644
+index 0000000000000..d68e2cec64b98
+--- /dev/null
++++ b/chrome/installer/setup/installed_browser_shutdown.cc
+@@ -0,0 +1,217 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "chrome/installer/setup/installed_browser_shutdown.h"
++
++#include <windows.h>
++
++#include <RestartManager.h>
++
++#include <algorithm>
++#include <optional>
++#include <string>
++#include <utility>
++#include <vector>
++
++#include "base/files/file_path.h"
++#include "base/functional/bind.h"
++#include "base/functional/callback_helpers.h"
++#include "base/logging.h"
++#include "base/process/process.h"
++#include "base/process/process_iterator.h"
++#include "base/time/time.h"
++#include "chrome/installer/util/util_constants.h"
++
++namespace installer {
++namespace {
++
++struct InstalledProcess {
++  base::Process process;
++  RM_UNIQUE_PROCESS identity;
++  DWORD parent_pid;
++};
++
++bool HasExited(const InstalledProcess& process) {
++  return ::WaitForSingleObject(process.process.Handle(), 0) == WAIT_OBJECT_0;
++}
++
++std::optional<std::vector<InstalledProcess>> FindInstalledProcesses(
++    const base::FilePath& target_path) {
++  std::vector<InstalledProcess> processes;
++  const base::FilePath executable_path = target_path.Append(kChromeExe);
++  base::NamedProcessIterator iterator(kChromeExe, nullptr);
++  while (const base::ProcessEntry* entry = iterator.NextProcessEntry()) {
++    // Do not require termination rights to request a cooperative shutdown.
++    // Keep this handle for waiting and capture the creation time for any later
++    // termination attempt, so a reused PID cannot target a different process.
++    base::Process process(
++        ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE,
++                      entry->th32ProcessID));
++    if (!process.IsValid()) {
++      if (::GetLastError() == ERROR_INVALID_PARAMETER) {
++        continue;
++      }
++      PLOG(ERROR) << "Cannot inspect browser process " << entry->th32ProcessID;
++      return std::nullopt;
++    }
++    if (::WaitForSingleObject(process.Handle(), 0) == WAIT_OBJECT_0) {
++      continue;
++    }
++    std::wstring path(32768, L'\0');
++    DWORD path_length = static_cast<DWORD>(path.size());
++    if (!::QueryFullProcessImageNameW(process.Handle(), 0, path.data(),
++                                      &path_length)) {
++      const DWORD error = ::GetLastError();
++      if (::WaitForSingleObject(process.Handle(), 0) == WAIT_OBJECT_0) {
++        continue;
++      }
++      LOG(ERROR) << "Cannot query browser process path: " << error;
++      return std::nullopt;
++    }
++    path.resize(path_length);
++    if (!base::FilePath::CompareEqualIgnoreCase(executable_path.value(),
++                                                path)) {
++      continue;
++    }
++    RM_UNIQUE_PROCESS identity = {};
++    identity.dwProcessId = entry->th32ProcessID;
++    FILETIME exit_time, kernel_time, user_time;
++    if (!::GetProcessTimes(process.Handle(), &identity.ProcessStartTime,
++                           &exit_time, &kernel_time, &user_time)) {
++      PLOG(ERROR) << "Cannot identify installed browser process";
++      return std::nullopt;
++    }
++    processes.push_back({std::move(process), identity, entry->parent_pid()});
++  }
++  if (::GetLastError() != ERROR_NO_MORE_FILES) {
++    PLOG(ERROR) << "Cannot enumerate browser processes";
++    return std::nullopt;
++  }
++  return processes;
++}
++
++void RequestUpdateShutdown(const std::vector<InstalledProcess>& processes) {
++  std::vector<RM_UNIQUE_PROCESS> applications;
++  for (const auto& process : processes) {
++    if (HasExited(process)) {
++      continue;
++    }
++    // Notify parent browsers first. Do not stop their renderers/GPU processes
++    // while the browser is still saving its profile. A later pass discovers
++    // any remaining roots, including a browser launched by another browser.
++    const bool has_parent = std::ranges::any_of(
++        processes, [&process](const InstalledProcess& candidate) {
++          return candidate.identity.dwProcessId == process.parent_pid &&
++                 ::CompareFileTime(&candidate.identity.ProcessStartTime,
++                                   &process.identity.ProcessStartTime) <= 0 &&
++                 !HasExited(candidate);
++        });
++    if (!has_parent) {
++      applications.push_back(process.identity);
++    }
++  }
++  if (applications.empty()) {
++    return;
++  }
++
++  DWORD session = 0;
++  wchar_t session_key[CCH_RM_SESSION_KEY + 1] = {};
++  DWORD error = ::RmStartSession(&session, 0, session_key);
++  if (error != ERROR_SUCCESS) {
++    LOG(WARNING) << "Cannot start Restart Manager session: " << error;
++    return;
++  }
++  base::ScopedClosureRunner end_session(
++      base::BindOnce([](DWORD handle) { ::RmEndSession(handle); }, session));
++  error = ::RmRegisterResources(session, 0, nullptr,
++                                static_cast<UINT>(applications.size()),
++                                applications.data(), 0, nullptr);
++  if (error == ERROR_SUCCESS) {
++    // Sends WM_QUERYENDSESSION/WM_ENDSESSION with ENDSESSION_CLOSEAPP.
++    // Chromium's browser and background tray call SessionEnding(), saving
++    // the exit type and committing preferences before the process exits.
++    // Force is deliberately deferred until all shutdown passes have finished.
++    error = ::RmShutdown(session, 0, nullptr);
++  }
++  if (error != ERROR_SUCCESS) {
++    LOG(WARNING) << "Restart Manager update shutdown incomplete: " << error;
++  }
++}
++
++void WaitForExit(const std::vector<InstalledProcess>& processes,
++                 base::TimeDelta timeout) {
++  const base::TimeTicks deadline = base::TimeTicks::Now() + timeout;
++  for (const auto& process : processes) {
++    process.process.WaitForExitWithTimeout(
++        std::max(base::TimeDelta(), deadline - base::TimeTicks::Now()),
++        nullptr);
++  }
++}
++
++void ForceExit(const InstalledProcess& process) {
++  if (HasExited(process)) {
++    return;
++  }
++  base::Process terminable(
++      ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE,
++                    FALSE, process.identity.dwProcessId));
++  if (!terminable.IsValid()) {
++    PLOG(WARNING) << "Cannot open browser process for forced shutdown";
++    return;
++  }
++  FILETIME creation_time, exit_time, kernel_time, user_time;
++  if (!::GetProcessTimes(terminable.Handle(), &creation_time, &exit_time,
++                         &kernel_time, &user_time) ||
++      ::CompareFileTime(&creation_time, &process.identity.ProcessStartTime) !=
++          0) {
++    LOG(WARNING) << "Browser process identity changed before forced shutdown";
++    return;
++  }
++  LOG(WARNING) << "Forcing installed browser process to exit: "
++               << process.identity.dwProcessId
++               << "; unsaved session state may require crash recovery";
++  terminable.Terminate(/*exit_code=*/0, /*wait=*/false);
++}
++
++}  // namespace
++
++bool CloseInstalledBrowser(const base::FilePath& target_path) {
++  // Re-enumerate after each pass: shutting down a parent can expose a second
++  // browser root or leave child processes behind. Bound retries so an external
++  // program continually relaunching the browser cannot hang setup forever.
++  for (int attempt = 0; attempt < 2; ++attempt) {
++    auto processes = FindInstalledProcesses(target_path);
++    if (!processes) {
++      return false;
++    }
++    if (processes->empty()) {
++      return true;
++    }
++    RequestUpdateShutdown(*processes);
++    WaitForExit(*processes, base::Seconds(5));
++  }
++
++  for (int attempt = 0; attempt < 2; ++attempt) {
++    auto processes = FindInstalledProcesses(target_path);
++    if (!processes) {
++      return false;
++    }
++    if (processes->empty()) {
++      return true;
++    }
++    for (const auto& process : *processes) {
++      ForceExit(process);
++    }
++    WaitForExit(*processes, base::Seconds(5));
++  }
++
++  const auto remaining = FindInstalledProcesses(target_path);
++  if (!remaining || !remaining->empty()) {
++    LOG(ERROR) << "Installed browser processes remain; cannot replace files";
++    return false;
++  }
++  return true;
++}
++
++}  // namespace installer
+diff --git a/chrome/installer/setup/installed_browser_shutdown.h b/chrome/installer/setup/installed_browser_shutdown.h
+new file mode 100644
+index 0000000000000..f81956a5f4ede
+--- /dev/null
++++ b/chrome/installer/setup/installed_browser_shutdown.h
+@@ -0,0 +1,21 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CHROME_INSTALLER_SETUP_INSTALLED_BROWSER_SHUTDOWN_H_
++#define CHROME_INSTALLER_SETUP_INSTALLED_BROWSER_SHUTDOWN_H_
++
++namespace base {
++class FilePath;
++}
++
++namespace installer {
++
++// Requests an update shutdown for browsers in this installation, then forcibly
++// terminates remaining processes. Returns false if inspection or cleanup fails.
++// A forced fallback cannot guarantee that the browser saved its exit state.
++bool CloseInstalledBrowser(const base::FilePath& target_path);
++
++}  // namespace installer
++
++#endif  // CHROME_INSTALLER_SETUP_INSTALLED_BROWSER_SHUTDOWN_H_
+diff --git a/chrome/installer/setup/installer_state.cc b/chrome/installer/setup/installer_state.cc
+index fda0a2e9f4fce..10f0fa80e7cbb 100644
+--- a/chrome/installer/setup/installer_state.cc
++++ b/chrome/installer/setup/installer_state.cc
+@@ -66,8 +66,16 @@ void InstallerState::Initialize(const base::CommandLine& command_line,
+                 ? SYSTEM_LEVEL
+                 : USER_LEVEL);
+ 
++  const bool debug_logging =
++#if defined(_DEBUG)
++      true;
++#else
++      false;
++#endif
+   verbose_logging_ =
+-      GetMasterPreference(prefs, initial_preferences::kVerboseLogging, false);
++      GetMasterPreference(prefs, initial_preferences::kVerboseLogging,
++                          debug_logging) ||
++      GetMasterPreference(prefs, initial_preferences::kDebugMode, debug_logging);
+ 
+   msi_ = GetMasterPreference(prefs, initial_preferences::kMsi, false);
+   if (!msi_) {
+diff --git a/chrome/installer/setup/installer_state.h b/chrome/installer/setup/installer_state.h
+index d8d444e685734..6e89bcf29c761 100644
+--- a/chrome/installer/setup/installer_state.h
++++ b/chrome/installer/setup/installer_state.h
+@@ -70,8 +70,7 @@ class InstallerState {
+   // flag is set is to be operated on.
+   bool is_msi() const { return msi_; }
+ 
+-  // True if the --verbose-logging command-line flag is set or if the
+-  // verbose_logging initial preferences option is true.
++  // True if verbose_logging or debug_mode is enabled in initial preferences.
+   bool verbose_logging() const { return verbose_logging_; }
+ 
+   HKEY root_key() const { return root_key_; }
+diff --git a/chrome/installer/setup/launch_chrome.cc b/chrome/installer/setup/launch_chrome.cc
+index 858eb502f635d..9e66bedad5566 100644
+--- a/chrome/installer/setup/launch_chrome.cc
++++ b/chrome/installer/setup/launch_chrome.cc
+@@ -25,18 +25,26 @@ base::CommandLine GetPostInstallLaunchCommand(
+ 
+ bool LaunchChromeBrowser(const base::FilePath& application_path) {
+   if (application_path.empty()) {
++    LOG(ERROR) << __func__ << ": application_path is empty";
+     return false;
+   }
+ 
+-  return base::LaunchProcess(GetPostInstallLaunchCommand(application_path),
+-                             base::LaunchOptions())
+-      .IsValid();
++  const base::CommandLine cmd = GetPostInstallLaunchCommand(application_path);
++  base::Process chrome_process =
++      base::LaunchProcess(cmd, base::LaunchOptions());
++  if (!chrome_process.IsValid()) {
++    PLOG(ERROR) << "Failed to launch " << cmd.GetCommandLineString();
++    return false;
++  }
++  VLOG(1) << "Successfully launched " << cmd.GetCommandLineString();
++  return true;
+ }
+ 
+ bool LaunchChromeAndWait(const base::FilePath& application_path,
+                          const base::CommandLine& options,
+                          int32_t* exit_code) {
+   if (application_path.empty()) {
++    LOG(ERROR) << __func__ << ": application_path is empty";
+     return false;
+   }
+ 
+@@ -50,10 +58,11 @@ bool LaunchChromeAndWait(const base::FilePath& application_path,
+                          << "Failed to launch: " << cmd.GetCommandLineString();
+                      return false;
+                    });
++  VLOG(1) << "Successfully launched " << cmd.GetCommandLineString();
+ 
+   int ret = STILL_ACTIVE;
+   if (!chrome_handle.WaitForExit(&ret)) {
+-    PLOG(ERROR) << "Wait for process exit failed";
++    PLOG(ERROR) << "Waiting for " << kChromeExe << " process exit failed";
+     return false;
+   }
+   DCHECK_NE(ret, static_cast<int>(STILL_ACTIVE));
+diff --git a/chrome/installer/setup/setup_main.cc b/chrome/installer/setup/setup_main.cc
+index 9249a5b526ca9..a64425e1b2344 100644
+--- a/chrome/installer/setup/setup_main.cc
++++ b/chrome/installer/setup/setup_main.cc
+@@ -1398,7 +1398,11 @@ InstallStatus InstallProductsHelper(InstallationState& original_state,
+       int install_msg_base = IDS_INSTALL_FAILED_BASE;
+       base::FilePath chrome_exe;
+       std::wstring quoted_chrome_exe;
+-      if (install_status == SAME_VERSION_REPAIR_FAILED) {
++      if (install_status == INSTALL_DIR_IN_USE) {
++        install_msg_base = IDS_UNINSTALL_CLOSE_APP_BASE;
++      } else if (install_status == OS_ERROR) {
++        install_msg_base = IDS_INSTALL_OS_ERROR_BASE;
++      } else if (install_status == SAME_VERSION_REPAIR_FAILED) {
+         install_msg_base = IDS_SAME_VERSION_REPAIR_FAILED_BASE;
+       } else if (install_status != INSTALL_FAILED) {
+         if (installer_state.target_path().empty()) {
+diff --git a/chrome/installer/setup/setup_util.cc b/chrome/installer/setup/setup_util.cc
+index 13b692a160560..dccce0e1fd55d 100644
+--- a/chrome/installer/setup/setup_util.cc
++++ b/chrome/installer/setup/setup_util.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors, Alex313031, and Shane Fournier
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ //
+@@ -8,6 +8,8 @@
+ 
+ #include <windows.h>
+ 
++#include <intrin.h>
++
+ #include <stddef.h>
+ 
+ #include <algorithm>
+@@ -52,6 +54,7 @@
+ #include "chrome/installer/util/install_util.h"
+ #include "chrome/installer/util/installation_state.h"
+ #include "chrome/installer/util/registry_util.h"
++#include "chrome/installer/util/thorium_cpu_features.h"
+ #include "chrome/installer/util/util_constants.h"
+ #include "chrome/installer/util/work_item.h"
+ #include "chrome/installer/util/work_item_list.h"
+@@ -267,7 +270,43 @@ bool ContainsUnsupportedSwitch(const base::CommandLine& cmd_line) {
+ 
+ bool IsProcessorSupported() {
+ #if defined(ARCH_CPU_X86_FAMILY)
+-  return base::CPU().has_sse3();
++  constexpr uint32_t kRequired = THORIUM_INSTALLER_CPU_FEATURES;
++
++  const base::CPU cpu;
++  if (((kRequired & kSse2) && !cpu.has_sse2()) ||
++      ((kRequired & kSse3) && !cpu.has_sse3()) ||
++      ((kRequired & kSsse3) && !cpu.has_ssse3()) ||
++      ((kRequired & kSse41) && !cpu.has_sse41()) ||
++      ((kRequired & kSse42) && !cpu.has_sse42()) ||
++      ((kRequired & kAvx) && !cpu.has_avx()) ||
++      ((kRequired & kFma3) && !cpu.has_fma3()) ||
++      ((kRequired & kAvx2) && !cpu.has_avx2()) ||
++      ((kRequired & kAvx512F) && !cpu.has_avx512_f()) ||
++      ((kRequired & kAvx512Bw) && !cpu.has_avx512_bw())) {
++    return false;
++  }
++
++  if (kRequired & kF16c) {
++    int cpu_info[4] = {};
++    __cpuid(cpu_info, 1);
++    if ((cpu_info[2] & (1 << 29)) == 0) {
++      return false;
++    }
++  }
++
++  constexpr uint32_t kRawAvx512Features =
++      kAvx512Dq | kAvx512Cd | kAvx512Vl;
++  if (kRequired & kRawAvx512Features) {
++    int cpu_info[4] = {};
++    __cpuidex(cpu_info, 7, 0);
++    const uint32_t avx512_features = static_cast<uint32_t>(cpu_info[1]);
++    if (((kRequired & kAvx512Dq) && !(avx512_features & (1U << 17))) ||
++        ((kRequired & kAvx512Cd) && !(avx512_features & (1U << 28))) ||
++        ((kRequired & kAvx512Vl) && !(avx512_features & (1U << 31)))) {
++      return false;
++    }
++  }
++  return true;
+ #elif defined(ARCH_CPU_ARM64)
+   return true;
+ #else
+diff --git a/chrome/installer/util/BUILD.gn b/chrome/installer/util/BUILD.gn
+index d0dc85a334267..415634af1fcf3 100644
+--- a/chrome/installer/util/BUILD.gn
++++ b/chrome/installer/util/BUILD.gn
+@@ -7,6 +7,10 @@ import("//build/config/chrome_build.gni")
+ 
+ import("//testing/test.gni")
+ 
++source_set("thorium_cpu_features") {
++  public = [ "thorium_cpu_features.h" ]
++}
++
+ if (is_win) {
+   source_set("metainstaller_utils") {
+     sources = [
+diff --git a/chrome/installer/util/initial_preferences.cc b/chrome/installer/util/initial_preferences.cc
+index 1e401764a4d83..f710da7b8a65e 100644
+--- a/chrome/installer/util/initial_preferences.cc
++++ b/chrome/installer/util/initial_preferences.cc
+@@ -143,6 +143,8 @@ void InitialPreferences::InitializeFromCommandLine(
+        installer::initial_preferences::kSystemLevel},
+       {installer::switches::kVerboseLogging,
+        installer::initial_preferences::kVerboseLogging},
++      {installer::switches::kDebugMode,
++       installer::initial_preferences::kDebugMode},
+   };
+ 
+   std::string name(installer::initial_preferences::kDistroDict);
+diff --git a/chrome/installer/util/initial_preferences_constants.h b/chrome/installer/util/initial_preferences_constants.h
+index 77f64cdf36079..7c9a6bbc64c1f 100644
+--- a/chrome/installer/util/initial_preferences_constants.h
++++ b/chrome/installer/util/initial_preferences_constants.h
+@@ -84,6 +84,9 @@ inline constexpr char kBookmarksBlock[] = "bookmarks";
+ // Boolean. Allow Chrome to be downgraded to a previous version if true.
+ inline constexpr char kAllowDowngrade[] = "allow_downgrade";
+ 
++// Boolean. Whether to enable debug mode for logging.
++inline constexpr char kDebugMode[] = "debug_mode";
++
+ }  // namespace initial_preferences
+ }  // namespace installer
+ 
+diff --git a/chrome/installer/util/logging_installer.cc b/chrome/installer/util/logging_installer.cc
+index 4734595db4123..00c926a320275 100644
+--- a/chrome/installer/util/logging_installer.cc
++++ b/chrome/installer/util/logging_installer.cc
+@@ -5,10 +5,13 @@
+ #include "chrome/installer/util/logging_installer.h"
+ 
+ #include <windows.h>
++#include <io.h>
+ 
+ #include <shlobj.h>
+ #include <stdint.h>
+ 
++#include <cstdio>
++#include <iostream>
+ #include <optional>
+ #include <tuple>
+ 
+@@ -38,10 +41,14 @@ static const GUID kSetupTraceProvider = {
+ 
+ namespace installer {
+ 
++namespace {
++
+ // This should be true for the period between the end of
+ // InitInstallerLogging() and the beginning of EndInstallerLogging().
+ bool installer_logging_ = false;
+ 
++}  // namespace
++
+ TruncateResult TruncateLogFileIfNeeded(const base::FilePath& log_file) {
+   TruncateResult result = LOGFILE_UNTOUCHED;
+ 
+@@ -79,28 +86,116 @@ TruncateResult TruncateLogFileIfNeeded(const base::FilePath& log_file) {
+   return result;
+ }
+ 
++namespace {
++
++void RouteStdioToConsole() {
++  // Don't change anything if stdout or stderr already point to a
++  // valid stream.
++  //
++  // If we are running under Buildbot or under Cygwin's default
++  // terminal (mintty), stdout and stderr will be pipe handles. In
++  // that case, we don't want to open CONOUT$, because its output
++  // likely does not go anywhere.
++  //
++  // We don't use GetStdHandle() to check stdout/stderr here because
++  // it can return dangling IDs of handles that were never inherited
++  // by this process.  These IDs could have been reused by the time
++  // this function is called.  The CRT checks the validity of
++  // stdout/stderr on startup (before the handle IDs can be reused).
++  // _fileno(stdout) will return -2 (_NO_CONSOLE_FILENO) if stdout was
++  // invalid.
++  if (_fileno(stdout) >= 0 || _fileno(stderr) >= 0) {
++    // _fileno was broken for SUBSYSTEM:WINDOWS from VS2010 to VS2012/2013.
++    // http://crbug.com/358267. Confirm that the underlying HANDLE is valid
++    // before aborting.
++
++    intptr_t stdout_handle = _get_osfhandle(_fileno(stdout));
++    intptr_t stderr_handle = _get_osfhandle(_fileno(stderr));
++    if (stdout_handle >= 0 || stderr_handle >= 0) {
++      return;
++    }
++  }
++
++  if (!AttachConsole(ATTACH_PARENT_PROCESS)) {
++    unsigned int result = GetLastError();
++    // Was probably already attached.
++    if (result == ERROR_ACCESS_DENIED) {
++      return;
++    }
++    // Don't bother creating a new console for each child process if the
++    // parent process is invalid (eg: crashed).
++    if (result == ERROR_GEN_FAILURE) {
++      return;
++    }
++    // Make a new console if attaching to parent fails with any other error.
++    // It should be ERROR_INVALID_HANDLE at this point, which means the browser
++    // was likely not started from a console.
++    if (!AllocConsole()) {
++      return;
++    }
++  }
++
++  // Arbitrary byte count to use when buffering output lines.  More
++  // means potential waste, less means more risk of interleaved
++  // log-lines in output.
++  enum { kOutputBufferSize = 64 * 1024 };
++
++  if (freopen("CONOUT$", "w", stdout)) {
++    setvbuf(stdout, nullptr, _IOLBF, kOutputBufferSize);
++    // Overwrite FD 1 for the benefit of any code that uses this FD
++    // directly.  This is safe because the CRT allocates FDs 0, 1 and
++    // 2 at startup even if they don't have valid underlying Windows
++    // handles.  This means we won't be overwriting an FD created by
++    // _open() after startup.
++    _dup2(_fileno(stdout), 1);
++  }
++  if (freopen("CONOUT$", "w", stderr)) {
++    setvbuf(stderr, nullptr, _IOLBF, kOutputBufferSize);
++    _dup2(_fileno(stderr), 2);
++  }
++
++  // Fix all cout, wcout, cin, wcin, cerr, wcerr, clog and wclog.
++  std::ios::sync_with_stdio();
++}
++
++}  // namespace
++
+ void InitInstallerLogging(const installer::InitialPreferences& prefs) {
+   if (installer_logging_)
+     return;
+ 
+-  installer_logging_ = true;
+-
+   bool value = false;
++  bool debug_enabled = false;
++  bool verbose_enabled = false;
+   if (prefs.GetBool(installer::initial_preferences::kDisableLogging, &value) &&
+       value) {
+     return;
+   }
++  installer_logging_ = true;
++  if (prefs.GetBool(installer::initial_preferences::kDebugMode, &value) &&
++      value) {
++    debug_enabled = true;
++  }
++  if (prefs.GetBool(installer::initial_preferences::kVerboseLogging, &value) &&
++      value) {
++    verbose_enabled = true;
++  }
++
++  if (debug_enabled)
++    RouteStdioToConsole();
+ 
+   base::FilePath log_file_path(GetLogFilePath(prefs));
+   TruncateLogFileIfNeeded(log_file_path);
+ 
+   logging::LoggingSettings settings;
+   settings.logging_dest = logging::LOG_TO_FILE;
++  if (debug_enabled) {
++    settings.logging_dest |= logging::LOG_TO_STDERR;
++  }
+   settings.log_file_path = log_file_path.value().c_str();
+   logging::InitLogging(settings);
+ 
+-  if (prefs.GetBool(installer::initial_preferences::kVerboseLogging, &value) &&
+-      value) {
++  if (verbose_enabled || debug_enabled) {
+     logging::SetMinLogLevel(logging::LOGGING_VERBOSE);
+   } else {
+     logging::SetMinLogLevel(logging::LOGGING_ERROR);
+@@ -111,6 +206,9 @@ void InitInstallerLogging(const installer::InitialPreferences& prefs) {
+ }
+ 
+ void EndInstallerLogging() {
++  if (!installer_logging_)
++    return;
++
+   logging::CloseLogFile();
+ 
+   installer_logging_ = false;
+@@ -126,15 +224,16 @@ base::FilePath GetLogFilePath(const installer::InitialPreferences& prefs) {
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+       FILE_PATH_LITERAL("chrome_installer.log");
+ #else  // BUILDFLAG(CHROMIUM_BRANDING)
+-      FILE_PATH_LITERAL("chromium_installer.log");
++      FILE_PATH_LITERAL("thorium_installer.log");
+ #endif
+ 
+-  // Fallback to current directory if getting the secure or temp directory
+-  // fails.
++  // Fall back to the current directory if the secure or user temp directory
++  // cannot be resolved.
+   base::FilePath tmp_path;
+   std::ignore = ::IsUserAnAdmin()
+                     ? base::PathService::Get(base::DIR_SYSTEM_TEMP, &tmp_path)
+                     : base::PathService::Get(base::DIR_TEMP, &tmp_path);
++
+   return tmp_path.Append(kLogFilename);
+ }
+ 
+diff --git a/chrome/installer/util/prebuild/create_installer_string_rc.py b/chrome/installer/util/prebuild/create_installer_string_rc.py
+index c0c3db2e6448f..1b81e9770f152 100755
+--- a/chrome/installer/util/prebuild/create_installer_string_rc.py
++++ b/chrome/installer/util/prebuild/create_installer_string_rc.py
+@@ -11,12 +11,23 @@
+ STRING_IDS = [
+   'IDS_ABOUT_VERSION_COMPANY_NAME',
+   'IDS_APP_SHORTCUTS_SUBDIR_NAME',
++  'IDS_BUNDLE_INSTALLED_SUCCESSFULLY',
+   'IDS_ELEVATION_SERVICE_DESCRIPTION',
++  'IDS_EXTRA_CODE',
+   'IDS_INBOUND_MDNS_RULE_DESCRIPTION',
+   'IDS_INBOUND_MDNS_RULE_NAME',
++  'IDS_INSTALL_CPU_NOT_SUPPORTED',
+   'IDS_INSTALL_EXISTING_VERSION_LAUNCHED',
+   'IDS_INSTALL_FAILED',
+   'IDS_INSTALL_HIGHER_VERSION',
++  'IDS_INSTALLER_DISPLAY_NAME',
++  'IDS_INSTALLING',
++  'IDS_MINI_INSTALLER_CANCEL_BUTTON',
++  'IDS_MINI_INSTALLER_CONFIRM_INSTALL',
++  'IDS_MINI_INSTALLER_ERROR_TITLE',
++  'IDS_MINI_INSTALLER_EXIT_BUTTON',
++  'IDS_MINI_INSTALLER_INSTALL_BUTTON',
++  'IDS_MINI_INSTALLER_LAUNCH_BUTTON',
+   'IDS_INSTALL_INSUFFICIENT_RIGHTS',
+   'IDS_INSTALL_INVALID_ARCHIVE',
+   'IDS_INSTALL_OS_ERROR',
+@@ -27,6 +38,7 @@ STRING_IDS = [
+   'IDS_PRODUCT_DESCRIPTION',
+   'IDS_PRODUCT_NAME',
+   'IDS_SAME_VERSION_REPAIR_FAILED',
++  'IDS_UNINSTALL_CLOSE_APP',
+   'IDS_SHORTCUT_TOOLTIP',
+   'IDS_TRACING_SERVICE_DESCRIPTION',
+ ]
+diff --git a/chrome/installer/util/thorium_cpu_features.h b/chrome/installer/util/thorium_cpu_features.h
+new file mode 100644
+index 0000000000000..fb3d431b6a02e
+--- /dev/null
++++ b/chrome/installer/util/thorium_cpu_features.h
+@@ -0,0 +1,31 @@
++// Copyright 2026 The Chromium Authors and Alex313031
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CHROME_INSTALLER_UTIL_THORIUM_CPU_FEATURES_H_
++#define CHROME_INSTALLER_UTIL_THORIUM_CPU_FEATURES_H_
++
++#include <stdint.h>
++
++namespace installer {
++
++enum ThoriumCpuFeature : uint32_t {
++  kSse2 = 1U << 0,
++  kSse3 = 1U << 1,
++  kSsse3 = 1U << 2,
++  kSse41 = 1U << 3,
++  kSse42 = 1U << 4,
++  kAvx = 1U << 5,
++  kFma3 = 1U << 6,
++  kAvx2 = 1U << 7,
++  kF16c = 1U << 8,
++  kAvx512F = 1U << 9,
++  kAvx512Dq = 1U << 10,
++  kAvx512Cd = 1U << 11,
++  kAvx512Bw = 1U << 12,
++  kAvx512Vl = 1U << 13,
++};
++
++}  // namespace installer
++
++#endif  // CHROME_INSTALLER_UTIL_THORIUM_CPU_FEATURES_H_
+diff --git a/chrome/installer/util/util_constants.h b/chrome/installer/util/util_constants.h
+index 825aba2569510..218a69b32d466 100644
+--- a/chrome/installer/util/util_constants.h
++++ b/chrome/installer/util/util_constants.h
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ //
+@@ -251,9 +251,10 @@ inline constexpr char kForceConfigureUserSettings[] =
+ // confirmation from user.
+ inline constexpr char kForceUninstall[] = "force-uninstall";
+ 
+-// Specify the path to the Chrome archive for install. If not specified,
+-// chrome.packed.7z or chrome.7z in the same directory as setup.exe
+-// is used.
++// Specify the path to the compressed Chrome archive for install. If not
++// specified, chrome.packed.7z or chrome.7z in the same directory as setup.exe
++// is used (the packed file is preferred; see kUncompressedArchive to force use
++// of an uncompressed archive).
+ inline constexpr char kInstallArchive[] = "install-archive";
+ 
+ // Specify the path to the mini_installer binary containing the Chrome archive
+@@ -371,6 +372,9 @@ inline constexpr char kUninstall[] = "uninstall";
+ // Enable verbose logging (info level).
+ inline constexpr char kVerboseLogging[] = "verbose-logging";
+ 
++// Enable debug-mode logging.
++inline constexpr char kDebugMode[] = "debug";
++
+ }  // namespace switches
+ 
+ namespace env_vars {
+@@ -393,9 +397,9 @@ inline constexpr char kGoogleUpdateIsMachineEnvVar[] = "GoogleUpdateIsMachine";
+ // Active Setup.
+ inline constexpr wchar_t kActiveSetupExe[] = L"chrmstp.exe";
+ inline constexpr wchar_t kChromeDll[] = L"chrome.dll";
+-inline constexpr wchar_t kChromeExe[] = L"chrome.exe";
+-inline constexpr wchar_t kChromeNewExe[] = L"new_chrome.exe";
+-inline constexpr wchar_t kChromeOldExe[] = L"old_chrome.exe";
++inline constexpr wchar_t kChromeExe[] = L"thorium.exe";
++inline constexpr wchar_t kChromeNewExe[] = L"new_thorium.exe";
++inline constexpr wchar_t kChromeOldExe[] = L"old_thorium.exe";
+ inline constexpr wchar_t kChromeProxyExe[] = L"chrome_proxy.exe";
+ inline constexpr wchar_t kChromeProxyNewExe[] = L"new_chrome_proxy.exe";
+ inline constexpr wchar_t kChromeProxyOldExe[] = L"old_chrome_proxy.exe";

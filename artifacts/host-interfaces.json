@@ -1,0 +1,2379 @@
+{
+  "cxx_exports": 0,
+  "dynamic_symbols": 353,
+  "evidence": {
+    "boundaries_exact": true,
+    "level": "B",
+    "mux_methods": 340,
+    "mux_resolved": 340,
+    "orderfile_is_same_build": true,
+    "reason": "orderfile order matches for 113/353 exported functions with 0 inversions; all exports land on FDE boundaries, so the boundary set is exact, but 240 exports are absent from the orderfile and the name->address map is not 1:1 from static evidence alone"
+  },
+  "export_function_sizes": {
+    "max": {
+      "name": "Java_J_N_VJ",
+      "size": 16932
+    },
+    "median": {
+      "name": "Java_J_N_DO",
+      "size": 232
+    },
+    "min": {
+      "name": "Java_J_N_VFFFFJJ",
+      "size": 8
+    },
+    "under_64_bytes": 56
+  },
+  "extensions_in_orderfile": 1,
+  "fde_range": [
+    37519360,
+    202565276
+  ],
+  "fde_starts": 487458,
+  "java_exports": 350,
+  "jni_zero_mux": {
+    "call_sites": {
+      "DDJOO": 1,
+      "FJ": 10,
+      "I": 2,
+      "IIIIIJ": 1,
+      "IIIJOO": 1,
+      "IIIO": 1,
+      "IIJJO": 1,
+      "IIJOO": 2,
+      "IIO": 1,
+      "IJ": 4,
+      "IJO": 1,
+      "IO": 1,
+      "IZ": 2,
+      "J": 13,
+      "JFIOZ": 1,
+      "JI": 1,
+      "JII": 1,
+      "JIIIIIIII": 1,
+      "JIIIIJO": 2,
+      "JIJO": 1,
+      "JJ": 1,
+      "JJO": 1,
+      "JJOZ": 1,
+      "JO": 2,
+      "O": 3,
+      "OIIJO": 1,
+      "OIJ": 1,
+      "OIJJJ": 1,
+      "OIO": 3,
+      "OJO": 3,
+      "OJOO": 1,
+      "OO": 7,
+      "OOZ": 1,
+      "V": 21,
+      "VFFFFFFIJJO": 1,
+      "VFFFFFFJJZZZZ": 1,
+      "VFFFFFI": 1,
+      "VFFFFIIIIIIJOOOZZZ": 1,
+      "VFJ": 1,
+      "VFJOOZ": 1,
+      "VI": 5,
+      "VIIIIIIIIIIIIIIIIJZZ": 1,
+      "VIIIIIIIJJOOO": 1,
+      "VIIIIJJO": 1,
+      "VIIIJJOZ": 1,
+      "VIIJ": 1,
+      "VIIJJO": 1,
+      "VIIJOOZZ": 1,
+      "VIIOOOOOOOOOOOOOOZ": 1,
+      "VIJ": 18,
+      "VIJJ": 6,
+      "VIJJO": 2,
+      "VIJO": 12,
+      "VIJOO": 1,
+      "VIJOOO": 1,
+      "VIO": 3,
+      "VIOOOOOOOZZ": 2,
+      "VIZZZZZZ": 2,
+      "VJ": 35,
+      "VJJ": 9,
+      "VJJJ": 1,
+      "VJJJO": 1,
+      "VJJJOOSZ": 1,
+      "VJJJOOZ": 2,
+      "VJJO": 6,
+      "VJJOZ": 1,
+      "VJJZZ": 1,
+      "VJO": 11,
+      "VJOO": 15,
+      "VJOOZ": 1,
+      "VJOOZZ": 2,
+      "VJOZ": 2,
+      "VJZ": 10,
+      "VO": 8,
+      "VOO": 9,
+      "VOOOOO": 1,
+      "VOZ": 3,
+      "VZ": 6,
+      "VZZ": 2,
+      "Z": 7,
+      "ZFFFFIIJJJOZZ": 1,
+      "ZI": 1,
+      "ZJ": 1,
+      "ZJO": 5,
+      "ZJOOZ": 3,
+      "ZO": 4,
+      "ZOO": 1
+    },
+    "dexs": [
+      "artifacts\\dex-scratch\\base.disasm.txt"
+    ],
+    "direct": 190,
+    "methods": [
+      {
+        "descriptor": "(DJLjava/lang/Object;Ljava/lang/Object;)D",
+        "kind": "direct",
+        "muxed": "DDJOO",
+        "name": "DDJOO"
+      },
+      {
+        "descriptor": "(J)D",
+        "kind": "direct",
+        "muxed": "DJ",
+        "name": "DJ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;)D",
+        "kind": "switch_num",
+        "muxed": "DJO",
+        "name": "DJO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;)D",
+        "kind": "switch_num",
+        "muxed": "DO",
+        "name": "DO"
+      },
+      {
+        "descriptor": "(IJ)F",
+        "kind": "switch_num",
+        "muxed": "FJ",
+        "name": "FJ"
+      },
+      {
+        "descriptor": "(I)I",
+        "kind": "switch_num",
+        "muxed": "I",
+        "name": "I"
+      },
+      {
+        "descriptor": "(FIIIIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)I",
+        "kind": "direct",
+        "muxed": "IFIIIIJOOO",
+        "name": "IFIIIIJOOO"
+      },
+      {
+        "descriptor": "(II)I",
+        "kind": "switch_num",
+        "muxed": "II",
+        "name": "II"
+      },
+      {
+        "descriptor": "(IIIIJ)I",
+        "kind": "direct",
+        "muxed": "IIIIIJ",
+        "name": "IIIIIJ"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;)I",
+        "kind": "direct",
+        "muxed": "IIIJOO",
+        "name": "IIIJOO"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Z)I",
+        "kind": "direct",
+        "muxed": "IIIJOZ",
+        "name": "IIIJOZ"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;)I",
+        "kind": "direct",
+        "muxed": "IIIO",
+        "name": "IIIO"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;Ljava/lang/Object;)I",
+        "kind": "direct",
+        "muxed": "IIIOO",
+        "name": "IIIOO"
+      },
+      {
+        "descriptor": "(IIJ)I",
+        "kind": "switch_num",
+        "muxed": "IIJ",
+        "name": "IIJ"
+      },
+      {
+        "descriptor": "(IIJJ)I",
+        "kind": "switch_num",
+        "muxed": "IIJJ",
+        "name": "IIJJ"
+      },
+      {
+        "descriptor": "(IJJLjava/lang/Object;)I",
+        "kind": "direct",
+        "muxed": "IIJJO",
+        "name": "IIJJO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;)I",
+        "kind": "direct",
+        "muxed": "IIJO",
+        "name": "IIJO"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;)I",
+        "kind": "switch_num",
+        "muxed": "IIJOO",
+        "name": "IIJOO"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;ZZ)I",
+        "kind": "switch_num",
+        "muxed": "IIJOOZZ",
+        "name": "IIJOOZZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;ZZZZZ)I",
+        "kind": "direct",
+        "muxed": "IIJOZZZZZ",
+        "name": "IIJOZZZZZ"
+      },
+      {
+        "descriptor": "(IJZ)I",
+        "kind": "direct",
+        "muxed": "IIJZ",
+        "name": "IIJZ"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;)I",
+        "kind": "switch_num",
+        "muxed": "IIO",
+        "name": "IIO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;)I",
+        "kind": "direct",
+        "muxed": "IIOO",
+        "name": "IIOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)I",
+        "kind": "direct",
+        "muxed": "IIOOO",
+        "name": "IIOOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)I",
+        "kind": "direct",
+        "muxed": "IIOOOOOOO",
+        "name": "IIOOOOOOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Z)I",
+        "kind": "direct",
+        "muxed": "IIOZ",
+        "name": "IIOZ"
+      },
+      {
+        "descriptor": "(IJ)I",
+        "kind": "switch_num",
+        "muxed": "IJ",
+        "name": "IJ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;)I",
+        "kind": "switch_num",
+        "muxed": "IJO",
+        "name": "IJO"
+      },
+      {
+        "descriptor": "(JLjava/lang/Object;Ljava/lang/Object;)I",
+        "kind": "direct",
+        "muxed": "IJOO",
+        "name": "IJOO"
+      },
+      {
+        "descriptor": "(JLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)I",
+        "kind": "direct",
+        "muxed": "IJOOO",
+        "name": "IJOOO"
+      },
+      {
+        "descriptor": "(JZ)I",
+        "kind": "direct",
+        "muxed": "IJZ",
+        "name": "IJZ"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;)I",
+        "kind": "switch_num",
+        "muxed": "IO",
+        "name": "IO"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Ljava/lang/Object;)I",
+        "kind": "direct",
+        "muxed": "IOO",
+        "name": "IOO"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)I",
+        "kind": "direct",
+        "muxed": "IOOO",
+        "name": "IOOO"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)I",
+        "kind": "direct",
+        "muxed": "IOOOOOOOOO",
+        "name": "IOOOOOOOOO"
+      },
+      {
+        "descriptor": "(Z)I",
+        "kind": "direct",
+        "muxed": "IZ",
+        "name": "IZ"
+      },
+      {
+        "descriptor": "(I)J",
+        "kind": "switch_num",
+        "muxed": "J",
+        "name": "J"
+      },
+      {
+        "descriptor": "(FFFIIIIILjava/lang/Object;Ljava/lang/Object;)J",
+        "kind": "direct",
+        "muxed": "JFFFIIIIIOO",
+        "name": "JFFFIIIIIOO"
+      },
+      {
+        "descriptor": "(FILjava/lang/Object;Z)J",
+        "kind": "direct",
+        "muxed": "JFIOZ",
+        "name": "JFIOZ"
+      },
+      {
+        "descriptor": "(II)J",
+        "kind": "switch_num",
+        "muxed": "JI",
+        "name": "JI"
+      },
+      {
+        "descriptor": "(II)J",
+        "kind": "direct",
+        "muxed": "JII",
+        "name": "JII"
+      },
+      {
+        "descriptor": "(IIIIIIII)J",
+        "kind": "direct",
+        "muxed": "JIIIIIIII",
+        "name": "JIIIIIIII"
+      },
+      {
+        "descriptor": "(IIIIIIIII)J",
+        "kind": "direct",
+        "muxed": "JIIIIIIIII",
+        "name": "JIIIIIIIII"
+      },
+      {
+        "descriptor": "(IIIIIIIIIILjava/lang/Object;Ljava/lang/Object;)J",
+        "kind": "direct",
+        "muxed": "JIIIIIIIIIIOO",
+        "name": "JIIIIIIIIIIOO"
+      },
+      {
+        "descriptor": "(IIIIIJLjava/lang/Object;)J",
+        "kind": "switch_num",
+        "muxed": "JIIIIJO",
+        "name": "JIIIIJO"
+      },
+      {
+        "descriptor": "(IIILjava/lang/Object;Z)J",
+        "kind": "direct",
+        "muxed": "JIIIOZ",
+        "name": "JIIIOZ"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;Ljava/lang/Object;)J",
+        "kind": "direct",
+        "muxed": "JIIOO",
+        "name": "JIIOO"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)J",
+        "kind": "direct",
+        "muxed": "JIIOOO",
+        "name": "JIIOOO"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;Z)J",
+        "kind": "direct",
+        "muxed": "JIIOZ",
+        "name": "JIIOZ"
+      },
+      {
+        "descriptor": "(IJJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZ)J",
+        "kind": "direct",
+        "muxed": "JIJJOOOOOZZ",
+        "name": "JIJJOOOOOZZ"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;)J",
+        "kind": "switch_num",
+        "muxed": "JIJO",
+        "name": "JIJO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;)J",
+        "kind": "direct",
+        "muxed": "JIJOO",
+        "name": "JIJOO"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;)J",
+        "kind": "switch_num",
+        "muxed": "JIO",
+        "name": "JIO"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;Ljava/lang/Object;)J",
+        "kind": "switch_num",
+        "muxed": "JIOO",
+        "name": "JIOO"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)J",
+        "kind": "switch_num",
+        "muxed": "JIOOO",
+        "name": "JIOOO"
+      },
+      {
+        "descriptor": "(IJ)J",
+        "kind": "switch_num",
+        "muxed": "JJ",
+        "name": "JJ"
+      },
+      {
+        "descriptor": "(JJLjava/lang/Object;Z)J",
+        "kind": "direct",
+        "muxed": "JJJOZ",
+        "name": "JJJOZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;)J",
+        "kind": "switch_num",
+        "muxed": "JJO",
+        "name": "JJO"
+      },
+      {
+        "descriptor": "(JLjava/lang/Object;Ljava/lang/Object;)J",
+        "kind": "direct",
+        "muxed": "JJOO",
+        "name": "JJOO"
+      },
+      {
+        "descriptor": "(JLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)J",
+        "kind": "direct",
+        "muxed": "JJOOO",
+        "name": "JJOOO"
+      },
+      {
+        "descriptor": "(JLjava/lang/Object;Z)J",
+        "kind": "direct",
+        "muxed": "JJOZ",
+        "name": "JJOZ"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;)J",
+        "kind": "switch_num",
+        "muxed": "JO",
+        "name": "JO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;)J",
+        "kind": "switch_num",
+        "muxed": "JOO",
+        "name": "JOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)J",
+        "kind": "switch_num",
+        "muxed": "JOOO",
+        "name": "JOOO"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)J",
+        "kind": "direct",
+        "muxed": "JOOOO",
+        "name": "JOOOO"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Z)J",
+        "kind": "direct",
+        "muxed": "JOZ",
+        "name": "JOZ"
+      },
+      {
+        "descriptor": "(I)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "O",
+        "name": "O"
+      },
+      {
+        "descriptor": "(II)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OI",
+        "name": "OI"
+      },
+      {
+        "descriptor": "(IIIIJJJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZZZZZZ)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OIIIIJJJOOOOOOOOOOZZZZZZZ",
+        "name": "OIIIIJJJOOOOOOOOOOZZZZZZZ"
+      },
+      {
+        "descriptor": "(IIIJ)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OIIIJ",
+        "name": "OIIIJ"
+      },
+      {
+        "descriptor": "(IIIJLjava/lang/Object;Ljava/lang/Object;Z)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OIIIJOOZ",
+        "name": "OIIIJOOZ"
+      },
+      {
+        "descriptor": "(IIILjava/lang/Object;)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OIIIO",
+        "name": "OIIIO"
+      },
+      {
+        "descriptor": "(IIIJ)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OIIJ",
+        "name": "OIIJ"
+      },
+      {
+        "descriptor": "(IIJJ)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OIIJJ",
+        "name": "OIIJJ"
+      },
+      {
+        "descriptor": "(IIIJLjava/lang/Object;)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OIIJO",
+        "name": "OIIJO"
+      },
+      {
+        "descriptor": "(IIILjava/lang/Object;)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OIIO",
+        "name": "OIIO"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OIIOOOOOOZ",
+        "name": "OIIOOOOOOZ"
+      },
+      {
+        "descriptor": "(IIJ)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OIJ",
+        "name": "OIJ"
+      },
+      {
+        "descriptor": "(IIJJ)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OIJJ",
+        "name": "OIJJ"
+      },
+      {
+        "descriptor": "(IJJJ)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OIJJJ",
+        "name": "OIJJJ"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OIJO",
+        "name": "OIJO"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OIJOO",
+        "name": "OIJOO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OIJOOO",
+        "name": "OIJOOO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Z)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OIJOZ",
+        "name": "OIJOZ"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OIO",
+        "name": "OIO"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OIOO",
+        "name": "OIOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OIOOO",
+        "name": "OIOOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OIOOOOO",
+        "name": "OIOOOOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OIOOOOOZ",
+        "name": "OIOOOOOZ"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;ZZ)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OIOOZZ",
+        "name": "OIOOZZ"
+      },
+      {
+        "descriptor": "(IJ)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OJ",
+        "name": "OJ"
+      },
+      {
+        "descriptor": "(IJJ)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OJJ",
+        "name": "OJJ"
+      },
+      {
+        "descriptor": "(JJJ)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OJJJ",
+        "name": "OJJJ"
+      },
+      {
+        "descriptor": "(JJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZ)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OJJOOOOZZ",
+        "name": "OJJOOOOZZ"
+      },
+      {
+        "descriptor": "(JJZ)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OJJZ",
+        "name": "OJJZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OJO",
+        "name": "OJO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OJOO",
+        "name": "OJOO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OJOOO",
+        "name": "OJOOO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OJOOOO",
+        "name": "OJOOOO"
+      },
+      {
+        "descriptor": "(JLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OJOOOZ",
+        "name": "OJOOOZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Z)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OJOOZ",
+        "name": "OJOOZ"
+      },
+      {
+        "descriptor": "(JLjava/lang/Object;Ljava/lang/Object;ZZZ)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OJOOZZZ",
+        "name": "OJOOZZZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Z)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OJOZ",
+        "name": "OJOZ"
+      },
+      {
+        "descriptor": "(JZ)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OJZ",
+        "name": "OJZ"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OO",
+        "name": "OO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OOO",
+        "name": "OOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OOOO",
+        "name": "OOOO"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OOOOO",
+        "name": "OOOOO"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OOOOOO",
+        "name": "OOOOOO"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)Ljava/lang/Object;",
+        "kind": "direct",
+        "muxed": "OOOOZ",
+        "name": "OOOOZ"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Z)Ljava/lang/Object;",
+        "kind": "switch_num",
+        "muxed": "OOZ",
+        "name": "OOZ"
+      },
+      {
+        "descriptor": "(I)V",
+        "kind": "switch_num",
+        "muxed": "V",
+        "name": "V"
+      },
+      {
+        "descriptor": "(DDDDDDDJZZZZ)V",
+        "kind": "direct",
+        "muxed": "VDDDDDDDJZZZZ",
+        "name": "VDDDDDDDJZZZZ"
+      },
+      {
+        "descriptor": "(DDDDDDDZZZZZ)V",
+        "kind": "direct",
+        "muxed": "VDDDDDDDZZZZZ",
+        "name": "VDDDDDDDZZZZZ"
+      },
+      {
+        "descriptor": "(DDDDDJ)V",
+        "kind": "direct",
+        "muxed": "VDDDDDJ",
+        "name": "VDDDDDJ"
+      },
+      {
+        "descriptor": "(DDLjava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VDDO",
+        "name": "VDDO"
+      },
+      {
+        "descriptor": "(DJ)V",
+        "kind": "direct",
+        "muxed": "VDJ",
+        "name": "VDJ"
+      },
+      {
+        "descriptor": "(IDJLjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VDJO",
+        "name": "VDJO"
+      },
+      {
+        "descriptor": "(IDLjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VDO",
+        "name": "VDO"
+      },
+      {
+        "descriptor": "(DLjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VDOO",
+        "name": "VDOO"
+      },
+      {
+        "descriptor": "(FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFIIIIIIIIIIIIIIIIIIIIIIIIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZZZZZZZ)V",
+        "kind": "direct",
+        "muxed": "VFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFIIIIIIIIIIIIIIIIIIIIIIIIJOOOZZZZZZZZ",
+        "name": "VFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFIIIIIIIIIIIIIIIIIIIIIIIIJOOOZZZZZZZZ"
+      },
+      {
+        "descriptor": "(FFFFFFFFFFFFFFFFFFFFFFFFFIIIIIIIIIIIIIIIIIIIIIIJZZZZZZZZZZZ)V",
+        "kind": "direct",
+        "muxed": "VFFFFFFFFFFFFFFFFFFFFFFFFFIIIIIIIIIIIIIIIIIIIIIIJZZZZZZZZZZZ",
+        "name": "VFFFFFFFFFFFFFFFFFFFFFFFFFIIIIIIIIIIIIIIIIIIIIIIJZZZZZZZZZZZ"
+      },
+      {
+        "descriptor": "(FFFFFFFFFFFFIIIIIIIIIIJZZZZZZ)V",
+        "kind": "direct",
+        "muxed": "VFFFFFFFFFFFFIIIIIIIIIIJZZZZZZ",
+        "name": "VFFFFFFFFFFFFIIIIIIIIIIJZZZZZZ"
+      },
+      {
+        "descriptor": "(FFFFFFFFFFFIIIIIIIJLjava/lang/Object;ZZZZZ)V",
+        "kind": "direct",
+        "muxed": "VFFFFFFFFFFFIIIIIIIJOZZZZZ",
+        "name": "VFFFFFFFFFFFIIIIIIIJOZZZZZ"
+      },
+      {
+        "descriptor": "(FFFFFFFFFFIIIIIIJZZZZ)V",
+        "kind": "direct",
+        "muxed": "VFFFFFFFFFFIIIIIIJZZZZ",
+        "name": "VFFFFFFFFFFIIIIIIJZZZZ"
+      },
+      {
+        "descriptor": "(FFFFFFIJJLjava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VFFFFFFIJJO",
+        "name": "VFFFFFFIJJO"
+      },
+      {
+        "descriptor": "(FFFFFFJJZZZZ)V",
+        "kind": "direct",
+        "muxed": "VFFFFFFJJZZZZ",
+        "name": "VFFFFFFJJZZZZ"
+      },
+      {
+        "descriptor": "(FFFFFI)V",
+        "kind": "direct",
+        "muxed": "VFFFFFI",
+        "name": "VFFFFFI"
+      },
+      {
+        "descriptor": "(FFFFFIIIIJ)V",
+        "kind": "direct",
+        "muxed": "VFFFFFIIIIJ",
+        "name": "VFFFFFIIIIJ"
+      },
+      {
+        "descriptor": "(FFFFIIIIIIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZZ)V",
+        "kind": "direct",
+        "muxed": "VFFFFIIIIIIJOOOZZZ",
+        "name": "VFFFFIIIIIIJOOOZZZ"
+      },
+      {
+        "descriptor": "(FFFFIIIIIIJZZZ)V",
+        "kind": "direct",
+        "muxed": "VFFFFIIIIIIJZZZ",
+        "name": "VFFFFIIIIIIJZZZ"
+      },
+      {
+        "descriptor": "(FFFFIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VFFFFIJOOOOOOOZ",
+        "name": "VFFFFIJOOOOOOOZ"
+      },
+      {
+        "descriptor": "(FFFFIJZ)V",
+        "kind": "direct",
+        "muxed": "VFFFFIJZ",
+        "name": "VFFFFIJZ"
+      },
+      {
+        "descriptor": "(FFFFJJ)V",
+        "kind": "direct",
+        "muxed": "VFFFFJJ",
+        "name": "VFFFFJJ"
+      },
+      {
+        "descriptor": "(FFFFJLjava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VFFFFJO",
+        "name": "VFFFFJO"
+      },
+      {
+        "descriptor": "(IFFFIIIIIIJZZZ)V",
+        "kind": "switch_num",
+        "muxed": "VFFFIIIIIIJZZZ",
+        "name": "VFFFIIIIIIJZZZ"
+      },
+      {
+        "descriptor": "(FFFIIIIIJJ)V",
+        "kind": "direct",
+        "muxed": "VFFFIIIIIJJ",
+        "name": "VFFFIIIIIJJ"
+      },
+      {
+        "descriptor": "(FFFIIIIJLjava/lang/Object;Ljava/lang/Object;ZZZ)V",
+        "kind": "direct",
+        "muxed": "VFFFIIIIJOOZZZ",
+        "name": "VFFFIIIIJOOZZZ"
+      },
+      {
+        "descriptor": "(FFIIIIJLjava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VFFIIIIJOOZ",
+        "name": "VFFIIIIJOOZ"
+      },
+      {
+        "descriptor": "(FFIIJLjava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VFFIIJOZ",
+        "name": "VFFIIJOZ"
+      },
+      {
+        "descriptor": "(FFIIJZZ)V",
+        "kind": "direct",
+        "muxed": "VFFIIJZZ",
+        "name": "VFFIIJZZ"
+      },
+      {
+        "descriptor": "(FFIJZZ)V",
+        "kind": "direct",
+        "muxed": "VFFIJZZ",
+        "name": "VFFIJZZ"
+      },
+      {
+        "descriptor": "(IFFJ)V",
+        "kind": "switch_num",
+        "muxed": "VFFJ",
+        "name": "VFFJ"
+      },
+      {
+        "descriptor": "(FFJJ)V",
+        "kind": "direct",
+        "muxed": "VFFJJ",
+        "name": "VFFJJ"
+      },
+      {
+        "descriptor": "(FIIIIIIIIIIIIIJZZ)V",
+        "kind": "direct",
+        "muxed": "VFIIIIIIIIIIIIIJZZ",
+        "name": "VFIIIIIIIIIIIIIJZZ"
+      },
+      {
+        "descriptor": "(FIIIIJLjava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VFIIIIJOZ",
+        "name": "VFIIIIJOZ"
+      },
+      {
+        "descriptor": "(FIIIJLjava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VFIIIJO",
+        "name": "VFIIIJO"
+      },
+      {
+        "descriptor": "(FIIIJLjava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VFIIIJOOZ",
+        "name": "VFIIIJOOZ"
+      },
+      {
+        "descriptor": "(FIJZZ)V",
+        "kind": "direct",
+        "muxed": "VFIJZZ",
+        "name": "VFIJZZ"
+      },
+      {
+        "descriptor": "(IFJ)V",
+        "kind": "switch_num",
+        "muxed": "VFJ",
+        "name": "VFJ"
+      },
+      {
+        "descriptor": "(FJLjava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VFJO",
+        "name": "VFJO"
+      },
+      {
+        "descriptor": "(FJLjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VFJOO",
+        "name": "VFJOO"
+      },
+      {
+        "descriptor": "(IFJLjava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "switch_num",
+        "muxed": "VFJOOZ",
+        "name": "VFJOOZ"
+      },
+      {
+        "descriptor": "(FLjava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VFO",
+        "name": "VFO"
+      },
+      {
+        "descriptor": "(II)V",
+        "kind": "switch_num",
+        "muxed": "VI",
+        "name": "VI"
+      },
+      {
+        "descriptor": "(III)V",
+        "kind": "switch_num",
+        "muxed": "VII",
+        "name": "VII"
+      },
+      {
+        "descriptor": "(IIII)V",
+        "kind": "switch_num",
+        "muxed": "VIII",
+        "name": "VIII"
+      },
+      {
+        "descriptor": "(IIIIIIIIIIIIIIIIJZZ)V",
+        "kind": "direct",
+        "muxed": "VIIIIIIIIIIIIIIIIJZZ",
+        "name": "VIIIIIIIIIIIIIIIIJZZ"
+      },
+      {
+        "descriptor": "(IIIIIIIIIIJJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIIIIIIIIJJOOOO",
+        "name": "VIIIIIIIIIIJJOOOO"
+      },
+      {
+        "descriptor": "(IIIIIIIIIJLjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIIIIIIIJOO",
+        "name": "VIIIIIIIIIJOO"
+      },
+      {
+        "descriptor": "(IIIIIIIJJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIIIIIJJOOO",
+        "name": "VIIIIIIIJJOOO"
+      },
+      {
+        "descriptor": "(IIIIIIIJLjava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VIIIIIIIJOOZ",
+        "name": "VIIIIIIIJOOZ"
+      },
+      {
+        "descriptor": "(IIIIIIJJLjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIIIIJJOO",
+        "name": "VIIIIIIJJOO"
+      },
+      {
+        "descriptor": "(IIIIIILjava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIIIIO",
+        "name": "VIIIIIIO"
+      },
+      {
+        "descriptor": "(IIIIIJ)V",
+        "kind": "direct",
+        "muxed": "VIIIIIJ",
+        "name": "VIIIIIJ"
+      },
+      {
+        "descriptor": "(IIIIIJJJJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZ)V",
+        "kind": "direct",
+        "muxed": "VIIIIIJJJJOOOOOOZZ",
+        "name": "VIIIIIJJJJOOOOOOZZ"
+      },
+      {
+        "descriptor": "(IIIIIJLjava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIIIJO",
+        "name": "VIIIIIJO"
+      },
+      {
+        "descriptor": "(IIIIIJLjava/lang/Object;ZZ)V",
+        "kind": "direct",
+        "muxed": "VIIIIIJOZZ",
+        "name": "VIIIIIJOZZ"
+      },
+      {
+        "descriptor": "(IIIIIJ)V",
+        "kind": "switch_num",
+        "muxed": "VIIIIJ",
+        "name": "VIIIIJ"
+      },
+      {
+        "descriptor": "(IIIIJJJJJJJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZ)V",
+        "kind": "direct",
+        "muxed": "VIIIIJJJJJJJOOOOOOOOOOOZZ",
+        "name": "VIIIIJJJJJJJOOOOOOOOOOOZZ"
+      },
+      {
+        "descriptor": "(IIIIJJJJLjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIIJJJJOO",
+        "name": "VIIIIJJJJOO"
+      },
+      {
+        "descriptor": "(IIIIJJLjava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIIJJO",
+        "name": "VIIIIJJO"
+      },
+      {
+        "descriptor": "(IIIIJJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZZ)V",
+        "kind": "direct",
+        "muxed": "VIIIIJJOOOZZZ",
+        "name": "VIIIIJJOOOZZZ"
+      },
+      {
+        "descriptor": "(IIIIIJLjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIIIIJO",
+        "name": "VIIIIJO"
+      },
+      {
+        "descriptor": "(IIIIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIIJOOOOO",
+        "name": "VIIIIJOOOOO"
+      },
+      {
+        "descriptor": "(IIIIIJZ)V",
+        "kind": "switch_num",
+        "muxed": "VIIIIJZ",
+        "name": "VIIIIJZ"
+      },
+      {
+        "descriptor": "(IIIIJZZ)V",
+        "kind": "direct",
+        "muxed": "VIIIIJZZ",
+        "name": "VIIIIJZZ"
+      },
+      {
+        "descriptor": "(IIIILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIIOOOO",
+        "name": "VIIIIOOOO"
+      },
+      {
+        "descriptor": "(IIIIZ)V",
+        "kind": "direct",
+        "muxed": "VIIIIZ",
+        "name": "VIIIIZ"
+      },
+      {
+        "descriptor": "(IIIIJ)V",
+        "kind": "switch_num",
+        "muxed": "VIIIJ",
+        "name": "VIIIJ"
+      },
+      {
+        "descriptor": "(IIIJJJJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZZZZZZ)V",
+        "kind": "direct",
+        "muxed": "VIIIJJJJOOOOOOOOOOOOOOOOOOOOOOOOZZZZZZZ",
+        "name": "VIIIJJJJOOOOOOOOOOOOOOOOOOOOOOOOZZZZZZZ"
+      },
+      {
+        "descriptor": "(IIIJJLjava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIJJO",
+        "name": "VIIIJJO"
+      },
+      {
+        "descriptor": "(IIIJJLjava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VIIIJJOZ",
+        "name": "VIIIJJOZ"
+      },
+      {
+        "descriptor": "(IIIIJLjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIIIJO",
+        "name": "VIIIJO"
+      },
+      {
+        "descriptor": "(IIIIJLjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIIIJOO",
+        "name": "VIIIJOO"
+      },
+      {
+        "descriptor": "(IIIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIJOOO",
+        "name": "VIIIJOOO"
+      },
+      {
+        "descriptor": "(IIIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIJOOOOOOOO",
+        "name": "VIIIJOOOOOOOO"
+      },
+      {
+        "descriptor": "(IIIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZZZ)V",
+        "kind": "direct",
+        "muxed": "VIIIJOOOOZZZZ",
+        "name": "VIIIJOOOOZZZZ"
+      },
+      {
+        "descriptor": "(IIIJLjava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VIIIJOZ",
+        "name": "VIIIJOZ"
+      },
+      {
+        "descriptor": "(IIIJLjava/lang/Object;ZZ)V",
+        "kind": "direct",
+        "muxed": "VIIIJOZZ",
+        "name": "VIIIJOZZ"
+      },
+      {
+        "descriptor": "(IIIJZZZ)V",
+        "kind": "direct",
+        "muxed": "VIIIJZZZ",
+        "name": "VIIIJZZZ"
+      },
+      {
+        "descriptor": "(IIIILjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIIIO",
+        "name": "VIIIO"
+      },
+      {
+        "descriptor": "(IIILjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIOO",
+        "name": "VIIIOO"
+      },
+      {
+        "descriptor": "(IIILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIIOOO",
+        "name": "VIIIOOO"
+      },
+      {
+        "descriptor": "(IIIJ)V",
+        "kind": "switch_num",
+        "muxed": "VIIJ",
+        "name": "VIIJ"
+      },
+      {
+        "descriptor": "(IIIJJLjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIIJJO",
+        "name": "VIIJJO"
+      },
+      {
+        "descriptor": "(IIIJLjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIIJO",
+        "name": "VIIJO"
+      },
+      {
+        "descriptor": "(IIIJLjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIIJOO",
+        "name": "VIIJOO"
+      },
+      {
+        "descriptor": "(IIIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIIJOOO",
+        "name": "VIIJOOO"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIJOOOO",
+        "name": "VIIJOOOO"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VIIJOOOOOOZ",
+        "name": "VIIJOOOOOOZ"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;ZZ)V",
+        "kind": "direct",
+        "muxed": "VIIJOOZZ",
+        "name": "VIIJOOZZ"
+      },
+      {
+        "descriptor": "(IIIJLjava/lang/Object;Z)V",
+        "kind": "switch_num",
+        "muxed": "VIIJOZ",
+        "name": "VIIJOZ"
+      },
+      {
+        "descriptor": "(IIIJZ)V",
+        "kind": "switch_num",
+        "muxed": "VIIJZ",
+        "name": "VIIJZ"
+      },
+      {
+        "descriptor": "(IIILjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIIO",
+        "name": "VIIO"
+      },
+      {
+        "descriptor": "(IIILjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIIOO",
+        "name": "VIIOO"
+      },
+      {
+        "descriptor": "(IIILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIIOOO",
+        "name": "VIIOOO"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIIOOOOO",
+        "name": "VIIOOOOO"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VIIOOOOOOOOOOOOOOZ",
+        "name": "VIIOOOOOOOOOOOOOOZ"
+      },
+      {
+        "descriptor": "(IIILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "switch_num",
+        "muxed": "VIIOOOOZ",
+        "name": "VIIOOOOZ"
+      },
+      {
+        "descriptor": "(IIILjava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "switch_num",
+        "muxed": "VIIOOZ",
+        "name": "VIIOOZ"
+      },
+      {
+        "descriptor": "(IIJ)V",
+        "kind": "switch_num",
+        "muxed": "VIJ",
+        "name": "VIJ"
+      },
+      {
+        "descriptor": "(IIJJ)V",
+        "kind": "switch_num",
+        "muxed": "VIJJ",
+        "name": "VIJJ"
+      },
+      {
+        "descriptor": "(IJJJLjava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VIJJJOZ",
+        "name": "VIJJJOZ"
+      },
+      {
+        "descriptor": "(IIJJLjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIJJO",
+        "name": "VIJJO"
+      },
+      {
+        "descriptor": "(IIJJLjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIJJOO",
+        "name": "VIJJOO"
+      },
+      {
+        "descriptor": "(IJJLjava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VIJJOZ",
+        "name": "VIJJOZ"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIJO",
+        "name": "VIJO"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIJOO",
+        "name": "VIJOO"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIJOOO",
+        "name": "VIJOOO"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIJOOOO",
+        "name": "VIJOOOO"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIJOOOOO",
+        "name": "VIJOOOOO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VIJOOOOOZ",
+        "name": "VIJOOOOOZ"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "switch_num",
+        "muxed": "VIJOOOZ",
+        "name": "VIJOOOZ"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZ)V",
+        "kind": "switch_num",
+        "muxed": "VIJOOOZZ",
+        "name": "VIJOOOZZ"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "switch_num",
+        "muxed": "VIJOOZ",
+        "name": "VIJOOZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VIJOZ",
+        "name": "VIJOZ"
+      },
+      {
+        "descriptor": "(IIJZ)V",
+        "kind": "switch_num",
+        "muxed": "VIJZ",
+        "name": "VIJZ"
+      },
+      {
+        "descriptor": "(IJZZZZ)V",
+        "kind": "direct",
+        "muxed": "VIJZZZZ",
+        "name": "VIJZZZZ"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIO",
+        "name": "VIO"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VIOO",
+        "name": "VIOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIOOO",
+        "name": "VIOOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIOOOOO",
+        "name": "VIOOOOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VIOOOOOO",
+        "name": "VIOOOOOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZ)V",
+        "kind": "direct",
+        "muxed": "VIOOOOOOOZZ",
+        "name": "VIOOOOOOOZZ"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VIOOZ",
+        "name": "VIOOZ"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;Z)V",
+        "kind": "switch_num",
+        "muxed": "VIOZ",
+        "name": "VIOZ"
+      },
+      {
+        "descriptor": "(IZ)V",
+        "kind": "direct",
+        "muxed": "VIZ",
+        "name": "VIZ"
+      },
+      {
+        "descriptor": "(IZZZZZZ)V",
+        "kind": "direct",
+        "muxed": "VIZZZZZZ",
+        "name": "VIZZZZZZ"
+      },
+      {
+        "descriptor": "(IJ)V",
+        "kind": "switch_num",
+        "muxed": "VJ",
+        "name": "VJ"
+      },
+      {
+        "descriptor": "(IJJ)V",
+        "kind": "switch_num",
+        "muxed": "VJJ",
+        "name": "VJJ"
+      },
+      {
+        "descriptor": "(IJJJ)V",
+        "kind": "switch_num",
+        "muxed": "VJJJ",
+        "name": "VJJJ"
+      },
+      {
+        "descriptor": "(IJJJLjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VJJJO",
+        "name": "VJJJO"
+      },
+      {
+        "descriptor": "(JJJLjava/lang/Object;Ljava/lang/Object;SZ)V",
+        "kind": "direct",
+        "muxed": "VJJJOOSZ",
+        "name": "VJJJOOSZ"
+      },
+      {
+        "descriptor": "(JJJLjava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VJJJOOZ",
+        "name": "VJJJOOZ"
+      },
+      {
+        "descriptor": "(IJJLjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VJJO",
+        "name": "VJJO"
+      },
+      {
+        "descriptor": "(IJJLjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VJJOO",
+        "name": "VJJOO"
+      },
+      {
+        "descriptor": "(JJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VJJOOOO",
+        "name": "VJJOOOO"
+      },
+      {
+        "descriptor": "(JJLjava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VJJOZ",
+        "name": "VJJOZ"
+      },
+      {
+        "descriptor": "(IJJLjava/lang/Object;ZZ)V",
+        "kind": "switch_num",
+        "muxed": "VJJOZZ",
+        "name": "VJJOZZ"
+      },
+      {
+        "descriptor": "(IJJZ)V",
+        "kind": "switch_num",
+        "muxed": "VJJZ",
+        "name": "VJJZ"
+      },
+      {
+        "descriptor": "(JJZZ)V",
+        "kind": "direct",
+        "muxed": "VJJZZ",
+        "name": "VJJZZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VJO",
+        "name": "VJO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VJOO",
+        "name": "VJOO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VJOOO",
+        "name": "VJOOO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VJOOOO",
+        "name": "VJOOOO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VJOOOOO",
+        "name": "VJOOOOO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VJOOOOOO",
+        "name": "VJOOOOOO"
+      },
+      {
+        "descriptor": "(JLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "direct",
+        "muxed": "VJOOOOOOOOOOOOOOOO",
+        "name": "VJOOOOOOOOOOOOOOOO"
+      },
+      {
+        "descriptor": "(JLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VJOOOOOOOZ",
+        "name": "VJOOOOOOOZ"
+      },
+      {
+        "descriptor": "(JLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VJOOOOOOZ",
+        "name": "VJOOOOOOZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "switch_num",
+        "muxed": "VJOOOOOZ",
+        "name": "VJOOOOOZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZ)V",
+        "kind": "switch_num",
+        "muxed": "VJOOOOOZZ",
+        "name": "VJOOOOOZZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "switch_num",
+        "muxed": "VJOOOZ",
+        "name": "VJOOOZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZ)V",
+        "kind": "switch_num",
+        "muxed": "VJOOOZZ",
+        "name": "VJOOOZZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "switch_num",
+        "muxed": "VJOOZ",
+        "name": "VJOOZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;ZZ)V",
+        "kind": "switch_num",
+        "muxed": "VJOOZZ",
+        "name": "VJOOZZ"
+      },
+      {
+        "descriptor": "(JLjava/lang/Object;Ljava/lang/Object;ZZZ)V",
+        "kind": "direct",
+        "muxed": "VJOOZZZ",
+        "name": "VJOOZZZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Z)V",
+        "kind": "switch_num",
+        "muxed": "VJOZ",
+        "name": "VJOZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;ZZ)V",
+        "kind": "switch_num",
+        "muxed": "VJOZZ",
+        "name": "VJOZZ"
+      },
+      {
+        "descriptor": "(IJZ)V",
+        "kind": "switch_num",
+        "muxed": "VJZ",
+        "name": "VJZ"
+      },
+      {
+        "descriptor": "(IJZZ)V",
+        "kind": "switch_num",
+        "muxed": "VJZZ",
+        "name": "VJZZ"
+      },
+      {
+        "descriptor": "(IJZZZ)V",
+        "kind": "switch_num",
+        "muxed": "VJZZZ",
+        "name": "VJZZZ"
+      },
+      {
+        "descriptor": "(JZZZZ)V",
+        "kind": "direct",
+        "muxed": "VJZZZZ",
+        "name": "VJZZZZ"
+      },
+      {
+        "descriptor": "(JZZZZZZ)V",
+        "kind": "direct",
+        "muxed": "VJZZZZZZ",
+        "name": "VJZZZZZZ"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VO",
+        "name": "VO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VOO",
+        "name": "VOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VOOO",
+        "name": "VOOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VOOOO",
+        "name": "VOOOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VOOOOO",
+        "name": "VOOOOO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+        "kind": "switch_num",
+        "muxed": "VOOOOOO",
+        "name": "VOOOOOO"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VOOOOOOOZ",
+        "name": "VOOOOOOOZ"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VOOOOOOZ",
+        "name": "VOOOOOOZ"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;ZZ)V",
+        "kind": "direct",
+        "muxed": "VOOOOZZ",
+        "name": "VOOOOZZ"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "direct",
+        "muxed": "VOOOZ",
+        "name": "VOOOZ"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;Z)V",
+        "kind": "switch_num",
+        "muxed": "VOOZ",
+        "name": "VOOZ"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Z)V",
+        "kind": "switch_num",
+        "muxed": "VOZ",
+        "name": "VOZ"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;ZZ)V",
+        "kind": "direct",
+        "muxed": "VOZZ",
+        "name": "VOZZ"
+      },
+      {
+        "descriptor": "(IZ)V",
+        "kind": "switch_num",
+        "muxed": "VZ",
+        "name": "VZ"
+      },
+      {
+        "descriptor": "(IZZ)V",
+        "kind": "switch_num",
+        "muxed": "VZZ",
+        "name": "VZZ"
+      },
+      {
+        "descriptor": "(I)Z",
+        "kind": "switch_num",
+        "muxed": "Z",
+        "name": "Z"
+      },
+      {
+        "descriptor": "(FFFFIIJJJLjava/lang/Object;ZZ)Z",
+        "kind": "direct",
+        "muxed": "ZFFFFIIJJJOZZ",
+        "name": "ZFFFFIIJJJOZZ"
+      },
+      {
+        "descriptor": "(FFJ)Z",
+        "kind": "direct",
+        "muxed": "ZFFJ",
+        "name": "ZFFJ"
+      },
+      {
+        "descriptor": "(FIJ)Z",
+        "kind": "direct",
+        "muxed": "ZFIJ",
+        "name": "ZFIJ"
+      },
+      {
+        "descriptor": "(FIJJ)Z",
+        "kind": "direct",
+        "muxed": "ZFIJJ",
+        "name": "ZFIJJ"
+      },
+      {
+        "descriptor": "(FIJZZ)Z",
+        "kind": "direct",
+        "muxed": "ZFIJZZ",
+        "name": "ZFIJZZ"
+      },
+      {
+        "descriptor": "(II)Z",
+        "kind": "switch_num",
+        "muxed": "ZI",
+        "name": "ZI"
+      },
+      {
+        "descriptor": "(IIIIIIIJ)Z",
+        "kind": "direct",
+        "muxed": "ZIIIIIIIJ",
+        "name": "ZIIIIIIIJ"
+      },
+      {
+        "descriptor": "(IIIIIILjava/lang/Object;Ljava/lang/Object;Z)Z",
+        "kind": "direct",
+        "muxed": "ZIIIIIIOOZ",
+        "name": "ZIIIIIIOOZ"
+      },
+      {
+        "descriptor": "(IIIIIJJLjava/lang/Object;Z)Z",
+        "kind": "direct",
+        "muxed": "ZIIIIIJJOZ",
+        "name": "ZIIIIIJJOZ"
+      },
+      {
+        "descriptor": "(IIIJ)Z",
+        "kind": "direct",
+        "muxed": "ZIIIJ",
+        "name": "ZIIIJ"
+      },
+      {
+        "descriptor": "(IIIJLjava/lang/Object;)Z",
+        "kind": "direct",
+        "muxed": "ZIIIJO",
+        "name": "ZIIIJO"
+      },
+      {
+        "descriptor": "(IIIJZZ)Z",
+        "kind": "direct",
+        "muxed": "ZIIIJZZ",
+        "name": "ZIIIJZZ"
+      },
+      {
+        "descriptor": "(IIJ)Z",
+        "kind": "direct",
+        "muxed": "ZIIJ",
+        "name": "ZIIJ"
+      },
+      {
+        "descriptor": "(IIIJLjava/lang/Object;)Z",
+        "kind": "switch_num",
+        "muxed": "ZIIJO",
+        "name": "ZIIJO"
+      },
+      {
+        "descriptor": "(IIIJLjava/lang/Object;Ljava/lang/Object;)Z",
+        "kind": "switch_num",
+        "muxed": "ZIIJOO",
+        "name": "ZIIJOO"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z",
+        "kind": "direct",
+        "muxed": "ZIIJOOO",
+        "name": "ZIIJOOO"
+      },
+      {
+        "descriptor": "(IIJZ)Z",
+        "kind": "direct",
+        "muxed": "ZIIJZ",
+        "name": "ZIIJZ"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;Z)Z",
+        "kind": "direct",
+        "muxed": "ZIIOZ",
+        "name": "ZIIOZ"
+      },
+      {
+        "descriptor": "(IIJ)Z",
+        "kind": "switch_num",
+        "muxed": "ZIJ",
+        "name": "ZIJ"
+      },
+      {
+        "descriptor": "(IIJJ)Z",
+        "kind": "switch_num",
+        "muxed": "ZIJJ",
+        "name": "ZIJJ"
+      },
+      {
+        "descriptor": "(IJJLjava/lang/Object;)Z",
+        "kind": "direct",
+        "muxed": "ZIJJO",
+        "name": "ZIJJO"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;)Z",
+        "kind": "switch_num",
+        "muxed": "ZIJO",
+        "name": "ZIJO"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;)Z",
+        "kind": "switch_num",
+        "muxed": "ZIJOO",
+        "name": "ZIJOO"
+      },
+      {
+        "descriptor": "(IIJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Z)Z",
+        "kind": "switch_num",
+        "muxed": "ZIJOOOZ",
+        "name": "ZIJOOOZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Z)Z",
+        "kind": "direct",
+        "muxed": "ZIJOZ",
+        "name": "ZIJOZ"
+      },
+      {
+        "descriptor": "(IIJZ)Z",
+        "kind": "switch_num",
+        "muxed": "ZIJZ",
+        "name": "ZIJZ"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;)Z",
+        "kind": "switch_num",
+        "muxed": "ZIO",
+        "name": "ZIO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;)Z",
+        "kind": "direct",
+        "muxed": "ZIOO",
+        "name": "ZIOO"
+      },
+      {
+        "descriptor": "(IILjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z",
+        "kind": "switch_num",
+        "muxed": "ZIOOO",
+        "name": "ZIOOO"
+      },
+      {
+        "descriptor": "(IZ)Z",
+        "kind": "direct",
+        "muxed": "ZIZ",
+        "name": "ZIZ"
+      },
+      {
+        "descriptor": "(IJ)Z",
+        "kind": "switch_num",
+        "muxed": "ZJ",
+        "name": "ZJ"
+      },
+      {
+        "descriptor": "(IJJ)Z",
+        "kind": "switch_num",
+        "muxed": "ZJJ",
+        "name": "ZJJ"
+      },
+      {
+        "descriptor": "(JJJLjava/lang/Object;)Z",
+        "kind": "direct",
+        "muxed": "ZJJJO",
+        "name": "ZJJJO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;)Z",
+        "kind": "switch_num",
+        "muxed": "ZJO",
+        "name": "ZJO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;)Z",
+        "kind": "switch_num",
+        "muxed": "ZJOO",
+        "name": "ZJOO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z",
+        "kind": "switch_num",
+        "muxed": "ZJOOO",
+        "name": "ZJOOO"
+      },
+      {
+        "descriptor": "(JLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z",
+        "kind": "direct",
+        "muxed": "ZJOOOO",
+        "name": "ZJOOOO"
+      },
+      {
+        "descriptor": "(JLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z",
+        "kind": "direct",
+        "muxed": "ZJOOOOO",
+        "name": "ZJOOOOO"
+      },
+      {
+        "descriptor": "(JLjava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z",
+        "kind": "direct",
+        "muxed": "ZJOOOOOOOOOOO",
+        "name": "ZJOOOOOOOOOOO"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Ljava/lang/Object;Z)Z",
+        "kind": "switch_num",
+        "muxed": "ZJOOZ",
+        "name": "ZJOOZ"
+      },
+      {
+        "descriptor": "(IJLjava/lang/Object;Z)Z",
+        "kind": "switch_num",
+        "muxed": "ZJOZ",
+        "name": "ZJOZ"
+      },
+      {
+        "descriptor": "(JZ)Z",
+        "kind": "direct",
+        "muxed": "ZJZ",
+        "name": "ZJZ"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;)Z",
+        "kind": "switch_num",
+        "muxed": "ZO",
+        "name": "ZO"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Ljava/lang/Object;)Z",
+        "kind": "switch_num",
+        "muxed": "ZOO",
+        "name": "ZOO"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z",
+        "kind": "direct",
+        "muxed": "ZOOO",
+        "name": "ZOOO"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z",
+        "kind": "direct",
+        "muxed": "ZOOOO",
+        "name": "ZOOOO"
+      },
+      {
+        "descriptor": "(Ljava/lang/Object;Ljava/lang/Object;Z)Z",
+        "kind": "direct",
+        "muxed": "ZOOZ",
+        "name": "ZOOZ"
+      },
+      {
+        "descriptor": "(ILjava/lang/Object;Z)Z",
+        "kind": "switch_num",
+        "muxed": "ZOZ",
+        "name": "ZOZ"
+      },
+      {
+        "descriptor": "(Z)Z",
+        "kind": "direct",
+        "muxed": "ZZ",
+        "name": "ZZ"
+      }
+    ],
+    "resolved": 340,
+    "switch_num": 150,
+    "total": 340,
+    "unresolved": 0
+  },
+  "mangled_names_in_orderfile": 85474,
+  "orderfile": {
+    "all_exports_are_fde_starts": true,
+    "exported_symbols": 353,
+    "exports_on_fde_boundary": 353,
+    "exports_total": 353,
+    "fde_index_minus_order_index": {
+      "max": 191489,
+      "min": 181097
+    },
+    "fde_starts": 487458,
+    "inversions": 0,
+    "matched_exports": 113,
+    "monotone": true,
+    "orderfile_entries": 87035,
+    "path": "artifacts\\orderfile\\orderfile.arm64.out",
+    "unmatched_exports": 240
+  },
+  "so": "artifacts\\elf\\libchrome.so",
+  "so_sha256": "538a21c5d15e5c21ee99b760d2482217c37e445799001a63b1914c731b3e301f",
+  "native_poc": {
+    "device": "test device (arm64-v8a, Android 17 / SDK 37)",
+    "host": "com.android.chrome 158.0.8127.107 (versionCode 812710704, primaryCpuAbi arm64-v8a)",
+    "host_code_mapping": {
+      "path": "/data/app/.../com.android.chrome-.../base.apk",
+      "exec_range": "0x773e081000-0x774a1b4000",
+      "size_bytes": 202657792,
+      "note": "libchrome.so is executed straight out of base.apk; /proc/<pid>/maps has no entry named libchrome.so and dl_iterate_phdr from the module namespace lists only system objects"
+    },
+    "mechanism": "GetStaticMethodID(J/N, ZJ, (IJ)Z) -> CallStaticBooleanMethod (VM trampoline) -> read registered function pointer from ArtMethod word 2 -> verify it lies in the executable host mapping -> direct call -> require vm/direct agreement",
+    "method": {
+      "jn_class": "J/N",
+      "name": "ZJ",
+      "descriptor": "(IJ)Z",
+      "switch": 133,
+      "semantic": "WebContentsAndroid::IsIncognito(JNIEnv*) -> web_contents_->GetBrowserContext()->IsOffTheRecord()",
+      "switch_verified_in": "official 158 split_chrome.apk dex: WebContentsImpl.isIncognito() = const/16 v2,#133; invoke-static {v2,v0,v1}, LJ/N;.ZJ:(IJ)Z (16 ZJ call sites, one per WebContentsImpl method)"
+    },
+    "results": [
+      {
+        "case": "regular tab",
+        "java": false,
+        "native": false,
+        "vm": false,
+        "agree": true,
+        "fn": "0x77453f6be4",
+        "handle": 489643805184
+      },
+      {
+        "case": "incognito tab",
+        "java": true,
+        "native": true,
+        "vm": true,
+        "agree": true,
+        "fn": "0x77453f6be4",
+        "handle": 489635812480
+      }
+    ],
+    "function_pointer_read": "ArtMethod word 2 (same address for the same registered method across both objects, as expected for RegisterNatives)",
+    "lifetime": {
+      "host_registry": "content/browser/web_contents/web_contents_android.cc: GetAllocatedWebContentsAndroids() is a function-local static std::unordered_set<WebContentsAndroid*>; no exported symbol, so native code cannot consult it without inference",
+      "destructor": "WebContentsAndroid::~WebContentsAndroid erases from the registry and calls Java_WebContentsImpl_clearNativePtr(env, java_obj)",
+      "required_rule": "hold the Java WebContentsImpl weakly and stop using the long handle once the weak ref clears; the raw handle must never outlive the Java object",
+      "measured": "java.lang.ref.WeakReference wiring verified (wired(strong-ref-kept)); death transition not forced because the probe does not own the tab"
+    },
+    "what_it_does_not_prove": [
+      "that the same trick reaches a C++-only host component (all non-JNI C++ exports remain 0)",
+      "that a native extension engine can be initialised (still blocked on the engine artifact)",
+      "cross-version behaviour (only 158.0.8127.107 measured so far)"
+    ],
+    "artifacts": {
+      "module_apk": {
+        "path": "builds\\cem-module\\cem-loader-2.0.0-alpha1-debug.apk",
+        "sha256": "d3ebf0501789da8d27ae3331fc487ac7bbb2f3613a29e647966121f0e6878995"
+      },
+      "probe_so": {
+        "path": "builds\\native\\probe\\arm64-v8a\\libcem_host_probe.so",
+        "sha256": "66d5d4f3cd617dcae50c6408ce33cdb59bc5197ebf78d4c5e3935f132948a63f"
+      }
+    },
+    "tests": {
+      "command": "python tests/run_tests.py",
+      "entries_locked": [
+        "host_interface_identify --check (340/340 mux, switch 133 == probe source)",
+        "extensions_closure --check (204 engine-only, 0 reusable, 0 adapter)",
+        "build_host_probe --check (Java/C++ JNI surface agree)"
+      ],
+      "negative_test": "changed the probe fallback to 132 -> check exits 1; restored -> exits 0"
+    }
+  },
+  "extensions_closure": {
+    "source_tree": "upstream/chromium-158",
+    "gate": "enable_extensions_core; on Android it is enabled only by is_desktop_android, which defaults false (build/config/chrome_build.gni:37)",
+    "host_java_classes_scanned": 15417,
+    "host_dynamic_symbols": 353,
+    "extensions_jni_in_host": [],
+    "buckets": {
+      "reusable_host": 0,
+      "engine_only": 204,
+      "adapter": 0,
+      "conflict": 5
+    },
+    "conclusion": "None of the 204 extension targets is present in the installed host in any reachable form. The 5 conflicts are facilities, not targets: they cannot be duplicated by an engine even if the targets were built.",
+    "measurement": "python tools/analysis/extensions_closure.py --summary --json artifacts/extensions-closure.json"
+  },
+  "cross_version": {
+    "host_builds_checked": [
+      {
+        "version": "157.0.8103.78",
+        "version_code": 810307804,
+        "abi": "arm64-v8a",
+        "source": "com.android.chrome_157.0.8103.78-810307804_..._apkmirror.com.apkm",
+        "signer_sha256": "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83",
+        "is_incognito_method_name": "isIncognito (not obfuscated)",
+        "is_incognito_switch": 133,
+        "zj_call_sites_in_webcontentsimpl": 16,
+        "dex": "artifacts/chrome-157-dex/split_classes.disasm.txt"
+      },
+      {
+        "version": "158.0.8127.107",
+        "version_code": 812710704,
+        "abi": "arm64-v8a",
+        "source": "device-installed / artifacts/chrome-apks-full",
+        "is_incognito_method_name": "isIncognito (not obfuscated)",
+        "is_incognito_switch": 133,
+        "zj_call_sites_in_webcontentsimpl": 16,
+        "dex": "artifacts/dex-scratch/split.disasm.txt"
+      }
+    ],
+    "static_conclusion": "Both official builds keep isIncognito under its own name and dispatch through J/N.ZJ switch 133, so the probe needs no per-version change between them.",
+    "runtime_conclusion": "Measured on the test device. Chrome 157.0.8103.78: both incognito polarities agree (java=0/value=0 and java=1/value=1) through the same function pointer 0x74e9b24e74 on switch 133. Chrome 158.0.8127.107 had already been measured the same way. The JNI surface (name, mux switch, ArtMethod word index) therefore held unchanged across both official builds without any per-version code.",
+    "runtime_measurements": [
+      {
+        "version": "157.0.8103.78",
+        "version_code": 810307804,
+        "device": "test device (arm64-v8a, Android 17)",
+        "module": "cem-loader-2.0.0-alpha1-debug.apk (probe watch build)",
+        "timestamp": "2026-12-06T16:17:25+08:00",
+        "polarities": {
+          "regular_tab": {
+            "java_isIncognito": 0,
+            "native_value": 0,
+            "vm_value": 0,
+            "agreed": true,
+            "native_handle": 489633901440
+          },
+          "incognito_tab": {
+            "java_isIncognito": 1,
+            "native_value": 1,
+            "vm_value": 1,
+            "agreed": true,
+            "native_handle": 489700317824
+          }
+        },
+        "same_function_pointer": "0x74e9b24e74",
+        "function_pointer_in_exec_mapping": "0x74e290e000-0x74ee914000 (base.apk-backed r-xp)",
+        "switch": 133,
+        "artmethod_word_index": 2,
+        "raw": "2/2 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x74e9b24e74;detail=ArtMethod word 2 = 0x74e9b24e74 inside [0x74e290e000,0x74ee914000); vm/direct agree | java=1,ok=1;stage=ok;value=1;vm=1;fn=0x74e9b24e74;detail=ArtMethod word 2 = 0x74e9b24e74 inside [0x74e290e000,0x74ee914000); vm/direct agree; lifetime=wired(strong-ref-kept)",
+        "note": "Both polarities observed in a single probe pass because both a regular and an incognito tab were live in the same browser process. The direct call and the VM-mediated call returned the same boolean on the same function pointer, so ABI correctness is demonstrated, not inferred."
+      },
+      {
+        "version": "158.0.8127.107",
+        "version_code": 812710704,
+        "device": "test device (arm64-v8a, Android 17)",
+        "module": "cem-loader-2.0.0-alpha1-debug.apk (probe watch build)",
+        "timestamp": "2026-12-06T16:22:14+08:00",
+        "polarities": {
+          "regular_tab": {
+            "java_isIncognito": 0,
+            "native_value": 0,
+            "vm_value": 0,
+            "agreed": true,
+            "native_handle": 489633751424
+          },
+          "incognito_tab": {
+            "java_isIncognito": 1,
+            "native_value": 1,
+            "vm_value": 1,
+            "agreed": true,
+            "native_handle": 489670998912
+          }
+        },
+        "same_function_pointer": "0x74e9c83be4",
+        "function_pointer_in_exec_mapping": "0x74e290e000-0x74eea41000 (base.apk-backed r-xp)",
+        "switch": 133,
+        "artmethod_word_index": 2,
+        "raw": "2/2 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x74e9c83be4;detail=ArtMethod word 2 = 0x74e9c83be4 inside [0x74e290e000,0x74eea41000); vm/direct agree | java=1,ok=1;stage=ok;value=1;vm=1;fn=0x74e9c83be4;detail=ArtMethod word 2 = 0x74e9c83be4 inside [0x74e290e000,0x74eea41000); vm/direct agree; lifetime=wired(strong-ref-kept)",
+        "note": "Regression run after the probe-schedule change. Same behaviour as the pre-change 158 measurement, so the watch and the per-polarity evidence merge did not alter the verdict."
+      }
+    ],
+    "probe_schedule_finding": {
+      "problem": "A 30 s startup-window probe missed the incognito tab on Chrome 157 by one second: the tab was opened at 16:02:26 and the loop's last attempt ran at 16:02:25.",
+      "extra_defect_found": "The watch that was meant to cover this was gated on `settled` (activity-level T2 hooks installed), which is false on Chrome 157 because T2 finds no finishNativeInitialization to hook. The probe depends only on WebContentsImpl + J/N from split_chrome.apk, so the gate was wrong and the watch never started.",
+      "fix": "The watch now runs whenever both polarities are missing, independent of activity-hook status, and stops as soon as the evidence is complete. Evidence is also merged per polarity instead of overwriting one probe string with another, since a probe that sees only a regular tab and one that sees only an incognito tab each carry half the proof.",
+      "verification": "The fix was verified by the successful 157 run: the watch started after the 30 s window closed and completed at 16:17:25 when the incognito tab appeared."
+    },
+    "regression_confirmed": {
+      "build": "158.0.8127.107",
+      "why": "The probe-schedule change (watch decoupled from `settled`, evidence merged per polarity) had to be shown not to break the build it was already working on.",
+      "result": "Both polarities agreed again on 158: regular java=0/value=0, incognito java=1/value=1, same pointer 0x74e9c83be4.",
+      "note": "The function pointer differs between builds (157: 0x74e9b24e74, 158: 0x74e9c83be4) -- that is expected, since it is the host's own registered function in its own process. What stays constant is the mechanism (ArtMethod word 2, switch 133), not the address."
+    }
+  }
+}

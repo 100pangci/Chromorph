@@ -1,0 +1,67 @@
+Chromorph
+=========
+
+Copyright (C) 2026 Chromorph contributors.
+
+Chromorph is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version.
+
+Chromorph is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with
+Chromorph.  If not, see <https://www.gnu.org/licenses/>.
+
+The full license text is in the LICENSE file at the repository root.
+
+------------------------------------------------------------------------------
+Third-party components
+------------------------------------------------------------------------------
+
+Chromorph grafts components from, and is built on top of, the following
+projects. They remain under their own licenses; the list below, together with
+licenses/SOURCES.json and the license texts in licenses/, is the attribution
+record. Nothing here relicenses upstream code.
+
+Chromium
+  https://chromium.googlesource.com/chromium/src
+  Copyright 2015 The Chromium Authors
+  BSD-3-Clause. Chromium source is not redistributed in this repository; it is
+  fetched at the commit pinned in upstream.lock. See licenses/BSD-3-Clause.txt.
+
+Thorium (Alex313031)
+  https://github.com/Alex313031/thorium
+  Copyright 2023 Alex313031 and contributors
+  BSD-3-Clause. Patch files are vendored under patches/vendor/thorium/ and are
+  digest-pinned in patches/vendor/MANIFEST.json. See
+  licenses/BSD-3-Clause.txt.
+
+Xposed API (rovo89)
+  https://api.xposed.info/
+  Copyright 2013 rovo89
+  Apache-2.0. Compile-time jar under loader/lsposed/third_party/; not embedded
+  in shipped artifacts. See licenses/Apache-2.0.txt.
+
+Titanium Browser for Android (jqssun)
+  https://github.com/jqssun/android-titanium-browser
+  Copyright 2024-2026 jqssun and contributors
+  GPL-2.0. Reference only: its extension-staging approach informed the design,
+  no code is copied. See licenses/GPL-2.0.txt.
+
+Vanadium (GrapheneOS)
+  https://github.com/GrapheneOS/Vanadium
+  Copyright 2016-2026 GrapheneOS
+  GPL-2.0. Reference only: hardening patch ideas were reviewed, no code is
+  incorporated. See licenses/GPL-2.0.txt.
+
+------------------------------------------------------------------------------
+Trademarks
+------------------------------------------------------------------------------
+
+Chromium is a trademark of the Chromium Authors. Google Chrome, Android and
+related marks are trademarks of Google LLC. Chromorph is an independent
+project and is not affiliated with, endorsed by, or sponsored by Google or
+the Chromium project. It does not redistribute Chrome or Chromium binaries.

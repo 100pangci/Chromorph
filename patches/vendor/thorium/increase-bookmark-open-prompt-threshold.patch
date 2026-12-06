@@ -1,0 +1,13 @@
+diff --git a/chrome/browser/ui/bookmarks/bookmark_utils_desktop.cc b/chrome/browser/ui/bookmarks/bookmark_utils_desktop.cc
+index 8111eff2348a5..4a89986db5568 100644
+--- a/chrome/browser/ui/bookmarks/bookmark_utils_desktop.cc
++++ b/chrome/browser/ui/bookmarks/bookmark_utils_desktop.cc
+@@ -69,7 +69,7 @@ using bookmarks::BookmarkNode;
+ 
+ namespace bookmarks {
+ 
+-size_t kNumBookmarkUrlsBeforePrompting = 15;
++size_t kNumBookmarkUrlsBeforePrompting = 50;
+ 
+ static BookmarkNavigationWrapper* g_nav_wrapper_test_instance = nullptr;
+ 

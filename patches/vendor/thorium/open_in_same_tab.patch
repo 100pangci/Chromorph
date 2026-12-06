@@ -1,0 +1,155 @@
+diff --git a/chrome/app/chrome_command_ids.h b/chrome/app/chrome_command_ids.h
+index 0756115e0919c..2196ccd852cbd 100644
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -320,6 +320,7 @@
+ #define IDC_CONTENT_CONTEXT_OPENLINKINPROFILE 50108
+ #define IDC_CONTENT_CONTEXT_OPENLINKBOOKMARKAPP 50109
+ #define IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW 50111
++#define IDC_CONTENT_CONTEXT_OPENLINKSAMETAB 50119
+ #define IDC_CONTENT_CONTEXT_ADD_LINK_TO_READING_LIST 50112
+ #define IDC_CONTENT_CONTEXT_OPENLINK_ISOLATED 50113
+ // Image items.
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+index 3dbdf31e82bcf..ebec8417cd166 100644
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -802,6 +802,9 @@ are declared in tools/grit/grit_args.gni.
+           <message name="IDS_CONTENT_CONTEXT_OPENLINKNEWTAB" desc="The name of the Open Link in New Tab command in the content area context menu">
+             Open link in new &amp;tab
+           </message>
++          <message name="IDS_CONTENT_CONTEXT_OPENLINKSAMETAB" desc="The name of the Open Link in Current Tab command in the content area context menu">
++            Open link in &amp;current tab
++          </message>
+           <message name="IDS_CONTENT_CONTEXT_OPENLINKNEWWINDOW" desc="The name of the Open Link in New Window command in the content area context menu">
+             Open link in new &amp;window
+           </message>
+@@ -1118,6 +1121,9 @@ are declared in tools/grit/grit_args.gni.
+           <message name="IDS_CONTENT_CONTEXT_OPENLINKNEWTAB" desc="In Title Case: The name of the Open Link in New Tab command in the content area context menu">
+             Open Link in New &amp;Tab
+           </message>
++          <message name="IDS_CONTENT_CONTEXT_OPENLINKSAMETAB" desc="In Title Case: The name of the Open Link in Current Tab command in the content area context menu">
++            Open Link in &amp;Current Tab
++          </message>
+           <message name="IDS_CONTENT_CONTEXT_OPENLINKNEWWINDOW" desc="In Title Case: The name of the Open Link in New Window command in the content area context menu">
+             Open Link in New &amp;Window
+           </message>
+diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.cc b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+index 70d13eabe64ef..6fb977c93a5d6 100644
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -707,13 +707,14 @@ int UmaEnumForCommand(int key, UmaEnumIdLookupType type) {
+        {IDC_CONTENT_CONTEXT_GLIC_SMART_SUGGESTION, 172},
+        {IDC_CONTENT_CONTEXT_INDIGO, 173},
+        {IDC_CONTENT_CONTEXT_BROWSE_MEMORY_BANKS, 174},
++       {IDC_CONTENT_CONTEXT_OPENLINKSAMETAB, 175},
+        // To add new items:
+        //   - Add one more line above this comment block, using the UMA value
+        //     from the line below this comment block.
+        //   - Increment the UMA value in that latter line.
+        //   - Add the new item to the RenderViewContextMenuItem enum in
+        //     tools/metrics/histograms/metadata/ui/enums.xml.
+-       {kUmaMaxValueKey, 175}});
++       {kUmaMaxValueKey, 176}});
+   // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml:RenderViewContextMenuItem)
+ 
+   // LINT.IfChange(ContextMenuOptionDesktop)
+@@ -756,13 +757,14 @@ int UmaEnumForCommand(int key, UmaEnumIdLookupType type) {
+        {IDC_CONTENT_CONTEXT_OPENLINK_ISOLATED, 34},
+        {IDC_CONTENT_CONTEXT_ASK_GOOGLE_ABOUT_THIS_PAGE, 35},
+        {IDC_CONTENT_CONTEXT_INDIGO, 36},
++       {IDC_CONTENT_CONTEXT_OPENLINKSAMETAB, 37},
+        // To add new items:
+        //   - Add one more line above this comment block, using the UMA value
+        //     from the line below this comment block.
+        //   - Increment the UMA value in that latter line.
+        //   - Add the new item to the ContextMenuOptionDesktop enum in
+        //     tools/metrics/histograms/metadata/ui/enums.xml.
+-       {kUmaMaxValueKey, 37}});
++       {kUmaMaxValueKey, 38}});
+   // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml:ContextMenuOptionDesktop)
+ 
+   switch (type) {
+@@ -828,7 +830,8 @@ int FindUMAEnumValueForCommand(int id, UmaEnumIdLookupType type) {
+ 
+ // Returns true if the command id is for opening a link.
+ bool IsCommandForOpenLink(int id) {
+-  return id == IDC_CONTENT_CONTEXT_OPENLINKNEWTAB ||
++  return id == IDC_CONTENT_CONTEXT_OPENLINKSAMETAB ||
++         id == IDC_CONTENT_CONTEXT_OPENLINKNEWTAB ||
+          id == IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW ||
+          id == IDC_CONTENT_CONTEXT_OPENLINKOFFTHERECORD ||
+          id == IDC_CONTENT_CONTEXT_OPENLINK_ISOLATED ||
+@@ -2098,7 +2101,12 @@ void RenderViewContextMenu::AppendLinkItems() {
+       }
+     }
+ #endif
+-
++    if (show_open_in_new_tab) {
++      menu_model_.AddItemWithStringId(
++          IDC_CONTENT_CONTEXT_OPENLINKSAMETAB,
++          in_app ? IDS_CONTENT_CONTEXT_OPENLINKNEWTAB_INAPP
++                 : IDS_CONTENT_CONTEXT_OPENLINKSAMETAB);
++    }
+     if (params_.link_url.is_valid()) {
+       AppendProtocolHandlerSubMenu();
+     }
+@@ -3687,6 +3695,7 @@ bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {
+ 
+     case IDC_CONTENT_CONTEXT_OPENLINKBOOKMARKAPP:
+     case IDC_CONTENT_CONTEXT_OPENLINKINPROFILE:
++    case IDC_CONTENT_CONTEXT_OPENLINKSAMETAB:
+     case IDC_CONTENT_CONTEXT_OPENLINKNEWTAB:
+     case IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW:
+       return navigation_allowed && params_.link_url.is_valid() &&
+@@ -4025,6 +4034,30 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
+   }
+ 
+   switch (id) {
++    case IDC_CONTENT_CONTEXT_OPENLINKSAMETAB: {
++      ui::mojom::WindowOpenDisposition new_tab_disposition =
++          ui::mojom::WindowOpenDisposition::kCurrentTab;
++      BrowserWindowInterface* browser = nullptr;
++      if (IsInProgressiveWebApp()) {
++        browser = FindNormalBrowser(GetProfile());
++        new_tab_disposition = browser
++                                  ? ui::mojom::WindowOpenDisposition::kNewForegroundTab
++                                  : ui::mojom::WindowOpenDisposition::kNewWindow;
++      }
++
++      OpenURLParams params = GetOpenURLParamsWithExtraHeaders(
++          params_.link_url, params_.frame_url, params_.frame_origin,
++          new_tab_disposition, ui::PAGE_TRANSITION_LINK,
++          /*extra_headers=*/std::string(), /*started_from_context_menu=*/true);
++
++      if (browser) {
++        browser->OpenURL(params, /*navigation_handle_callback=*/{});
++      } else {
++        source_web_contents_->OpenURL(params,
++                                      /*navigation_handle_callback=*/{});
++      }
++      break;
++    }
+     case IDC_CONTENT_CONTEXT_OPENLINKNEWTAB: {
+       ui::mojom::WindowOpenDisposition new_tab_disposition =
+           ui::mojom::WindowOpenDisposition::kNewBackgroundTab;
+diff --git a/tools/metrics/histograms/metadata/ui/enums.xml b/tools/metrics/histograms/metadata/ui/enums.xml
+index 67a6674e69c3b..7c0ea06bdf332 100644
+--- a/tools/metrics/histograms/metadata/ui/enums.xml
++++ b/tools/metrics/histograms/metadata/ui/enums.xml
+@@ -82,6 +82,7 @@ chromium-metrics-reviews@google.com.
+   <int value="34" label="Open link in isolated window"/>
+   <int value="35" label="Ask Google about this page"/>
+   <int value="36" label="Try it on (Indigo)"/>
++  <int value="37" label="Open link in this tab"/>
+ </enum>
+ 
+ <!-- LINT.ThenChange(//chrome/browser/renderer_context_menu/render_view_context_menu.cc:ContextMenuOptionDesktop) -->
+@@ -453,6 +454,7 @@ chromium-metrics-reviews@google.com.
+   <int value="172" label="IDC_CONTENT_CONTEXT_GLIC_SMART_SUGGESTION"/>
+   <int value="173" label="IDC_CONTENT_CONTEXT_INDIGO"/>
+   <int value="174" label="IDC_CONTENT_CONTEXT_BROWSE_MEMORY_BANKS"/>
++  <int value="175" label="IDC_CONTENT_CONTEXT_OPENLINKSAMETAB"/>
+ </enum>
+ 
+ <!-- LINT.ThenChange(//chrome/browser/renderer_context_menu/render_view_context_menu.cc:RenderViewContextMenuItem) -->

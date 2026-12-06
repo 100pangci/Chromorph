@@ -1,0 +1,116 @@
+diff --git a/media/base/supported_types.cc b/media/base/supported_types.cc
+index 23942f3693c05..ec4455d018a6e 100644
+--- a/media/base/supported_types.cc
++++ b/media/base/supported_types.cc
+@@ -339,7 +339,9 @@ bool IsDecoderDolbyVisionProfileSupported(const VideoType& type) {
+ 
+ bool IsDecoderDolbyAc3Eac3Supported(const AudioType& type) {
+ #if BUILDFLAG(ENABLE_PLATFORM_AC3_EAC3_AUDIO)
+-#if BUILDFLAG(ENABLE_MOJO_AUDIO_DECODER) && \
++#if BUILDFLAG(ENABLE_FFMPEG)
++  return true;
++#elif BUILDFLAG(ENABLE_MOJO_AUDIO_DECODER) && \
+     (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC))
+   return GetSupplementalDecoderAudioTypeCache()->IsProfileSupported(type);
+ #else
+@@ -484,9 +486,10 @@ bool IsDefaultDecoderSupportedVideoType(const VideoType& type) {
+       return IsDecoderHevcProfileSupported(type);
+     case VideoCodec::kDolbyVision:
+       return IsDecoderDolbyVisionProfileSupported(type);
++    case VideoCodec::kMPEG2:
++      return true;
+     case VideoCodec::kUnknown:
+     case VideoCodec::kVC1:
+-    case VideoCodec::kMPEG2:
+     case VideoCodec::kMPEG4:
+       return false;
+   }
+diff --git a/media/ffmpeg/ffmpeg_common.cc b/media/ffmpeg/ffmpeg_common.cc
+index 21b7cd434219d..3dcc8ea604e3b 100644
+--- a/media/ffmpeg/ffmpeg_common.cc
++++ b/media/ffmpeg/ffmpeg_common.cc
+@@ -179,6 +179,12 @@ AVCodecID AudioCodecToCodecID(AudioCodec audio_codec,
+   switch (audio_codec) {
+     case AudioCodec::kAAC:
+       return AV_CODEC_ID_AAC;
++#if BUILDFLAG(ENABLE_PLATFORM_AC3_EAC3_AUDIO)
++    case AudioCodec::kAC3:
++      return AV_CODEC_ID_AC3;
++    case AudioCodec::kEAC3:
++      return AV_CODEC_ID_EAC3;
++#endif
+     case AudioCodec::kALAC:
+       return AV_CODEC_ID_ALAC;
+     case AudioCodec::kMP3:
+@@ -391,14 +397,20 @@ bool AVCodecContextToAudioDecoderConfig(const AVCodecContext* codec_context,
+   }
+ 
+   switch (codec) {
+-    // For AC3/EAC3 we enable only demuxing, but not decoding, so FFmpeg does
+-    // not fill |sample_fmt|.
+     case AudioCodec::kAC3:
+     case AudioCodec::kEAC3:
+ #if BUILDFLAG(ENABLE_PLATFORM_AC3_EAC3_AUDIO)
+-      // The spec for AC3/EAC3 audio is ETSI TS 102 366. According to sections
+-      // F.3.1 and F.5.1 in that spec the sample_format for AC3/EAC3 must be 16.
+-      sample_format = kSampleFormatS16;
++      // Upstream builds ffmpeg with the AC3/EAC3 demuxers but not the
++      // decoders, so ffmpeg leaves |sample_fmt| unset and the bitstream is
++      // described as the 16-bit its spec (ETSI TS 102 366 F.3.1, F.5.1)
++      // requires before being handed to a platform decoder. We build the
++      // decoders, so ffmpeg does fill |sample_fmt| -- with planar float, from
++      // ff_ac3_decoder -- and that is what the decoded buffers will hold.
++      // Describing them as S16 is simply wrong, so keep what ffmpeg reports
++      // and fall back to upstream's value only when it reports nothing.
++      if (sample_format == kUnknownSampleFormat) {
++        sample_format = kSampleFormatS16;
++      }
+       break;
+ #else
+       NOTREACHED();
+@@ -454,10 +466,14 @@ bool AVCodecContextToAudioDecoderConfig(const AVCodecContext* codec_context,
+                      seek_preroll, codec_delay);
+ 
+ #if BUILDFLAG(ENABLE_PLATFORM_AC3_EAC3_AUDIO)
+-  // These are bitstream formats unknown to ffmpeg, so they don't have
+-  // a known sample format size.
+-  if (codec == AudioCodec::kAC3 || codec == AudioCodec::kEAC3)
++  // A bitstream ffmpeg only demuxes has no sample format, so the
++  // bytes_per_channel check at the end of this function cannot be made. When
++  // the decoder is built in, ffmpeg does report one and the check applies like
++  // it does to every other codec.
++  if ((codec == AudioCodec::kAC3 || codec == AudioCodec::kEAC3) &&
++      codec_context->sample_fmt == AV_SAMPLE_FMT_NONE) {
+     return true;
++  }
+ #endif
+ #if BUILDFLAG(ENABLE_PLATFORM_MPEG_H_AUDIO)
+   if (codec == AudioCodec::kMpegHAudio)
+@@ -1111,7 +1127,7 @@ int32_t HashCodecName(const char* codec_name) {
+ 
+ const char* GetAllowedAudioDecoders() {
+ #if BUILDFLAG(USE_PROPRIETARY_CODECS)
+-#define EXTRA_CODECS ",aac"
++#define EXTRA_CODECS ",aac,ac3,eac3"
+ #else
+ #define EXTRA_CODECS
+ #endif
+diff --git a/media/filters/ffmpeg_glue.cc b/media/filters/ffmpeg_glue.cc
+index a8fb5de0b5a99..dc3b65dc5727a 100644
+--- a/media/filters/ffmpeg_glue.cc
++++ b/media/filters/ffmpeg_glue.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors, Alex313031, and RobRich999
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -88,7 +88,7 @@ FFmpegGlue::FFmpegGlue(FFmpegURLProtocol* protocol) {
+   static constexpr const char* kAllowedDemuxers =
+       "ogg,matroska,wav,flac,mp3,mov"
+ #if BUILDFLAG(USE_PROPRIETARY_CODECS)
+-      ",aac"
++      ",aac,ac3,eac3"
+ #endif
+       ;
+ 

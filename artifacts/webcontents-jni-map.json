@@ -1,0 +1,446 @@
+[
+ {
+  "java": "reportDanglingPtrToBrowserContext",
+  "descriptor": "(Ljava/lang/Throwable;)V",
+  "mux": "VOZ",
+  "switch": 0
+ },
+ {
+  "java": "A4",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 132
+ },
+ {
+  "java": "B1",
+  "descriptor": "(Z)V",
+  "mux": "VJZ",
+  "switch": 67
+ },
+ {
+  "java": "B3",
+  "descriptor": "()I",
+  "mux": "IJ",
+  "switch": 39
+ },
+ {
+  "java": "F",
+  "descriptor": "(Ljava/lang/String;Lorg/chromium/ui/base/ViewAndroidDelegate;Lrtu;Lorg/chromium/ui/base/WindowAndroid;Lc8v;)V",
+  "mux": "VJO",
+  "switch": 223
+ },
+ {
+  "java": "F0",
+  "descriptor": "(Z)V",
+  "mux": "VJZ",
+  "switch": 62
+ },
+ {
+  "java": "G",
+  "descriptor": "(Ljava/lang/String;)V",
+  "mux": "VJOO",
+  "switch": 83
+ },
+ {
+  "java": "G1",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 122
+ },
+ {
+  "java": "H2",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 126
+ },
+ {
+  "java": "I",
+  "descriptor": "(I)V",
+  "mux": "VIJ",
+  "switch": 90
+ },
+ {
+  "java": "I1",
+  "descriptor": "()V",
+  "mux": "VJ",
+  "switch": 454
+ },
+ {
+  "java": "J",
+  "descriptor": "()I",
+  "mux": "IJ",
+  "switch": 44
+ },
+ {
+  "java": "K0",
+  "descriptor": "(Lorg/chromium/url/GURL;Lorg/chromium/content_public/browser/ImageDownloadCallback;)I",
+  "mux": "IIJOOZZ",
+  "switch": 1
+ },
+ {
+  "java": "L0",
+  "descriptor": "(Landroid/graphics/Rect;)V",
+  "mux": "VIIIIJ",
+  "switch": 1
+ },
+ {
+  "java": "M1",
+  "descriptor": "()[Lorg/chromium/content_public/browser/MessagePort;",
+  "mux": "O",
+  "switch": 49
+ },
+ {
+  "java": "N",
+  "descriptor": "()Lorg/chromium/url/GURL;",
+  "mux": "OJ",
+  "switch": 117
+ },
+ {
+  "java": "N1",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 136
+ },
+ {
+  "java": "P0",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 127
+ },
+ {
+  "java": "P1",
+  "descriptor": "(Lorg/chromium/ui/base/WindowAndroid;)V",
+  "mux": "VJO",
+  "switch": 222
+ },
+ {
+  "java": "R0",
+  "descriptor": "()V",
+  "mux": "VJ",
+  "switch": 445
+ },
+ {
+  "java": "S1",
+  "descriptor": "()Lorg/chromium/content_public/browser/WebContents;",
+  "mux": "OJ",
+  "switch": 107
+ },
+ {
+  "java": "T2",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 128
+ },
+ {
+  "java": "T3",
+  "descriptor": "()Lorg/chromium/content_public/browser/RenderFrameHost;",
+  "mux": "OJ",
+  "switch": 109
+ },
+ {
+  "java": "V2",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 129
+ },
+ {
+  "java": "W0",
+  "descriptor": "(Z)V",
+  "mux": "VJZ",
+  "switch": 68
+ },
+ {
+  "java": "X2",
+  "descriptor": "(Ljava/lang/String;)V",
+  "mux": "VIJO",
+  "switch": 47
+ },
+ {
+  "java": "Z0",
+  "descriptor": "()V",
+  "mux": "VJ",
+  "switch": 444
+ },
+ {
+  "java": "a",
+  "descriptor": "()I",
+  "mux": "IJ",
+  "switch": 38
+ },
+ {
+  "java": "a0",
+  "descriptor": "(IIII)V",
+  "mux": "VIIIIJO",
+  "switch": 2
+ },
+ {
+  "java": "a1",
+  "descriptor": "(Lorg/chromium/ui/OverscrollRefreshHandler;)V",
+  "mux": "VJO",
+  "switch": 221
+ },
+ {
+  "java": "a2",
+  "descriptor": "()I",
+  "mux": "IJ",
+  "switch": 43
+ },
+ {
+  "java": "b",
+  "descriptor": "()I",
+  "mux": "IJ",
+  "switch": 45
+ },
+ {
+  "java": "c",
+  "descriptor": "()I",
+  "mux": "IJ",
+  "switch": 40
+ },
+ {
+  "java": "d",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 134
+ },
+ {
+  "java": "d1",
+  "descriptor": "()F",
+  "mux": "FJ",
+  "switch": 1
+ },
+ {
+  "java": "destroy",
+  "descriptor": "()V",
+  "mux": "VJ",
+  "switch": 442
+ },
+ {
+  "java": "g1",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 124
+ },
+ {
+  "java": "getMainFrame",
+  "descriptor": "()Lorg/chromium/content_public/browser/RenderFrameHost;",
+  "mux": "OJ",
+  "switch": 112
+ },
+ {
+  "java": "getRenderFrameHostFromId",
+  "descriptor": "(Lwsb;)Lorg/chromium/content_public/browser/RenderFrameHost;",
+  "mux": "OIIJ",
+  "switch": 0
+ },
+ {
+  "java": "getTitle",
+  "descriptor": "()Ljava/lang/String;",
+  "mux": "OJ",
+  "switch": 115
+ },
+ {
+  "java": "h0",
+  "descriptor": "(Z)V",
+  "mux": "VJZ",
+  "switch": 64
+ },
+ {
+  "java": "i4",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 135
+ },
+ {
+  "java": "isDestroyed",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 130
+ },
+ {
+  "java": "isIncognito",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 133
+ },
+ {
+  "java": "k",
+  "descriptor": "()Lorg/chromium/content/browser/RenderWidgetHostViewImpl;",
+  "mux": "OJ",
+  "switch": 114
+ },
+ {
+  "java": "k1",
+  "descriptor": "()V",
+  "mux": "VJ",
+  "switch": 451
+ },
+ {
+  "java": "k3",
+  "descriptor": "(Lorg/chromium/ui/BrowserControlsOffsetTagDefinitions;)V",
+  "mux": "VJO",
+  "switch": 224
+ },
+ {
+  "java": "l",
+  "descriptor": "()I",
+  "mux": "IJ",
+  "switch": 42
+ },
+ {
+  "java": "l3",
+  "descriptor": "()Lorg/chromium/ui/base/EventForwarder;",
+  "mux": "OJ",
+  "switch": 113
+ },
+ {
+  "java": "m3",
+  "descriptor": "(Lorg/chromium/content_public/browser/MessagePayload;Ljava/lang/String;Ljava/lang/String;[Lorg/chromium/content_public/browser/MessagePort;)V",
+  "mux": "VJOOOO",
+  "switch": 7
+ },
+ {
+  "java": "n",
+  "descriptor": "(F)V",
+  "mux": "VJ",
+  "switch": 447
+ },
+ {
+  "java": "n4",
+  "descriptor": "(I)V",
+  "mux": "VIJ",
+  "switch": 91
+ },
+ {
+  "java": "o",
+  "descriptor": "(II)V",
+  "mux": "VIIJ",
+  "switch": 24
+ },
+ {
+  "java": "o0",
+  "descriptor": "(Z)V",
+  "mux": "VJZ",
+  "switch": 60
+ },
+ {
+  "java": "o3",
+  "descriptor": "()V",
+  "mux": "VJZ",
+  "switch": 59
+ },
+ {
+  "java": "p4",
+  "descriptor": "()V",
+  "mux": "VJ",
+  "switch": 443
+ },
+ {
+  "java": "q",
+  "descriptor": "(I)V",
+  "mux": "VIJ",
+  "switch": 89
+ },
+ {
+  "java": "q2",
+  "descriptor": "()Landroid/graphics/Rect;",
+  "mux": "OJ",
+  "switch": 110
+ },
+ {
+  "java": "q3",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 138
+ },
+ {
+  "java": "r1",
+  "descriptor": "(Landroid/graphics/Rect;)V",
+  "mux": "VIIIIJ",
+  "switch": 2
+ },
+ {
+  "java": "r3",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 137
+ },
+ {
+  "java": "s",
+  "descriptor": "()V",
+  "mux": "VJ",
+  "switch": 446
+ },
+ {
+  "java": "stop",
+  "descriptor": "()V",
+  "mux": "VJ",
+  "switch": 453
+ },
+ {
+  "java": "t1",
+  "descriptor": "()Lorg/chromium/ui/base/WindowAndroid;",
+  "mux": "OJ",
+  "switch": 116
+ },
+ {
+  "java": "u",
+  "descriptor": "(III)V",
+  "mux": "VIIIIJZZ",
+  "switch": 0
+ },
+ {
+  "java": "u2",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 125
+ },
+ {
+  "java": "v",
+  "descriptor": "()Lorg/chromium/url/GURL;",
+  "mux": "OJ",
+  "switch": 111
+ },
+ {
+  "java": "w1",
+  "descriptor": "()V",
+  "mux": "VJ",
+  "switch": 450
+ },
+ {
+  "java": "y",
+  "descriptor": "(Ljava/lang/Runnable;)V",
+  "mux": "VJO",
+  "switch": 219
+ },
+ {
+  "java": "y0",
+  "descriptor": "(IIZ)V",
+  "mux": "VIIJZ",
+  "switch": 2
+ },
+ {
+  "java": "y2",
+  "descriptor": "()Z",
+  "mux": "ZJ",
+  "switch": 131
+ },
+ {
+  "java": "z",
+  "descriptor": "(Z)V",
+  "mux": "VJZ",
+  "switch": 61
+ },
+ {
+  "java": "z1",
+  "descriptor": "(Llqq;)V",
+  "mux": "VJZ",
+  "switch": 66
+ },
+ {
+  "java": "z4",
+  "descriptor": "(Z)V",
+  "mux": "VJZ",
+  "switch": 63
+ }
+]

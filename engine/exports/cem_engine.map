@@ -1,0 +1,48 @@
+/*
+ * CEM engine symbol map.
+ *
+ * Only these symbols are visible from libcem_engine.so. Everything else —
+ * all of upstream Chromium — stays hidden, so the loader cannot come to depend
+ * on internal C++ layouts that differ between Chromium builds.
+ *
+ * The C ABI below is the complete contract between engine and loader. Adding a
+ * symbol requires updating both this file and cem_engine_api.h.
+ */
+{
+  global:
+    cem_engine_init;
+    cem_engine_shutdown;
+    cem_engine_abi_version;
+    cem_engine_build_id;
+
+    cem_profile_create;
+    cem_profile_destroy;
+    cem_profile_get_pref_service;
+
+    cem_extension_registry_get;
+    cem_extension_registry_get_ids;
+    cem_extension_registry_install_unpacked;
+    cem_extension_registry_uninstall;
+    cem_extension_registry_set_enabled;
+
+    cem_extension_action_get;
+    cem_extension_action_click;
+    cem_extension_action_popup_show;
+    cem_extension_action_popup_close;
+
+    cem_webui_register_bindings;
+    cem_webui_get_extension_page_url;
+
+    cem_mojom_register_interfaces;
+    cem_messages_init;
+
+    cem_resource_load_pak;
+    cem_resource_get_by_id;
+
+    cem_host_probe;
+    cem_host_bind_at_runtime;
+    cem_host_last_error;
+
+  local:
+    *;
+};

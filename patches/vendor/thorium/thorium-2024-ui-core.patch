@@ -1,0 +1,3169 @@
+diff --git a/chrome/browser/ui/bookmarks/bookmark_utils.cc b/chrome/browser/ui/bookmarks/bookmark_utils.cc
+index e22886a51a3b9..b9feca6098cf7 100644
+--- a/chrome/browser/ui/bookmarks/bookmark_utils.cc
++++ b/chrome/browser/ui/bookmarks/bookmark_utils.cc
+@@ -295,15 +295,36 @@ bool CanAllBeEditedByUser(
+ 
+ ui::ImageModel GetBookmarkFolderIcon(BookmarkFolderIconType icon_type,
+                                      ui::ColorVariant color) {
++  const bool thorium_2024 = features::IsThorium2024();
++
++#if BUILDFLAG(IS_WIN)
++  if (thorium_2024) {
++    const int default_id = (icon_type == BookmarkFolderIconType::kNormal)
++                               ? IDR_THORIUM_FOLDER_CLOSED
++                               : IDR_BOOKMARK_BAR_FOLDER_MANAGED;
++    return ui::ImageModel::FromImageSkia(
++        *ui::ResourceBundle::GetSharedInstance().GetImageSkiaNamed(default_id));
++  }
++#elif BUILDFLAG(IS_LINUX)
++  if (thorium_2024 && icon_type == BookmarkFolderIconType::kNormal) {
++    return ui::ImageModel::FromImageSkia(
++        *ui::ResourceBundle::GetSharedInstance().GetImageSkiaNamed(
++            IDR_THORIUM_FOLDER_CLOSED));
++  }
++#endif
++
+   const gfx::VectorIcon* icon_id;
+   if (icon_type == BookmarkFolderIconType::kNormal) {
+-    icon_id = &(features::IsRoundedIconsEnabled()
+-                    ? vector_icons::kFolderFlippableIcon
+-                    : vector_icons::kFolderChromeRefreshOldIcon);
++    icon_id = thorium_2024 ? &vector_icons::kBookmarkFolderIcon
++                           : &(features::IsRoundedIconsEnabled()
++                                   ? vector_icons::kFolderFlippableIcon
++                                   : vector_icons::kFolderChromeRefreshOldIcon);
+   } else {
+-    icon_id = &(features::IsRoundedIconsEnabled()
+-                    ? vector_icons::kFolderManagedFlippableIcon
+-                    : vector_icons::kFolderManagedRefreshOldIcon);
++    icon_id = thorium_2024
++                  ? &vector_icons::kFolderManagedIcon
++                  : &(features::IsRoundedIconsEnabled()
++                          ? vector_icons::kFolderManagedFlippableIcon
++                          : vector_icons::kFolderManagedRefreshOldIcon);
+   }
+   return ui::ImageModel::FromVectorIcon(*icon_id, color);
+ }
+diff --git a/chrome/browser/ui/color/chrome_color_mixer.cc b/chrome/browser/ui/color/chrome_color_mixer.cc
+index eaa12ebe7fd8b..423d9aa1d8e62 100644
+--- a/chrome/browser/ui/color/chrome_color_mixer.cc
++++ b/chrome/browser/ui/color/chrome_color_mixer.cc
+@@ -423,8 +423,12 @@ void AddChromeColorMixer(ui::ColorProvider* provider,
+       gfx::kGoogleGrey500, kColorBookmarkBarBackground, 6.0f);
+   mixer[kColorBookmarkFolderIcon] = {ui::kColorIcon};
+   mixer[kColorBookmarkBarSeparator] = {kColorToolbarSeparator};
+-  mixer[kColorBookmarkBarSeparatorChromeRefresh] = {
+-      kColorTabBackgroundInactiveFrameActive};
++  if (features::IsThorium2024()) {
++    mixer[kColorBookmarkBarSeparatorChromeRefresh] = {ui::kColorSysDivider};
++  } else {
++    mixer[kColorBookmarkBarSeparatorChromeRefresh] = {
++        kColorTabBackgroundInactiveFrameActive};
++  }
+   mixer[kColorBookmarkDragImageBackground] = {ui::kColorAccent};
+   mixer[kColorBookmarkDragImageCountBackground] = {ui::kColorAlertHighSeverity};
+   mixer[kColorBookmarkDragImageCountForeground] =
+@@ -872,8 +876,12 @@ void AddChromeColorMixer(ui::ColorProvider* provider,
+   mixer[kColorAppMenuZoomSeparator] = {ui::kColorSysNeutralOutline};
+   mixer[kColorToolbarCloseButtonBackgroundDefault] = {
+       ui::kColorSysBaseContainer};
+-  mixer[kColorToolbarExtensionSeparatorEnabled] = {
+-      kColorTabBackgroundInactiveFrameActive};
++  if (features::IsThorium2024()) {
++    mixer[kColorToolbarExtensionSeparatorEnabled] = {ui::kColorSysDivider};
++  } else {
++    mixer[kColorToolbarExtensionSeparatorEnabled] = {
++        kColorTabBackgroundInactiveFrameActive};
++  }
+   mixer[kColorToolbarExtensionSeparatorDisabled] = {
+       kColorToolbarButtonIconInactive};
+   mixer[kColorToolbarGlicButtonBackgroundDefault] = {
+diff --git a/chrome/browser/ui/color/chrome_color_mixers.cc b/chrome/browser/ui/color/chrome_color_mixers.cc
+index 721cb586c20bd..b6cbc549807fe 100644
+--- a/chrome/browser/ui/color/chrome_color_mixers.cc
++++ b/chrome/browser/ui/color/chrome_color_mixers.cc
+@@ -21,6 +21,7 @@
+ #include "chrome/browser/ui/color/omnibox_color_mixer.h"
+ #include "chrome/browser/ui/color/product_specifications_color_mixer.h"
+ #include "chrome/browser/ui/color/tab_strip_color_mixer.h"
++#include "ui/base/ui_base_features.h"
+ #include "ui/color/color_provider_utils.h"
+ 
+ namespace {
+@@ -51,17 +52,28 @@ void AddChromeColorMixers(ui::ColorProvider* provider,
+       chrome_color_provider_utils_callbacks;
+   ui::SetColorProviderUtilsCallbacks(
+       chrome_color_provider_utils_callbacks.get());
+-  AddChromeColorMixer(provider, key);
+-  AddNewTabPageColorMixer(provider, key);
+-  AddOmniboxColorMixer(provider, key);
+-  AddProductSpecificationsColorMixer(provider, key);
+-  AddTabStripColorMixer(provider, key);
++  const auto add_standard_mixers = [&] {
++    AddChromeColorMixer(provider, key);
++    AddNewTabPageColorMixer(provider, key);
++    AddOmniboxColorMixer(provider, key);
++    AddProductSpecificationsColorMixer(provider, key);
++    AddTabStripColorMixer(provider, key);
++  };
++  const auto add_material_mixers = [&] {
++    AddMaterialChromeColorMixer(provider, key);
++    AddMaterialNewTabPageColorMixer(provider, key);
++    AddMaterialOmniboxColorMixer(provider, key);
++    AddMaterialSidePanelColorMixer(provider, key);
++    AddMaterialTabStripColorMixer(provider, key);
++  };
+ 
+-  AddMaterialChromeColorMixer(provider, key);
+-  AddMaterialNewTabPageColorMixer(provider, key);
+-  AddMaterialOmniboxColorMixer(provider, key);
+-  AddMaterialSidePanelColorMixer(provider, key);
+-  AddMaterialTabStripColorMixer(provider, key);
++  if (features::IsThorium2024()) {
++    add_material_mixers();
++    add_standard_mixers();
++  } else {
++    add_standard_mixers();
++    add_material_mixers();
++  }
+ 
+   // Must be the last one in order to override other mixer colors.
+   AddNativeChromeColorMixer(provider, key);
+diff --git a/chrome/browser/ui/color/tab_strip_color_mixer.cc b/chrome/browser/ui/color/tab_strip_color_mixer.cc
+index 0f6b3e5e387c5..a3b3e7e5c7139 100644
+--- a/chrome/browser/ui/color/tab_strip_color_mixer.cc
++++ b/chrome/browser/ui/color/tab_strip_color_mixer.cc
+@@ -8,6 +8,7 @@
+ #include "chrome/browser/themes/theme_properties.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/color/chrome_color_provider_utils.h"
++#include "ui/base/ui_base_features.h"
+ #include "ui/color/color_id.h"
+ #include "ui/color/color_mixer.h"
+ #include "ui/color/color_provider.h"
+@@ -138,10 +139,15 @@ void AddTabStripColorMixer(ui::ColorProvider* provider,
+   // behavior. The main difference is that the tab hover color in GM2 depends on
+   // the tab width - narrower tabs have more opacity. We must chooses a single
+   // opacity, so we go with one towards the more opaque end of the GM2 range.
+-  mixer[kColorTabBackgroundInactiveHoverFrameActive] = {
+-      ui::AlphaBlend(kColorTabBackgroundActiveFrameActive,
+-                     kColorTabBackgroundInactiveFrameActive,
+-                     /* 40% opacity */ 0.4 * SK_AlphaOPAQUE)};
++  if (features::IsThorium2024()) {
++    mixer[kColorTabBackgroundInactiveHoverFrameActive] = {
++        ui::kColorSysStateHeaderHover};
++  } else {
++    mixer[kColorTabBackgroundInactiveHoverFrameActive] = {
++        ui::AlphaBlend(kColorTabBackgroundActiveFrameActive,
++                       kColorTabBackgroundInactiveFrameActive,
++                       /* 40% opacity */ 0.4 * SK_AlphaOPAQUE)};
++  }
+   mixer[kColorTabBackgroundInactiveHoverFrameInactive] = {
+       ui::AlphaBlend(kColorTabBackgroundActiveFrameInactive,
+                      kColorTabBackgroundInactiveFrameInactive,
+diff --git a/chrome/browser/ui/layout_constants.cc b/chrome/browser/ui/layout_constants.cc
+index 01c89d9f34609..974d4c2a8378d 100644
+--- a/chrome/browser/ui/layout_constants.cc
++++ b/chrome/browser/ui/layout_constants.cc
+@@ -19,24 +19,27 @@
+ 
+ int GetLayoutConstant(LayoutConstant constant) {
+   const bool touch_ui = ui::TouchUiController::Get()->touch_ui();
++  const bool thorium_2024 = features::IsThorium2024();
+   switch (constant) {
+     case LayoutConstant::kAppMenuProfileRowAvatarIconSize:
+-      return 24;
++      return thorium_2024 ? 16 : 24;
+     case LayoutConstant::kAppMenuMaximumCharacterLength:
+-      return 30;
++      return thorium_2024 ? 28 : 30;
+     case LayoutConstant::kAppMenuButtonImageLabelPadding:
+       return features::IsToolbarGlowUpEnabled() ? 4 : 2;
+     case LayoutConstant::kBookmarkBarHeight: {
+       // The fixed margin ensures the bookmark buttons appear centered relative
+       // to the white space above and below.
+-      const int bookmark_bar_attached_vertical_margin = 6;
++      const int bookmark_bar_attached_vertical_margin = thorium_2024 ? 3 : 6;
+       return GetLayoutConstant(LayoutConstant::kBookmarkBarButtonHeight) +
+              bookmark_bar_attached_vertical_margin;
+     }
+     case LayoutConstant::kBookmarkBarButtonHeight:
+-      return touch_ui ? 36 : 28;
++      return thorium_2024 ? (touch_ui ? 34 : 26) : (touch_ui ? 36 : 28);
+     case LayoutConstant::kBookmarkBarButtonPadding:
+-      return GetLayoutConstant(LayoutConstant::kToolbarElementPadding);
++      return thorium_2024
++                 ? 2
++                 : GetLayoutConstant(LayoutConstant::kToolbarElementPadding);
+     case LayoutConstant::kBookmarkBarButtonImageLabelPadding:
+       return 6;
+     case LayoutConstant::kWebAppMenuButtonSize:
+@@ -54,7 +57,7 @@ int GetLayoutConstant(LayoutConstant constant) {
+     case LayoutConstant::kLocationBarChildInternalSpacing:
+       return touch_ui ? 10 : 4;
+     case LayoutConstant::kLocationBarChildCornerRadius:
+-      return 12;
++      return thorium_2024 ? 8 : 12;
+     case LayoutConstant::kLocationBarChipIconSize:
+       return 16;
+     case LayoutConstant::kLocationBarChipPadding:
+@@ -62,7 +65,7 @@ int GetLayoutConstant(LayoutConstant constant) {
+     case LayoutConstant::kLocationBarElementPadding:
+       return touch_ui ? 3 : 2;
+     case LayoutConstant::kLocationBarPageInfoIconVerticalPadding:
+-      return touch_ui ? 3 : 5;
++      return touch_ui ? 3 : (thorium_2024 ? 4 : 5);
+     case LayoutConstant::kLocationBarPageInfoIconLabelExtraTrailingPadding:
+       return 4;
+     case LayoutConstant::kLocationBarPageInfoIconDangerousLeadingPadding:
+@@ -72,23 +75,23 @@ int GetLayoutConstant(LayoutConstant constant) {
+     case LayoutConstant::kLocationBarLeadingDecorationEdgePadding:
+       return 5;
+     case LayoutConstant::kLocationBarLeadingDecorationInnerPadding:
+-      return 8;
++      return thorium_2024 ? 0 : 8;
+     case LayoutConstant::kLocationBarInputIconIndent:
+-      return 7;
++      return thorium_2024 ? 9 : 7;
+     case LayoutConstant::kLocationBarInputTextIndent:
+-      return 6;
++      return thorium_2024 ? 1 : 6;
+     case LayoutConstant::kLocationBarKeywordInputIconIndent:
+-      return 9;
++      return thorium_2024 ? 10 : 9;
+     case LayoutConstant::kLocationBarKeywordInputTextIndent:
+-      return -9;
++      return thorium_2024 ? -10 : -9;
+     case LayoutConstant::kLocationBarTrailingDecorationEdgePadding:
+-      return touch_ui ? 3 : 12;
++      return touch_ui ? 3 : (thorium_2024 ? 6 : 12);
+     case LayoutConstant::kLocationBarTrailingDecorationAimEdgePadding:
+       return 5;
+     case LayoutConstant::kLocationBarTrailingDecorationInnerPadding:
+-      return touch_ui ? 3 : 8;
++      return touch_ui ? 3 : (thorium_2024 ? 6 : 8);
+     case LayoutConstant::kLocationBarHeight:
+-      return touch_ui ? 36 : 34;
++      return thorium_2024 ? (touch_ui ? 34 : 30) : (touch_ui ? 36 : 34);
+     // LINT.IfChange(LocationBarIconSize)
+     case LayoutConstant::kLocationBarIconSize:
+       return touch_ui ? 20 : 16;
+@@ -111,15 +114,26 @@ int GetLayoutConstant(LayoutConstant constant) {
+       return 16;
+     case LayoutConstant::kTabAlertIndicatorIconWidth:
+       return touch_ui ? 12 : 16;
++    case LayoutConstant::kTabButtonOffset:
++      return thorium_2024 ? -1 : 0;
+     case LayoutConstant::kTabCloseButtonSize:
+-      return touch_ui ? 24 : (features::IsRoundedIconsEnabled() ? 14 : 16);
++      return touch_ui ? 24
++                      : (thorium_2024
++                             ? 18
++                             : (features::IsRoundedIconsEnabled() ? 14 : 16));
+     case LayoutConstant::kTabHeight:
+       return 34 + GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
+     case LayoutConstant::kTabStripHeight:
+       return GetLayoutConstant(LayoutConstant::kTabHeight) +
+              GetLayoutConstant(LayoutConstant::kTabStripPadding);
+     case LayoutConstant::kTabStripPadding:
++      return thorium_2024 ? 0 : 6;
++    case LayoutConstant::kTabMargin:
+       return 6;
++    case LayoutConstant::kTabInactivePadding:
++      return thorium_2024 ? 3 : 6;
++    case LayoutConstant::kTabSearchPadding:
++      return thorium_2024 ? 3 : 6;
+     case LayoutConstant::kTabSeparatorHeight:
+       return touch_ui ? 24 : 20;
+     case LayoutConstant::kTabPreTitlePadding:
+@@ -133,34 +147,35 @@ int GetLayoutConstant(LayoutConstant constant) {
+     case LayoutConstant::kTabstripToolbarOverlap:
+       return 1;
+     case LayoutConstant::kToolbarButtonHeight:
+-      return touch_ui ? 48 : 34;
++      return thorium_2024 ? (touch_ui ? 46 : 30) : (touch_ui ? 48 : 34);
+     case LayoutConstant::kToolbarButtonIconSize:
+       return touch_ui ? kDefaultTouchableIconSize
+                       : kDefaultIconSizeChromeRefresh;
+     case LayoutConstant::kToolbarDividerCornerRadius:
+       return 1;
+     case LayoutConstant::kToolbarDividerHeight:
+-      return touch_ui ? 20 : 16;
++      return touch_ui ? 20 : (thorium_2024 ? 18 : 16);
+     case LayoutConstant::kToolbarDividerSpacing:
+-      return 9;
++      return thorium_2024 ? 7 : 9;
+     case LayoutConstant::kToolbarDividerWidth:
+       return 2;
+     case LayoutConstant::kToolbarElementPadding:
+       return touch_ui ? 0 : 4;
+     case LayoutConstant::kToolbarIconDefaultMargin:
+-      return touch_ui ? 0 : 2;
++      return thorium_2024 ? 2 : (touch_ui ? 0 : 2);
+     case LayoutConstant::kToolbarButtonRefreshExpandedMargin:
+       return 5;
+     case LayoutConstant::kLocationBarMargin:
+-      return touch_ui ? 12 : 9;
++      return touch_ui ? 12 : (thorium_2024 ? 7 : 9);
+     case LayoutConstant::kSidePanelInset:
+       return 8;
+     case LayoutConstant::kPageInfoIconSize:
+-      return 20;
++      return thorium_2024 ? 18 : 20;
+     case LayoutConstant::kDownloadIconSize:
+-      return 20;
++      return thorium_2024 ? 18 : 20;
+     case LayoutConstant::kMainBackgroundRegionCornerRadius:
+     case LayoutConstant::kToolbarCornerRadius:
++      return thorium_2024 ? 0 : 8;
+     case LayoutConstant::kVerticalTabCornerRadius:
+       return 8;
+     case LayoutConstant::kVerticalTabHeight:
+@@ -201,15 +216,20 @@ int GetLayoutConstant(LayoutConstant constant) {
+ 
+ gfx::Insets GetLayoutInsets(LayoutInset inset) {
+   const bool touch_ui = ui::TouchUiController::Get()->touch_ui();
++  const bool thorium_2024 = features::IsThorium2024();
+   switch (inset) {
+     case DOWNLOAD_ICON:
+       return gfx::Insets(4);
+ 
+     case DOWNLOAD_ROW:
+-      return gfx::Insets::VH(8, 20);
++      return gfx::Insets::VH(8, thorium_2024 ? 18 : 20);
+ 
+     case LOCATION_BAR_ICON_INTERIOR_PADDING:
+-      return gfx::Insets::VH(2, 2);
++      if (thorium_2024) {
++        return touch_ui ? gfx::Insets::VH(5, 10) : gfx::Insets::VH(4, 4);
++      } else {
++        return gfx::Insets::VH(2, 2);
++      }
+ 
+     case LOCATION_BAR_PAGE_INFO_ICON_PADDING:
+       return touch_ui ? gfx::Insets::VH(5, 10) : gfx::Insets::VH(4, 4);
+@@ -227,10 +247,10 @@ gfx::Insets GetLayoutInsets(LayoutInset inset) {
+     }
+ 
+     case TOOLBAR_BUTTON:
+-      return gfx::Insets(touch_ui ? 12 : 7);
++      return gfx::Insets(touch_ui ? 12 : (thorium_2024 ? 6 : 7));
+ 
+     case BROWSER_APP_MENU_CHIP_PADDING:
+-      if (touch_ui) {
++      if (touch_ui || thorium_2024) {
+         return GetLayoutInsets(TOOLBAR_BUTTON);
+       } else {
+         return gfx::Insets::TLBR(7, 4, 7, 6);
+@@ -243,17 +263,19 @@ gfx::Insets GetLayoutInsets(LayoutInset inset) {
+       return gfx::Insets::TLBR(0, 8, 0, 8);
+ 
+     case AVATAR_CHIP_PADDING:
+-      if (touch_ui) {
++      if (touch_ui || thorium_2024) {
+         return GetLayoutInsets(TOOLBAR_BUTTON);
+       } else {
+         return gfx::Insets::TLBR(7, 10, 7, 4);
+       }
+ 
+     case TOOLBAR_INTERIOR_MARGIN:
+-      return touch_ui ? gfx::Insets::VH(4, 0) : gfx::Insets::VH(6, 6);
++      return thorium_2024
++                 ? (touch_ui ? gfx::Insets() : gfx::Insets::VH(3, 6))
++                 : (touch_ui ? gfx::Insets::VH(4, 0) : gfx::Insets::VH(6, 6));
+ 
+     case WEBUI_TAB_STRIP_TOOLBAR_INTERIOR_MARGIN:
+-      return gfx::Insets::VH(4, 0);
++      return thorium_2024 ? gfx::Insets::VH(4, 6) : gfx::Insets::VH(4, 0);
+ 
+     case VERTICAL_TAB_STRIP_BOTTOM_BUTTON_UNCOLLAPSED:
+       return gfx::Insets::VH(5, 14);
+diff --git a/chrome/browser/ui/layout_constants.h b/chrome/browser/ui/layout_constants.h
+index 3aeefe9bc5567..183069710c369 100644
+--- a/chrome/browser/ui/layout_constants.h
++++ b/chrome/browser/ui/layout_constants.h
+@@ -182,6 +182,18 @@ enum class LayoutConstant {
+   // detached tab, and on all sides of the controls padding.
+   kTabStripPadding,
+ 
++  // For the tab margins.
++  kTabMargin,
++
++  // For inactive tab padding.
++  kTabInactivePadding,
++
++  // Padding for the tab search button.
++  kTabSearchPadding,
++
++  // Offset y for new tab button.
++  kTabButtonOffset,
++
+   // The height of a separator in the tabstrip.
+   kTabSeparatorHeight,
+ 
+diff --git a/chrome/browser/ui/omnibox/omnibox_pedal_implementations.cc b/chrome/browser/ui/omnibox/omnibox_pedal_implementations.cc
+index 0e9606af4ba37..924af4e7735d0 100644
+--- a/chrome/browser/ui/omnibox/omnibox_pedal_implementations.cc
++++ b/chrome/browser/ui/omnibox/omnibox_pedal_implementations.cc
+@@ -2024,10 +2024,16 @@ const gfx::VectorIcon& GetSharingHubVectorIcon() {
+              ? omnibox::kIosShareIcon
+              : omnibox::kShareMacChromeRefreshOldIcon;
+ #elif BUILDFLAG(IS_WIN)
++  if (features::IsThorium2024()) {
++    return omnibox::kShareChromeRefreshOldIcon;
++  }
+   return features::IsRoundedIconsEnabled()
+              ? omnibox::kShareWindowsIcon
+              : omnibox::kShareWinChromeRefreshOldIcon;
+ #elif BUILDFLAG(IS_LINUX)
++  if (features::IsThorium2024()) {
++    return omnibox::kShareChromeRefreshOldIcon;
++  }
+   return features::IsRoundedIconsEnabled()
+              ? omnibox::kSendIcon
+              : omnibox::kShareLinuxChromeRefreshOldIcon;
+diff --git a/chrome/browser/ui/tabs/tab_style.cc b/chrome/browser/ui/tabs/tab_style.cc
+index 52d26ae7db69e..7c84d20cd8950 100644
+--- a/chrome/browser/ui/tabs/tab_style.cc
++++ b/chrome/browser/ui/tabs/tab_style.cc
+@@ -22,6 +22,10 @@ namespace {
+ constexpr int kSeparatorThickness = 2;
+ constexpr int kSeparatorHorizontalMargin = 2;
+ constexpr int kSeparatorHeight = 16;
++constexpr int kThoriumSeparatorHorizontalMargin = 0;
++constexpr int kThoriumSeparatorHeight = 20;
++constexpr int kThoriumTabVerticalPadding = 9;
++constexpr int kThoriumTabHorizontalPadding = 6;
+ 
+ 
+ // The standard tab width is 232 DIP, excluding separators and overlap.
+@@ -95,11 +99,11 @@ int TabStyle::GetMinimumInactiveWidth() const {
+ }
+ 
+ int TabStyle::GetTopCornerRadius() const {
+-  return 10;
++  return features::IsThorium2024() ? 8 : 10;
+ }
+ 
+ int TabStyle::GetBottomCornerRadius() const {
+-  return 12;
++  return features::IsThorium2024() ? 8 : 12;
+ }
+ 
+ int TabStyle::GetBottomExtensionWidth() const {
+@@ -108,7 +112,7 @@ int TabStyle::GetBottomExtensionWidth() const {
+ 
+ int TabStyle::GetTabOverlap() const {
+   // The overlap removes the width and the margins of the separator.
+-  const float total_separator_width =
++  const int total_separator_width =
+       GetSeparatorMargins().width() + GetSeparatorSize().width();
+   return 2 * GetBottomExtensionWidth() - total_separator_width;
+ }
+@@ -120,10 +124,20 @@ gfx::Size TabStyle::GetPreviewImageSize() const {
+ }
+ 
+ gfx::Size TabStyle::GetSeparatorSize() const {
++  if (features::IsThorium2024()) {
++    return gfx::Size(kSeparatorThickness, kThoriumSeparatorHeight);
++  }
+   return gfx::Size(kSeparatorThickness, kSeparatorHeight);
+ }
+ 
+ gfx::Insets TabStyle::GetSeparatorMargins() const {
++  if (features::IsThorium2024()) {
++    return gfx::Insets::TLBR(
++        GetLayoutConstant(LayoutConstant::kTabInactivePadding),
++        kThoriumSeparatorHorizontalMargin,
++        GetLayoutConstant(LayoutConstant::kTabInactivePadding),
++        kThoriumSeparatorHorizontalMargin);
++  }
+   return gfx::Insets::TLBR(GetLayoutConstant(LayoutConstant::kTabStripPadding),
+                            kSeparatorHorizontalMargin,
+                            GetLayoutConstant(LayoutConstant::kTabStripPadding),
+@@ -131,7 +145,7 @@ gfx::Insets TabStyle::GetSeparatorMargins() const {
+ }
+ 
+ int TabStyle::GetSeparatorCornerRadius() const {
+-  return GetSeparatorSize().width() / 2;
++  return 0;
+ }
+ 
+ std::tuple<float, float, float, SkColor> TabStyle::GetContrastRatioValues(
+@@ -329,6 +343,15 @@ SkColor TabStyle::GetCurrentTabBackgroundColor(
+ }
+ 
+ gfx::Insets TabStyle::GetContentsInsets() const {
++  if (features::IsThorium2024()) {
++    return gfx::Insets::TLBR(
++        kThoriumTabVerticalPadding +
++            GetLayoutConstant(LayoutConstant::kTabStripPadding),
++        GetBottomCornerRadius() + kThoriumTabHorizontalPadding,
++        kThoriumTabVerticalPadding +
++            GetLayoutConstant(LayoutConstant::kTabStripPadding),
++        GetBottomCornerRadius() + kThoriumTabHorizontalPadding);
++  }
+   return gfx::Insets::TLBR(
+       GetLayoutConstant(LayoutConstant::kTabVerticalPadding) +
+           GetLayoutConstant(LayoutConstant::kTabStripPadding),
+diff --git a/chrome/browser/ui/ui_features.cc b/chrome/browser/ui/ui_features.cc
+index 3956b9f466936..9ce50a51e504a 100644
+--- a/chrome/browser/ui/ui_features.cc
++++ b/chrome/browser/ui/ui_features.cc
+@@ -156,12 +156,12 @@ BASE_FEATURE_PARAM(std::string,
+ BASE_FEATURE(kHistoryPageRefresh, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ bool IsTabStripDeclutterEnabled() {
+-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  return IsDesktopGlowUpEnabled() ||
+          base::FeatureList::IsEnabled(kTabStripDeclutter);
+ }
+ 
+ bool IsToolbarGlowUpEnabled() {
+-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  return IsDesktopGlowUpEnabled() ||
+          base::FeatureList::IsEnabled(kToolbarGlowUp);
+ }
+ 
+@@ -178,22 +178,22 @@ bool IsToolbarGlowUpBookmarkEnabled() {
+ }
+ 
+ bool IsMenuSimplificationEnabled() {
+-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  return IsDesktopGlowUpEnabled() ||
+          base::FeatureList::IsEnabled(kMenuSimplification);
+ }
+ 
+ bool IsTabGroupColorRefreshEnabled() {
+-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  return IsDesktopGlowUpEnabled() ||
+          base::FeatureList::IsEnabled(kTabGroupColorRefresh);
+ }
+ 
+ bool IsWebuiRefresh2026Enabled() {
+-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  return IsDesktopGlowUpEnabled() ||
+          base::FeatureList::IsEnabled(kWebuiRefresh2026);
+ }
+ 
+ bool IsSettingsRefresh2026Enabled() {
+-  return (base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  return (IsDesktopGlowUpEnabled() ||
+           base::FeatureList::IsEnabled(kWebuiRefresh2026)) &&
+          base::FeatureList::IsEnabled(kSettingsRefresh2026);
+ }
+@@ -204,7 +204,7 @@ bool IsSettingsSearch2026Enabled() {
+ }
+ 
+ bool IsHistoryPageRefreshEnabled() {
+-  return (base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  return (IsDesktopGlowUpEnabled() ||
+           base::FeatureList::IsEnabled(kWebuiRefresh2026)) &&
+          base::FeatureList::IsEnabled(kHistoryPageRefresh);
+ }
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+index 515e31ba90eb3..c3cd73d4ec5b8 100644
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+@@ -356,8 +356,8 @@ class BookmarkBarView::ButtonSeparatorView : public views::Separator {
+ 
+  public:
+   ButtonSeparatorView() {
+-    const int leading_padding = 8;
+-    const int trailing_padding = 8;
++    const int leading_padding = features::IsThorium2024() ? 4 : 8;
++    const int trailing_padding = features::IsThorium2024() ? 3 : 8;
+     const gfx::Insets border_insets =
+         gfx::Insets::TLBR(0, leading_padding, 0, trailing_padding);
+     const ui::ColorId color_id = kColorBookmarkBarSeparatorChromeRefresh;
+@@ -593,8 +593,10 @@ void BookmarkBarView::GetAnchorPositionForButton(
+ }
+ 
+ int BookmarkBarView::GetLeadingMargin() const {
+-  static constexpr int kBookmarksBarLeadingMarginWithoutSavedTabGroups = 6;
+-  static constexpr int kBookmarksBarLeadingMarginWithSavedTabGroups = 6;
++  const int kBookmarksBarLeadingMarginWithoutSavedTabGroups =
++      features::IsThorium2024() ? 9 : 6;
++  const int kBookmarksBarLeadingMarginWithSavedTabGroups =
++      features::IsThorium2024() ? 15 : 6;
+ 
+   if (saved_tab_groups_separator_view_ &&
+       saved_tab_groups_separator_view_->GetVisible()) {
+@@ -712,7 +714,7 @@ void BookmarkBarView::Layout(PassKey) {
+   }
+ 
+   int x = GetLeadingMargin();
+-  static constexpr int kBookmarkBarTrailingMargin = 8;
++  const int kBookmarkBarTrailingMargin = features::IsThorium2024() ? 0 : 8;
+   int width = View::width() - x - kBookmarkBarTrailingMargin;
+ 
+   const int button_height =
+@@ -907,6 +909,9 @@ void BookmarkBarView::Layout(PassKey) {
+   x = max_x + bookmark_bar_button_padding;
+ 
+   // The overflow button.
++  if (features::IsThorium2024() && all_bookmarks_button_->GetVisible()) {
++    x -= 10;
++  }
+   overflow_button_->SetBounds(x, y, overflow_pref.width(), button_height);
+   overflow_button_->SetVisible(show_bookmarks_overflow);
+   x += overflow_pref.width();
+diff --git a/chrome/browser/ui/views/chrome_layout_provider.cc b/chrome/browser/ui/views/chrome_layout_provider.cc
+index a87175f6a1f96..48d85c14c4a94 100644
+--- a/chrome/browser/ui/views/chrome_layout_provider.cc
++++ b/chrome/browser/ui/views/chrome_layout_provider.cc
+@@ -12,6 +12,7 @@
+ #include "chrome/browser/ui/views/chrome_typography.h"
+ #include "components/omnibox/common/omnibox_features.h"
+ #include "ui/base/pointer/touch_ui_controller.h"
++#include "ui/base/ui_base_features.h"
+ #include "ui/gfx/shadow_value.h"
+ #include "ui/views/layout/layout_provider.h"
+ 
+@@ -51,10 +52,12 @@ gfx::Insets ChromeLayoutProvider::GetInsetsMetric(int metric) const {
+   switch (metric) {
+     case views::INSETS_DIALOG:
+     case views::INSETS_DIALOG_SUBSECTION: {
+-      return gfx::Insets::VH(20, 20);
++      return features::IsThorium2024() ? gfx::Insets(16)
++                                       : gfx::Insets::VH(20, 20);
+     }
+     case views::INSETS_DIALOG_FOOTNOTE: {
+-      return gfx::Insets::TLBR(10, 20, 15, 20);
++      return features::IsThorium2024() ? gfx::Insets(16)
++                                       : gfx::Insets::TLBR(10, 20, 15, 20);
+     }
+     case views::INSETS_CHECKBOX_RADIO_BUTTON: {
+       gfx::Insets insets = LayoutProvider::GetInsetsMetric(metric);
+@@ -80,7 +83,7 @@ gfx::Insets ChromeLayoutProvider::GetInsetsMetric(int metric) const {
+     case INSETS_PAGE_INFO_HOVER_BUTTON: {
+       const gfx::Insets insets =
+           LayoutProvider::GetInsetsMetric(views::INSETS_LABEL_BUTTON);
+-      const int horizontal_padding = 20;
++      const int horizontal_padding = features::IsThorium2024() ? 16 : 20;
+       // Hover button in page info requires double the height compared to the
+       // label button because it behaves like a menu control.
+       return gfx::Insets::VH(insets.height(), horizontal_padding);
+@@ -132,7 +135,7 @@ int ChromeLayoutProvider::GetDistanceMetric(int metric) const {
+     case DISTANCE_EXTENSIONS_MENU_WIDTH:
+       return kMediumDialogWidth;
+     case DISTANCE_EXTENSIONS_MENU_BUTTON_ICON_SIZE:
+-      return 20;
++      return features::IsThorium2024() ? 16 : 20;
+     case DISTANCE_EXTENSIONS_MENU_BUTTON_ICON_SMALL_SIZE:
+       return 16;
+     case DISTANCE_EXTENSIONS_MENU_EXTENSION_ICON_SIZE:
+@@ -168,7 +171,7 @@ int ChromeLayoutProvider::GetDistanceMetric(int metric) const {
+     case DISTANCE_BETWEEN_PRIMARY_AND_SECONDARY_LABELS_HORIZONTAL:
+       return 24;
+     case DISTANCE_OMNIBOX_CELL_VERTICAL_PADDING:
+-      return 12;
++      return features::IsThorium2024() ? 8 : 12;
+     case DISTANCE_OMNIBOX_TWO_LINE_CELL_VERTICAL_PADDING:
+       return 4;
+     case DISTANCE_SIDE_PANEL_HEADER_VECTOR_ICON_SIZE:
+@@ -178,19 +181,23 @@ int ChromeLayoutProvider::GetDistanceMetric(int metric) const {
+     case DISTANCE_SIDE_PANEL_HEADER_INTERIOR_MARGIN_HORIZONTAL:
+       return 4;
+     case DISTANCE_HORIZONTAL_SEPARATOR_PADDING_PAGE_INFO_VIEW:
+-      return 20;
++      return features::IsThorium2024() ? 4 : 20;
+     case DISTANCE_INFOBAR_HORIZONTAL_ICON_LABEL_PADDING:
+       return 12;
+     case DISTANCE_INFOBAR_HEIGHT:
+       // Spec says height of button should be 36dp, vertical padding on both
+       // top and bottom should be 8dp.
++      // The Thorium 2024 case uses 2dp vertical padding plus 1dp top padding.
++      if (features::IsThorium2024()) {
++        return 36 + 1 + 2 * 2;
++      }
+       // The new refreshed button height is 20 + (2 * 6) = 32dp.
+       // Therefore, the total infobar height is 32dp + 2 * 12.
+       return 32 + 2 * 12;
+     case DISTANCE_PERMISSION_PROMPT_HORIZONTAL_ICON_LABEL_PADDING:
+-      return 8;
++      return features::IsThorium2024() ? 12 : 8;
+     case DISTANCE_RICH_HOVER_BUTTON_ICON_HORIZONTAL:
+-      return 8;
++      return features::IsThorium2024() ? 12 : 8;
+     case DISTANCE_TASK_MANAGER_SEARCH_BAR_ICON_AND_BUTTON_HORIZONTAL_SPACING:
+       return 4;
+     case DISTANCE_TASK_MANAGER_SEARCH_ICON_SIZE:
+@@ -358,6 +365,18 @@ int ChromeLayoutProvider::GetCornerRadiusMetric(views::ShapeContextToken token,
+     return LayoutProvider::GetCornerRadiusMetric(token, size);
+   }
+ 
++  if (features::IsThorium2024()) {
++    switch (token) {
++      case ChromeShapeContextTokens::kExtensionsMenuButtonRadius:
++      case ChromeShapeContextTokens::kFindBarViewRadius:
++        return GetCornerRadiusMetric(views::Emphasis::kMedium, size);
++      case ChromeShapeContextTokens::kOmniboxExpandedRadius:
++        return 16;
++      default:
++        break;
++    }
++  }
++
+   switch (token) {
+     case kSidePanelContentRadius:
+     case kRecentActivityContainerRadius:
+diff --git a/chrome/browser/ui/views/download/bubble/download_bubble_primary_view.cc b/chrome/browser/ui/views/download/bubble/download_bubble_primary_view.cc
+index dd7065b5496f5..927de4f841e73 100644
+--- a/chrome/browser/ui/views/download/bubble/download_bubble_primary_view.cc
++++ b/chrome/browser/ui/views/download/bubble/download_bubble_primary_view.cc
+@@ -124,7 +124,8 @@ void DownloadBubblePrimaryView::MaybeAddOtrInfoRow(
+ 
+ int DownloadBubblePrimaryView::DefaultPreferredWidth() const {
+   return ChromeLayoutProvider::Get()->GetDistanceMetric(
+-      views::DISTANCE_BUBBLE_PREFERRED_WIDTH);
++      features::IsThorium2024() ? views::DISTANCE_MODAL_DIALOG_PREFERRED_WIDTH
++                                : views::DISTANCE_BUBBLE_PREFERRED_WIDTH);
+ }
+ 
+ DownloadBubbleRowView* DownloadBubblePrimaryView::GetRow(
+diff --git a/chrome/browser/ui/views/extensions/extensions_menu_entry_view.cc b/chrome/browser/ui/views/extensions/extensions_menu_entry_view.cc
+index c194b236415f3..664839c50ab52 100644
+--- a/chrome/browser/ui/views/extensions/extensions_menu_entry_view.cc
++++ b/chrome/browser/ui/views/extensions/extensions_menu_entry_view.cc
+@@ -73,7 +73,8 @@ views::Builder<HoverButton> GetSitePermissionsButtonBuilder(
+     // Add right-aligned arrow icon for non-enterprise extensions when the
+     // button is not disabled.
+     auto arrow_icon = ui::ImageModel::FromVectorIcon(
+-        features::IsRoundedIconsEnabled()
++        features::IsThorium2024() ? vector_icons::kSubmenuArrowOldIcon
++        : features::IsRoundedIconsEnabled()
+             ? vector_icons::kKeyboardArrowRightFlippableIcon
+             : vector_icons::kSubmenuArrowChromeRefreshOldIcon,
+         kColorExtensionMenuIcon, small_icon_size);
+diff --git a/chrome/browser/ui/views/frame/browser_frame_view_chromeos.cc b/chrome/browser/ui/views/frame/browser_frame_view_chromeos.cc
+index 10d4a422975a3..d24caaf85cf25 100644
+--- a/chrome/browser/ui/views/frame/browser_frame_view_chromeos.cc
++++ b/chrome/browser/ui/views/frame/browser_frame_view_chromeos.cc
+@@ -318,7 +318,10 @@ int BrowserFrameViewChromeOS::GetTargetHeaderHeight() const {
+   const int tabstrip_preferred_height =
+       GetClientFrameElementInfo().tabstrip_preferred_height;
+   if (tabstrip_preferred_height > 0) {
+-    return tabstrip_preferred_height;
++    // With Thorium 2024 the tab strip of a restored window is not at the top
++    // of the window but below a gap, which is header as well.
++    return tabstrip_preferred_height +
++           GetBrowserView()->GetThoriumTabStripTopGap();
+   }
+ 
+   // For non-tabbed windows (e.g. popups, devtools, web apps), start with the
+@@ -1125,7 +1128,8 @@ void BrowserFrameViewChromeOS::LayoutProfileIndicator() {
+               GetBrowserView()->toolbar()
+           ? GetBrowserView()->toolbar()->height()
+           : GetTopInset(false) +
+-                GetClientFrameElementInfo().tabstrip_preferred_height;
++                GetClientFrameElementInfo().tabstrip_preferred_height +
++                GetBrowserView()->GetThoriumTabStripTopGap();
+ 
+   if (frame_height == 0) {
+     // When transitioning into immersive-fullscreen, frame height is zero for
+diff --git a/chrome/browser/ui/views/frame/browser_frame_view_win.cc b/chrome/browser/ui/views/frame/browser_frame_view_win.cc
+index 8bcc77c6b9a6e..fe1651d13f8c6 100644
+--- a/chrome/browser/ui/views/frame/browser_frame_view_win.cc
++++ b/chrome/browser/ui/views/frame/browser_frame_view_win.cc
+@@ -292,10 +292,20 @@ int BrowserFrameViewWin::NonClientHitTest(const gfx::Point& point) {
+   // pixels at the end of the top and bottom edges trigger diagonal resizing.
+   constexpr int kResizeCornerWidth = 16;
+ 
++  // Of the space Thorium 2024 leaves above the tabs (see
++  // FrameTopBorderThickness()), the first DIP resizes the window and the rest
++  // is left to drag it.
++  constexpr int kThoriumTopResizeThickness = 1;
++  const bool thorium_top_gap =
++      features::IsThorium2024() &&
++      ShouldBrowserCustomDrawTitlebar(GetBrowserView()) &&
++      GetBrowserView()->GetTabStripVisible();
+   const int top_border_thickness =
+       (GetBrowserView()->GetIsWebAppType() || IsFrameCondensed())
+           ? FrameTopBorderThickness(false)
+-          : GetLayoutConstant(LayoutConstant::kTabStripPadding);
++          : (thorium_top_gap
++                 ? kThoriumTopResizeThickness
++                 : GetLayoutConstant(LayoutConstant::kTabStripPadding));
+ 
+   const int window_component = GetHTComponentForFrame(
+       point, gfx::Insets::TLBR(top_border_thickness, 0, 0, 0),
+@@ -497,7 +507,17 @@ int BrowserFrameViewWin::FrameTopBorderThickness(bool restored) const {
+     // default. When maximized, the OS sizes the window such that the border
+     // extends beyond the screen edges. In that case, we must return the
+     // default value.
+-    return 0;
++    //
++    // Thorium 2024 has no padding above the tabs inside the tab strip, so a
++    // restored window gets it here: this much between the top edge of the
++    // window and the tabs. NonClientHitTest() gives the first DIP of it to
++    // resizing and the rest drags the window. The same on Linux
++    // (OpaqueBrowserFrameViewLayout) and ChromeOS (BrowserFrameViewChromeOS).
++    constexpr int kThoriumTabStripTopGap = 6;
++    return features::IsThorium2024() &&
++                   ShouldBrowserCustomDrawTitlebar(GetBrowserView())
++               ? kThoriumTabStripTopGap
++               : 0;
+   }
+ 
+   // Mouse and touch locations are floored but GetSystemMetricsInDIP is rounded,
+@@ -734,10 +754,15 @@ void BrowserFrameViewWin::LayoutCaptionButtons() {
+   const gfx::Size preferred_size =
+       caption_button_container_->GetPreferredSize();
+ 
++  const int caption_height =
++      features::IsThorium2024() &&
++              ShouldBrowserCustomDrawTitlebar(GetBrowserView())
++          ? std::min(GetFrameHeight(), preferred_size.height())
++          : GetFrameHeight();
+   const int height =
+       !GetBrowserView()->GetWebAppFrameToolbarPreferredSize().IsEmpty()
+           ? (TitlebarHeight(false) - WindowTopY())
+-          : GetFrameHeight();
++          : caption_height;
+ 
+   caption_button_container_->SetBounds(width() - preferred_size.width(),
+                                        WindowTopY(), preferred_size.width(),
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+index 0dabb77645946..d10859c29927a 100644
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -1452,6 +1452,19 @@ bool BrowserView::ShouldDrawTabStrokes() const {
+ #endif  // !BUILDFLAG(IS_CHROMEOS)
+ }
+ 
++int BrowserView::GetThoriumTabStripTopGap() const {
++#if BUILDFLAG(IS_CHROMEOS)
++  // Keep the conditions and the size in step with
++  // BrowserViewTabbedLayoutImpl::GetHorizontalTabStripBounds().
++  constexpr int kThoriumTabStripTopGap = 6;
++  if (features::IsThorium2024() && ShouldDrawTabStrip() &&
++      !ShouldDrawVerticalTabStrip() && !IsMaximized() && !IsFullscreen()) {
++    return kThoriumTabStripTopGap;
++  }
++#endif
++  return 0;
++}
++
+ bool BrowserView::ShouldDrawTabStrip() const {
+   // Return false if this window does not normally display a tabstrip or if the
+   // tabstrip is currently hidden, e.g. because we're in fullscreen.
+diff --git a/chrome/browser/ui/views/frame/browser_view.h b/chrome/browser/ui/views/frame/browser_view.h
+index 39f1b1c4311ea..1cfff3ffab7c8 100644
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -344,6 +344,15 @@ class BrowserView : public BrowserWindow,
+   // On macOS, it is possible that the top UI is drawn but hidden.
+   bool ShouldDrawTabStrip() const;
+ 
++  // Thorium 2024 has no padding above the tabs inside the tab strip, so a
++  // restored window gets space above the horizontal tab strip instead. On
++  // ChromeOS the client view reaches the top of the window, so that space is
++  // inside it: the layout puts the tab strip this far down (see
++  // BrowserViewTabbedLayoutImpl::GetHorizontalTabStripBounds()) and the frame
++  // paints its header this much taller. 0 on other platforms, where the frame
++  // insets the client view instead, and when there is no such space.
++  int GetThoriumTabStripTopGap() const;
++
+   // Returns whether a vertical tabstrip should be shown.
+   bool ShouldDrawVerticalTabStrip() const;
+ 
+diff --git a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
+index 2710e554cb9e6..7c61b7cd72344 100644
+--- a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
+@@ -9,6 +9,7 @@
+ #include "base/task/single_thread_task_runner.h"
+ #include "build/build_config.h"
+ #include "build/buildflag.h"
++#include "chrome/app/vector_icons/vector_icons.h"
+ #include "chrome/browser/glic/public/glic_enabling.h"
+ #include "chrome/browser/ui/actions/chrome_action_id.h"
+ #include "chrome/browser/ui/browser_actions.h"
+@@ -195,6 +196,13 @@ HorizontalTabStripRegionViewOld::HorizontalTabStripRegionViewOld(
+     // Trailing buttons participate in FlexLayout normally.
+     combo_button->SetProperty(views::kViewIgnoredByLayoutKey,
+                               render_combo_button_before_tab_strip_);
++    combo_button->SetProperty(
++        views::kMarginsKey,
++        gfx::Insets::TLBR(
++            0, 0, 0,
++            GetLayoutConstant(features::IsThorium2024()
++                                  ? LayoutConstant::kTabSearchPadding
++                                  : LayoutConstant::kTabStripPadding)));
+   }
+ 
+   if (combo_button && render_combo_button_before_tab_strip_) {
+@@ -234,7 +242,8 @@ HorizontalTabStripRegionViewOld::HorizontalTabStripRegionViewOld(
+         std::make_unique<NewTabButton>(
+             base::BindRepeating(&TabStrip::NewTabButtonPressed,
+                                 base::Unretained(tab_strip_)),
+-            features::IsRoundedIconsEnabled()
++            features::IsThorium2024() ? vector_icons::kAddOldIcon
++            : features::IsRoundedIconsEnabled()
+                 ? vector_icons::kAddWeight500CustomIcon
+                 : vector_icons::kAddOldIcon,
+             Edge::kNone, Edge::kNone, browser);
+@@ -269,8 +278,11 @@ HorizontalTabStripRegionViewOld::HorizontalTabStripRegionViewOld(
+     combo_button_ = AddChildView(std::move(combo_button));
+     combo_button_->SetProperty(
+         views::kMarginsKey,
+-        gfx::Insets::TLBR(0, 0, 0,
+-                          GetLayoutConstant(LayoutConstant::kTabStripPadding)));
++        gfx::Insets::TLBR(
++            0, 0, 0,
++            GetLayoutConstant(features::IsThorium2024()
++                                  ? LayoutConstant::kTabSearchPadding
++                                  : LayoutConstant::kTabStripPadding)));
+   }
+   if (tab_strip_action_container) {
+     tab_strip_action_container_ =
+@@ -378,14 +390,20 @@ void HorizontalTabStripRegionViewOld::Layout(PassKey) {
+     // negative margins.
+     gfx::Size button_size = button_to_paint_to_layer->GetPreferredSize();
+ 
++    const int tab_button_x_offset =
++        features::IsThorium2024()
++            ? 4
++            : GetLayoutConstant(LayoutConstant::kTabStripPadding);
++
+     // The y position is measured from the bottom of the tabstrip, and then
+     // padding and button height are removed.
+     int x = tab_strip_->bounds().right() -
+-            TabStyle::Get()->GetBottomExtensionWidth() +
+-            GetLayoutConstant(LayoutConstant::kTabStripPadding) +
++            TabStyle::Get()->GetBottomExtensionWidth() + tab_button_x_offset +
+             GetLayoutConstant(LayoutConstant::kNewTabButtonLeadingMargin);
+ 
+-    gfx::Point button_new_position = gfx::Point(x, GetInsets().top());
++    gfx::Point button_new_position =
++        gfx::Point(x, GetInsets().top() +
++                          GetLayoutConstant(LayoutConstant::kTabButtonOffset));
+     gfx::Rect button_new_bounds = gfx::Rect(button_new_position, button_size);
+ 
+     // If the tabsearch button is before the tabstrip container, then manually
+@@ -599,10 +617,14 @@ bool HorizontalTabStripRegionViewOld::HasLeadingButtons() const {
+ }
+ 
+ void HorizontalTabStripRegionViewOld::UpdateButtonBorders() {
++  constexpr gfx::Size kThoriumNewTabButtonSize = {28, 28};
++  const int new_tab_button_height = features::IsThorium2024()
++                                        ? kThoriumNewTabButtonSize.height()
++                                        : NewTabButton::kButtonSize.height();
+   const int extra_vertical_space =
+       GetLayoutConstant(LayoutConstant::kTabStripHeight) -
+       GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap) -
+-      NewTabButton::kButtonSize.height();
++      new_tab_button_height;
+   const int top_inset = extra_vertical_space / 2;
+   const int bottom_inset =
+       extra_vertical_space - top_inset +
+@@ -658,7 +680,9 @@ void HorizontalTabStripRegionViewOld::UpdateTabStripMargin() {
+ 
+     tab_strip_right_margin =
+         button_to_paint_to_layer->GetPreferredSize().width() +
+-        GetLayoutConstant(LayoutConstant::kTabStripPadding);
++        GetLayoutConstant(features::IsThorium2024()
++                              ? LayoutConstant::kTabInactivePadding
++                              : LayoutConstant::kTabStripPadding);
+   }
+ 
+   // If the tab search button is before the tab strip, it also overlaps the
+@@ -675,12 +699,17 @@ void HorizontalTabStripRegionViewOld::UpdateTabStripMargin() {
+     combo_button_->layer()->SetFillsBoundsOpaquely(false);
+     current_leading_width +=
+         combo_button_->GetPreferredSize().width() +
+-        GetLayoutConstant(LayoutConstant::kTabStripPadding);
++        GetLayoutConstant(features::IsThorium2024()
++                              ? LayoutConstant::kTabInactivePadding
++                              : LayoutConstant::kTabStripPadding);
+   }
+ 
+   if (current_leading_width > 0) {
+-    tab_strip_left_margin = current_leading_width +
+-                            GetLayoutConstant(LayoutConstant::kTabStripPadding);
++    tab_strip_left_margin =
++        current_leading_width +
++        GetLayoutConstant(features::IsThorium2024()
++                              ? LayoutConstant::kTabInactivePadding
++                              : LayoutConstant::kTabStripPadding);
+   }
+ 
+   bool subtract_radius = current_leading_width > 0;
+@@ -714,10 +743,14 @@ void HorizontalTabStripRegionViewOld::AdjustViewBoundsRect(View* view,
+                                                            int offset) {
+   const gfx::Size view_size = view->GetPreferredSize();
+   const int x = tab_strip_->x() + TabStyle::Get()->GetBottomExtensionWidth() -
+-                GetLayoutConstant(LayoutConstant::kTabStripPadding) -
++                GetLayoutConstant(features::IsThorium2024()
++                                      ? LayoutConstant::kTabSearchPadding
++                                      : LayoutConstant::kTabStripPadding) -
+                 view_size.width() - offset;
+-  const gfx::Rect new_bounds =
+-      gfx::Rect(gfx::Point(x, GetInsets().top()), view_size);
++  const gfx::Rect new_bounds = gfx::Rect(
++      gfx::Point(x, GetInsets().top() +
++                        GetLayoutConstant(LayoutConstant::kTabButtonOffset)),
++      view_size);
+   view->SetBoundsRect(new_bounds);
+ }
+ 
+@@ -766,8 +799,11 @@ HorizontalTabStripRegionViewNew::HorizontalTabStripRegionViewNew(
+     if (!tabs::IsTabStripComboButtonBeforeTabStrip()) {
+       combo_button_->SetProperty(
+           views::kMarginsKey,
+-          gfx::Insets::TLBR(0, 0, 0,
+-                            GetLayoutConstant(LayoutConstant::kTabStripPadding)));
++          gfx::Insets::TLBR(
++              0, 0, 0,
++              GetLayoutConstant(features::IsThorium2024()
++                                    ? LayoutConstant::kTabSearchPadding
++                                    : LayoutConstant::kTabStripPadding)));
+     }
+ 
+     if (glic::GlicEnabling::IsProfileEligible(browser_view->GetProfile())) {
+diff --git a/chrome/browser/ui/views/frame/immersive_mode_controller_mac.mm b/chrome/browser/ui/views/frame/immersive_mode_controller_mac.mm
+index 34b52a6fd0401..b71f6ca7b0cd2 100644
+--- a/chrome/browser/ui/views/frame/immersive_mode_controller_mac.mm
++++ b/chrome/browser/ui/views/frame/immersive_mode_controller_mac.mm
+@@ -19,6 +19,7 @@
+ #include "chrome/browser/ui/find_bar/find_bar.h"
+ #include "chrome/browser/ui/find_bar/find_bar_controller.h"
+ #include "chrome/browser/ui/fullscreen_util_mac.h"
++#include "chrome/browser/ui/layout_constants.h"
+ #include "chrome/browser/ui/views/frame/browser_frame_view_mac.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
+@@ -27,6 +28,7 @@
+ #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.h"
+ #include "components/constrained_window/constrained_window_views.h"
+ #include "components/remote_cocoa/app_shim/features.h"
++#include "ui/base/ui_base_features.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/gfx/geometry/size.h"
+@@ -104,11 +106,20 @@ void ImmersiveModeControllerMac::SetEnabled(bool enabled) {
+     // Vertical tab strip should stay visible and will not be reparented to the
+     // tab overlay.
+     if (separate_tab_strip_ && !browser_view_->ShouldDrawVerticalTabStrip()) {
++      const gfx::Insets tab_strip_insets = GetTabStripRegionViewInsets();
+       tab_widget_height_ = browser_view_->tab_strip_view()->height();
+       tab_widget_height_ += static_cast<BrowserFrameViewMac*>(
+                                 browser_view_->browser_widget()->GetFrameView())
+                                 ->GetTopInset(false);
+ 
++      if (features::IsThorium2024()) {
++        // The separate fullscreen overlay has its own top inset and no
++        // caption-button exclusion area. Size it for the compact tabs.
++        tab_widget_height_ =
++            GetLayoutConstant(LayoutConstant::kTabStripHeight) +
++            tab_strip_insets.height();
++      }
++
+       browser_view_->tab_overlay_widget()->SetSize(gfx::Size(
+           browser_view_->top_container()->size().width(), tab_widget_height_));
+       browser_view_->tab_overlay_widget()->Show();
+@@ -127,7 +138,13 @@ void ImmersiveModeControllerMac::SetEnabled(bool enabled) {
+       // new window enters fullscreen before it becomes visible).
+       browser_view_->tab_strip_view()->SetPosition(gfx::Point());
+       browser_view_->tab_strip_view()->SetBorder(
+-          views::CreateEmptyBorder(GetTabStripRegionViewInsets()));
++          views::CreateEmptyBorder(tab_strip_insets));
++      if (features::IsThorium2024()) {
++        // Reparenting preserves bounds. Discard the normal window's caption
++        // offsets now that the overlay border provides the required insets.
++        browser_view_->tab_strip_view()->SetBoundsRect(
++            gfx::Rect(browser_view_->tab_overlay_widget()->GetSize()));
++      }
+ 
+       views::NativeWidgetMacNSWindowHost* tab_overlay_host =
+           views::NativeWidgetMacNSWindowHost::GetFromNativeWindow(
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+index 87b2cca2a37cf..947c438a175ee 100644
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -389,6 +389,39 @@ int BrowserViewTabbedLayoutImpl::GetHorizontalTabStripLeadingMargin(
+   return leading_margin;
+ }
+ 
++gfx::Rect BrowserViewTabbedLayoutImpl::GetHorizontalTabStripBounds(
++    const BrowserLayoutParams& params) const {
++  const TabStripRegionView* const tab_strip =
++      views().horizontal_tab_strip_region_view;
++  gfx::Rect bounds = GetBoundsWithExclusion(
++      params, tab_strip, GetHorizontalTabStripLeadingMargin(params));
++#if BUILDFLAG(IS_MAC)
++  if (features::IsThorium2024()) {
++    // macOS reserves space for the caption buttons that can exceed the compact
++    // tab height. Keep that space above the entire tab strip, including its
++    // buttons, so the fixed-height tabs still overlap the toolbar below.
++    const int tab_strip_height =
++        GetLayoutConstant(LayoutConstant::kTabStripHeight) +
++        tab_strip->GetInsets().height();
++    bounds.Inset(gfx::Insets::TLBR(
++        std::max(0, bounds.height() - tab_strip_height), 0, 0, 0));
++  }
++#endif
++#if BUILDFLAG(IS_CHROMEOS)
++  if (features::IsThorium2024() &&
++      delegate().GetBrowserWindowState() == WindowState::kNormal) {
++    // On ChromeOS the client view reaches the top of the window, so the space
++    // Thorium 2024 keeps above the tabs of a restored window is made here and
++    // not by the frame. Its first DIP resizes the window and the rest drags
++    // it. Keep in step with BrowserView::GetThoriumTabStripTopGap(), which
++    // the frame uses to paint its header that much taller.
++    constexpr int kThoriumTabStripTopGap = 6;
++    bounds.Offset(0, kThoriumTabStripTopGap);
++  }
++#endif
++  return bounds;
++}
++
+ int BrowserViewTabbedLayoutImpl::GetVerticalTabStripContentOverlap() const {
+ #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+   // On fractional display scaling (e.g. 1.25x, 1.5x), overlap the content area
+@@ -879,9 +912,7 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+                    views().browser_view)) {
+     gfx::Rect tabstrip_bounds;
+     if (layout_data_->tab_strip_type == TabStripType::kHorizontal) {
+-      const int leading_margin = GetHorizontalTabStripLeadingMargin(params);
+-      tabstrip_bounds = GetBoundsWithExclusion(
+-          params, views().horizontal_tab_strip_region_view, leading_margin);
++      tabstrip_bounds = GetHorizontalTabStripBounds(params);
+       params.SetTop(tabstrip_bounds.bottom() -
+                     GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap));
+       needs_exclusion = false;
+@@ -1441,9 +1472,7 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
+                    views().top_container)) {
+     gfx::Rect tabstrip_bounds;
+     if (layout_data_->tab_strip_type == TabStripType::kHorizontal) {
+-      const int leading_margin = GetHorizontalTabStripLeadingMargin(params);
+-      tabstrip_bounds = GetBoundsWithExclusion(
+-          params, views().horizontal_tab_strip_region_view, leading_margin);
++      tabstrip_bounds = GetHorizontalTabStripBounds(params);
+       params.SetTop(tabstrip_bounds.bottom() -
+                     GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap));
+       needs_exclusion = false;
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h
+index 462a89218b72f..e35ae35a3d849 100644
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h
+@@ -78,6 +78,10 @@ class BrowserViewTabbedLayoutImpl : public BrowserViewLayoutImpl {
+   int GetHorizontalTabStripLeadingMargin(
+       const BrowserLayoutParams& params) const;
+ 
++  // Returns the horizontal tab strip bounds, keeping compact tabs flush with
++  // the toolbar when the caption buttons require a taller region.
++  gfx::Rect GetHorizontalTabStripBounds(const BrowserLayoutParams& params) const;
++
+   // Returns the overlap in DIPs between the vertical tab strip and the content
+   // area to prevent subpixel seams on fractional displays.
+   int GetVerticalTabStripContentOverlap() const;
+diff --git a/chrome/browser/ui/views/frame/opaque_browser_frame_view.cc b/chrome/browser/ui/views/frame/opaque_browser_frame_view.cc
+index f826f627b2719..fe8452b57c5b7 100644
+--- a/chrome/browser/ui/views/frame/opaque_browser_frame_view.cc
++++ b/chrome/browser/ui/views/frame/opaque_browser_frame_view.cc
+@@ -295,7 +295,9 @@ void OpaqueBrowserFrameView::MaybeAddAppIconToLayoutParams(
+ }
+ 
+ int OpaqueBrowserFrameView::GetTopInset(bool restored) const {
+-  return layout_->NonClientTopHeight(restored);
++  return GetBrowserView()->ShouldDrawTabStrip() && features::IsThorium2024()
++             ? layout_->GetTabStripInsetsTop(restored)
++             : layout_->NonClientTopHeight(restored);
+ }
+ 
+ void OpaqueBrowserFrameView::UpdateThrobber(bool running) {
+@@ -430,6 +432,15 @@ int OpaqueBrowserFrameView::NonClientHitTest(const gfx::Point& point) {
+   }
+   // The top resize border has extra thickness.
+   resize_border.set_top(FrameTopBorderThickness(false));
++  if (features::IsThorium2024() && GetBrowserView()->GetTabStripVisible() &&
++      !IsFrameCondensed()) {
++    // Of the space Thorium 2024 leaves above the tabs (see
++    // OpaqueBrowserFrameViewLayout::GetTabStripInsetsTop()), the first DIP
++    // inside the window resizes it and the rest is left to drag it.
++    constexpr int kThoriumTopResizeThickness = 1;
++    resize_border.set_top(FrameBorderInsets(false).top() +
++                          kThoriumTopResizeThickness);
++  }
+   int window_component =
+       GetHTComponentForFrame(point, resize_border, kResizeAreaCornerSize,
+                              kResizeAreaCornerSize, delegate->CanResize());
+@@ -575,7 +586,7 @@ int OpaqueBrowserFrameView::GetTopAreaHeight() const {
+   const bool is_tabbed = GetBrowserView()->GetIsNormalType();
+   const auto info = GetClientFrameElementInfo();
+   const auto frame_height = FrameBorderInsets(false).top();
+-  const auto top_height = layout_->NonClientTopHeight(false);
++  const auto top_height = layout_->GetTabStripInsetsTop(false);
+   return std::max(
+       frame_height + info.toolbar_minimum_height,
+       top_height + info.tabstrip_preferred_height -
+diff --git a/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.cc b/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.cc
+index 56d1635045536..1b5d854992591 100644
+--- a/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.cc
++++ b/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.cc
+@@ -12,6 +12,7 @@
+ #include "base/trace_event/trace_event.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/ui/views/frame/caption_button_placeholder_container.h"
++#include "ui/base/ui_base_features.h"
+ #include "ui/compositor/layer.h"
+ #include "ui/views/controls/button/image_button.h"
+ #include "ui/views/controls/label.h"
+@@ -96,14 +97,14 @@ gfx::Size OpaqueBrowserFrameViewLayout::GetMinimumSize(
+   // Account for the frame.
+   const auto border_insets = FrameBorderInsets(false);
+   min_size.Enlarge(border_insets.width(),
+-                   NonClientTopHeight(false) + border_insets.bottom());
++                   GetTabStripInsetsTop(false) + border_insets.bottom());
+ 
+   return min_size;
+ }
+ 
+ gfx::Rect OpaqueBrowserFrameViewLayout::GetWindowBoundsForClientBounds(
+     const gfx::Rect& client_bounds) const {
+-  int top_height = NonClientTopHeight(false);
++  int top_height = GetTabStripInsetsTop(false);
+   auto border_insets = FrameBorderInsets(false);
+   return gfx::Rect(
+       std::max(0, client_bounds.x() - border_insets.left()),
+@@ -150,6 +151,23 @@ int OpaqueBrowserFrameViewLayout::NonClientTopHeight(bool restored) const {
+          kContentEdgeShadowThickness;
+ }
+ 
++int OpaqueBrowserFrameViewLayout::GetTabStripInsetsTop(bool restored) const {
++  const int top = NonClientTopHeight(restored);
++  const bool start_at_top_of_frame = !restored && delegate_->IsFrameCondensed();
++  if (!features::IsThorium2024() || !delegate_->IsTabStripVisible() ||
++      start_at_top_of_frame) {
++    return top;
++  }
++  // Thorium 2024 has no padding above the tabs inside the tab strip, so a
++  // restored window gets it from the frame: this much between the top edge of
++  // the window and the tabs. The first DIP of it resizes the window (see
++  // OpaqueBrowserFrameView::NonClientHitTest()) and the rest drags it. The
++  // same on Windows (BrowserFrameViewWin) and ChromeOS
++  // (BrowserFrameViewChromeOS).
++  constexpr int kThoriumTabStripTopGap = 6;
++  return top + kThoriumTabStripTopGap;
++}
++
+ gfx::Insets OpaqueBrowserFrameViewLayout::FrameEdgeInsets(bool restored) const {
+   return IsFrameEdgeVisible(restored) ? RestoredFrameEdgeInsets()
+                                       : gfx::Insets();
+@@ -159,7 +177,10 @@ int OpaqueBrowserFrameViewLayout::DefaultCaptionButtonY(bool restored) const {
+   // Maximized buttons start at window top, since the window has no border. This
+   // offset is for the image (the actual clickable bounds extend all the way to
+   // the top to take Fitts' Law into account).
+-  return kFrameShadowThickness;
++  const bool start_at_top_of_frame =
++      !restored && delegate_->IsFrameCondensed() && features::IsThorium2024();
++  return start_at_top_of_frame ? FrameBorderInsets(false).top()
++                               : kFrameShadowThickness;
+ }
+ 
+ int OpaqueBrowserFrameViewLayout::CaptionButtonY(views::FrameButton button_id,
+@@ -179,7 +200,7 @@ gfx::Rect OpaqueBrowserFrameViewLayout::CalculateClientAreaBounds(
+       (is_window_controls_overlay_enabled_ || is_unframed_mode_enabled_ ||
+        delegate_->WebAppButtonHeight() > 0)
+           ? border_thickness.top()
+-          : NonClientTopHeight(false);
++          : GetTabStripInsetsTop(false);
+   return gfx::Rect(
+       border_thickness.left(), top_height,
+       std::max(0, width - border_thickness.width()),
+diff --git a/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.h b/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.h
+index 4a92fd22a44b2..e4e690f02864f 100644
+--- a/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.h
++++ b/chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.h
+@@ -86,6 +86,8 @@ class OpaqueBrowserFrameViewLayout : public views::LayoutManager {
+   // if the window was restored, regardless of its current state.
+   int NonClientTopHeight(bool restored) const;
+ 
++  int GetTabStripInsetsTop(bool restored) const;
++
+   // Returns the y-coordinate of the caption button when native frame buttons
+   // are disabled.  If |restored| is true, acts as if the window is restored
+   // regardless of the real mode.
+diff --git a/chrome/browser/ui/views/frame/top_container_view.cc b/chrome/browser/ui/views/frame/top_container_view.cc
+index bb6460de5b316..9e342e9f2de37 100644
+--- a/chrome/browser/ui/views/frame/top_container_view.cc
++++ b/chrome/browser/ui/views/frame/top_container_view.cc
+@@ -64,7 +64,10 @@ bool TopContainerView::IsPositionInWindowCaption(
+   const gfx::Rect caption_rect(
+       browser_view_->width() - params.trailing_exclusion.content.width(), 0,
+       params.trailing_exclusion.content.width(),
+-      params.trailing_exclusion.content.height());
++      // The caption buttons are as tall as the header, which with Thorium
++      // 2024 is taller than the tab strip in a restored window.
++      params.trailing_exclusion.content.height() +
++          browser_view_->GetThoriumTabStripTopGap());
+   if (caption_rect.Contains(in_browser)) {
+     return false;
+   }
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+index a6921243f5286..90478d729c9fb 100644
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -183,6 +183,7 @@ int IncrementalMinimumWidth(const views::View* view) {
+ 
+ // The padding between the content setting icons and other trailing decorations.
+ constexpr int kContentSettingIntraItemPadding = 8;
++constexpr int kThoriumContentSettingIntraItemPadding = 4;
+ 
+ // Capsule dimensions and padding for the elevated page action toolbar.
+ constexpr int kPageActionCapsuleEdgePadding = 2;
+@@ -240,38 +241,45 @@ LocationBarView::LocationBarView(BrowserWindowInterface* browser,
+       });
+   set_suppress_default_focus_handling();
+   if (!is_popup_mode_) {
+-    views::FocusRing::Install(this);
+-    views::FocusRing::Get(this)->SetHasFocusPredicate(
+-        base::BindRepeating([](const View* view) {
+-          const auto* v = views::AsViewClass<LocationBarView>(view);
+-          CHECK(v);
+-
+-          // The predicate might be called before LocationBarView is fully
+-          // initialized (e.g. during view hierarchy construction or focus ring
+-          // installation). GetOmniboxController() or its edit_model() might be
+-          // null at this stage.
+-          if (!v->is_initialized_) {
+-            return false;
+-          }
+-
+-          // Show focus ring when the Omnibox is visibly focused and either the
+-          // popup is closed or it's the full WebUI popup, which keeps the
+-          // focused look (see `ShouldUsePopupOpenAppearance()`). Under the full
+-          // popup, the native ring only fills in until the popup's web content
+-          // completes its first paint, since the popup is see-through until
+-          // then. From then on the popup shows focus itself.
+-          const bool full_popup_completed_first_paint =
+-              v->is_full_webui_omnibox_ &&
+-              v->GetOmniboxController()->popup_state_manager()->popup_state() ==
+-                  OmniboxPopupState::kFull &&
+-              v->omnibox_popup_view_ && v->omnibox_popup_view_->popup_host() &&
+-              v->omnibox_popup_view_->popup_host()
+-                  ->CompletedFirstVisuallyNonEmptyPaint();
+-          return v->GetOmniboxController()->edit_model()->is_caret_visible() &&
+-                 !v->ShouldUsePopupOpenAppearance() &&
+-                 !full_popup_completed_first_paint;
+-        }));
+-    views::FocusRing::Get(this)->SetOutsetFocusRingDisabled(true);
++#if BUILDFLAG(IS_MAC)
++    constexpr bool kInstallViewsFocusRing = true;
++#else
++    const bool kInstallViewsFocusRing = !features::IsThorium2024();
++#endif
++    if (kInstallViewsFocusRing) {
++      views::FocusRing::Install(this);
++      views::FocusRing::Get(this)->SetHasFocusPredicate(
++          base::BindRepeating([](const View* view) {
++            const auto* v = views::AsViewClass<LocationBarView>(view);
++            CHECK(v);
++
++            // The predicate might be called before LocationBarView is fully
++            // initialized (e.g. during view hierarchy construction or focus ring
++            // installation). GetOmniboxController() or its edit_model() might be
++            // null at this stage.
++            if (!v->is_initialized_) {
++              return false;
++            }
++
++            // Show focus ring when the Omnibox is visibly focused and either the
++            // popup is closed or it's the full WebUI popup, which keeps the
++            // focused look (see `ShouldUsePopupOpenAppearance()`). Under the full
++            // popup, the native ring only fills in until the popup's web content
++            // completes its first paint, since the popup is see-through until
++            // then. From then on the popup shows focus itself.
++            const bool full_popup_completed_first_paint =
++                v->is_full_webui_omnibox_ &&
++                v->GetOmniboxController()->popup_state_manager()->popup_state() ==
++                    OmniboxPopupState::kFull &&
++                v->omnibox_popup_view_ && v->omnibox_popup_view_->popup_host() &&
++                v->omnibox_popup_view_->popup_host()
++                    ->CompletedFirstVisuallyNonEmptyPaint();
++            return v->GetOmniboxController()->edit_model()->is_caret_visible() &&
++                   !v->ShouldUsePopupOpenAppearance() &&
++                   !full_popup_completed_first_paint;
++          }));
++      views::FocusRing::Get(this)->SetOutsetFocusRingDisabled(true);
++    }
+     views::InstallPillHighlightPathGenerator(this);
+ 
+ #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
+@@ -341,10 +349,16 @@ void LocationBarView::Init() {
+   const gfx::FontList& font_list = typography_provider.GetFont(
+       CONTEXT_OMNIBOX_PRIMARY, views::style::STYLE_PRIMARY);
+ 
+-  const gfx::FontList& omnibox_chip_font_list = typography_provider.GetFont(
+-      CONTEXT_OMNIBOX_PRIMARY, views::style::STYLE_BODY_4_EMPHASIS);
+-  const gfx::FontList& page_action_font_list = typography_provider.GetFont(
+-      CONTEXT_OMNIBOX_PRIMARY, views::style::STYLE_BODY_3_EMPHASIS);
++  const gfx::FontList& omnibox_chip_font_list =
++      features::IsThorium2024()
++          ? font_list
++          : typography_provider.GetFont(CONTEXT_OMNIBOX_PRIMARY,
++                                        views::style::STYLE_BODY_4_EMPHASIS);
++  const gfx::FontList& page_action_font_list =
++      features::IsThorium2024()
++          ? font_list
++          : typography_provider.GetFont(CONTEXT_OMNIBOX_PRIMARY,
++                                        views::style::STYLE_BODY_3_EMPHASIS);
+ 
+   auto location_icon_view =
+       std::make_unique<LocationIconView>(omnibox_chip_font_list, this, this);
+@@ -519,7 +533,7 @@ void LocationBarView::Init() {
+     page_action_items = page_actions::GetActivePageActionItems(*browser_);
+   }
+ 
+-  static constexpr int kBetweenIconSpacing = 8;
++  const int kBetweenIconSpacing = features::IsThorium2024() ? 4 : 8;
+   const page_actions::PageActionViewParams page_action_params{
+       .icon_size =
+           GetLayoutConstant(LayoutConstant::kLocationBarTrailingIconSize),
+@@ -891,7 +905,10 @@ void LocationBarView::Layout(PassKey) {
+ 
+   const bool show_overriding_permission_chip =
+       permission_dashboard_view_->GetVisible() && !ShouldShowKeywordBubble();
++  const int text_overriding_permission_chip_indent =
++      features::IsThorium2024() ? 4 : 0;
+   if (show_overriding_permission_chip) {
++    text_left += text_overriding_permission_chip_indent;
+     leading_decorations.AddDecoration(vertical_padding, location_height, false,
+                                       0, /*intra_item_padding=*/0, icon_left,
+                                       permission_dashboard_view_);
+@@ -961,7 +978,9 @@ void LocationBarView::Layout(PassKey) {
+                           /*edge_padding=*/trailing_decorations_edge_padding);
+   for (ContentSettingImageView* view :
+        std::views::reverse(content_setting_views_)) {
+-    int intra_item_padding = kContentSettingIntraItemPadding;
++    const int intra_item_padding = features::IsThorium2024()
++                                       ? kThoriumContentSettingIntraItemPadding
++                                       : kContentSettingIntraItemPadding;
+     add_trailing_decoration(view, intra_item_padding,
+                             /*edge_padding=*/trailing_decorations_edge_padding);
+   }
+@@ -1242,13 +1261,21 @@ SkColor LocationBarView::GetIconLabelBubbleSurroundingForegroundColor() const {
+   // fall back to the usual omnibox text color to ensure UI consistency.
+   // In either case, all IconLabelBubbleViews situated within the location bar
+   // will inherit the selected "surrounding foreground color".
+-  const auto color_id = ShouldShowKeywordBubble()
+-                            ? kColorOmniboxKeywordSeparator
+-                            : kColorOmniboxActionIcon;
++  ui::ColorId color_id;
++  if (ShouldShowKeywordBubble()) {
++    color_id = kColorOmniboxKeywordSeparator;
++  } else if (features::IsThorium2024()) {
++    color_id = kColorOmniboxText;
++  } else {
++    color_id = kColorOmniboxActionIcon;
++  }
+   return GetColorProvider()->GetColor(color_id);
+ }
+ 
+ SkAlpha LocationBarView::GetIconLabelBubbleSeparatorAlpha() const {
++  if (features::IsThorium2024()) {
++    return IconLabelBubbleView::Delegate::GetIconLabelBubbleSeparatorAlpha();
++  }
+   return 0xFF;
+ }
+ 
+@@ -1530,7 +1557,8 @@ void LocationBarView::RefreshBackground() {
+     // focused.
+     background_color_ =
+         color_provider->GetColor(kColorOmniboxResultsBackground);
+-  } else if (input_in_progress && !high_contrast) {
++  } else if (!features::IsThorium2024() && input_in_progress &&
++             !high_contrast) {
+     // Under CR23 guidelines, if the Omnibox is unfocused, but still contains
+     // in-progress user input, the background color matches the popup (unless
+     // high-contrast mode is enabled).
+@@ -1540,6 +1568,16 @@ void LocationBarView::RefreshBackground() {
+   }
+ 
+   SkColor border_color = SK_ColorTRANSPARENT;
++
++  // The custom focus border is disabled on macOS to avoid conflicting with
++  // native omnibox rendering.
++#if !BUILDFLAG(IS_MAC)
++  const bool is_open = GetOmniboxController()->IsPopupOpen();
++  if (is_caret_visible && !is_open && features::IsThorium2024()) {
++    border_color = color_provider->GetColor(ui::kColorFocusableBorderFocused);
++  }
++#endif
++
+   if (high_contrast) {
+     // High contrast schemes get a border stroke even on a rounded omnibox.
+     border_color =
+diff --git a/chrome/browser/ui/views/location_bar/location_icon_view.cc b/chrome/browser/ui/views/location_bar/location_icon_view.cc
+index 035e8b5c14254..4fc7979d8e3f1 100644
+--- a/chrome/browser/ui/views/location_bar/location_icon_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_icon_view.cc
+@@ -76,8 +76,10 @@ LocationIconView::LocationIconView(
+ 
+   SetAccessibleProperties();
+ 
+-  ConfigureInkDropForRefresh2023(this, kColorOmniboxIconHover,
+-                                 kColorOmniboxIconPressed);
++  if (!features::IsThorium2024()) {
++    ConfigureInkDropForRefresh2023(this, kColorOmniboxIconHover,
++                                   kColorOmniboxIconPressed);
++  }
+ 
+   UpdateBorder();
+ }
+@@ -111,7 +113,7 @@ SkColor LocationIconView::GetForegroundColor() const {
+ }
+ 
+ bool LocationIconView::ShouldShowSeparator() const {
+-  return false;
++  return features::IsThorium2024();
+ }
+ 
+ bool LocationIconView::ShouldShowLabelAfterAnimation() const {
+@@ -335,23 +337,28 @@ void LocationIconView::UpdateIcon() {
+ 
+ void LocationIconView::UpdateBackground() {
+   CHECK(GetColorProvider());
+-  const std::u16string& display_text = GetText();
+-  const bool is_text_dangerous =
+-      display_text == l10n_util::GetStringUTF16(IDS_DANGEROUS_VERBOSE_STATE);
+-
+-  const ui::ColorId id =
+-      delegate_->GetLocationIconBackgroundColorOverride().value_or(
+-          is_text_dangerous ? kColorOmniboxSecurityChipDangerousBackground
+-                            : kColorOmniboxIconBackground);
+-
+-  SetBackgroundColor(GetColorProvider()->GetColor(id));
+-
+-  if (is_text_dangerous) {
+-    ConfigureInkDropForRefresh2023(this, kColorOmniboxSecurityChipInkDropHover,
+-                                   kColorOmniboxSecurityChipInkDropRipple);
++  if (!features::IsThorium2024()) {
++    const std::u16string& display_text = GetText();
++    const bool is_text_dangerous =
++        display_text == l10n_util::GetStringUTF16(IDS_DANGEROUS_VERBOSE_STATE);
++
++    const ui::ColorId id =
++        delegate_->GetLocationIconBackgroundColorOverride().value_or(
++            is_text_dangerous ? kColorOmniboxSecurityChipDangerousBackground
++                              : kColorOmniboxIconBackground);
++
++    SetBackgroundColor(GetColorProvider()->GetColor(id));
++
++    if (is_text_dangerous) {
++      ConfigureInkDropForRefresh2023(this,
++                                     kColorOmniboxSecurityChipInkDropHover,
++                                     kColorOmniboxSecurityChipInkDropRipple);
++    } else {
++      ConfigureInkDropForRefresh2023(this, kColorOmniboxIconHover,
++                                     kColorOmniboxIconPressed);
++    }
+   } else {
+-    ConfigureInkDropForRefresh2023(this, kColorOmniboxIconHover,
+-                                   kColorOmniboxIconPressed);
++    IconLabelBubbleView::UpdateBackground();
+   }
+ }
+ 
+@@ -377,7 +384,7 @@ void LocationIconView::Update(bool suppress_animations,
+   // level.
+   UpdateLabelColors();
+ 
+-  if (force_hide_background) {
++  if (force_hide_background && !features::IsThorium2024()) {
+     SetBackgroundColor(SK_ColorTRANSPARENT);
+   }
+ 
+@@ -433,26 +440,30 @@ void LocationIconView::UpdateBorder() {
+   // child views in the location bar have the same height. The visible height of
+   // the bubble should be smaller, so use an empty border to shrink down the
+   // content bounds so the background gets painted correctly.
+-  gfx::Insets insets = GetLayoutInsets(LOCATION_BAR_PAGE_INFO_ICON_PADDING);
+-  if (ShouldShowLabel()) {
+-    SecurityLevel level = GetSecurityLevel();
+-    if (level == security_state::DANGEROUS) {
+-      // Extra space between the left edge and label.
+-      const int kLeftHorizontalPadding = GetLayoutConstant(
+-          LayoutConstant::kLocationBarPageInfoIconDangerousLeadingPadding);
+-      // Extra space between the label and right edge.
+-      const int kRightHorizontalPadding = GetLayoutConstant(
+-          LayoutConstant::kLocationBarPageInfoIconDangerousTrailingPadding);
+-      insets.set_left(kLeftHorizontalPadding);
+-      insets.set_right(kRightHorizontalPadding);
+-    } else {
+-      // An extra space between chip's label and right edge.
+-      const int kExtraRightPadding = GetLayoutConstant(
+-          LayoutConstant::kLocationBarPageInfoIconLabelExtraTrailingPadding);
+-      insets.set_right(insets.right() + kExtraRightPadding);
++  if (!features::IsThorium2024()) {
++    gfx::Insets insets = GetLayoutInsets(LOCATION_BAR_PAGE_INFO_ICON_PADDING);
++    if (ShouldShowLabel()) {
++      SecurityLevel level = GetSecurityLevel();
++      if (level == security_state::DANGEROUS) {
++        // Extra space between the left edge and label.
++        const int kLeftHorizontalPadding = GetLayoutConstant(
++            LayoutConstant::kLocationBarPageInfoIconDangerousLeadingPadding);
++        // Extra space between the label and right edge.
++        const int kRightHorizontalPadding = GetLayoutConstant(
++            LayoutConstant::kLocationBarPageInfoIconDangerousTrailingPadding);
++        insets.set_left(kLeftHorizontalPadding);
++        insets.set_right(kRightHorizontalPadding);
++      } else {
++        // An extra space between chip's label and right edge.
++        const int kExtraRightPadding = GetLayoutConstant(
++            LayoutConstant::kLocationBarPageInfoIconLabelExtraTrailingPadding);
++        insets.set_right(insets.right() + kExtraRightPadding);
++      }
+     }
++    SetBorder(views::CreateEmptyBorder(insets));
++  } else {
++    IconLabelBubbleView::UpdateBorder();
+   }
+-  SetBorder(views::CreateEmptyBorder(insets));
+ }
+ 
+ gfx::Size LocationIconView::GetMinimumSizeForPreferredSize(
+diff --git a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
+index 2873dfa726dc8..551ea9bbf43cf 100644
+--- a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
++++ b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
+@@ -26,6 +26,7 @@
+ #include "ui/base/metadata/metadata_header_macros.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/pointer/touch_ui_controller.h"
++#include "ui/base/ui_base_features.h"
+ #include "ui/compositor/layer.h"
+ #include "ui/gfx/geometry/rounded_corners_f.h"
+ #include "ui/views/bubble/bubble_border.h"
+@@ -283,7 +284,7 @@ RoundedOmniboxResultsFrame::RoundedOmniboxResultsFrame(
+   contents_host->AddChildViewRaw(contents_.get());
+ 
+   if (!draw_shadow_in_webui_) {
+-    SetElevation(kDefaultElevation);
++    SetElevation(GetBubbleElevation());
+   }
+ 
+   AddChildView(std::move(contents_host));
+@@ -311,11 +312,16 @@ void RoundedOmniboxResultsFrame::OnBeforeWidgetInit(
+   params->shadow_type = views::Widget::InitParams::ShadowType::kNone;
+ }
+ 
++// static
++int RoundedOmniboxResultsFrame::GetBubbleElevation() {
++  return features::IsThorium2024() ? 6 : kDefaultElevation;
++}
++
+ // static
+ int RoundedOmniboxResultsFrame::GetNonResultSectionHeight(bool include_cutout) {
+   return include_cutout
+              ? GetLayoutConstant(LayoutConstant::kLocationBarHeight) +
+-                   GetLocationBarAlignmentInsets().height()
++                   GetNonResultSectionInsets().height()
+              : 0;
+ }
+ 
+@@ -324,6 +330,20 @@ gfx::Insets RoundedOmniboxResultsFrame::GetLocationBarAlignmentInsets() {
+   if (ui::TouchUiController::Get()->touch_ui()) {
+     return gfx::Insets::TLBR(6, 1, 5, 1);
+   }
++  if (features::IsThorium2024()) {
++    return gfx::Insets::VH(3, 6);
++  }
++  return gfx::Insets::VH(5, 6);
++}
++
++// static
++gfx::Insets RoundedOmniboxResultsFrame::GetNonResultSectionInsets() {
++  if (ui::TouchUiController::Get()->touch_ui()) {
++    return gfx::Insets::TLBR(6, 1, 5, 1);
++  }
++  if (features::IsThorium2024()) {
++    return gfx::Insets::VH(4, 6);
++  }
+   return gfx::Insets::VH(5, 6);
+ }
+ 
+@@ -331,7 +351,7 @@ gfx::Insets RoundedOmniboxResultsFrame::GetLocationBarAlignmentInsets() {
+ // Popups that paint their own shadow reserve this margin as `body` padding.
+ // LINT.IfChange(ShadowInsets)
+ gfx::Insets RoundedOmniboxResultsFrame::GetShadowInsets() {
+-  return views::BubbleBorder::GetBorderAndShadowInsets(kDefaultElevation);
++  return views::BubbleBorder::GetBorderAndShadowInsets(GetBubbleElevation());
+ }
+ // LINT.ThenChange(//chrome/browser/resources/omnibox_popup/omnibox_popup_document_style.css:ShadowMargin)
+ 
+@@ -377,6 +397,15 @@ void RoundedOmniboxResultsFrame::SetElevation(int elevation) {
+   if (elevation > 0) {
+     border->set_md_shadow_elevation(elevation);
+   }
++
++  // The custom border stroke is disabled on macOS to avoid conflicting with
++  // native popup shadow rendering.
++#if !BUILDFLAG(IS_MAC)
++  if (features::IsThorium2024()) {
++    border->set_draw_border_stroke(true);
++  }
++#endif
++
+   SetBorder(std::move(border));
+ #if defined(USE_AURA)
+   UpdateWindowTargeter();
+diff --git a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.h b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.h
+index 0b17f381d6f67..ec6da73aea0ba 100644
+--- a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.h
++++ b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.h
+@@ -33,12 +33,18 @@ class RoundedOmniboxResultsFrame : public views::View {
+   static void OnBeforeWidgetInit(views::Widget::InitParams* params,
+                                  views::Widget* widget);
+ 
++  // Bubble elevation metric for Omnibox popup shadows.
++  static int GetBubbleElevation();
++
+   // The height of the location bar view part of the omnibox popup.
+   static int GetNonResultSectionHeight(bool include_cutout = true);
+ 
+   // How the Widget is aligned relative to the location bar.
+   static gfx::Insets GetLocationBarAlignmentInsets();
+ 
++  // How the text area of the Widget is aligned relative to the location bar.
++  static gfx::Insets GetNonResultSectionInsets();
++
+   // Returns the blur region taken up by the Omnibox popup shadows.
+   static gfx::Insets GetShadowInsets();
+ 
+diff --git a/chrome/browser/ui/views/page_info/page_info_view_factory.cc b/chrome/browser/ui/views/page_info/page_info_view_factory.cc
+index 6f6ba99aa3d02..7dd5be7217d5f 100644
+--- a/chrome/browser/ui/views/page_info/page_info_view_factory.cc
++++ b/chrome/browser/ui/views/page_info/page_info_view_factory.cc
+@@ -92,6 +92,12 @@ std::unique_ptr<views::View> PageInfoViewFactory::CreateSeparator(
+     int horizontal_inset) {
+   int separator_spacing = ChromeLayoutProvider::Get()->GetDistanceMetric(
+       DISTANCE_CONTENT_LIST_VERTICAL_MULTI);
++  if (features::IsThorium2024()) {
++    // Distance for multi content list is used, but split in half, since there
++    // is a separator in the middle of it. For ChromeRefresh2023, the separator
++    // spacing is larger hence no need to split in half.
++    separator_spacing /= 2;
++  }
+   auto separator = std::make_unique<views::Separator>();
+   separator->SetProperty(views::kMarginsKey,
+                          gfx::Insets::VH(separator_spacing, horizontal_inset));
+@@ -899,9 +905,9 @@ const ui::ImageModel PageInfoViewFactory::GetOpenSubpageIcon() {
+   // GetIconSize() does not work for subpage icons because the default size of
+   // features::IsRoundedIconsEnabled() ? vector_icons::kArrowRightFlippableIcon
+   // : kSubmenuArrowOldIcon is 8 rather than 16.
+-  constexpr int kIconSize = 20;
++  const int kIconSize = features::IsThorium2024() ? 9 : 20;
+   return ui::ImageModel::FromVectorIcon(
+-      features::IsRoundedIconsEnabled()
++      features::IsRoundedIconsEnabled() && !features::IsThorium2024()
+           ? vector_icons::kKeyboardArrowRightFlippableIcon
+           : vector_icons::kSubmenuArrowChromeRefreshOldIcon,
+       ui::kColorIcon, kIconSize);
+diff --git a/chrome/browser/ui/views/side_panel/side_panel.cc b/chrome/browser/ui/views/side_panel/side_panel.cc
+index 006aa6a795e69..f907b5d13c7ef 100644
+--- a/chrome/browser/ui/views/side_panel/side_panel.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel.cc
+@@ -73,7 +73,7 @@ constexpr BrowserAnimationGroup kAnimationGroup =
+ // This thickness includes the solid-color background and the inner round-rect
+ // border-color stroke. It does not include the outer-color separator.
+ int GetBorderThickness() {
+-  return 8 + views::Separator::kThickness;
++  return (features::IsThorium2024() ? 12 : 8) + views::Separator::kThickness;
+ }
+ 
+ // This is how many units of the toolbar are essentially expected to be
+diff --git a/chrome/browser/ui/views/side_panel/side_panel_resize_area.cc b/chrome/browser/ui/views/side_panel/side_panel_resize_area.cc
+index bb32b3f6b8acf..5990140377a40 100644
+--- a/chrome/browser/ui/views/side_panel/side_panel_resize_area.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel_resize_area.cc
+@@ -12,6 +12,7 @@
+ #include "ui/accessibility/mojom/ax_node_data.mojom.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
++#include "ui/base/ui_base_features.h"
+ #include "ui/compositor/layer.h"
+ #include "ui/gfx/geometry/size.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+@@ -28,12 +29,14 @@ SidePanelResizeHandle::SidePanelResizeHandle(SidePanel* side_panel)
+     : side_panel_(side_panel) {
+   SetProperty(views::kElementIdentifierKey, kSidePanelResizeHandleElementId);
+   SetVisible(false);
+-  gfx::Size preferred_size(4, 24);
++  const gfx::Size preferred_size(features::IsThorium2024() ? 8 : 4, 24);
+   SetPreferredSize(preferred_size);
+   SetCanProcessEventsWithinSubtree(false);
+-  SetBackground(
+-      CreateRoundedRectBackground(kColorSidePanelHoverResizeAreaHandle,
+-                                  /*radius=*/2));
++  if (!features::IsThorium2024()) {
++    SetBackground(
++        CreateRoundedRectBackground(kColorSidePanelHoverResizeAreaHandle,
++                                    /*radius=*/2));
++  }
+ 
+   const int resize_handle_left_margin = 2;
+   SetProperty(views::kMarginsKey,
+diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+index eb4c423198c59..60729ab0f3c72 100644
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -29,6 +29,7 @@
+ #include "third_party/skia/include/core/SkPathBuilder.h"
+ #include "third_party/skia/include/core/SkRRect.h"
+ #include "ui/base/theme_provider.h"
++#include "ui/base/ui_base_features.h"
+ #include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/favicon_size.h"
+@@ -98,7 +99,7 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
+ 
+     // The hit test extends the full height to make it easier to select tabs.
+     if (path_type != TabStyle::PathType::kHitTest) {
+-      tab_height -= GetLayoutConstant(LayoutConstant::kTabStripPadding) * scale;
++      tab_height -= GetLayoutConstant(LayoutConstant::kTabMargin) * scale;
+       tab_height -=
+           GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap) * scale;
+     }
+@@ -111,7 +112,7 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
+ 
+     float left = aligned_bounds.x() + extension_corner_radius;
+     float top = aligned_bounds.y() +
+-                GetLayoutConstant(LayoutConstant::kTabStripPadding) * scale;
++                GetLayoutConstant(LayoutConstant::kTabInactivePadding) * scale;
+ 
+     float right = aligned_bounds.right() - extension_corner_radius;
+     const int bottom = top + tab_height;
+@@ -124,7 +125,7 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
+     // of the tab, encompassing the top padding. This makes it easy to click on
+     // tabs by moving the mouse to the top of the screen.
+     if (path_type == TabStyle::PathType::kHitTest && is_frame_condensed) {
+-      top -= GetLayoutConstant(LayoutConstant::kTabStripPadding) * scale;
++      top -= GetLayoutConstant(LayoutConstant::kTabMargin) * scale;
+       // Don't round the top corners to avoid creating dead space between tabs.
+       top_left_corner_radius = 0;
+       top_right_corner_radius = 0;
+@@ -782,6 +783,10 @@ void HorizontalTabStyleViews::PaintTabBackgroundFill(
+     flags.setAntiAlias(true);
+ 
+     flags.setColor(GetCurrentTabBackgroundColor(selection_state, false));
++    if (features::IsThorium2024() &&
++        selection_state != TabStyle::TabSelectionState::kActive) {
++      flags.setAlphaf(0.7f);
++    }
+     canvas->DrawRect(gfx::ScaleToEnclosingRect(
+                          delegate_->GetView()->GetLocalBounds(), scale),
+                      flags);
+@@ -961,13 +966,13 @@ std::optional<SkPath> HorizontalTabStyleViews::GetPinnedPath(
+   float bottom_right_corner_radius = content_corner_radius;
+   float tab_height = GetLayoutConstant(LayoutConstant::kTabHeight) * scale;
+ 
+-  tab_height -= GetLayoutConstant(LayoutConstant::kTabStripPadding) * scale;
++  tab_height -= GetLayoutConstant(LayoutConstant::kTabMargin) * scale;
+   tab_height -=
+       GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap) * scale;
+ 
+   float left = aligned_bounds.x() + extension_corner_radius;
+   float top = aligned_bounds.y() +
+-              GetLayoutConstant(LayoutConstant::kTabStripPadding) * scale;
++              GetLayoutConstant(LayoutConstant::kTabInactivePadding) * scale;
+   float right = aligned_bounds.right() - extension_corner_radius;
+   float bottom = top + tab_height;
+ 
+diff --git a/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc b/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc
+index 7c2888d98d1c2..bf8515547f518 100644
+--- a/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc
++++ b/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc
+@@ -46,6 +46,7 @@
+ namespace {
+ constexpr base::TimeDelta kHideTabSearchButtonDelay = base::Seconds(2);
+ constexpr base::TimeDelta kAnimationDuration = base::Milliseconds(300);
++constexpr int kThorium2024TabSearchIconSize = 16;
+ }  // namespace
+ 
+ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(TabStripComboButton,
+@@ -93,6 +94,10 @@ TabStripComboButton::TabStripComboButton(BrowserWindowInterface* browser,
+   }
+   end_button_ = AddChildView(CreateFlatEdgeButtonFor(
+       GetEndButtonActionId(), kTabSearchButtonElementId));
++  if (context_ == Context::kHorizontalTabStrip && features::IsThorium2024()) {
++    end_button_->SetUseThorium2024Style(true);
++    end_button_->SetIconSize(kThorium2024TabSearchIconSize);
++  }
+ 
+   PrefService* prefs = browser_->GetProfile()->GetPrefs();
+   pref_registrar_.Init(prefs);
+@@ -421,7 +426,7 @@ void TabStripComboButton::SetTabSearchBubbleHost(TabSearchBubbleHost* host) {
+         use_vertical_strip_icon
+             ? (features::IsRoundedIconsEnabled() ? kManageSearchIcon
+                                                  : kTabSearchTabStripOldIcon)
+-            : (features::IsRoundedIconsEnabled()
++            : ((features::IsThorium2024() || features::IsRoundedIconsEnabled())
+                    ? vector_icons::kKeyboardArrowDownIcon
+                    : vector_icons::kExpandMoreOldIcon)));
+   }
+diff --git a/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.cc b/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.cc
+index 688dc40aba00e..1b00b4b8a7daf 100644
+--- a/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.cc
++++ b/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.cc
+@@ -131,6 +131,28 @@ void TabStripFlatEdgeButton::SetIconOpacity(float opacity) {
+   image_container_view()->layer()->SetOpacity(opacity);
+ }
+ 
++void TabStripFlatEdgeButton::SetUseThorium2024Style(
++    bool use_thorium_2024_style) {
++  if (use_thorium_2024_style_ == use_thorium_2024_style) {
++    return;
++  }
++  use_thorium_2024_style_ = use_thorium_2024_style;
++  SetProperty(views::kHighlightPathGeneratorKey,
++              std::make_unique<views::RoundRectHighlightPathGenerator>(
++                  gfx::Insets(), GetButtonCornerRadii()));
++  views::InkDrop::Get(this)->GetInkDrop()->HostSizeChanged(size());
++
++  const std::optional<ui::ImageModel>& model =
++      GetImageModel(views::Button::STATE_NORMAL);
++  if (model && model->IsVectorIcon()) {
++    UpdateIcon(*model);
++  }
++  if (should_show_label_) {
++    UpdateLabelColor();
++  }
++  SchedulePaint();
++}
++
+ void TabStripFlatEdgeButton::SetExpansionFactor(float factor) {
+   if (expansion_factor_ == factor) {
+     return;
+@@ -290,20 +312,31 @@ void TabStripFlatEdgeButton::RemovedFromWidget() {
+ }
+ 
+ ui::ColorId TabStripFlatEdgeButton::GetForegroundColor() const {
++  if (use_thorium_2024_style_) {
++    return GetWidget() && GetWidget()->ShouldPaintAsActive()
++               ? kColorTabForegroundInactiveFrameActive
++               : kColorNewTabButtonCRForegroundFrameInactive;
++  }
+   return GetWidget() && GetWidget()->ShouldPaintAsActive()
+              ? kColorTabSearchButtonCRForegroundFrameActive
+              : kColorTabSearchButtonCRForegroundFrameInactive;
+ }
+ 
+ ui::ColorId TabStripFlatEdgeButton::GetBackgroundColor() const {
++  if (use_thorium_2024_style_) {
++    return GetWidget() && GetWidget()->ShouldPaintAsActive()
++               ? kColorNewTabButtonBackgroundFrameActive
++               : kColorNewTabButtonBackgroundFrameInactive;
++  }
+   return GetWidget() && GetWidget()->ShouldPaintAsActive()
+              ? kColorNewTabButtonCRBackgroundFrameActive
+              : kColorNewTabButtonCRBackgroundFrameInactive;
+ }
+ 
+ gfx::RoundedCornersF TabStripFlatEdgeButton::GetButtonCornerRadii() const {
+-  constexpr float kFlatRadius = 2.0f;
+-  const float rounded_radius = corner_radius_.value_or(10.0f);
++  const float kFlatRadius = use_thorium_2024_style_ ? 4.0f : 2.0f;
++  const float rounded_radius =
++      corner_radius_.value_or(use_thorium_2024_style_ ? 14.0f : 10.0f);
+   float flat_radius = kFlatRadius + ((rounded_radius - kFlatRadius) *
+                                      (1.0f - flat_edge_factor_));
+ 
+diff --git a/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.h b/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.h
+index c2271152f440a..d9b8f2def16bb 100644
+--- a/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.h
++++ b/chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.h
+@@ -42,6 +42,7 @@ class TabStripFlatEdgeButton : public views::LabelButton,
+   void UpdateIcon(const ui::ImageModel& icon_image);
+   void SetInsets(const gfx::Insets& insets);
+   void SetIconOpacity(float opacity);
++  void SetUseThorium2024Style(bool use_thorium_2024_style);
+   void SetPaintTransparent(bool paint_transparent);
+ 
+   void SetExpansionFactor(float factor);
+@@ -96,6 +97,7 @@ class TabStripFlatEdgeButton : public views::LabelButton,
+   std::optional<float> corner_radius_;
+   bool paint_transparent_ = false;
+   base::CallbackListSubscription paint_as_active_subscription_;
++  bool use_thorium_2024_style_ = false;
+ 
+   base::RepeatingClosureList will_invoke_action_callback_list_;
+ };
+diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/tab.cc
+index ab27182daab34..1d35c9331c6b2 100644
+--- a/chrome/browser/ui/views/tabs/tab.cc
++++ b/chrome/browser/ui/views/tabs/tab.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors, Alex313031, and gz83
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -69,6 +69,7 @@
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/models/list_selection_model.h"
+ #include "ui/base/pointer/touch_ui_controller.h"
++#include "ui/base/ui_base_features.h"
+ #include "ui/base/theme_provider.h"
+ #include "ui/compositor/clip_recorder.h"
+ #include "ui/compositor/compositor.h"
+@@ -117,7 +118,9 @@ constexpr int kPinnedTabExtraWidthToRenderAsNormal = 30;
+ // Additional padding of close button to the right of the tab
+ // indicator when `extra_alert_indicator_padding_` is true.
+ constexpr int kTabAlertIndicatorCloseButtonPaddingAdjustmentTouchUI = 8;
++constexpr int kTabAlertIndicatorCloseButtonPaddingAdjustmentTh24 = 6;
+ constexpr int kTabAlertIndicatorCloseButtonPaddingAdjustment = 4;
++constexpr int kExtraLeftPaddingToBalanceCloseButtonPadding = 2;
+ 
+ bool g_show_hover_card_on_mouse_hover = true;
+ 
+@@ -500,7 +503,11 @@ void Tab::Layout(PassKey) {
+   const bool was_showing_icon = showing_icon_;
+   UpdateIconVisibility();
+ 
+-  const int start = contents_rect.x();
++  int start = contents_rect.x();
++
++  if (extra_padding_before_content_ && features::IsThorium2024()) {
++    start += kExtraLeftPaddingToBalanceCloseButtonPadding;
++  }
+ 
+   // Position the underline under the tab contents.
+   constexpr int kGlicUnderlineYOffset = 8;
+@@ -518,6 +525,12 @@ void Tab::Layout(PassKey) {
+   // indicator, but visually it will be smaller at kFaviconSize wide.
+   gfx::Rect favicon_bounds(start, contents_rect.y(), 0, 0);
+   if (showing_icon_) {
++    // Height should go to the bottom of the tab for the crashed tab animation
++    // to pop out of the bottom in Thorium 2024 UI.
++    favicon_bounds.set_y(contents_rect.y() + Center(features::IsThorium2024()
++                                                        ? contents_rect.height()
++                                                        : gfx::kFaviconSize,
++                                                    gfx::kFaviconSize));
+     if (center_icon_) {
+       // When centering the favicon, the favicon is allowed to escape the normal
+       // contents rect.
+@@ -580,7 +593,9 @@ void Tab::Layout(PassKey) {
+       if (extra_alert_indicator_padding_) {
+         right -= ui::TouchUiController::Get()->touch_ui()
+                      ? kTabAlertIndicatorCloseButtonPaddingAdjustmentTouchUI
+-                     : kTabAlertIndicatorCloseButtonPaddingAdjustment;
++                     : (features::IsThorium2024()
++                            ? kTabAlertIndicatorCloseButtonPaddingAdjustmentTh24
++                            : kTabAlertIndicatorCloseButtonPaddingAdjustment);
+       }
+     }
+     const gfx::Size image_size = alert_indicator_button_->GetPreferredSize();
+@@ -1303,6 +1318,9 @@ void Tab::UpdateIconVisibility() {
+   // a non-narrow tab.
+   if (!closing_) {
+     center_icon_ = false;
++    if (features::IsThorium2024()) {
++      extra_padding_before_content_ = false;
++    }
+   }
+ 
+   showing_icon_ = showing_alert_indicator_ = false;
+@@ -1341,6 +1359,9 @@ void Tab::UpdateIconVisibility() {
+     // While animating to or from the pinned state, pinned tabs are rendered as
+     // normal tabs. Force the extra padding on so the favicon doesn't jitter
+     // left and then back right again as it resizes through layout regimes.
++    if (features::IsThorium2024()) {
++      extra_padding_before_content_ = true;
++    }
+     extra_alert_indicator_padding_ = true;
+     return;
+   }
+@@ -1454,6 +1475,16 @@ void Tab::UpdateIconVisibility() {
+     }
+   }
+ 
++  // Don't update padding while the tab is closing, to avoid glitchy-looking
++  // behavior when the close animation causes the tab to get very small.
++  if (!closing_ && features::IsThorium2024()) {
++    // The extra padding is intended to visually balance the close button, so
++    // only include it when the close button is shown or will be shown on hover.
++    // We also check this for active tabs so that the extra padding doesn't pop
++    // in and out as you switch tabs.
++    extra_padding_before_content_ = large_enough_for_close_button;
++  }
++
+   extra_alert_indicator_padding_ = showing_alert_indicator_ &&
+                                    showing_close_button_ &&
+                                    large_enough_for_close_button;
+diff --git a/chrome/browser/ui/views/tabs/tab.h b/chrome/browser/ui/views/tabs/tab.h
+index 4a3919b628ab6..1b185b66762d5 100644
+--- a/chrome/browser/ui/views/tabs/tab.h
++++ b/chrome/browser/ui/views/tabs/tab.h
+@@ -344,6 +344,13 @@ class Tab : public gfx::AnimationDelegate,
+   // Whether the tab is currently animating from a pinned to an unpinned state.
+   bool is_animating_from_pinned_ = false;
+ 
++  // If there's room, we add additional padding to the left of the favicon to
++  // balance the whitespace inside the non-hovered close button image;
++  // otherwise, the tab contents look too close to the left edge. Once the tabs
++  // get too small, we let the tab contents take the full width, to maximize
++  // visible area.
++  bool extra_padding_before_content_ = false;
++
+   // When both the close button and alert indicator are visible, we add extra
+   // padding between them to space them out visually.
+   bool extra_alert_indicator_padding_ = false;
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_button.cc b/chrome/browser/ui/views/toolbar/toolbar_button.cc
+index 5b68946051efe..61138fceaba50 100644
+--- a/chrome/browser/ui/views/toolbar/toolbar_button.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_button.cc
+@@ -188,9 +188,10 @@ void ToolbarButton::UpdateColorsAndInsets() {
+   SetEnabledTextColors(highlight_color_animation_.GetTextColor());
+ 
+   // ToolbarButton height is constrained by the height of the location bar.
+-  const int extra_height =
+-      std::max(0, target_size.height() -
+-                      GetLayoutConstant(LayoutConstant::kLocationBarHeight));
++  const int target_height = GetLayoutConstant(
++      features::IsThorium2024() ? LayoutConstant::kToolbarButtonHeight
++                                : LayoutConstant::kLocationBarHeight);
++  const int extra_height = std::max(0, target_size.height() - target_height);
+   const gfx::Insets paint_insets =
+       gfx::Insets(extra_height / 2) + *GetProperty(views::kInternalPaddingKey);
+ 
+diff --git a/chrome/browser/ui/webui/webui_toolbar/webui_toolbar_layout_css_helper.cc b/chrome/browser/ui/webui/webui_toolbar/webui_toolbar_layout_css_helper.cc
+index 24b2e9f52f845..08c241168265a 100644
+--- a/chrome/browser/ui/webui/webui_toolbar/webui_toolbar_layout_css_helper.cc
++++ b/chrome/browser/ui/webui/webui_toolbar/webui_toolbar_layout_css_helper.cc
+@@ -125,6 +125,14 @@ std::string_view LayoutConstantToCssVarName(LayoutConstant layout_constant) {
+       return "--tab-strip-height";
+     case kTabStripPadding:
+       return "--tab-strip-padding";
++    case kTabMargin:
++      return "--tab-margin";
++    case kTabInactivePadding:
++      return "--tab-inactive-padding";
++    case kTabSearchPadding:
++      return "--tab-search-padding";
++    case kTabButtonOffset:
++      return "--tab-button-offset";
+     case kTabSeparatorHeight:
+       return "--tab-separator-height";
+     case kTabPreTitlePadding:
+diff --git a/content/browser/webui/web_ui_url_loader_factory.cc b/content/browser/webui/web_ui_url_loader_factory.cc
+index ad442ac70ed66..c51d610bede43 100644
+--- a/content/browser/webui/web_ui_url_loader_factory.cc
++++ b/content/browser/webui/web_ui_url_loader_factory.cc
+@@ -19,6 +19,7 @@
+ #include "base/memory/self_deleting.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/numerics/safe_conversions.h"
++#include "base/strings/string_util.h"
+ #include "base/strings/string_view_util.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/task/thread_pool.h"
+@@ -49,6 +50,7 @@
+ #include "services/network/public/cpp/self_deleting_url_loader_factory.h"
+ #include "services/network/public/mojom/network_service.mojom.h"
+ #include "ui/base/template_expressions.h"
++#include "ui/base/ui_base_features.h"
+ #include "url/origin.h"
+ 
+ namespace content {
+@@ -57,6 +59,33 @@ namespace {
+ 
+ class WebUIURLLoaderFactory;
+ 
++// Thorium: adds a `thorium-2024` attribute to the <html> element of a WebUI
++// document. Shared WebUI styles select on it (`:host-context([thorium-2024])`),
++// and adding it here covers every page rather than only the ones whose
++// template and data source were changed to carry it.
++scoped_refptr<base::RefCountedMemory> AddThorium2024Attribute(
++    scoped_refptr<base::RefCountedMemory> bytes) {
++  constexpr std::string_view kHtmlTag = "<html";
++  constexpr std::string_view kAttribute = " thorium-2024";
++  const std::string_view input = base::as_string_view(*bytes);
++  const size_t tag = input.find(kHtmlTag);
++  if (tag == std::string_view::npos) {
++    return bytes;
++  }
++  // The tag name has to end here, so that this is the <html> start tag.
++  const std::string_view rest = input.substr(tag + kHtmlTag.size());
++  if (rest.empty() ||
++      (rest.front() != '>' && !base::IsAsciiWhitespace(rest.front()))) {
++    return bytes;
++  }
++  std::string output;
++  output.reserve(input.size() + kAttribute.size());
++  output.append(input.substr(0, tag + kHtmlTag.size()));
++  output.append(kAttribute);
++  output.append(rest);
++  return base::MakeRefCounted<base::RefCountedString>(std::move(output));
++}
++
+ void ReadData(
+     network::mojom::URLResponseHeadPtr headers,
+     const ui::TemplateReplacements* replacements,
+@@ -86,6 +115,10 @@ void ReadData(
+     bytes = base::MakeRefCounted<base::RefCountedString>(std::move(temp_str));
+   }
+ 
++  if (headers->mime_type == "text/html" && features::IsThorium2024()) {
++    bytes = AddThorium2024Attribute(std::move(bytes));
++  }
++
+   // Send the bytes to the client. Failed requests do not count towards load
+   // time metrics.
+   if (!webui::SendData(std::move(headers), std::move(client_remote),
+diff --git a/ui/base/ui_base_features.cc b/ui/base/ui_base_features.cc
+index 5e5579c18f35a..cadba6f44ee2a 100644
+--- a/ui/base/ui_base_features.cc
++++ b/ui/base/ui_base_features.cc
+@@ -425,6 +425,14 @@ bool IsVariableRefreshRateAlwaysOn() {
+   return base::FeatureList::IsEnabled(kEnableVariableRefreshRateAlwaysOn);
+ }
+ 
++BASE_FEATURE(kThorium2024, "Thorium2024", base::FEATURE_DISABLED_BY_DEFAULT);
++
++bool IsThorium2024() {
++  static const bool th24_flag =
++      base::CommandLine::ForCurrentProcess()->HasSwitch("th24");
++  return base::FeatureList::IsEnabled(kThorium2024) || th24_flag;
++}
++
+ BASE_FEATURE(kBubbleMetricsApi, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ #if BUILDFLAG(IS_WIN)
+@@ -512,6 +520,13 @@ BASE_FEATURE_PARAM(int,
+ 
+ BASE_FEATURE(kDesktopGlowUp, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
++bool IsDesktopGlowUpEnabled() {
++  // The Thorium 2024 UI has its own shapes, sizes and icons, and Glow Up
++  // restyles the same things; in places the two do not even work together.
++  // Thorium 2024 wins.
++  return !IsThorium2024() && base::FeatureList::IsEnabled(kDesktopGlowUp);
++}
++
+ BASE_FEATURE(kGlassFrame, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE_PARAM(bool, kGlassExpandOnHoverEnabled, &kGlassFrame, true);
+ BASE_FEATURE_PARAM(bool, kGlassFrameEnabledByDefault, &kGlassFrame, true);
+@@ -553,12 +568,17 @@ bool IsGlassFrameEnabled() {
+ }
+ 
+ bool IsRoundedIconsEnabled() {
+-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
++  // Not with the Thorium 2024 UI, see IsDesktopGlowUpEnabled().
++  if (IsThorium2024()) {
++    return false;
++  }
++  return IsDesktopGlowUpEnabled() ||
+          base::FeatureList::IsEnabled(kRoundedIcons);
+ }
+ 
+ bool IsWebUIRoundedIconsEnabled() {
+-  return base::FeatureList::IsEnabled(kWebUIRoundedIcons);
++  // Not with the Thorium 2024 UI, see IsDesktopGlowUpEnabled().
++  return !IsThorium2024() && base::FeatureList::IsEnabled(kWebUIRoundedIcons);
+ }
+ 
+ bool IsColorIdCssStyleSheetOptimizationEnabled() {
+diff --git a/ui/base/ui_base_features.h b/ui/base/ui_base_features.h
+index f592bd2f106fe..6d7a66009dac5 100644
+--- a/ui/base/ui_base_features.h
++++ b/ui/base/ui_base_features.h
+@@ -248,6 +248,10 @@ COMPONENT_EXPORT(UI_BASE_FEATURES)
+ BASE_DECLARE_FEATURE(kEnableVariableRefreshRateAlwaysOn);
+ COMPONENT_EXPORT(UI_BASE_FEATURES) bool IsVariableRefreshRateAlwaysOn();
+ 
++// Enables the legacy Thorium 2024 UI layout and styling.
++COMPONENT_EXPORT(UI_BASE_FEATURES) BASE_DECLARE_FEATURE(kThorium2024);
++COMPONENT_EXPORT(UI_BASE_FEATURES) bool IsThorium2024();
++
+ COMPONENT_EXPORT(UI_BASE_FEATURES)
+ BASE_DECLARE_FEATURE(kBubbleMetricsApi);
+ 
+@@ -331,6 +335,10 @@ BASE_DECLARE_FEATURE_PARAM(int, kCompensationAcceptableLatencyMs);
+ // All feature flags associated with Glow Up, apart from those in ui_features.h
+ COMPONENT_EXPORT(UI_BASE_FEATURES)
+ BASE_DECLARE_FEATURE(kDesktopGlowUp);
++// Whether Glow Up as a whole is on. Use this and not the feature: it is false
++// with the Thorium 2024 UI, which Glow Up does not go together with.
++COMPONENT_EXPORT(UI_BASE_FEATURES)
++bool IsDesktopGlowUpEnabled();
+ COMPONENT_EXPORT(UI_BASE_FEATURES)
+ BASE_DECLARE_FEATURE(kGlassFrame);
+ COMPONENT_EXPORT(UI_BASE_FEATURES)
+diff --git a/ui/color/color_mixers.cc b/ui/color/color_mixers.cc
+index 582a733e38453..866167be8602d 100644
+--- a/ui/color/color_mixers.cc
++++ b/ui/color/color_mixers.cc
+@@ -30,8 +30,15 @@ void AddColorMixers(ColorProvider* provider, const ColorProviderKey& key) {
+ #endif
+   AddCoreDefaultColorMixer(provider, key);
+   AddNativeCoreColorMixer(provider, key);
+-  AddUiColorMixer(provider, key);
+-  AddMaterialUiColorMixer(provider, key);
++  if (features::IsThorium2024()) {
++    // Thorium 2024 keeps the pre-refresh colors of controls: add the UI mixer
++    // after the material one so that its recipes are the ones that apply.
++    AddMaterialUiColorMixer(provider, key);
++    AddUiColorMixer(provider, key);
++  } else {
++    AddUiColorMixer(provider, key);
++    AddMaterialUiColorMixer(provider, key);
++  }
+   if (IsFluentScrollbarEnabled()) {
+     // This must come after the UI and before the native UI mixers to ensure
+     // leaf node colors are overridden with the Fluent recipes but that high
+diff --git a/ui/resources/ui_resources.grd b/ui/resources/ui_resources.grd
+index 120ebdc3b601e..a7f01025526ec 100644
+--- a/ui/resources/ui_resources.grd
++++ b/ui/resources/ui_resources.grd
+@@ -41,6 +41,9 @@
+           <structure type="chrome_html" name="IDR_FINGERPRINT_ICON_ANIMATION_DARK" file="vector/common/fingerprint_enrollment_dark.json" compress="gzip" />
+           <structure type="chrome_html" name="IDR_FINGERPRINT_ICON_ANIMATION_LIGHT" file="vector/common/fingerprint_enrollment_light.json" compress="gzip" />
+         </if>
++        <if expr="not is_android and not is_ios">
++          <structure type="chrome_scaled_image" name="IDR_THORIUM_FOLDER_CLOSED" file="win/folder_closed.png" />
++        </if>
+         <if expr="is_macosx or is_ios">
+           <structure type="chrome_scaled_image" name="IDR_FOLDER_CLOSED" file="mac/folder.png" />
+           <structure type="chrome_scaled_image" name="IDR_FOLDER_CLOSED_WHITE" file="mac/folder_white.png" />
+diff --git a/ui/views/controls/button/toggle_button.cc b/ui/views/controls/button/toggle_button.cc
+index 585e7889f9af4..41b3f1b77119c 100644
+--- a/ui/views/controls/button/toggle_button.cc
++++ b/ui/views/controls/button/toggle_button.cc
+@@ -20,6 +20,7 @@
+ #include "ui/accessibility/ax_node_data.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
++#include "ui/base/ui_base_features.h"
+ #include "ui/color/color_id.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/color/color_variant.h"
+@@ -48,6 +49,13 @@ namespace {
+ 
+ // Constants are measured in dip.
+ constexpr gfx::Size kTrackSize = gfx::Size(26, 16);
++constexpr gfx::Size kTh24TrackSize = gfx::Size(30, 12);
++
++constexpr int kTrackVerticalMargin = 5;
++constexpr int kTrackHorizontalMargin = 4;
++
++// Insets from the rounded edge of the thumb to the rounded edge of the track.
++constexpr int kTh24ThumbInset = 2;
+ constexpr int kThumbInset = -4;
+ constexpr int kThumbInsetSelected = -2;
+ constexpr int kThumbPressedOutset = 1;
+@@ -55,10 +63,13 @@ constexpr int kHoverDiameter = 20;
+ constexpr float kBorderStrokeWidth = 1.0f;
+ 
+ const gfx::Size GetTrackSize() {
+-  return kTrackSize;
++  return features::IsThorium2024() ? kTh24TrackSize : kTrackSize;
+ }
+ 
+ int GetThumbInset(bool is_on) {
++  if (features::IsThorium2024()) {
++    return kTh24ThumbInset;
++  }
+   return is_on ? kThumbInsetSelected : kThumbInset;
+ }
+ 
+@@ -147,7 +158,7 @@ class ToggleButton::ThumbView : public View {
+         GetThumbColor(/*is_on=*/false).ResolveToSkColor(color_provider);
+     SkColor thumb_color =
+         color_utils::AlphaBlend(thumb_on_color, thumb_off_color, color_ratio_);
+-    if (is_hovered_ && is_on_) {
++    if (!features::IsThorium2024() && is_hovered_ && is_on_) {
+       // This will blend and additional color into the "on" state thumb color
+       // while the view is hovered. This will also take into account both the
+       // off->on color animating along with the hover animation. Those
+@@ -186,7 +197,8 @@ class ToggleButton::ThumbView : public View {
+ };
+ 
+ ToggleButton::ToggleButton(PressedCallback callback)
+-    : ToggleButton(std::move(callback), /*has_thumb_shadow=*/false) {}
++    : ToggleButton(std::move(callback),
++                   /*has_thumb_shadow=*/features::IsThorium2024()) {}
+ 
+ ToggleButton::ToggleButton(PressedCallback callback, bool has_thumb_shadow)
+     : Button(std::move(callback)) {
+@@ -203,14 +215,19 @@ ToggleButton::ToggleButton(PressedCallback callback, bool has_thumb_shadow)
+   // InkDrop event triggering is handled in NotifyClick().
+   SetHasInkDropActionOnClick(false);
+   InkDrop::UseInkDropForSquareRipple(InkDrop::Get(this),
+-                                     /*highlight_on_hover=*/true,
++                                     /*highlight_on_hover=*/
++                                     !features::IsThorium2024(),
+                                      /*highlight_on_focus=*/false,
+-                                     /*show_highlight_on_ripple=*/true);
++                                     /*show_highlight_on_ripple=*/
++                                     !features::IsThorium2024());
+   InkDrop::Get(this)->SetCreateRippleCallback(base::BindRepeating(
+       [](ToggleButton* host,
+          gfx::Insets insets) -> std::unique_ptr<InkDropRipple> {
+         gfx::Rect rect = host->thumb_view_->GetLocalBounds();
+         rect.Inset(insets);
++        if (features::IsThorium2024()) {
++          return InkDrop::Get(host)->CreateSquareRipple(rect.CenterPoint());
++        }
+         const SkColor pressed_color = host->GetPressedColor();
+         const float pressed_alpha = SkColorGetA(pressed_color);
+         std::unique_ptr<SquareInkDropRipple> ripple =
+@@ -229,20 +246,22 @@ ToggleButton::ToggleButton(PressedCallback callback, bool has_thumb_shadow)
+         return host->GetTrackColor(host->GetIsOn() || host->HasFocus());
+       },
+       this));
+-  InkDrop::Get(this)->SetCreateHighlightCallback(base::BindRepeating(
+-      [](ToggleButton* host) {
+-        const gfx::Rect thumb_bounds = host->thumb_view_->GetLocalBounds();
+-        const gfx::Size thumb_size(kHoverDiameter, kHoverDiameter);
+-        const SkColor hover_color = host->GetHoverColor();
+-        const float hover_alpha = SkColorGetA(hover_color);
+-        auto ink_drop_highlight = std::make_unique<InkDropHighlight>(
+-            thumb_size, thumb_size.height() / 2,
+-            gfx::PointF(thumb_bounds.CenterPoint()),
+-            SkColorSetA(hover_color, SK_AlphaOPAQUE));
+-        ink_drop_highlight->set_visible_opacity(hover_alpha / SK_AlphaOPAQUE);
+-        return ink_drop_highlight;
+-      },
+-      this));
++  if (!features::IsThorium2024()) {
++    InkDrop::Get(this)->SetCreateHighlightCallback(base::BindRepeating(
++        [](ToggleButton* host) {
++          const gfx::Rect thumb_bounds = host->thumb_view_->GetLocalBounds();
++          const gfx::Size thumb_size(kHoverDiameter, kHoverDiameter);
++          const SkColor hover_color = host->GetHoverColor();
++          const float hover_alpha = SkColorGetA(hover_color);
++          auto ink_drop_highlight = std::make_unique<InkDropHighlight>(
++              thumb_size, thumb_size.height() / 2,
++              gfx::PointF(thumb_bounds.CenterPoint()),
++              SkColorSetA(hover_color, SK_AlphaOPAQUE));
++          ink_drop_highlight->set_visible_opacity(hover_alpha / SK_AlphaOPAQUE);
++          return ink_drop_highlight;
++        },
++        this));
++  }
+ 
+   // Even though ToggleButton doesn't paint anything, declare us as flipped in
+   // RTL mode so that FocusRing correctly flips as well.
+@@ -347,6 +366,9 @@ void ToggleButton::RemoveLayerFromRegions(ui::Layer* layer) {
+ gfx::Size ToggleButton::CalculatePreferredSize(
+     const SizeBounds& /*available_size*/) const {
+   gfx::Rect rect(GetTrackSize());
++  if (features::IsThorium2024()) {
++    rect.Inset(gfx::Insets::VH(-kTrackVerticalMargin, -kTrackHorizontalMargin));
++  }
+   rect.Inset(-GetInsets());
+   return rect.size();
+ }
+@@ -366,7 +388,7 @@ gfx::Rect ToggleButton::GetThumbBounds() const {
+   // The thumb is a circle, so the width should match the height.
+   thumb_bounds.set_width(thumb_bounds.height());
+   thumb_bounds.Inset(thumb_view_->GetShadowOutsets());
+-  if (GetState() == STATE_PRESSED) {
++  if (GetState() == STATE_PRESSED && !features::IsThorium2024()) {
+     thumb_bounds.Outset(kThumbPressedOutset);
+   }
+   return thumb_bounds;
+@@ -381,7 +403,7 @@ void ToggleButton::UpdateThumb() {
+                       static_cast<float>(slide_animation_.GetCurrentValue()),
+                       static_cast<float>(hover_animation_.GetCurrentValue()),
+                       GetIsOn(), IsMouseHovered());
+-  if (IsMouseHovered()) {
++  if (!features::IsThorium2024() && IsMouseHovered()) {
+     InkDrop::Get(this)->GetInkDrop()->SetHovered(
+         !slide_animation_.is_animating());
+   }
+@@ -426,8 +448,10 @@ void ToggleButton::OnThemeChanged() {
+ void ToggleButton::NotifyClick(const ui::Event& event) {
+   AnimateIsOn(!GetIsOn());
+ 
+-  InkDrop::Get(this)->AnimateToState(InkDropState::ACTION_TRIGGERED,
+-                                     ui::LocatedEvent::FromIfValid(&event));
++  if (!features::IsThorium2024()) {
++    InkDrop::Get(this)->AnimateToState(InkDropState::ACTION_TRIGGERED,
++                                       ui::LocatedEvent::FromIfValid(&event));
++  }
+ 
+   Button::NotifyClick(event);
+ }
+@@ -440,14 +464,18 @@ void ToggleButton::StateChanged(ButtonState old_state) {
+   thumb_view_->SetEnabled(enabled);
+ 
+   // Update thumb bounds.
+-  if (GetState() == STATE_PRESSED || old_state == STATE_PRESSED) {
+-    UpdateThumb();
+-  } else if (GetState() == STATE_HOVERED || old_state == STATE_HOVERED) {
+-    if (old_state == STATE_HOVERED) {
+-      hover_animation_.Hide();
+-    } else {
+-      hover_animation_.Show();
++  if (!features::IsThorium2024()) {
++    if (GetState() == STATE_PRESSED || old_state == STATE_PRESSED) {
++      UpdateThumb();
++    } else if (GetState() == STATE_HOVERED || old_state == STATE_HOVERED) {
++      if (old_state == STATE_HOVERED) {
++        hover_animation_.Hide();
++      } else {
++        hover_animation_.Show();
++      }
++      UpdateThumb();
+     }
++  } else {
+     UpdateThumb();
+   }
+ }
+@@ -459,12 +487,42 @@ void ToggleButton::UpdateAccessibleCheckedState() {
+ }
+ 
+ SkPath ToggleButton::GetFocusRingPath() const {
++  if (features::IsThorium2024()) {
++    const gfx::Point center = GetThumbBounds().CenterPoint();
++    constexpr int kFocusRingRadius = 16;
++    return SkPath::Circle(center.x(), center.y(), kFocusRingRadius);
++  }
++
+   gfx::RectF bounds(GetTrackBounds());
+   const SkRect sk_rect = gfx::RectFToSkRect(bounds);
+   const float corner_radius = sk_rect.height() / 2;
+   return SkPath::RRect(sk_rect, corner_radius, corner_radius);
+ }
+ 
++void ToggleButton::OnFocus() {
++  Button::OnFocus();
++  if (features::IsThorium2024()) {
++    InkDrop::Get(this)->AnimateToState(views::InkDropState::ACTION_PENDING,
++                                       nullptr);
++    SchedulePaint();
++  }
++}
++
++void ToggleButton::OnBlur() {
++  Button::OnBlur();
++
++  if (features::IsThorium2024()) {
++    // The ink drop may have already gone away if the user clicked after
++    // focusing.
++    if (InkDrop::Get(this)->GetInkDrop()->GetTargetInkDropState() ==
++        views::InkDropState::ACTION_PENDING) {
++      InkDrop::Get(this)->AnimateToState(views::InkDropState::ACTION_TRIGGERED,
++                                         nullptr);
++    }
++    SchedulePaint();
++  }
++}
++
+ void ToggleButton::PaintButtonContents(gfx::Canvas* canvas) {
+   // Paint the toggle track. To look sharp even at fractional scale factors,
+   // round up to pixel boundaries.
+@@ -481,7 +539,7 @@ void ToggleButton::PaintButtonContents(gfx::Canvas* canvas) {
+   track_flags.setColor(color_utils::AlphaBlend(
+       GetTrackColor(true), GetTrackColor(false), color_ratio));
+   canvas->DrawRoundRect(track_rect, radius, track_flags);
+-  if (!GetIsOn() && inner_border_enabled_) {
++  if (!GetIsOn() && inner_border_enabled_ && !features::IsThorium2024()) {
+     track_rect.Inset(kBorderStrokeWidth * dsf / 2.0f);
+     track_flags.setColor(
+         GetColorProvider()->GetColor(ui::kColorToggleButtonShadow));
+@@ -493,7 +551,8 @@ void ToggleButton::PaintButtonContents(gfx::Canvas* canvas) {
+ }
+ 
+ void ToggleButton::AnimationEnded(const gfx::Animation* animation) {
+-  if (animation == &slide_animation_ && IsMouseHovered()) {
++  if (!features::IsThorium2024() && animation == &slide_animation_ &&
++      IsMouseHovered()) {
+     InkDrop::Get(this)->GetInkDrop()->SetHovered(true);
+   }
+ }
+diff --git a/ui/views/controls/button/toggle_button.h b/ui/views/controls/button/toggle_button.h
+index e4952b9762ea6..fd14236694b37 100644
+--- a/ui/views/controls/button/toggle_button.h
++++ b/ui/views/controls/button/toggle_button.h
+@@ -66,6 +66,8 @@ class VIEWS_EXPORT ToggleButton : public Button {
+   // views::View:
+   void OnThemeChanged() override;
+   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
++  void OnFocus() override;
++  void OnBlur() override;
+ 
+   // views::Button:
+   void NotifyClick(const ui::Event& event) override;
+diff --git a/ui/views/controls/combobox/combobox_util.cc b/ui/views/controls/combobox/combobox_util.cc
+index 10bd48f39898a..d26e114061b27 100644
+--- a/ui/views/controls/combobox/combobox_util.cc
++++ b/ui/views/controls/combobox/combobox_util.cc
+@@ -30,13 +30,17 @@ namespace views {
+ int GetComboboxArrowContainerWidthAndMargins() {
+   // add extra margins between combobox arrow container and edge of the
+   // combobox.
+-  return GetComboboxArrowContainerWidth() +
+-         LayoutProvider::Get()->GetDistanceMetric(
+-             DISTANCE_TEXTFIELD_HORIZONTAL_TEXT_PADDING);
++  return features::IsThorium2024()
++             ? GetComboboxArrowContainerWidth() + kComboboxArrowPaddingWidth
++             : GetComboboxArrowContainerWidth() +
++                   LayoutProvider::Get()->GetDistanceMetric(
++                       DISTANCE_TEXTFIELD_HORIZONTAL_TEXT_PADDING);
+ }
+ 
+ int GetComboboxArrowContainerWidth() {
+-  return ComboboxArrowSize().width() + kComboboxArrowPaddingWidth * 2;
++  const int combobox_padding =
++      features::IsThorium2024() ? 8 * 2 : kComboboxArrowPaddingWidth * 2;
++  return ComboboxArrowSize().width() + combobox_padding;
+ }
+ 
+ void PaintComboboxArrow(SkColor color,
+diff --git a/ui/views/controls/editable_combobox/editable_combobox.cc b/ui/views/controls/editable_combobox/editable_combobox.cc
+index 6adf6820549eb..fccccfcc317fe 100644
+--- a/ui/views/controls/editable_combobox/editable_combobox.cc
++++ b/ui/views/controls/editable_combobox/editable_combobox.cc
+@@ -663,7 +663,7 @@ void EditableCombobox::UpdateTextfieldInsets() {
+   textfield_->SetExtraInsets(gfx::Insets::TLBR(
+       0, 0, 0,
+       std::max(control_elements_container_->GetPreferredSize({}).width() -
+-                   kComboboxArrowPaddingWidth,
++                   (features::IsThorium2024() ? 8 : kComboboxArrowPaddingWidth),
+                0)));
+ }
+ 
+diff --git a/ui/views/controls/menu/menu_config.cc b/ui/views/controls/menu/menu_config.cc
+index c0bb621bd44e6..235f02903915f 100644
+--- a/ui/views/controls/menu/menu_config.cc
++++ b/ui/views/controls/menu/menu_config.cc
+@@ -88,17 +88,18 @@ bool MenuConfig::ShouldUseBubbleBorderForMenu(
+ }
+ 
+ void MenuConfig::InitCommon() {
++  const bool thorium_2024 = features::IsThorium2024();
+   context_menu_font_list = font_list = TypographyProvider::Get().GetFont(
+       style::CONTEXT_MENU, style::STYLE_BODY_3);
+   reserve_dedicated_arrow_column = false;
+-  menu_horizontal_border_size = 0;
+-  submenu_horizontal_overlap = 0;
+-  item_vertical_margin = 6;
+-  item_horizontal_border_padding = 12;
++  menu_horizontal_border_size = thorium_2024 ? 1 : 0;
++  submenu_horizontal_overlap = thorium_2024 ? -1 : 0;
++  item_vertical_margin = thorium_2024 ? 4 : 6;
++  item_horizontal_border_padding = thorium_2024 ? 0 : 12;
+   arrow_size = 16;
+-  separator_height = 17;
+-  separator_spacing_height = 4;
+-  use_outer_border = false;
++  separator_height = thorium_2024 ? 11 : 17;
++  separator_spacing_height = thorium_2024 ? 3 : 4;
++  use_outer_border = thorium_2024;
+ }
+ 
+ // static
+diff --git a/ui/views/controls/menu/menu_config_chromeos.cc b/ui/views/controls/menu/menu_config_chromeos.cc
+index aec943d266793..d91d14520979f 100644
+--- a/ui/views/controls/menu/menu_config_chromeos.cc
++++ b/ui/views/controls/menu/menu_config_chromeos.cc
+@@ -4,8 +4,24 @@
+ 
+ #include "ui/views/controls/menu/menu_config.h"
+ 
++#include "ui/base/ui_base_features.h"
++
+ namespace views {
+ 
+-void MenuConfig::InitPlatform() {}
++void MenuConfig::InitPlatform() {
++  if (features::IsThorium2024()) {
++    // Apply Thorium 2024-specific ChromeOS menu geometry.
++    arrow_to_edge_padding = 21;
++    corner_radius = 2;
++    minimum_text_item_height = 29;
++    minimum_container_item_height = 29;
++    menu_horizontal_border_size = 0;
++    separator_lower_height = 8;
++    separator_spacing_height = 7;
++    separator_upper_height = 8;
++    submenu_horizontal_overlap = 1;
++    use_outer_border = true;
++  }
++}
+ 
+ }  // namespace views
+diff --git a/ui/views/controls/menu/menu_config_linux.cc b/ui/views/controls/menu/menu_config_linux.cc
+index 09c03d1e87011..c32a8786a5ac6 100644
+--- a/ui/views/controls/menu/menu_config_linux.cc
++++ b/ui/views/controls/menu/menu_config_linux.cc
+@@ -4,12 +4,24 @@
+ 
+ #include "ui/views/controls/menu/menu_config.h"
+ 
++#include "ui/base/ui_base_features.h"
+ #include "ui/ozone/public/ozone_platform.h"
+ 
+ namespace views {
+ 
+ void MenuConfig::InitPlatform() {
+-  use_bubble_border = true;
++  const bool thorium_2024 = features::IsThorium2024();
++  use_bubble_border = !thorium_2024 || corner_radius > 0;
++  use_outer_border = thorium_2024;
++  menu_horizontal_border_size = thorium_2024 ? 1 : 0;
++  submenu_horizontal_overlap = thorium_2024 ? 2 : 0;
++  separator_horizontal_border_padding = thorium_2024 ? 5 : 0;
++  arrow_to_edge_padding = thorium_2024 ? 0 : 8;
++  separator_height = thorium_2024 ? 5 : 17;
++  separator_upper_height = thorium_2024 ? 2 : 3;
++  separator_lower_height = thorium_2024 ? 2 : 4;
++  separator_spacing_height = thorium_2024 ? 2 : 4;
++  nonrounded_menu_vertical_border_size = thorium_2024 ? 3 : 4;
+ }
+ 
+ }  // namespace views
+diff --git a/ui/views/controls/menu/menu_config_mac.mm b/ui/views/controls/menu/menu_config_mac.mm
+index eabfb364890d3..a4c8e33535fc9 100644
+--- a/ui/views/controls/menu/menu_config_mac.mm
++++ b/ui/views/controls/menu/menu_config_mac.mm
+@@ -1,17 +1,54 @@
+-// Copyright 2014 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+ #include "ui/views/controls/menu/menu_config.h"
+ 
++#include "ui/base/ui_base_features.h"
++#include "ui/gfx/platform_font_mac.h"
++
++namespace {
++
++void InitMaterialMenuConfig(views::MenuConfig* config) {
++  // These config parameters are from https://crbug.com/829347 and the spec
++  // images linked from that bug.
++  config->submenu_horizontal_overlap = 0;
++  config->minimum_text_item_height = 28;
++  config->minimum_container_item_height = 40;
++  config->arrow_to_edge_padding = 16;
++  config->separator_height = 9;
++  config->separator_lower_height = 4;
++  config->separator_upper_height = 4;
++  config->separator_spacing_height = 5;
++  config->separator_thickness = 1;
++  config->reserve_dedicated_arrow_column = false;
++  config->icons_in_label = true;
++  config->icon_label_spacing = 8;
++  config->item_horizontal_border_padding = 0;
++}
++
++}  // namespace
++
+ namespace views {
+ 
+ void MenuConfig::InitPlatform() {
++  const bool thorium_2024 = features::IsThorium2024();
++  if (thorium_2024) {
++    context_menu_font_list = font_list = gfx::FontList(gfx::Font(
++        new gfx::PlatformFontMac(gfx::PlatformFontMac::SystemFontType::kMenu)));
++  }
+   check_selected_combobox_item = true;
+   arrow_key_selection_wraps = false;
+   use_mnemonics = false;
+   show_context_menu_accelerators = false;
+   all_menus_use_prefix_selection = true;
++  if (thorium_2024) {
++    menu_horizontal_border_size = 1;
++    use_outer_border = true;
++    corner_radius = 8;
++    auxiliary_corner_radius = 4;
++    InitMaterialMenuConfig(this);
++  }
+ }
+ 
+ }  // namespace views
+diff --git a/ui/views/controls/menu/menu_config_win.cc b/ui/views/controls/menu/menu_config_win.cc
+index a2dae078ccbd3..0ecd33a3af66e 100644
+--- a/ui/views/controls/menu/menu_config_win.cc
++++ b/ui/views/controls/menu/menu_config_win.cc
+@@ -8,6 +8,8 @@
+ 
+ #include <Vssym32.h>
+ 
++#include "base/win/windows_version.h"
++#include "ui/base/ui_base_features.h"
+ #include "ui/gfx/system_fonts_win.h"
+ 
+ namespace views {
+@@ -16,14 +18,49 @@ void MenuConfig::InitPlatform() {
+   context_menu_font_list = font_list =
+       gfx::FontList(gfx::win::GetSystemFont(gfx::win::SystemFont::kMenu));
+ 
++  const bool thorium_2024 = features::IsThorium2024();
++
+   BOOL show_cues;
+   show_mnemonics =
+       (SystemParametersInfo(SPI_GETKEYBOARDCUES, 0, &show_cues, 0) &&
+        show_cues == TRUE);
+ 
+   SystemParametersInfo(SPI_GETMENUSHOWDELAY, 0, &show_delay, 0);
+-  separator_upper_height = 5;
+-  separator_lower_height = 7;
++  static const bool is_win11 =
++      base::win::GetVersion() >= base::win::Version::WIN11;
++  use_outer_border = thorium_2024;
++  nonrounded_menu_vertical_border_size = thorium_2024 ? 3 : 4;
++
++  if (thorium_2024) {
++    if (is_win11) {
++      corner_radius = 8;
++      arrow_to_edge_padding = 4;
++      menu_horizontal_border_size = 4;
++      submenu_horizontal_overlap = 1;
++      rounded_menu_vertical_border_size = 4;
++      item_horizontal_padding = 8;
++      between_item_vertical_padding = 2;
++      separator_height = 1;
++      separator_upper_height = 1;
++      separator_lower_height = 1;
++      item_corner_radius = 4;
++    } else {
++      corner_radius = 0;
++      arrow_to_edge_padding = 2;
++      menu_horizontal_border_size = 3;
++      submenu_horizontal_overlap = 0;
++      item_vertical_margin = 3;
++      item_horizontal_border_padding = 0;
++      icon_label_spacing = 10;
++      separator_height = 5;
++      separator_upper_height = 3;
++      separator_lower_height = 3;
++      separator_spacing_height = 2;
++    }
++  } else {
++    separator_upper_height = 5;
++    separator_lower_height = 7;
++  }
+ 
+   use_bubble_border = corner_radius > 0;
+ }
+diff --git a/ui/views/controls/menu/menu_item_view.cc b/ui/views/controls/menu/menu_item_view.cc
+index 2d366c27bd6b2..cc9d10df0c21d 100644
+--- a/ui/views/controls/menu/menu_item_view.cc
++++ b/ui/views/controls/menu/menu_item_view.cc
+@@ -1896,11 +1896,13 @@ void MenuItemView::UpdateSelectionBasedState(bool paint_as_selected) {
+                                    ? *submenu_arrow_color_id_
+                                    : ui::kColorMenuIconDisabled)
+             : ui::ColorVariant(colors.icon_color);
+-    submenu_arrow_image_view_->SetImage(ui::ImageModel::FromVectorIcon(
+-        features::IsRoundedIconsEnabled()
++    const gfx::VectorIcon& submenu_arrow_icon =
++        features::IsThorium2024() ? vector_icons::kSubmenuArrowOldIcon
++        : features::IsRoundedIconsEnabled()
+             ? vector_icons::kKeyboardArrowRightFlippableIcon
+-            : vector_icons::kSubmenuArrowChromeRefreshOldIcon,
+-        arrow_color));
++            : vector_icons::kSubmenuArrowChromeRefreshOldIcon;
++    submenu_arrow_image_view_->SetImage(
++        ui::ImageModel::FromVectorIcon(submenu_arrow_icon, arrow_color));
+   }
+   MenuDelegate* delegate = GetDelegate();
+   if (type_ == Type::kCheckbox && delegate &&
+diff --git a/ui/views/controls/tree/tree_view.cc b/ui/views/controls/tree/tree_view.cc
+index 2737eea4d9df5..0717ccd938566 100644
+--- a/ui/views/controls/tree/tree_view.cc
++++ b/ui/views/controls/tree/tree_view.cc
+@@ -110,14 +110,28 @@ TreeView::TreeView()
+   // Always focusable, even on Mac (consistent with NSOutlineView).
+   SetFocusBehavior(FocusBehavior::ALWAYS);
+ 
+-  folder_icon_ = ui::ImageModel::FromVectorIcon(
+-      features::IsRoundedIconsEnabled()
+-          ? vector_icons::kFolderFlippableIcon
+-          : vector_icons::kFolderChromeRefreshOldIcon,
+-      ui::kColorIcon);
+-
+-  text_offset_ = folder_icon_.Size().width() + kImagePadding + kImagePadding +
+-                 kArrowRegionSize;
++  if (features::IsThorium2024()) {
++#if BUILDFLAG(IS_MAC)
++    closed_icon_ = open_icon_ = ui::ImageModel::FromVectorIcon(
++        vector_icons::kFolderChromeRefreshOldIcon, ui::kColorIcon);
++#else
++    closed_icon_ = ui::ImageModel::FromImage(
++        ui::ResourceBundle::GetSharedInstance().GetImageNamed(
++            IDR_FOLDER_CLOSED));
++    open_icon_ = ui::ImageModel::FromImage(
++        ui::ResourceBundle::GetSharedInstance().GetImageNamed(IDR_FOLDER_OPEN));
++#endif
++    text_offset_ = closed_icon_.Size().width() + kImagePadding + kImagePadding +
++                   kArrowRegionSize;
++  } else {
++    folder_icon_ = ui::ImageModel::FromVectorIcon(
++        features::IsRoundedIconsEnabled()
++            ? vector_icons::kFolderFlippableIcon
++            : vector_icons::kFolderChromeRefreshOldIcon,
++        ui::kColorIcon);
++    text_offset_ = folder_icon_.Size().width() + kImagePadding + kImagePadding +
++                   kArrowRegionSize;
++  }
+ 
+   SetInitialAccessibilityAttributes();
+ }
+@@ -1270,10 +1284,14 @@ void TreeView::PaintNodeIcon(gfx::Canvas* canvas,
+                              InternalNode* node,
+                              const gfx::Rect& bounds) {
+   int icon_x = kArrowRegionSize + kImagePadding;
++  const bool thorium_2024 = features::IsThorium2024();
++  const ui::ImageModel& default_icon =
++      thorium_2024 ? (node->is_expanded() ? open_icon_ : closed_icon_)
++                   : folder_icon_;
+   gfx::ScopedCanvas scoped_canvas(canvas);
+   canvas->Translate(gfx::Vector2d(bounds.x(), 0));
+   scoped_canvas.FlipIfRTL(bounds.width());
+-  PaintRowIcon(canvas, folder_icon_.Rasterize(GetColorProvider()), icon_x,
++  PaintRowIcon(canvas, default_icon.Rasterize(GetColorProvider()), icon_x,
+                gfx::Rect(0, bounds.y(), bounds.width(), bounds.height()));
+ }
+ 
+diff --git a/ui/views/controls/tree/tree_view.h b/ui/views/controls/tree/tree_view.h
+index c4841d92c29c8..32fd420f50f88 100644
+--- a/ui/views/controls/tree/tree_view.h
++++ b/ui/views/controls/tree/tree_view.h
+@@ -469,6 +469,10 @@ class VIEWS_EXPORT TreeView : public View,
+   // Default folder icon.
+   ui::ImageModel folder_icon_;
+ 
++  // Default icons for closed/open.
++  ui::ImageModel closed_icon_;
++  ui::ImageModel open_icon_;
++
+   // The root node.
+   InternalNode root_;
+ 
+diff --git a/ui/views/layout/layout_provider.cc b/ui/views/layout/layout_provider.cc
+index d7de55490564c..4806ad37bb2a1 100644
+--- a/ui/views/layout/layout_provider.cc
++++ b/ui/views/layout/layout_provider.cc
+@@ -82,6 +82,7 @@ int LayoutProvider::GetDistanceMetric(int metric) const {
+   CHECK_GE(metric, VIEWS_DISTANCE_START, base::NotFatalUntil::M163);
+   CHECK_LT(metric, VIEWS_DISTANCE_END, base::NotFatalUntil::M163);
+ 
++  const bool thorium_2024 = features::IsThorium2024();
+   switch (static_cast<DistanceMetric>(metric)) {
+     case DISTANCE_BUBBLE_HEADER_VECTOR_ICON_SIZE:
+       return 20;
+@@ -92,11 +93,11 @@ int LayoutProvider::GetDistanceMetric(int metric) const {
+     case DISTANCE_BUTTON_MAX_LINKABLE_WIDTH:
+       return 112;
+     case DISTANCE_CLOSE_BUTTON_MARGIN:
+-      return 20;
++      return thorium_2024 ? 4 : 20;
+     case DISTANCE_CONTROL_LIST_VERTICAL:
+       return 12;
+     case DISTANCE_CONTROL_VERTICAL_TEXT_PADDING:
+-      return 10;
++      return thorium_2024 ? 8 : 10;
+     case DISTANCE_TABLE_VERTICAL_TEXT_PADDING:
+       return 6;
+     case DISTANCE_DIALOG_BUTTON_MINIMUM_WIDTH:
+@@ -139,7 +140,7 @@ int LayoutProvider::GetDistanceMetric(int metric) const {
+     case DISTANCE_TABLE_CELL_HORIZONTAL_MARGIN:
+       return 12;
+     case DISTANCE_TEXTFIELD_HORIZONTAL_TEXT_PADDING:
+-      return 10;
++      return thorium_2024 ? 8 : 10;
+     case DISTANCE_UNRELATED_CONTROL_HORIZONTAL:
+       return 16;
+     case DISTANCE_UNRELATED_INFOBAR_CONTAINER_HORIZONTAL:
+@@ -222,6 +223,27 @@ ShapeSysTokens GetShapeSysToken(ShapeContextToken id) {
+ 
+ int LayoutProvider::GetCornerRadiusMetric(ShapeContextToken id,
+                                           const gfx::Size& size) const {
++  if (features::IsThorium2024()) {
++    switch (id) {
++      case ShapeContextTokens::kBadgeRadius:
++        return 3;
++      case ShapeContextTokens::kButtonRadius:
++      case ShapeContextTokens::kComboboxRadius:
++      case ShapeContextTokens::kDialogRadius:
++        return GetCornerRadiusMetric(Emphasis::kMedium, size);
++      case ShapeContextTokens::kMenuRadius:
++      case ShapeContextTokens::kMenuAuxRadius:
++        return GetCornerRadiusMetric(Emphasis::kNone);
++      case ShapeContextTokens::kMenuTouchRadius:
++        return GetCornerRadiusMetric(Emphasis::kHigh);
++      case ShapeContextTokens::kTextfieldRadius:
++        return 4;
++      case ShapeContextTokens::kContentSeparatorRadius:
++        return 8;
++    }
++    NOTREACHED();
++  }
++
+   ShapeSysTokens token = GetShapeSysToken(id);
+   DCHECK_NE(token, ShapeSysTokens::kDefault)
+       << "kDefault token means there is a missing mapping between shape tokens";
+diff --git a/ui/webui/resources/cr_elements/cr_button/cr_button.css b/ui/webui/resources/cr_elements/cr_button/cr_button.css
+index fac023087a87a..64e5b686b2f0e 100644
+--- a/ui/webui/resources/cr_elements/cr_button/cr_button.css
++++ b/ui/webui/resources/cr_elements/cr_button/cr_button.css
+@@ -48,6 +48,10 @@
+   isolation: isolate;
+ }
+ 
++:host-context([thorium-2024]) {
++  border-radius: 4px;
++}
++
+ :host(.action-button) {
+   --cr-button-background-color: var(--color-button-background-prominent,
+       var(--cr-fallback-color-primary));
+@@ -97,6 +101,10 @@
+   transition: box-shadow 80ms linear;
+ }
+ 
++:host-context([thorium-2024]):host(.floating-button) {
++  border-radius: 4px;
++}
++
+ :host(.floating-button:hover) {
+   box-shadow: var(--cr-elevation-3);
+ }
+diff --git a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css
+index 81d33bf3c3f99..d5a52a73b1bde 100644
+--- a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css
++++ b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css
+@@ -208,3 +208,120 @@
+   right: 50%;
+   transform: translate(50%, -50%);
+ }
++
++:host-context([thorium-2024]) {
++  --cr-toggle-ripple-diameter: 34px;
++  --cr-toggle-checked-bar-color:
++      var(--color-toggle-button-track-on, var(--cr-fallback-color-primary));
++  --cr-toggle-checked-button-color:
++      var(--color-toggle-button-thumb-on, var(--cr-fallback-color-on-primary));
++  --cr-toggle-checked-ripple-color:
++      var(--cr-active-neutral-on-subtle-background-color);
++  --cr-toggle-unchecked-bar-color:
++      var(--color-toggle-button-track-off,
++          var(--cr-fallback-color-surface-variant));
++  --cr-toggle-unchecked-button-color:
++      var(--color-toggle-button-thumb-off, var(--cr-fallback-color-outline));
++  --cr-toggle-unchecked-ripple-color:
++      var(--cr-active-neutral-on-subtle-background-color);
++  isolation: auto;
++  min-width: 34px;
++  width: 34px;
++}
++
++@media (prefers-color-scheme: dark) {
++  :host-context([thorium-2024]) {
++    --cr-toggle-checked-bar-color: var(--google-blue-300);
++    --cr-toggle-checked-button-color: var(--google-blue-300);
++    --cr-toggle-checked-ripple-color:
++        rgba(var(--google-blue-300-rgb), .4);
++    --cr-toggle-unchecked-bar-color: var(--google-grey-500);
++    --cr-toggle-unchecked-button-color: var(--google-grey-300);
++    --cr-toggle-unchecked-ripple-color:
++        rgba(var(--google-grey-300-rgb), .4);
++  }
++}
++
++:host-context([thorium-2024]):host([disabled]) {
++  --cr-toggle-checked-bar-color:
++      var(--color-toggle-button-track-on, var(--cr-fallback-color-primary));
++  --cr-toggle-checked-button-color:
++      var(--color-toggle-button-thumb-on, var(--cr-fallback-color-on-primary));
++  --cr-toggle-unchecked-bar-color:
++      var(--color-toggle-button-track-off,
++          var(--cr-fallback-color-surface-variant));
++  --cr-toggle-unchecked-button-color:
++      var(--color-toggle-button-thumb-off, var(--cr-fallback-color-outline));
++  opacity: var(--cr-disabled-opacity);
++}
++
++@media (prefers-color-scheme: dark) {
++  :host-context([thorium-2024]):host([disabled]) {
++    --cr-toggle-checked-bar-color: var(--google-blue-300);
++    --cr-toggle-checked-button-color: var(--google-blue-300);
++    --cr-toggle-checked-ripple-color:
++        rgba(var(--google-blue-300-rgb), .4);
++    --cr-toggle-unchecked-bar-color: var(--google-grey-500);
++    --cr-toggle-unchecked-button-color: var(--google-grey-300);
++    --cr-toggle-unchecked-ripple-color:
++        rgba(var(--google-grey-300-rgb), .4);
++  }
++}
++
++:host-context([thorium-2024]) #bar {
++  border: none;
++  border-radius: 8px;
++  box-sizing: content-box;
++  height: 12px;
++  left: 3px;
++  position: absolute;
++  top: 2px;
++  width: 30px;
++}
++
++:host-context([thorium-2024]):host([checked]) #bar {
++  opacity: 0.5;
++}
++
++:host-context([thorium-2024]) #knob {
++  background-color: var(--cr-toggle-unchecked-button-color);
++  box-shadow: var(--cr-toggle-box-shadow, 0 1px 3px 0 rgba(0, 0, 0, .6));
++  height: 16px;
++  margin-left: 0;
++  margin-right: auto;
++  position: relative;
++  top: auto;
++  transform: none;
++  transition: transform linear 80ms, background-color linear 80ms;
++  width: 16px;
++}
++
++:host-context([thorium-2024]):host([checked]) #knob {
++  background-color: var(--cr-toggle-checked-button-color);
++  transform: translate3d(18px, 0, 0);
++}
++
++:host-context([thorium-2024]):host-context([dir=rtl]) #knob {
++  transform: translate3d(18px, 0, 0);
++}
++
++:host-context([thorium-2024]):host-context([dir=rtl]):host([checked]) #knob {
++  transform: translate3d(0, 0, 0);
++}
++
++:host-context([thorium-2024]):host([checked]:active) #knob,
++:host-context([thorium-2024]):host([checked]:hover) #knob {
++  --cr-toggle-checked-button-color:
++      var(--color-toggle-button-thumb-on, var(--cr-fallback-color-on-primary));
++}
++
++@media (prefers-color-scheme: dark) {
++  :host-context([thorium-2024]):host([checked]:active) #knob,
++  :host-context([thorium-2024]):host([checked]:hover) #knob {
++    --cr-toggle-checked-button-color: var(--google-blue-300);
++  }
++}
++
++:host-context([thorium-2024]):host(:hover) #knob::before {
++  content: none;
++}
+diff --git a/ui/webui/resources/cr_elements/md_select_lit.css b/ui/webui/resources/cr_elements/md_select_lit.css
+index d8ca7e6c2abd7..c9063be191442 100644
+--- a/ui/webui/resources/cr_elements/md_select_lit.css
++++ b/ui/webui/resources/cr_elements/md_select_lit.css
+@@ -41,6 +41,10 @@
+   width: var(--md-select-width, 200px);
+ }
+ 
++:host-context([thorium-2024]) .md-select {
++  border-radius: 4px;
++}
++
+ @media (prefers-color-scheme: dark) {
+   .md-select {
+     --md-select-option-bg-color: var(--google-grey-900-white-4-percent);

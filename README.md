@@ -1,0 +1,77 @@
+# Chromorph
+
+**在官方 Chrome for Android 上嫁接 Chromium 扩展系统。**
+
+Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩展框架，而是把上游 Chromium、Thorium 的扩展组件接进宿主进程。上游扩展源码保持完整，本仓库只维护嫁接层。
+
+> **状态：研究阶段，未完成。** 扩展系统本身无法在手机上运行——宿主官方构建里没有编译进去。本仓库的核心产物是一套**可复现的实测结论**和**已经真机验证过的宿主接入层**，不是可用的扩展浏览器。详见 [`docs/STATUS.md`](docs/STATUS.md)。
+
+## 这个项目证明了什么
+
+| 结论 | 证据 |
+|---|---|
+| 官方 Chrome 手机版**不含**扩展系统 | GN 闭包 204 个扩展目标全部 `engine_only`，宿主 dex 中 0 个可复用类、0 个扩展 JNI 入口 |
+| `libchrome.so` 提供 **0 个** C++ 导出 | 动态符号表实测，因此"dlopen 宿主"方案被数据否决 |
+| 经 JNI 面**可以**从原生代码拿到真实宿主对象 | `WebContentsImpl.isIncognito` 普通页 `false`、无痕页 `true`，VM 调用与直接指针调用一致 |
+| 该 JNI 面**跨版本稳定** | Chrome 157.0.8103.78 与 158.0.8127.107 方法名、mux switch(133)、ArtMethod 字索引完全一致 |
+
+这些结论都有工具在测试里锁住，改坏会直接失败。
+
+## 仓库结构
+
+```
+chromorph.py          统一 CLI（sync / patch / build / test）
+upstream.lock         所有上游的 commit 固定、工具链要求、许可证策略
+engine/               引擎 C ABI、导出契约、GN 构建图
+loader/
+  lsposed/            LSPosed 模块（Java，无 Gradle 依赖的构建路径）
+  native/             原生 loader 与宿主探针（NDK）
+patches/
+  vendor/thorium/     从 Thorium 引入的补丁（sha256 固定）
+  android-extensions/ 补丁栈清单
+licenses/             许可证正文与来源索引
+docs/                 实测记录与可行性研究
+tools/                sync / build / analysis 工具链
+tests/                测试入口
+```
+
+`artifacts/`（分析证据）、`builds/`（APK 与签名密钥）、`upstream/`（上游检出）都不在仓库里，按需生成。
+
+## 快速开始
+
+需要 Python 3.11+，无第三方依赖。
+
+```bash
+# 1. 拉取锁定版本的上游（体积很大，Chromium 全量需要 Linux 主机）
+python chromorph.py sync-upstream
+
+# 2. 跑测试（不需要设备、不需要 Chromium）
+python tests/run_tests.py
+
+# 3. 构建 LSPosed 模块（Windows/Linux 均可）
+export ANDROID_SDK_ROOT=/path/to/android-sdk
+export JAVA_HOME=/path/to/jdk-21
+python chromorph.py build-module
+```
+
+工具链路径只从环境变量读取，不在仓库里写死。NDK 用于原生 loader。
+
+## 文档
+
+- [`docs/STATUS.md`](docs/STATUS.md) — 各阶段完成度、真机实测原始输出、明确的未完成项
+- [`docs/NATIVE_FEASIBILITY.md`](docs/NATIVE_FEASIBILITY.md) — 原生接入可行性，路线 A/A2/B/C/D/E 对比
+- [`docs/NATIVE_GRAFT.md`](docs/NATIVE_GRAFT.md) — 原生嫁接的规范性规则（允许的调用机制、禁止项）
+- [`docs/ROUTE_COMPARISON.md`](docs/ROUTE_COMPARISON.md) — 各路线成本与取舍
+- [`docs/HOST_MATRIX.md`](docs/HOST_MATRIX.md) — 宿主能力矩阵
+
+## 已知限制
+
+- 扩展系统在官方手机 Chrome 中不存在，引擎无法在未打补丁的宿主上初始化；
+- 引擎需要在 Linux 主机上针对打了补丁的 Chromium 构建，Windows 上只能构建模块与原生 loader；
+- 按 GPL-3.0 分发，**不提供任何担保**。
+
+## 许可证
+
+[GPL-3.0-or-later](LICENSE)。第三方归属见 [NOTICE](NOTICE) 与 [`licenses/SOURCES.json`](licenses/SOURCES.json)。
+
+Chromium 是 Chromium Authors 的商标；Google Chrome、Android 是 Google LLC 的商标。本项目独立开发，与 Google 及 Chromium 项目无隶属关系，不重分发 Chrome 或 Chromium 二进制。

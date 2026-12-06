@@ -1,0 +1,526 @@
+{
+  "name": "thorium-android-full",
+  "description": "Complete Thorium M159 patch series applied to Chromium 159.0.8154.58. Reproduces Thorium's reference build: phone UI plus the native extension system.",
+  "base_dir": "upstream/thorium",
+  "chromium_tag": "159.0.8154.58",
+  "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+  "thorium_commit": "95f35c9152e0f8ee83f9d9d795a6aa59663377e4",
+  "conditions": {
+    "sse2": false
+  },
+  "patches": [
+    {
+      "patch": "other/add-hevc-ffmpeg-decoder-parser.patch",
+      "root": "third_party/ffmpeg"
+    },
+    {
+      "patch": "other/add-ac3-eac3-ffmpeg-decoders.patch",
+      "root": "third_party/ffmpeg"
+    },
+    {
+      "patch": "other/fix-ffmpeg-android-x86-disable-hevc-nasm.patch",
+      "root": "third_party/ffmpeg"
+    },
+    {
+      "patch": "other/ffmpeg-branding.patch",
+      "root": "third_party/ffmpeg"
+    },
+    {
+      "patch": "other/widevine-cdm-support.patch",
+      "root": "third_party/widevine"
+    },
+    {
+      "patch": "other/thorium-search-engines-data.patch",
+      "root": "third_party/search_engines_data/resources"
+    },
+    {
+      "patch": "other/zstd-clang-cl-bmi2-detection.patch",
+      "root": "third_party/zstd/src"
+    },
+    {
+      "patch": "other/v8-remove-local-sse2-override.patch",
+      "root": "v8"
+    },
+    {
+      "patch": "other/v8-linux-snapshot-toolchain.patch",
+      "root": "v8"
+    },
+    {
+      "patch": "other/angle-fallbacks-angle.patch",
+      "root": "third_party/angle"
+    },
+    {
+      "patch": "other/SSE2/angle-lockfree.patch",
+      "root": "third_party/angle",
+      "condition": "sse2"
+    },
+    {
+      "patch": "other/perfetto-generated-header-build-order.patch",
+      "root": "third_party/perfetto"
+    },
+    {
+      "patch": "other/enable-hevc-ffmpeg-decoding.patch"
+    },
+    {
+      "patch": "other/enable-webrtc-h265-l1t2-l1t3-by-default.patch"
+    },
+    {
+      "patch": "other/enable-mpeg2-ac3-eac3-decoding.patch"
+    },
+    {
+      "patch": "other/thorium-media-switches.patch"
+    },
+    {
+      "patch": "other/widevine-cdm-prebuilt-signatures.patch"
+    },
+    {
+      "patch": "other/thorium-default-api-keys.patch"
+    },
+    {
+      "patch": "other/disable-fetching-field-trials.patch"
+    },
+    {
+      "patch": "other/thorium-blink-feature-defaults.patch"
+    },
+    {
+      "patch": "other/allow-webaudio-autoplay.patch"
+    },
+    {
+      "patch": "other/enable-saving-pages-from-all-schemes.patch"
+    },
+    {
+      "patch": "other/content-gpu-vaapi-libva-config.patch"
+    },
+    {
+      "patch": "other/angle-fallbacks.patch"
+    },
+    {
+      "patch": "other/webgl-angle-d3d9-metrics.patch"
+    },
+    {
+      "patch": "other/thorium-content-shell-branding.patch"
+    },
+    {
+      "patch": "other/thorium-common-branding-paths.patch"
+    },
+    {
+      "patch": "other/android-thorium-branding.patch"
+    },
+    {
+      "patch": "other/thorium-startup-logging.patch"
+    },
+    {
+      "patch": "other/thorium-app-metadata-branding.patch"
+    },
+    {
+      "patch": "other/thorium-theme-resources.patch"
+    },
+    {
+      "patch": "other/thorium-app-vector-icons.patch"
+    },
+    {
+      "patch": "other/preinstall-ublock-origin.patch"
+    },
+    {
+      "patch": "other/bookmark-default-prefs.patch"
+    },
+    {
+      "patch": "other/bookmark-dialog-default-folder.patch"
+    },
+    {
+      "patch": "other/increase-bookmark-open-prompt-threshold.patch"
+    },
+    {
+      "patch": "other/thorium-browser-ui-default-prefs.patch"
+    },
+    {
+      "patch": "other/tab-strip-combo-button-position.patch"
+    },
+    {
+      "patch": "other/dom-distiller-reader-mode.patch"
+    },
+    {
+      "patch": "other/thorium-root-build-targets.patch"
+    },
+    {
+      "patch": "other/thorium-chrome-build-targets.patch"
+    },
+    {
+      "patch": "other/thorium-build-config-and-simd.patch"
+    },
+    {
+      "patch": "other/enable-xnnpack-arm-fp16-vector.patch"
+    },
+    {
+      "patch": "other/thorium-build-platform-tools.patch"
+    },
+    {
+      "patch": "other/llvm-optimized-toolchain-build.patch"
+    },
+    {
+      "patch": "other/depot-tools-package-vs2022.patch",
+      "root": "third_party/depot_tools"
+    },
+    {
+      "patch": "other/linux-disable-custom-titlebar-default.patch"
+    },
+    {
+      "patch": "other/linux-obsolete-system-policy.patch"
+    },
+    {
+      "patch": "other/linux-memory-details-branding.patch"
+    },
+    {
+      "patch": "other/linux-shell-integration-branding.patch"
+    },
+    {
+      "patch": "other/thorium-linux-installer-packaging.patch"
+    },
+    {
+      "patch": "other/thorium-ui-debug-shell.patch"
+    },
+    {
+      "patch": "other/thorium-webui-image-resources.patch"
+    },
+    {
+      "patch": "other/thorium-browser-resource-branding.patch"
+    },
+    {
+      "patch": "other/omnibox-search-engine-icon-branding.patch"
+    },
+    {
+      "patch": "other/relax-bad-flags-warning.patch"
+    },
+    {
+      "patch": "other/disable-startup-warning-infobars.patch"
+    },
+    {
+      "patch": "other/disable-default-browser-prompt.patch"
+    },
+    {
+      "patch": "other/thorium-chrome-urls-page.patch"
+    },
+    {
+      "patch": "other/thorium-flags-registration.patch"
+    },
+    {
+      "patch": "other/thorium-internal-url-scheme-alias.patch"
+    },
+    {
+      "patch": "other/thorium-internal-url-scheme-branding.patch"
+    },
+    {
+      "patch": "other/thorium-flags-page-branding.patch"
+    },
+    {
+      "patch": "other/thorium-version-page-branding.patch"
+    },
+    {
+      "patch": "other/thorium-vector-icons.patch"
+    },
+    {
+      "patch": "other/thorium-views-vector-icons.patch"
+    },
+    {
+      "patch": "other/thorium-app-menu-icons.patch"
+    },
+    {
+      "patch": "other/prevent-url-elisions-by-default.patch"
+    },
+    {
+      "patch": "other/disable-ai-entrypoints-by-default.patch"
+    },
+    {
+      "patch": "other/enable-chrome-labs-by-default.patch"
+    },
+    {
+      "patch": "other/enable-whats-new-by-default.patch"
+    },
+    {
+      "patch": "other/fix-policy-templates.patch"
+    },
+    {
+      "patch": "other/fix-webui-config-lookup-url.patch"
+    },
+    {
+      "patch": "other/ftp-support-thorium.patch"
+    },
+    {
+      "patch": "other/GPC.patch"
+    },
+    {
+      "patch": "other/add-flag-for-close-confirmation.patch"
+    },
+    {
+      "patch": "other/thorium-debug-mode.patch"
+    },
+    {
+      "patch": "other/thorium-first-run-welcome.patch"
+    },
+    {
+      "patch": "other/thorium-first-run-branding.patch"
+    },
+    {
+      "patch": "other/disable-middle-click-paste-with-autoscroll.patch"
+    },
+    {
+      "patch": "other/views-menu-delay.patch"
+    },
+    {
+      "patch": "other/new-tab-to-left-context-menu.patch"
+    },
+    {
+      "patch": "other/status-bubble-instant-expand.patch"
+    },
+    {
+      "patch": "other/enable-sharing-hub-page-action.patch"
+    },
+    {
+      "patch": "other/thorium-2024-ui-core.patch"
+    },
+    {
+      "patch": "other/thorium-2024-menu-interactions.patch"
+    },
+    {
+      "patch": "other/custom-tab-width.patch"
+    },
+    {
+      "patch": "other/expand-chrome-color-choices.patch"
+    },
+    {
+      "patch": "other/classic-omnibox.patch"
+    },
+    {
+      "patch": "other/rectangular-tabs.patch"
+    },
+    {
+      "patch": "other/prominent-active-tab-titles.patch"
+    },
+    {
+      "patch": "other/toolbar-avatar-button-visibility.patch"
+    },
+    {
+      "patch": "other/restore-tab-button.patch"
+    },
+    {
+      "patch": "other/thorium-chrome-labs-experiments.patch"
+    },
+    {
+      "patch": "other/add-flag-for-system-linux-theme.patch"
+    },
+    {
+      "patch": "other/restore_download_shelf.patch"
+    },
+    {
+      "patch": "other/downloads-page-enhancements.patch"
+    },
+    {
+      "patch": "other/mini_installer.patch"
+    },
+    {
+      "patch": "other/open_in_same_tab.patch"
+    },
+    {
+      "patch": "other/context-menu-other-search-engines.patch"
+    },
+    {
+      "patch": "other/windows-thorium-flags-conf.patch"
+    },
+    {
+      "patch": "other/add-flag-to-close-window-with-last-tab.patch"
+    },
+    {
+      "patch": "other/add-flag-to-scroll-tabs.patch"
+    },
+    {
+      "patch": "other/add-flag-for-double-click-close-tab.patch"
+    },
+    {
+      "patch": "other/add-flag-for-right-click-close-tab.patch"
+    },
+    {
+      "patch": "other/add-flag-for-hover-activate-tab.patch"
+    },
+    {
+      "patch": "other/add-flag-for-open-bookmarks-in-new-tab.patch"
+    },
+    {
+      "patch": "other/multi-column-bookmarks.patch"
+    },
+    {
+      "patch": "other/add-flag-for-open-omnibox-url-in-new-tab.patch"
+    },
+    {
+      "patch": "other/disable-qr-code-generator.patch"
+    },
+    {
+      "patch": "other/hide-cast-context-menu.patch"
+    },
+    {
+      "patch": "other/add-flag-for-incognito-themes.patch"
+    },
+    {
+      "patch": "other/add-flag-to-hide-extensions-menu.patch"
+    },
+    {
+      "patch": "other/add-flag-to-hide-tab-close-buttons.patch"
+    },
+    {
+      "patch": "other/add-flag-for-custom-ntp.patch"
+    },
+    {
+      "patch": "other/add-flag-for-tab-hover-cards.patch"
+    },
+    {
+      "patch": "other/force-disable-tab-outlines.patch"
+    },
+    {
+      "patch": "other/quiet-notification-defaults.patch"
+    },
+    {
+      "patch": "other/secure-doh-without-system-dns-config.patch"
+    },
+    {
+      "patch": "other/keep-doh-enabled-on-managed-devices.patch"
+    },
+    {
+      "patch": "other/add-flag-for-encrypted-client-hello.patch"
+    },
+    {
+      "patch": "other/reduce-doh-request-headers.patch"
+    },
+    {
+      "patch": "other/disable-alternate-error-pages-by-default.patch"
+    },
+    {
+      "patch": "other/add-flag-to-keep-all-history.patch"
+    },
+    {
+      "patch": "other/add-flag-to-clear-data-on-exit.patch"
+    },
+    {
+      "patch": "other/enable-parallel-downloading-by-default.patch"
+    },
+    {
+      "patch": "other/disable-background-mode-by-default.patch"
+    },
+    {
+      "patch": "other/thorium-dino-game.patch"
+    },
+    {
+      "patch": "other/allow-insecure-downloads.patch"
+    },
+    {
+      "patch": "other/disable-download-quarantine.patch"
+    },
+    {
+      "patch": "other/notify-shell-after-download-complete.patch"
+    },
+    {
+      "patch": "other/disable-vulkan-gpu-log-warnings.patch"
+    },
+    {
+      "patch": "other/thorium-sandbox-compat.patch"
+    },
+    {
+      "patch": "other/thoriumos-ash-vector-icons.patch"
+    },
+    {
+      "patch": "other/thoriumos-help-app-discovery.patch"
+    },
+    {
+      "patch": "other/thoriumos-sample-system-web-app.patch"
+    },
+    {
+      "patch": "other/thoriumos-disable-stats-reporting.patch"
+    },
+    {
+      "patch": "other/add-flag-for-auto-dark-mode.patch"
+    },
+    {
+      "patch": "other/disable-thorium-icons.patch"
+    },
+    {
+      "patch": "other/always-enable-reload-menu.patch"
+    },
+    {
+      "patch": "other/allow_manifest_v2_extensions.patch"
+    },
+    {
+      "patch": "other/increase-dnr-limits.patch"
+    },
+    {
+      "patch": "other/show-hosted-apps-in-extensions.patch"
+    },
+    {
+      "patch": "other/thorium_webui.patch"
+    },
+    {
+      "patch": "other/keyboard_shortcuts.patch"
+    },
+    {
+      "patch": "other/keep-expired-flags.patch"
+    },
+    {
+      "patch": "other/disable-privacy-sandbox.patch"
+    },
+    {
+      "patch": "other/disable-encryption.patch"
+    },
+    {
+      "patch": "other/disable-feature-promos.patch"
+    },
+    {
+      "patch": "other/thorium-install-static-branding.patch"
+    },
+    {
+      "patch": "other/windows-chrome-proxy-branding.patch"
+    },
+    {
+      "patch": "other/windows-profile-shortcut-icon-version.patch"
+    },
+    {
+      "patch": "other/disable-aero.patch"
+    },
+    {
+      "patch": "other/android-disable-signin-without-account-manager.patch"
+    },
+    {
+      "patch": "other/android-extensions-support.patch"
+    },
+    {
+      "patch": "other/enable-extension-in-incognito.patch"
+    },
+    {
+      "patch": "other/add-quick-extension-toggle-menu.patch"
+    },
+    {
+      "patch": "other/fix-extensions-menu-scrollbar.patch"
+    },
+    {
+      "patch": "other/enable-android-devtools-frontend.patch"
+    },
+    {
+      "patch": "other/android-extensions-opt-in-ui.patch"
+    },
+    {
+      "patch": "other/developer-crx-installation.patch"
+    },
+    {
+      "patch": "other/windows-gdi-font-rendering-skia.patch",
+      "root": "third_party/skia"
+    },
+    {
+      "patch": "other/windows-gdi-font-rendering.patch"
+    },
+    {
+      "patch": "other/linux-widevine-cdm-locations.patch",
+      "condition": "raspi"
+    },
+    {
+      "patch": "other/raspi-netflix-chromeos-ua.patch",
+      "condition": "raspi"
+    }
+  ],
+  "note": "Generated by tools/sync/gen_stack.py; do not hand-edit."
+}

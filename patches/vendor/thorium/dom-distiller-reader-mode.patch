@@ -1,0 +1,64 @@
+diff --git a/components/web_distiller/core/css/distilledpage_common.css b/components/web_distiller/core/css/distilledpage_common.css
+index 38f315dc8b6d1..2f907966d6649 100644
+--- a/components/web_distiller/core/css/distilledpage_common.css
++++ b/components/web_distiller/core/css/distilledpage_common.css
+@@ -1,4 +1,4 @@
+-/* Copyright 2014 The Chromium Authors
++/* Copyright 2026 The Chromium Authors and Alex313031
+  * Use of this source code is governed by a BSD-style license that can be
+  * found in the LICENSE file. */
+ 
+@@ -26,6 +26,12 @@
+   box-sizing: border-box;
+ }
+ 
++/* Material Icons rendering fix */
++.material-icons {
++  font-family: Material Icons;
++  font-style: normal !important;
++}
++
+ /* Remove all margins and padding from certain element and add word wrap. */
+ 
+ blockquote,
+@@ -282,7 +288,7 @@ video::-webkit-media-controls-fullscreen-button {
+ /* Iframe sizing. */
+ .youtubeContainer {
+   height: 0;
+-  /* This is the perecnt height of a standard HD video. */
++  /* This is the percent height of a standard HD video. */
+   padding-bottom: 56.25%;
+   position: relative;
+   width: 100%;
+diff --git a/components/web_distiller/core/web_distiller_features.cc b/components/web_distiller/core/web_distiller_features.cc
+index f3825bac99eab..0b0eb6721b67e 100644
+--- a/components/web_distiller/core/web_distiller_features.cc
++++ b/components/web_distiller/core/web_distiller_features.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2015 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+@@ -21,13 +21,19 @@
+ namespace web_distiller {
+ 
+ bool IsWebDistillerEnabled() {
++  static const bool kReaderModeDesktop =
++      base::CommandLine::ForCurrentProcess()->HasSwitch("reader-mode");
+   return base::CommandLine::ForCurrentProcess()->HasSwitch(
+-      switches::kEnableWebDistiller);
++             switches::kEnableWebDistiller) ||
++         kReaderModeDesktop;
+ }
+ 
+ bool ShouldStartDistillabilityService() {
++  static const bool kReaderModeDesktop =
++      base::CommandLine::ForCurrentProcess()->HasSwitch("reader-mode");
+   return base::CommandLine::ForCurrentProcess()->HasSwitch(
+-      switches::kEnableDistillabilityService);
++             switches::kEnableDistillabilityService) ||
++         kReaderModeDesktop;
+ }
+ 
+ BASE_FEATURE(kSyncReaderForAccessibility, base::FEATURE_ENABLED_BY_DEFAULT);

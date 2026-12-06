@@ -1,0 +1,91 @@
+diff --git a/chrome/browser/ui/qrcode_generator/qrcode_generator_bubble_controller.cc b/chrome/browser/ui/qrcode_generator/qrcode_generator_bubble_controller.cc
+index 9565c3a6411df..790ba3c3bbb14 100644
+--- a/chrome/browser/ui/qrcode_generator/qrcode_generator_bubble_controller.cc
++++ b/chrome/browser/ui/qrcode_generator/qrcode_generator_bubble_controller.cc
+@@ -11,6 +11,7 @@
+ #include "chrome/browser/ui/actions/chrome_action_id.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
++#include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
+ #include "chrome/browser/ui/views/qrcode_generator/qrcode_generator_bubble.h"
+ #include "chrome/common/pref_names.h"
+@@ -26,10 +27,15 @@ PrefService* GetPrefService() {
+   return g_browser_process ? g_browser_process->local_state() : nullptr;
+ }
+ 
+-// Returns whether the QR code generator is enabled by policy.
+-bool IsQRCodeGeneratorEnabledByPolicy() {
++// Returns whether the QR code generator is enabled by policy and Thorium's
++// user-facing flag.
++bool IsQRCodeGeneratorEnabled() {
+   const PrefService* prefs = GetPrefService();
+-  return !prefs || prefs->GetBoolean(prefs::kQRCodeGeneratorEnabled);
++  const bool enabled_by_policy =
++      !prefs || prefs->GetBoolean(prefs::kQRCodeGeneratorEnabled);
++  return enabled_by_policy &&
++         !base::FeatureList::IsEnabled(
++             features::kThoriumDisableQRCodeGenerator);
+ }
+ 
+ }  // namespace
+@@ -46,8 +52,8 @@ bool QRCodeGeneratorBubbleController::IsGeneratorAvailable(const GURL& url) {
+     return false;
+   }
+ 
+-  // Check policy.
+-  if (!IsQRCodeGeneratorEnabledByPolicy()) {
++  // Check policy and the user-facing feature.
++  if (!IsQRCodeGeneratorEnabled()) {
+     return false;
+   }
+ 
+@@ -69,8 +75,8 @@ void QRCodeGeneratorBubbleController::ShowBubble(const GURL& url) {
+     return;
+   }
+ 
+-  // Check policy.
+-  if (!IsQRCodeGeneratorEnabledByPolicy()) {
++  // Check policy and the user-facing feature.
++  if (!IsQRCodeGeneratorEnabled()) {
+     return;
+   }
+ 
+@@ -130,7 +136,7 @@ void QRCodeGeneratorBubbleController::OnBubbleClosed() {
+ }
+ 
+ void QRCodeGeneratorBubbleController::OnPolicyPrefChanged() {
+-  if (!IsQRCodeGeneratorEnabledByPolicy()) {
++  if (!IsQRCodeGeneratorEnabled()) {
+     HideBubble();
+   }
+ }
+diff --git a/chrome/browser/ui/ui_features.cc b/chrome/browser/ui/ui_features.cc
+index d865330966498..c9806f6ffbf87 100644
+--- a/chrome/browser/ui/ui_features.cc
++++ b/chrome/browser/ui/ui_features.cc
+@@ -337,6 +337,10 @@ BASE_FEATURE_PARAM(std::string,
+                    "mode",
+                    "foreground");
+ 
++// Disables the QR code generator entry points for sharing page links.
++BASE_FEATURE(kThoriumDisableQRCodeGenerator,
++             base::FEATURE_DISABLED_BY_DEFAULT);
++
+ #if BUILDFLAG(IS_WIN)
+ // Enables the UI for Process Isolation in chrome://settings/system.
+ BASE_FEATURE(kProcessIsolationSettings, base::FEATURE_DISABLED_BY_DEFAULT);
+diff --git a/chrome/browser/ui/ui_features.h b/chrome/browser/ui/ui_features.h
+index 532db20ceda20..e52f202b33c7d 100644
+--- a/chrome/browser/ui/ui_features.h
++++ b/chrome/browser/ui/ui_features.h
+@@ -433,6 +433,9 @@ BASE_DECLARE_FEATURE_PARAM(std::string, kOpenBookmarksInNewTabMode);
+ BASE_DECLARE_FEATURE(kOpenOmniboxUrlInNewTab);
+ BASE_DECLARE_FEATURE_PARAM(std::string, kOpenOmniboxUrlInNewTabMode);
+ 
++// Disables the QR code generator entry points for sharing page links.
++BASE_DECLARE_FEATURE(kThoriumDisableQRCodeGenerator);
++
+ BASE_DECLARE_FEATURE(kTabGroupRibbon);
+ bool IsTabGroupRibbonEnabled();
+ 

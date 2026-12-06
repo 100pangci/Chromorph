@@ -1,0 +1,580 @@
+diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_java_resources.gni
+index e4aec7d7d846f..7b04f83d396a3 100644
+--- a/chrome/android/chrome_java_resources.gni
++++ b/chrome/android/chrome_java_resources.gni
+@@ -667,6 +667,7 @@ chrome_java_resources = [
+   "java/res/xml/developer_preferences.xml",
+   "java/res/xml/do_not_track_preferences.xml",
+   "java/res/xml/google_services_preferences.xml",
++  "java/res/xml/gpc_preferences.xml",
+   "java/res/xml/homepage_preferences.xml",
+   "java/res/xml/legal_information_preferences.xml",
+   "java/res/xml/main_preferences.xml",
+diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
+index d93b36d8005a3..f3525200d0ce8 100644
+--- a/chrome/android/chrome_java_sources.gni
++++ b/chrome/android/chrome_java_sources.gni
+@@ -1002,6 +1002,7 @@ chrome_java_sources = [
+   "java/src/org/chromium/chrome/browser/policy/PolicyAuditor.java",
+   "java/src/org/chromium/chrome/browser/policy/PolicyAuditorBridge.java",
+   "java/src/org/chromium/chrome/browser/privacy/settings/DoNotTrackSettings.java",
++  "java/src/org/chromium/chrome/browser/privacy/settings/GpcSettings.java",
+   "java/src/org/chromium/chrome/browser/privacy/settings/IncognitoLockSettings.java",
+   "java/src/org/chromium/chrome/browser/privacy/settings/PasswordEchoSettingHandler.java",
+   "java/src/org/chromium/chrome/browser/privacy/settings/PasswordEchoSettingHandlerFactory.java",
+diff --git a/chrome/android/java/res/xml/gpc_preferences.xml b/chrome/android/java/res/xml/gpc_preferences.xml
+new file mode 100644
+index 0000000000000..b35a997967485
+--- /dev/null
++++ b/chrome/android/java/res/xml/gpc_preferences.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="utf-8"?>
++<PreferenceScreen
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto">
++
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:key="gpc_switch"
++        android:summaryOn="@string/text_on"
++        android:summaryOff="@string/text_off" />
++
++    <org.chromium.components.browser_ui.settings.TextMessagePreference
++        android:title="@string/gpc_description"
++        app:allowDividerBelow="false" />
++
++</PreferenceScreen>
+diff --git a/chrome/android/java/res/xml/privacy_preferences.xml b/chrome/android/java/res/xml/privacy_preferences.xml
+index 5c4464c45d620..c41d883f4dc46 100644
+--- a/chrome/android/java/res/xml/privacy_preferences.xml
++++ b/chrome/android/java/res/xml/privacy_preferences.xml
+@@ -28,6 +28,10 @@ found in the LICENSE file.
+         android:key="do_not_track"
+         android:title="@string/do_not_track_title"
+         android:fragment="org.chromium.chrome.browser.privacy.settings.DoNotTrackSettings" />
++    <Preference
++        android:key="gpc"
++        android:title="@string/gpc_title"
++        android:fragment="org.chromium.chrome.browser.privacy.settings.GpcSettings" />
+     <org.chromium.components.browser_ui.settings.ChromeBasePreference
+         android:key="universal_opt_out"
+         android:title="@string/universal_opt_out_title"
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/GpcSettings.java b/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/GpcSettings.java
+new file mode 100644
+index 0000000000000..484572ab2db9c
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/GpcSettings.java
+@@ -0,0 +1,57 @@
++package org.chromium.chrome.browser.privacy.settings;
++
++import android.os.Bundle;
++
++import org.chromium.base.supplier.MonotonicObservableSupplier;
++import org.chromium.base.supplier.ObservableSuppliers;
++import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
++import org.chromium.chrome.R;
++import org.chromium.chrome.browser.preferences.Pref;
++import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
++import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
++import org.chromium.components.browser_ui.settings.SettingsFragment;
++import org.chromium.components.browser_ui.settings.SettingsUtils;
++import org.chromium.components.prefs.PrefService;
++import org.chromium.components.user_prefs.UserPrefs;
++
++public class GpcSettings extends ChromeBaseSettingsFragment {
++    private static final String PREF_SWITCH = "gpc_switch";
++
++    private final SettableMonotonicObservableSupplier<String> mPageTitle =
++            ObservableSuppliers.createMonotonic();
++
++    @Override
++    public @SettingsFragment.AnimationType int getAnimationType() {
++        return SettingsFragment.AnimationType.PROPERTY;
++    }
++
++    @Override
++    public void onActivityCreated(Bundle savedInstanceState) {
++        super.onActivityCreated(savedInstanceState);
++
++        mPageTitle.set(getString(R.string.gpc_title));
++    }
++
++    @Override
++    public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
++        SettingsUtils.addPreferencesFromResource(this, R.xml.gpc_preferences);
++
++        ChromeSwitchPreference switchPreference =
++                (ChromeSwitchPreference) findPreference(PREF_SWITCH);
++
++        PrefService prefService = UserPrefs.get(getProfile());
++        boolean isEnabled = prefService.getBoolean(Pref.ENABLE_GPC);
++        switchPreference.setChecked(isEnabled);
++
++        switchPreference.setOnPreferenceChangeListener(
++                (preference, newValue) -> {
++                    prefService.setBoolean(Pref.ENABLE_GPC, (boolean) newValue);
++                    return true;
++                });
++    }
++
++    @Override
++    public MonotonicObservableSupplier<String> getPageTitle() {
++        return mPageTitle;
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java b/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java
+index 512f512a828d6..e4a2aeba0f2ee 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java
+@@ -93,6 +93,7 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
+     private static final String PREF_HTTPS_FIRST_MODE_LEGACY = "https_first_mode_legacy";
+     private static final String PREF_SECURE_DNS = "secure_dns";
+     private static final String PREF_USAGE_STATS = "usage_stats_reporting";
++    private static final String PREF_GPC = "gpc";
+     private static final String PREF_SAFE_BROWSING = "safe_browsing";
+     private static final String PREF_PASSWORD_LEAK_DETECTION = "password_leak_detection";
+     private static final String PREF_SYNC_AND_SERVICES_LINK = "sync_and_services_link";
+@@ -410,6 +411,14 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
+                             : R.string.text_off);
+         }
+ 
++        Preference gpcPref = findPreference(PREF_GPC);
++        if (gpcPref != null) {
++            gpcPref.setSummary(
++                    UserPrefs.get(getProfile()).getBoolean(Pref.ENABLE_GPC)
++                            ? R.string.text_on
++                            : R.string.text_off);
++        }
++
+         Preference preloadPagesPreference = findPreference(PREF_PRELOAD_PAGES);
+         if (preloadPagesPreference != null) {
+             preloadPagesPreference.setSummary(
+diff --git a/chrome/app/settings_strings.grdp b/chrome/app/settings_strings.grdp
+index 3bea0f2645b82..6dcfc9f804937 100644
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -1797,6 +1797,18 @@
+     <message name="IDS_SETTINGS_UNIVERSAL_OPT_OUT_SUB_LABEL" desc="Subtitle of a setting. It appears below the title: ‘Send an opt-out request to sites regarding use of your data’. Users choose whether they want to send a request to sites about how to treat their user data. This string explains that sites may not respond to the user’s request even when this toggle is on; and, even when they do respond, sites may handle opt-out requests differently based on regional laws. On desktop computers, this string appears in the ‘Site requests’ section of the ‘Third-party cookies and site data’ page. On mobile devices, this string appears on its own subpage. The tone should be informative.">
+       The sites you visit, including Google, are responsible for determining how they respond to this request. Depending on the laws in your region, sites may respond by limiting the sale and sharing of your data or its use for personalized ads.
+     </message>
++    <message name="IDS_SETTINGS_ENABLE_GPC" desc="">
++      Global Privacy Control (Sec-GPC)
++    </message>
++    <message name="IDS_SETTINGS_ENABLE_GPC_DIALOG_TITLE" desc="">
++      Global Privacy Control (Sec-GPC)
++    </message>
++    <message name="IDS_SETTINGS_ENABLE_GPC_DIALOG_TEXT" desc="">
++      Enables support for Global Privacy Control signals. When enabled, websites are told that you request to opt out of the sale or sharing of your personal information. Whether a website is legally required to honor this signal depends on applicable law.
++    </message>
++    <message name="IDS_SETTINGS_ENABLE_GPC_LEARN_MORE_ACCESSIBILITY_LABEL" desc="Accessibility label for the link to learn more about Global Privacy Control.">
++      Learn more about Global Privacy Control
++    </message>
+     <message name="IDS_SETTINGS_PERMISSIONS_DESCRIPTION" desc="Description of the controls available on the permissions and site content settings page">
+       Controls what information sites can use and show (location, camera, pop-ups, and more)
+     </message>
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+index 17655bedbb26f..eb259bb5e8603 100644
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -491,6 +491,7 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+   (*s_allowlist)[::prefs::kEnableDoNotTrack] = settings_api::PrefType::kBoolean;
+   (*s_allowlist)[universal_optout::prefs::kUniversalOptOutEnabled] =
+       settings_api::PrefType::kBoolean;
++  (*s_allowlist)[::prefs::kEnableGPC] = settings_api::PrefType::kBoolean;
+ 
+   // Sync and personalization page.
+   (*s_allowlist)[::prefs::kSearchSuggestEnabled] =
+diff --git a/chrome/browser/renderer_preferences_util.cc b/chrome/browser/renderer_preferences_util.cc
+index 8a64a3bcb6a1b..e1586bef2b8fe 100644
+--- a/chrome/browser/renderer_preferences_util.cc
++++ b/chrome/browser/renderer_preferences_util.cc
+@@ -25,6 +25,7 @@
+ #include "components/language/core/browser/language_prefs.h"
+ #include "components/language/core/browser/pref_names.h"
+ #include "components/prefs/pref_service.h"
++#include "components/privacy_sandbox/privacy_sandbox_prefs.h"
+ #include "components/universal_optout/features.h"
+ #include "components/universal_optout/prefs.h"
+ #include "content/public/browser/renderer_preferences_util.h"
+@@ -156,6 +157,7 @@ void UpdateFromSystemSettings(blink::RendererPreferences* prefs,
+   prefs->enable_referrers = pref_service->GetBoolean(prefs::kEnableReferrers);
+   prefs->enable_do_not_track =
+       pref_service->GetBoolean(prefs::kEnableDoNotTrack);
++  prefs->enable_gpc = pref_service->GetBoolean(prefs::kEnableGPC);
+   // TODO(crbug.com/40745270): Clean up kGlobalPrivacyControlForce &
+   // kGlobalPrivacyControlDevToolsOverridest.
+   if (base::FeatureList::IsEnabled(
+diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resources/settings/BUILD.gn
+index 5bbc68b047012..8e46dc7736d2a 100644
+--- a/chrome/browser/resources/settings/BUILD.gn
++++ b/chrome/browser/resources/settings/BUILD.gn
+@@ -353,6 +353,8 @@ build_webui("build") {
+     "privacy_page/cookies_page.ts",
+     "privacy_page/do_not_track_toggle.html.ts",
+     "privacy_page/do_not_track_toggle.ts",
++    "privacy_page/gpc_toggle.html.ts",
++    "privacy_page/gpc_toggle.ts",
+     "privacy_page/hats_browser_proxy.ts",
+     "privacy_page/personalization_options.html.ts",
+     "privacy_page/personalization_options.ts",
+@@ -713,6 +715,7 @@ build_webui("build") {
+     "performance_page/tab_discard/exception_tabbed_add_dialog.css",
+     "privacy_page/cookies_page.css",
+     "privacy_page/do_not_track_toggle.css",
++    "privacy_page/gpc_toggle.css",
+     "privacy_page/personalization_options.css",
+     "privacy_page/privacy_guide/privacy_guide_completion_fragment.css",
+     "privacy_page/privacy_guide/privacy_guide_dialog.css",
+diff --git a/chrome/browser/resources/settings/privacy_page/cookies_page.html.ts b/chrome/browser/resources/settings/privacy_page/cookies_page.html.ts
+index 81bb042f0c2da..63add4ff8ab30 100644
+--- a/chrome/browser/resources/settings/privacy_page/cookies_page.html.ts
++++ b/chrome/browser/resources/settings/privacy_page/cookies_page.html.ts
+@@ -162,6 +162,7 @@ export function getHtml(this: SettingsCookiesPageElement) {
+         learn-more-url="$i18n{universalOptOutLearnMoreURL}">
+     </settings-toggle-button>
+   ` : ''}
++  <settings-gpc-toggle id="gpc"></settings-gpc-toggle>
+   <cr-link-row id="siteDataTrigger" class="hr" @click="${this.onSiteDataClick_}"
+       label="$i18n{cookiePageAllSitesLink}"
+       role-description="$i18n{subpageArrowRoleDescription}">
+diff --git a/chrome/browser/resources/settings/privacy_page/cookies_page.ts b/chrome/browser/resources/settings/privacy_page/cookies_page.ts
+index 60840371c9895..a2fe58a089bb0 100644
+--- a/chrome/browser/resources/settings/privacy_page/cookies_page.ts
++++ b/chrome/browser/resources/settings/privacy_page/cookies_page.ts
+@@ -21,6 +21,7 @@ import '../privacy_icons.html.js';
+ import '../settings_page/settings_subpage.js';
+ import '../site_settings/site_list.js';
+ import './do_not_track_toggle.js';
++import './gpc_toggle.js';
+ 
+ import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
+ import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
+diff --git a/chrome/browser/resources/settings/privacy_page/gpc_toggle.css b/chrome/browser/resources/settings/privacy_page/gpc_toggle.css
+new file mode 100644
+index 0000000000000..b65f3a7aa9dfe
+--- /dev/null
++++ b/chrome/browser/resources/settings/privacy_page/gpc_toggle.css
+@@ -0,0 +1,14 @@
++/* Copyright 2026 The Chromium Authors
++ * Use of this source code is governed by a BSD-style license that can be
++ * found in the LICENSE file. */
++
++/* #css_wrapper_metadata_start
++ * #type=style-lit
++ * #import=../settings_shared_lit.css.js
++ * #include=settings-shared-lit
++ * #css_wrapper_metadata_end */
++
++.toggle {
++  padding: 0 var(--cr-section-padding);
++  margin-bottom: var(--cr-section-vertical-padding);
++}
+diff --git a/chrome/browser/resources/settings/privacy_page/gpc_toggle.html.ts b/chrome/browser/resources/settings/privacy_page/gpc_toggle.html.ts
+new file mode 100644
+index 0000000000000..a9b9dd85b5c2a
+--- /dev/null
++++ b/chrome/browser/resources/settings/privacy_page/gpc_toggle.html.ts
+@@ -0,0 +1,41 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
++
++import type {SettingsGpcToggleElement} from './gpc_toggle.js';
++
++export function getHtml(this: SettingsGpcToggleElement) {
++  return html`<!--_html_template_start_-->
++<settings-toggle-button id="toggle" class="toggle"
++    label="$i18n{gpc}"
++    pref-key="enable_gpc"
++    @settings-boolean-control-change="${this.onSettingsBooleanControlChange_}"
++    sub-label="$i18n{trackingProtectionDoNotTrackToggleSubLabel}"
++    icon="settings:forward"
++    no-set-pref>
++</settings-toggle-button>
++${this.showDialog_ ? html`
++  <cr-dialog id="confirmDialog"
++      close-text="$i18n{close}" @cancel="${this.onDialogCancel_}"
++      @close="${this.onDialogClose_}" show-on-attach>
++    <div slot="title">$i18n{gpcDialogTitle}</div>
++    <div slot="body">$i18n{gpcDialogMessage}
++      <a href="https://globalprivacycontrol.org" target="_blank"
++          aria-description="$i18n{opensInNewTab}"
++          aria-label="$i18n{gpcLearnMoreAccessibilityLabel}">
++        $i18n{learnMore}
++      </a>
++    </div>
++    <div slot="button-container">
++      <cr-button class="cancel-button" @click="${this.onCancelClick_}">
++        $i18n{cancel}
++      </cr-button>
++      <cr-button class="action-button" @click="${this.onConfirmClick_}">
++        $i18n{confirm}
++      </cr-button>
++    </div>
++  </cr-dialog>` : ''}
++<!--_html_template_end_-->`;
++}
+diff --git a/chrome/browser/resources/settings/privacy_page/gpc_toggle.ts b/chrome/browser/resources/settings/privacy_page/gpc_toggle.ts
+new file mode 100644
+index 0000000000000..4d0b1876ac6e8
+--- /dev/null
++++ b/chrome/browser/resources/settings/privacy_page/gpc_toggle.ts
+@@ -0,0 +1,100 @@
++// Copyright 2020 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++import 'chrome://resources/cr_elements/cr_button/cr_button.js';
++import 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
++import '../controls/settings_toggle_button.js';
++import '../icons.html.js';
++
++import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
++import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
++
++import type {SettingsToggleButtonElement} from '../controls/settings_toggle_button.js';
++
++import {getCss} from './gpc_toggle.css.js';
++import {getHtml} from './gpc_toggle.html.js';
++
++export interface SettingsGpcToggleElement {
++  $: {
++    toggle: SettingsToggleButtonElement,
++  };
++}
++
++export class SettingsGpcToggleElement extends CrLitElement {
++  static get is() {
++    return 'settings-gpc-toggle';
++  }
++
++  static override get styles() {
++    return getCss();
++  }
++
++  override render() {
++    return getHtml.bind(this)();
++  }
++
++  static override get properties() {
++    return {
++      showDialog_: {type: Boolean},
++    };
++  }
++
++  protected accessor showDialog_: boolean = false;
++
++  /**
++   * Handles the change event for the Global Privacy Control toggle. Shows a
++   * confirmation dialog when enabling the setting.
++   */
++  protected onSettingsBooleanControlChange_(event: Event) {
++    const target = event.target as SettingsToggleButtonElement;
++    if (!target.checked) {
++      // Always allow disabling the pref.
++      target.sendPrefChange();
++      return;
++    }
++
++    this.showDialog_ = true;
++  }
++
++  private closeDialog_() {
++    this.shadowRoot.querySelector('cr-dialog')!.close();
++    this.showDialog_ = false;
++  }
++
++  protected onDialogClose_() {
++    focusWithoutInk(this.$.toggle);
++  }
++
++  /**
++   * Handles the GPC confirmation dialog 'Confirm' button.
++   */
++  protected onConfirmClick_() {
++    this.$.toggle.sendPrefChange();
++    this.closeDialog_();
++  }
++
++  /**
++   * Handles the GPC confirmation dialog 'Cancel' button.
++   */
++  protected onCancelClick_() {
++    this.$.toggle.resetToPrefValue();
++    this.closeDialog_();
++  }
++
++  /**
++   * Handles the GPC confirmation dialog cancel event.
++   */
++  protected onDialogCancel_() {
++    this.onCancelClick_();
++  }
++}
++
++declare global {
++  interface HTMLElementTagNameMap {
++    'settings-gpc-toggle': SettingsGpcToggleElement;
++  }
++}
++
++customElements.define(
++    SettingsGpcToggleElement.is, SettingsGpcToggleElement);
+diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
+index 40d007983e15d..667ad8eef2d0f 100644
+--- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
++++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
+@@ -1164,6 +1164,12 @@ For example, some websites may respond to this request by showing you ads that a
+       <message name="IDS_UNIVERSAL_OPT_OUT_INFO_TEXT" desc="Subtitle of a setting. It appears below the title: ‘Send an opt-out request to sites regarding use of your data’. Users choose whether they want to send a request to sites about how to treat their user data. This string explains that sites may not respond to the user’s request even when this toggle is on; and, even when they do respond, sites may handle opt-out requests differently based on regional laws. This string appears on its own subpage. The tone should be informative. Clicking on Learn more link opens a help center article, the link tag should not be translated but the 'learn more' text inside the link tag should be translated.">
+         The sites you visit, including Google, are responsible for determining how they respond to this request. Depending on the laws in your region, sites may respond by limiting the sale and sharing of your data or its use for personalized ads. <ph name="BEGIN_LINK">&lt;link&gt;</ph>Learn more<ph name="END_LINK">&lt;/link&gt;</ph>
+       </message>
++      <message name="IDS_GPC_TITLE" desc="">
++        Global Privacy Control (Sec-GPC)
++      </message>
++      <message name="IDS_GPC_DESCRIPTION" desc="">
++        Enables support for Global Privacy Control signals. When enabled, websites are told that you request to opt out of the sale or sharing of your personal information. Whether a website is legally required to honor this signal depends on applicable law.
++      </message>
+       <message name="IDS_CAN_MAKE_PAYMENT_TITLE" desc="Title for preference to allow websites to know whether you have payment methods available through PaymentRequest.CanMakePayment interface">
+         Access payment methods
+       </message>
+diff --git a/chrome/browser/ui/prefs/pref_watcher.cc b/chrome/browser/ui/prefs/pref_watcher.cc
+index 27243c7416d8d..8be52f1d325b3 100644
+--- a/chrome/browser/ui/prefs/pref_watcher.cc
++++ b/chrome/browser/ui/prefs/pref_watcher.cc
+@@ -24,6 +24,7 @@
+ #include "components/language/core/browser/pref_names.h"
+ #include "components/live_caption/pref_names.h"
+ #include "components/prefs/pref_change_registrar.h"
++#include "components/privacy_sandbox/privacy_sandbox_prefs.h"
+ #include "components/universal_optout/prefs.h"
+ #include "content/public/browser/browser_context.h"
+ #include "extensions/buildflags/buildflags.h"
+@@ -156,6 +157,7 @@ PrefWatcher::PrefWatcher(Profile* profile) : profile_(profile) {
+                                      renderer_callback);
+   profile_pref_change_registrar_.Add(prefs::kEnableDoNotTrack,
+                                      renderer_callback);
++  profile_pref_change_registrar_.Add(prefs::kEnableGPC, renderer_callback);
+   profile_pref_change_registrar_.Add(
+       universal_optout::prefs::kUniversalOptOutEnabled, renderer_callback);
+   profile_pref_change_registrar_.Add(autofill::prefs::kAutofillAtMemoryShortcut,
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+index f7eca2dda778b..3f838cb34cb91 100644
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -2668,6 +2668,11 @@ void AddPrivacyStrings(content::WebUIDataSource* html_source,
+       {"doNotTrackDialogMessage", IDS_SETTINGS_ENABLE_DO_NOT_TRACK_DIALOG_TEXT},
+       {"doNotTrackDialogLearnMoreA11yLabel",
+        IDS_SETTINGS_ENABLE_DO_NOT_TRACK_DIALOG_LEARN_MORE_ACCESSIBILITY_LABEL},
++      {"gpc", IDS_SETTINGS_ENABLE_GPC},
++      {"gpcDialogTitle", IDS_SETTINGS_ENABLE_GPC_DIALOG_TITLE},
++      {"gpcDialogMessage", IDS_SETTINGS_ENABLE_GPC_DIALOG_TEXT},
++      {"gpcLearnMoreAccessibilityLabel",
++       IDS_SETTINGS_ENABLE_GPC_LEARN_MORE_ACCESSIBILITY_LABEL},
+       {"siteSettingsSublabel", IDS_SETTINGS_PERMISSIONS_DESCRIPTION},
+       {"securityPageTitle", IDS_SETTINGS_SECURITY},
+       {"securityPageDescription", IDS_SETTINGS_SECURITY_DESCRIPTION},
+diff --git a/components/privacy_sandbox/privacy_sandbox_prefs.cc b/components/privacy_sandbox/privacy_sandbox_prefs.cc
+index 3fad8a7681bca..ddd5171328e3c 100644
+--- a/components/privacy_sandbox/privacy_sandbox_prefs.cc
++++ b/components/privacy_sandbox/privacy_sandbox_prefs.cc
+@@ -13,6 +13,7 @@
+ namespace privacy_sandbox {
+ 
+ void RegisterProfilePrefs(PrefRegistrySimple* registry) {
++  registry->RegisterBooleanPref(prefs::kEnableGPC, true);
+   registry->RegisterBooleanPref(prefs::kPrivacySandboxM1TopicsEnabled, false);
+   registry->RegisterBooleanPref(prefs::kPrivacySandboxM1FledgeEnabled, false);
+   registry->RegisterBooleanPref(prefs::kPrivacySandboxM1AdMeasurementEnabled,
+diff --git a/components/privacy_sandbox/privacy_sandbox_prefs.h b/components/privacy_sandbox/privacy_sandbox_prefs.h
+index 13ae1e0ea0320..36b4b5cb65829 100644
+--- a/components/privacy_sandbox/privacy_sandbox_prefs.h
++++ b/components/privacy_sandbox/privacy_sandbox_prefs.h
+@@ -47,6 +47,8 @@ inline constexpr char
+ inline constexpr char kPrivacySandboxRelatedWebsiteSetsEnabled[] =
+     "privacy_sandbox.first_party_sets_enabled";
+ 
++inline constexpr char kEnableGPC[] = "enable_gpc";
++
+ }  // namespace prefs
+ 
+ namespace privacy_sandbox {
+diff --git a/third_party/blink/common/global_privacy_control/global_privacy_control_util.cc b/third_party/blink/common/global_privacy_control/global_privacy_control_util.cc
+index 0cce5820f459e..a192b79c2072d 100644
+--- a/third_party/blink/common/global_privacy_control/global_privacy_control_util.cc
++++ b/third_party/blink/common/global_privacy_control/global_privacy_control_util.cc
+@@ -29,6 +29,9 @@ bool IsGlobalPrivacyControlFeatureEnabled() {
+ 
+ bool IsGlobalPrivacyControlFeatureAndSettingEnabled(
+     const RendererPreferences& renderer_preferences) {
++  if (renderer_preferences.enable_gpc) {
++    return true;
++  }
+   // `kGlobalPrivacyControlForce` is kept for testing.
+   if (base::FeatureList::IsEnabled(features::kGlobalPrivacyControlForce)) {
+     return true;
+diff --git a/third_party/blink/common/renderer_preferences/renderer_preferences_mojom_traits.cc b/third_party/blink/common/renderer_preferences/renderer_preferences_mojom_traits.cc
+index 63d141c84161c..0cc6f82c6d9d5 100644
+--- a/third_party/blink/common/renderer_preferences/renderer_preferences_mojom_traits.cc
++++ b/third_party/blink/common/renderer_preferences/renderer_preferences_mojom_traits.cc
+@@ -55,6 +55,7 @@ bool StructTraits<blink::mojom::RendererPreferencesDataView,
+   out->enable_referrers = data.enable_referrers();
+   out->allow_cross_origin_auth_prompt = data.allow_cross_origin_auth_prompt();
+   out->enable_do_not_track = data.enable_do_not_track();
++  out->enable_gpc = data.enable_gpc();
+   out->enable_encrypted_media = data.enable_encrypted_media();
+ 
+   if (!data.ReadWebrtcIpHandlingPolicy(&out->webrtc_ip_handling_policy))
+diff --git a/third_party/blink/public/common/renderer_preferences/renderer_preferences.h b/third_party/blink/public/common/renderer_preferences/renderer_preferences.h
+index 0fdf8029f8285..6c6782ee9dfd8 100644
+--- a/third_party/blink/public/common/renderer_preferences/renderer_preferences.h
++++ b/third_party/blink/public/common/renderer_preferences/renderer_preferences.h
+@@ -53,6 +53,7 @@ struct BLINK_COMMON_EXPORT RendererPreferences {
+   bool enable_referrers{true};
+   bool allow_cross_origin_auth_prompt{false};
+   bool enable_do_not_track{false};
++  bool enable_gpc{false};
+   bool enable_encrypted_media{true};
+ #if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
+     BUILDFLAG(IS_WIN)
+diff --git a/third_party/blink/public/common/renderer_preferences/renderer_preferences_mojom_traits.h b/third_party/blink/public/common/renderer_preferences/renderer_preferences_mojom_traits.h
+index 3851a3a49ac46..04ac02e03077e 100644
+--- a/third_party/blink/public/common/renderer_preferences/renderer_preferences_mojom_traits.h
++++ b/third_party/blink/public/common/renderer_preferences/renderer_preferences_mojom_traits.h
+@@ -125,6 +125,11 @@ struct BLINK_COMMON_EXPORT
+     return data.enable_do_not_track;
+   }
+ 
++  static const bool& enable_gpc(
++      const ::blink::RendererPreferences& data) {
++    return data.enable_gpc;
++  }
++
+   static const bool& enable_encrypted_media(
+       const ::blink::RendererPreferences& data) {
+     return data.enable_encrypted_media;
+diff --git a/third_party/blink/public/mojom/renderer_preferences.mojom b/third_party/blink/public/mojom/renderer_preferences.mojom
+index 88f561eac907e..b113e2f2d642e 100644
+--- a/third_party/blink/public/mojom/renderer_preferences.mojom
++++ b/third_party/blink/public/mojom/renderer_preferences.mojom
+@@ -89,6 +89,8 @@ struct RendererPreferences {
+   // Set to true to indicate that the preference to set DNT to 1 is enabled.
+   bool enable_do_not_track = false;
+ 
++  bool enable_gpc = false;
++
+   // Whether to allow the use of Encrypted Media Extensions (EME), except for
+   // the use of Clear Key key system which is always allowed as required by the
+   // spec.
+diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+index 4a254ce2672c8..4511feb90f222 100644
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -3675,6 +3675,7 @@
+     },
+     {
+       name: "GlobalPrivacyControl",
++      status: "stable",
+       implied_by: [
+         "GlobalPrivacyControlApi",
+         "GlobalPrivacyControlForce"

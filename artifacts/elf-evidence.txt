@@ -1,0 +1,75 @@
+ELF evidence: why a separately built native engine cannot bind to Chrome 158.0.8127.107 internal C++ APIs
+Device image: test device; input: artifacts/chrome-apks/base.apk -> lib/arm64-v8a/libchrome.so
+
+=== Exact commands ===
+# 1. Extract (Python zipfile; no /tmp)
+python -c "import os, zipfile, hashlib; root=r'E:\Project\Code\CEM-New'; src=os.path.join(root,'artifacts','chrome-apks','base.apk'); outdir=os.path.join(root,'artifacts','elf'); os.makedirs(outdir, exist_ok=True); out=os.path.join(outdir,'libchrome.so'); z=zipfile.ZipFile(src); info=[i for i in z.infolist() if i.filename=='lib/arm64-v8a/libchrome.so']; assert len(info)==1; h=hashlib.sha256(); n=0
+with z.open(info[0]) as f, open(out,'wb') as g:
+    while True:
+        b=f.read(1024*1024)
+        if not b: break
+        g.write(b); h.update(b); n+=len(b)
+print('size',n,'sha256',h.hexdigest(),'path',out)"
+Result: matches: [('lib/arm64-v8a/libchrome.so', 207227464, 207227464)]
+        size 207227464 sha256 538a21c5d15e5c21ee99b760d2482217c37e445799001a63b1914c731b3e301f
+
+# 2. Locate NDK reader
+python -c "import sys; sys.path.insert(0,'.'); from tools.lib import cem_common as cc; print(cc.android_ndk_root())"
+Result: D:\SDK\AndroidSdk\ndk\28.2.13676358
+Reader used: D:\SDK\AndroidSdk\ndk\28.2.13676358\toolchains\llvm\prebuilt\windows-x86_64\bin\llvm-readelf.exe (present; PATH fallback not needed)
+
+# 3-5. ELF inspection (reader path abbreviated as $RE, library as $LIB, output dir as $OUT)
+$RE --dyn-syms -W $LIB > $OUT/dynsyms.txt     # exit 0, 1062 lines
+$RE -S -W       $LIB > $OUT/sections.txt     # exit 0
+$RE -n          $LIB > $OUT/notes.txt        # exit 0
+$RE -d          $LIB > $OUT/dynamic.txt      # exit 0
+$RE -h          $LIB > $OUT/header.txt       # exit 0
+$RE -l -W       $LIB > $OUT/segments.txt     # exit 0 (extra verification)
+where: $LIB = E:/Project/Code/CEM-New/artifacts/elf/libchrome.so
+       $OUT = E:/Project/Code/CEM-New/artifacts/elf
+
+=== Relevant output excerpts ===
+[header.txt]
+  Class: ELF64; Data: 2's complement, little endian; Type: DYN (Shared object file)
+  Machine: AArch64; 12 program headers, 35 section headers
+
+[notes.txt]
+  Build ID: 12bc2fc5eb8176410e9dff1799a0dc9304705c30
+  Android ident note: api level 0x1d = 29; ABI "r30"
+  GNU property: aarch64 feature: BTI
+
+[dynamic.txt]
+  SONAME: libchrome.so; FLAGS BIND_NOW, FLAGS_1 NOW
+  NEEDED: libdl.so, libm.so, libandroid.so, liblog.so, libbinder_ndk.so,
+          libjnigraphics.so, libaaudio.so, libmediandk.so, libEGL.so, libc.so
+
+[sections.txt]
+  [ 5] .dynsym  DYNSYM  0003e0  006348  (1059 entries, 24 bytes each)
+  [ 9] .dynstr  STRTAB  007b24  004471
+  [34] .shstrtab STRTAB (section-header names only)
+  No .symtab and no .strtab section exist in the 35-section table.
+
+[segments.txt]
+  LOAD R E covers .dynsym/.dynstr/.text; no symbol-table segment is present.
+
+[dynsyms.txt]
+  Symbol table '.dynsym' contains 1059 entries.
+  Parsed as: "^[ Num: Value Size Type Bind Vis Ndx Name]$"; DEFINED = Ndx != UND and non-empty name.
+  DEFINED count: 353 (all with Ndx 17, i.e. .text)
+    Java_*                 : 350
+    C++ Itanium mangled _Z*: 0 defined (the only 3 _Z names in the entire table are
+                              UND imports: _ZTHN2v88internal12trap_handler16TrapHandlerGuard10is_active_E,
+                              _ZTHN2gl20gCurrentValidContextE, _ZTHN3egl14gCurrentThreadE)
+    Other (3, with Ndx): 17 CrashpadHandlerMain
+                          17 NativeChildProcessService_onCreate
+                          17 JNI_OnLoad
+  The remaining 706 entries are UND imports (libc/libm/libdl/... etc.).
+
+=== Sanity search: engine-required C++ symbols (exact-name scan of dynsyms.txt) ===
+  _ZN4base11CommandLine17ForCurrentProcessEv                          ABSENT
+  _ZN10extensions17ExtensionRegistry3GetEPN7content14BrowserContextE  ABSENT
+  _ZN7content11WebContents19FromJavaWebContentsERKN4base7android7JavaRefIPvEE ABSENT
+  None appears as defined or undefined; no _ZN* name is present anywhere in .dynsym.
+
+=== Conclusion ===
+No. Official libchrome.so exports only JNI entry points (350 Java_* symbols plus 3 C helpers) in its dynamic symbol table; it defines zero Itanium-mangled C++ symbols and has no .symtab/.strtab, so an external separately built .so cannot dlsym any internal Chrome C++ API (including base::CommandLine, extensions::ExtensionRegistry, or content::WebContents helpers) at runtime.

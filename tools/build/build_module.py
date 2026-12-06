@@ -1,0 +1,385 @@
+"""Build the CEM LSPosed module APK without Gradle.
+
+Gradle is deliberately avoided: it downloads daemons, spawns long-lived JVMs and
+is the main source of the memory blow-ups the operator warned about. This tool
+invokes aapt2 / javac / d8 / zipalign / apksigner directly, each through
+jrun.run_java() so every process tree is reaped.
+
+    python tools/build/build_module.py --debug
+    python tools/build/build_module.py --release --sign
+    python tools/build/build_module.py --clean
+
+Outputs:
+    builds/cem-module/cem-loader-<version>-<buildtype>.apk
+"""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+import sys
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.build import jrun  # noqa: E402
+from tools.lib import cem_common as cc  # noqa: E402
+
+MODULE_DIR = cc.REPO_ROOT / "loader" / "lsposed"
+BUILD_ROOT = cc.BUILDS_DIR / "cem-module"
+XPOSED_JAR = MODULE_DIR / "third_party" / "api-82.jar"
+
+VERSION = "2.0.0-alpha1"
+MIN_SDK = 31
+TARGET_SDK = 36
+
+
+# ---------------------------------------------------------------------------
+# Toolchain
+# ---------------------------------------------------------------------------
+
+
+class Toolchain:
+    def __init__(self) -> None:
+        self.build_tools = cc.android_build_tools()
+        self.platform_jar = cc.android_platform_jar()
+        self.javac = cc.java_tool("javac")
+        self.keytool = cc.java_tool("keytool")
+        self.aapt2 = self._tool("aapt2")
+        self.zipalign = self._tool("zipalign")
+        self.apksigner = self._tool("apksigner")
+        self.d8 = self._tool("d8")
+        cc.info(f"build-tools: {self.build_tools}")
+        cc.info(f"platform jar: {self.platform_jar}")
+
+    def _tool(self, name: str) -> Path:
+        for suffix in (".exe", ".bat", ""):
+            candidate = self.build_tools / (name + suffix)
+            if candidate.exists():
+                return candidate
+        raise cc.CemError(f"{name} not found in {self.build_tools}")
+
+
+# ---------------------------------------------------------------------------
+# Sources
+# ---------------------------------------------------------------------------
+
+
+def java_sources() -> list[Path]:
+    src_root = MODULE_DIR / "src" / "main" / "java"
+    sources = sorted(src_root.rglob("*.java"))
+    if not sources:
+        raise cc.CemError(f"no java sources under {src_root}")
+    return sources
+
+
+def classpath_sep() -> str:
+    return ";" if cc.host_is_windows() else ":"
+
+
+def classpath() -> str:
+    return str(XPOSED_JAR)
+
+
+# ---------------------------------------------------------------------------
+# Steps
+# ---------------------------------------------------------------------------
+
+
+def step_compile_resources(tc: Toolchain, out: Path) -> Path:
+    """Compile res/ into a flat zip with aapt2, then link into a base APK."""
+    res_dir = MODULE_DIR / "src" / "main" / "res"
+    manifest = MODULE_DIR / "src" / "main" / "AndroidManifest.xml"
+    flat_dir = out / "res-flat"
+    flat_dir.mkdir(parents=True, exist_ok=True)
+
+    if res_dir.exists() and any(res_dir.rglob("*.xml")):
+        res_files = sorted(res_dir.rglob("*.xml"))
+        result = jrun.run_java(
+            [str(tc.aapt2), "compile", "--dir", str(res_dir), "-o", str(flat_dir)]
+        )
+        if not result.ok:
+            raise cc.CemError(f"aapt2 compile failed:\n{result.tail()}")
+
+    linked_apk = out / "resources.apk"
+    cmd = [
+        str(tc.aapt2), "link",
+        "-o", str(linked_apk),
+        "-I", str(tc.platform_jar),
+        "--manifest", str(manifest),
+        "--min-sdk-version", str(MIN_SDK),
+        "--target-sdk-version", str(TARGET_SDK),
+        "--version-code", "1",
+        "--version-name", VERSION,
+        "--java", str(out / "gen"),
+    ]
+    flat_files = sorted(flat_dir.glob("*.flat"))
+    if flat_files:
+        cmd += ["--auto-add-overlay"]
+        cmd += [str(f) for f in flat_files]
+    result = jrun.run_java(cmd)
+    if not result.ok:
+        raise cc.CemError(f"aapt2 link failed:\n{result.tail()}")
+    cc.ok(f"resources linked: {cc.rel(linked_apk)}")
+    return linked_apk
+
+
+def step_compile_java(tc: Toolchain, out: Path, *, release: bool) -> Path:
+    classes = out / "classes"
+    classes.mkdir(parents=True, exist_ok=True)
+    sources = java_sources()
+    gen_src = out / "gen"
+    if gen_src.exists():
+        sources += sorted(gen_src.rglob("*.java"))
+
+    arg_file = out / "javac.args"
+    # android.jar must be on the boot classpath, not the regular classpath.
+    # Java 17 javac removed -bootclasspath, so we use --release with the
+    # platform jar as a normal classpath entry but suppress the JDK platform
+    # classes by compiling with -source/-target and explicitly disabling the
+    # implicit platform.
+    args = [
+        "-source", "17",
+        "-target", "17",
+        "-encoding", "UTF-8",
+        "-Xlint:-options",
+        "-proc:none",
+        "-d", str(classes),
+        "-classpath", str(tc.platform_jar) + classpath_sep() + classpath(),
+    ]
+    if release:
+        args += ["-g:none"]
+    args += [str(s) for s in sources]
+    arg_file.write_text("\n".join(args), encoding="utf-8")
+
+    result = jrun.run_java([str(tc.javac), f"@{arg_file}"])
+    if not result.ok:
+        raise cc.CemError(f"javac failed:\n{result.tail()}")
+    cc.ok(f"compiled {len(sources)} java sources")
+    return classes
+
+
+def step_dex(tc: Toolchain, out: Path, classes: Path) -> Path:
+    dex_dir = out / "dex"
+    dex_dir.mkdir(parents=True, exist_ok=True)
+    class_files = sorted(classes.rglob("*.class"))
+    if not class_files:
+        raise cc.CemError("no class files produced")
+    result = jrun.run_java([
+        str(tc.d8),
+        "--release",
+        "--min-api", str(MIN_SDK),
+        "--lib", str(tc.platform_jar),
+        "--output", str(dex_dir),
+        *[str(c) for c in class_files],
+    ])
+    if not result.ok:
+        raise cc.CemError(f"d8 failed:\n{result.tail()}")
+    dexes = sorted(dex_dir.glob("classes*.dex"))
+    cc.ok(f"dexed into {', '.join(d.name for d in dexes)}")
+    return dex_dir
+
+
+def step_package(out: Path, resources_apk: Path, dex_dir: Path, classes: Path,
+                 *, debug: bool) -> Path:
+    """Assemble the APK: resources + dex + java resources + assets + jni libs."""
+    unsigned = out / "unsigned.apk"
+    if unsigned.exists():
+        unsigned.unlink()
+    shutil.copy2(resources_apk, unsigned)
+
+    with zipfile.ZipFile(unsigned, "a", compression=zipfile.ZIP_DEFLATED) as zf:
+        for dex in sorted(dex_dir.glob("classes*.dex")):
+            zf.write(dex, dex.name)
+
+        # Java resources (none expected, but keep parity with Gradle layout).
+        java_res = MODULE_DIR / "src" / "main" / "resources"
+        if java_res.exists():
+            for f in java_res.rglob("*"):
+                if f.is_file():
+                    zf.write(f, str(f.relative_to(java_res)))
+
+        # Assets (includes xposed_init).
+        assets = MODULE_DIR / "src" / "main" / "assets"
+        if assets.exists():
+            for f in assets.rglob("*"):
+                if f.is_file():
+                    # as_posix(): a Windows relative path would otherwise write
+                    # backslashes into the zip entry and Android would not find it.
+                    zf.write(f, "assets/" + f.relative_to(assets).as_posix())
+
+        # Native libraries. build_loader_native.py writes the engine bridge to
+        # builds/native/jni/<abi>/libcem_loader.so and build_host_probe.py writes the
+        # host-object PoC to builds/native/probe/<abi>/libcem_host_probe.so. Without
+        # the loader the module cannot call any native code at all, so its absence is
+        # a hard packaging failure; the probe is diagnostic and optional.
+        bundle_roots = [
+            cc.BUILDS_DIR / "native" / "jni",
+            cc.BUILDS_DIR / "native" / "probe",
+        ]
+        bundled = 0
+        for jni_root in bundle_roots:
+            if not jni_root.exists():
+                continue
+            for so in sorted(jni_root.rglob("*.so")):
+                abi = so.parent.name
+                zf.write(so, f"lib/{abi}/{so.name}")
+                cc.info(f"bundled lib/{abi}/{so.name}")
+                bundled += 1
+        # Both libraries are required. The probe used to be optional, and that
+        # produced a real failure mode: build_host_probe.py failed, packaging
+        # succeeded with the stale/absent probe, the APK installed, and
+        # HostNativeProbe.runObjectProbe() returned null with nothing in the log
+        # saying why. A missing probe is now a build failure, not a silent gap.
+        loader_root = cc.BUILDS_DIR / "native" / "jni"
+        probe_root = cc.BUILDS_DIR / "native" / "probe"
+        if not loader_root.exists():
+            raise cc.CemError(
+                "no native libraries to bundle: run tools/build/build_loader_native.py "
+                "first (libcem_loader.so is required for NativeLoader to work)")
+        if not probe_root.exists() or not any(probe_root.rglob("*.so")):
+            raise cc.CemError(
+                "libcem_host_probe.so is missing: run tools/build/build_host_probe.py. "
+                "Packaging without it produces an APK whose native object probe "
+                "returns null at runtime, which reads as a host gap instead of a "
+                "build failure.")
+    cc.ok(f"packaged {cc.rel(unsigned)}")
+    return unsigned
+
+
+def step_align(tc: Toolchain, out: Path, unsigned: Path) -> Path:
+    aligned = out / "aligned.apk"
+    result = jrun.run_java([
+        str(tc.zipalign), "-p", "-f", "4", str(unsigned), str(aligned)
+    ])
+    if not result.ok:
+        raise cc.CemError(f"zipalign failed:\n{result.tail()}")
+    return aligned
+
+
+def keystore_path() -> Path:
+    return cc.REPO_ROOT / "builds" / "keys" / "cem-debug.keystore"
+
+
+def ensure_keystore(tc: Toolchain) -> Path:
+    ks = keystore_path()
+    if ks.exists():
+        return ks
+    ks.parent.mkdir(parents=True, exist_ok=True)
+    result = jrun.run_java([
+        str(tc.keytool), "-genkeypair",
+        "-keystore", str(ks),
+        "-alias", "cem",
+        "-keyalg", "RSA",
+        "-keysize", "2048",
+        "-validity", "10000",
+        "-storepass", "cemdebug",
+        "-keypass", "cemdebug",
+        "-dname", "CN=CEM Debug,O=CEM,C=US",
+    ])
+    if not result.ok:
+        raise cc.CemError(f"keytool failed:\n{result.tail()}")
+    cc.ok(f"created debug keystore {cc.rel(ks)}")
+    return ks
+
+
+def step_sign(tc: Toolchain, aligned: Path, final: Path) -> Path:
+    ks = ensure_keystore(tc)
+    result = jrun.run_java([
+        str(tc.apksigner), "sign",
+        "--ks", str(ks),
+        "--ks-pass", "pass:cemdebug",
+        "--key-pass", "pass:cemdebug",
+        "--ks-key-alias", "cem",
+        "--out", str(final),
+        str(aligned),
+    ])
+    if not result.ok:
+        raise cc.CemError(f"apksigner failed:\n{result.tail()}")
+    verify = jrun.run_java([str(tc.apksigner), "verify", "--verbose", str(final)])
+    if not verify.ok:
+        raise cc.CemError(f"signature verification failed:\n{verify.tail()}")
+    cc.ok(f"signed and verified {cc.rel(final)}")
+    return final
+
+
+# ---------------------------------------------------------------------------
+# Driver
+# ---------------------------------------------------------------------------
+
+
+def build(debug: bool) -> Path:
+    if not XPOSED_JAR.exists():
+        raise cc.CemError(
+            f"Xposed API jar missing at {XPOSED_JAR}. Download it with:\n"
+            "  curl -L -o loader/lsposed/third_party/api-82.jar "
+            "https://api.xposed.info/de/robv/android/xposed/api/82/api-82.jar")
+    out = BUILD_ROOT / ("debug" if debug else "release")
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    tc = Toolchain()
+    cc.info(f"building CEM module {VERSION} ({'debug' if debug else 'release'})")
+    resources = step_compile_resources(tc, out)
+    classes = step_compile_java(tc, out, release=not debug)
+    dexes = step_dex(tc, out, classes)
+    unsigned = step_package(out, resources, dexes, classes, debug=debug)
+    aligned = step_align(tc, out, unsigned)
+    final = BUILD_ROOT / f"cem-loader-{VERSION}-{'debug' if debug else 'release'}.apk"
+    step_sign(tc, aligned, final)
+
+    size = final.stat().st_size
+    cc.ok(f"APK ready: {cc.rel(final)} ({cc.human_size(size)})")
+    jrun.sweep_orphans()
+    return final
+
+
+def clean() -> None:
+    if BUILD_ROOT.exists():
+        shutil.rmtree(BUILD_ROOT)
+        cc.ok(f"removed {cc.rel(BUILD_ROOT)}")
+    jrun.sweep_orphans()
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Build the CEM LSPosed module")
+    parser.add_argument("--debug", action="store_true", help="debug build (default)")
+    parser.add_argument("--release", action="store_true", help="release build")
+    parser.add_argument("--clean", action="store_true")
+    args = parser.parse_args(argv)
+
+    try:
+        if args.clean:
+            clean()
+            return 0
+        debug = not args.release
+        build(debug=debug)
+    except cc.CemError as exc:
+        cc.error(str(exc))
+        # Delete any APK left from a previous run. Without this, a failed build
+        # leaves an older artifact at the same path and the next `adb install`
+        # silently ships stale code -- which once produced a "the fix changed
+        # nothing" debugging session against a binary that never contained it.
+        _remove_stale_apk(not args.release)
+        return 1
+    finally:
+        # Belt and braces: never leave a JVM behind.
+        jrun.sweep_orphans(quiet=True)
+    return 0
+
+
+def _remove_stale_apk(release: bool) -> None:
+    kind = "release" if release else "debug"
+    stale = BUILD_ROOT / f"cem-loader-{VERSION}-{kind}.apk"
+    if stale.exists():
+        try:
+            stale.unlink()
+            cc.error(f"removed stale artifact {cc.rel(stale)} (build failed)")
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

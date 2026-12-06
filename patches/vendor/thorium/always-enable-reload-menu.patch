@@ -1,0 +1,36 @@
+diff --git a/chrome/browser/ui/views/toolbar/reload_button.cc b/chrome/browser/ui/views/toolbar/reload_button.cc
+index c5505b33624f5..171271da30bc1 100644
+--- a/chrome/browser/ui/views/toolbar/reload_button.cc
++++ b/chrome/browser/ui/views/toolbar/reload_button.cc
+@@ -176,7 +176,7 @@ void ReloadButton::UpdateCachedTooltipText() {
+ }
+ 
+ bool ReloadButton::ShouldShowMenu() {
+-  return is_dev_tools_connected_ && (visible_mode_ == Mode::kReload);
++  return visible_mode_ == Mode::kReload;
+ }
+ 
+ void ReloadButton::ShowDropDownMenu(ui::mojom::MenuSourceType source_type) {
+diff --git a/chrome/browser/ui/views/toolbar/webui_reload_control.cc b/chrome/browser/ui/views/toolbar/webui_reload_control.cc
+index a93c61f24e8c3..5f535d9695b3e 100644
+--- a/chrome/browser/ui/views/toolbar/webui_reload_control.cc
++++ b/chrome/browser/ui/views/toolbar/webui_reload_control.cc
+@@ -61,7 +61,7 @@ void WebUIReloadControl::SetDevToolsStatus(bool is_dev_tools_connected) {
+ bool WebUIReloadControl::HandleContextMenu(views::Widget* widget,
+                                            const gfx::Rect& screen_rect,
+                                            ui::mojom::MenuSourceType source) {
+-  if (is_dev_tools_connected_) {
++  if (mode_ == ReloadControl::Mode::kReload) {
+     menu_runner_->RunMenuAt(widget, nullptr, screen_rect,
+                             views::MenuAnchorPosition::kTopLeft, source);
+     UpdateState();
+@@ -91,8 +91,7 @@ void WebUIReloadControl::SetDoubleClickIntervalForTesting(
+ void WebUIReloadControl::UpdateState() {
+   auto state = toolbar_ui_api::mojom::ReloadControlState::New();
+   state->double_click_interval = double_click_interval_;
+-  state->can_show_menu =
+-      is_dev_tools_connected_ && (mode_ == ReloadControl::Mode::kReload);
++  state->can_show_menu = (mode_ == ReloadControl::Mode::kReload);
+   state->is_navigation_loading = (mode_ == ReloadControl::Mode::kStop);
+   state->is_context_menu_visible = menu_runner_->IsRunning();
+   state->state_token = state_token_;

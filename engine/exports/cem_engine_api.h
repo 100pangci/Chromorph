@@ -1,0 +1,178 @@
+/*
+ * CEM 2.0 engine C ABI.
+ *
+ * This header is the ONLY contract between libcem_engine.so and the CEM
+ * loader. It is deliberately C, deliberately small, and deliberately opaque:
+ * no C++ type crosses the boundary, because the loader and the engine may be
+ * compiled by different toolchains against different Chromium revisions.
+ *
+ * Ownership rules
+ *   - Strings returned by `const char*` APIs are engine-owned and remain valid
+ *     until the next call on the same thread, or until shutdown.
+ *   - Handles (`cem_handle`) are opaque integers; 0 means invalid.
+ *   - All functions are thread-safe unless documented otherwise.
+ *
+ * Copyright 2026 Chromorph contributors.
+ *
+ * Chromorph is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option)
+ * any later version. See the LICENSE file at the repository root.
+ */
+
+#ifndef CEM_ENGINE_API_H_
+#define CEM_ENGINE_API_H_
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define CEM_ENGINE_ABI_VERSION 1u
+
+/* Codes returned by every entry point. */
+typedef enum cem_status {
+  CEM_OK = 0,
+  CEM_ERR_INVALID_ARGUMENT = 1,
+  CEM_ERR_NOT_INITIALIZED = 2,
+  CEM_ERR_ALREADY_INITIALIZED = 3,
+  CEM_ERR_HOST_MISMATCH = 4,
+  CEM_ERR_UNSUPPORTED = 5,
+  CEM_ERR_NOT_FOUND = 6,
+  CEM_ERR_IO = 7,
+  CEM_ERR_INTERNAL = 8,
+} cem_status;
+
+/* Opaque handles. Zero is the invalid value for all of them. */
+typedef uint64_t cem_handle;
+
+typedef struct cem_engine_config {
+  /* Must equal CEM_ENGINE_ABI_VERSION; loader refuses a mismatch. */
+  uint32_t abi_version;
+  /* Host package name, e.g. "com.android.chrome". Diagnostics only. */
+  const char* host_package;
+  /* Host version string, e.g. "159.0.8154.58". Used for cache keys. */
+  const char* host_version;
+  /* Directory the engine may write to (extension state, caches). */
+  const char* data_dir;
+  /* Directory holding engine .pak resources. NULL means appended to the lib. */
+  const char* resource_dir;
+  /* Reserved for future use; must be zero. */
+  uint64_t reserved[4];
+} cem_engine_config;
+
+typedef struct cem_host_bindings {
+  /* Allocator the engine MUST use for memory handed back to the host. */
+  void* (*alloc)(size_t size);
+  void (*free)(void* ptr);
+  /* Provides host task-runner posting; see HostSymbols.json. */
+  int (*post_task)(int task_runner_id, void (*fn)(void*), void* user_data);
+  /* Host feature state, so the engine sees the same field trials. */
+  int (*feature_enabled)(const char* feature_name);
+  /* Reserved for future use; must be zero. */
+  uint64_t reserved[8];
+} cem_host_bindings;
+
+/* ------------------------------------------------------------------------- */
+/* Lifecycle                                                                  */
+/* ------------------------------------------------------------------------- */
+
+/* Returns the ABI version the library was built with. Safe before init. */
+uint32_t cem_engine_abi_version(void);
+
+/* Returns a stable build id (hex string) identifying this engine binary. */
+const char* cem_engine_build_id(void);
+
+/* Binds host-provided facilities. Must be called before cem_engine_init.
+ * Passing NULL bindings makes the engine use its own allocator, which is only
+ * correct when the engine owns every object it hands out. */
+cem_status cem_host_bind_at_runtime(const cem_host_bindings* bindings);
+
+/* Probes the host for a capability. Returns CEM_OK when present.
+ * Capability names are listed in engine/exports/HostSymbols.json. */
+cem_status cem_host_probe(const char* capability);
+
+/* Last error message for the calling thread. Never returns NULL. */
+const char* cem_host_last_error(void);
+
+/* Initialises engine singletons. Must be called on the host's UI thread. */
+cem_status cem_engine_init(const cem_engine_config* config);
+
+/* Shuts the engine down and releases every handle. Idempotent. */
+cem_status cem_engine_shutdown(void);
+
+/* ------------------------------------------------------------------------- */
+/* Profile / BrowserContext binding                                           */
+/* ------------------------------------------------------------------------- */
+
+/* `browser_context` is a host-owned content::BrowserContext* passed as void*
+ * only because its layout never crosses the boundary: the engine casts it back
+ * and immediately validates it against its own registry. */
+cem_status cem_profile_create(void* browser_context, int is_off_the_record,
+                              cem_handle* out_profile);
+cem_status cem_profile_destroy(cem_handle profile);
+cem_status cem_profile_get_pref_service(cem_handle profile, cem_handle* out_prefs);
+
+/* ------------------------------------------------------------------------- */
+/* Extension registry                                                         */
+/* ------------------------------------------------------------------------- */
+
+cem_status cem_extension_registry_get(cem_handle profile, const char* extension_id,
+                                      cem_handle* out_extension);
+/* Returns the number of extensions written, or a negative cem_status.
+ * If `out_ids` is NULL, returns the count needed. */
+int cem_extension_registry_get_ids(cem_handle profile, const char** out_ids,
+                                   int capacity);
+cem_status cem_extension_registry_install_unpacked(cem_handle profile,
+                                                   const char* path,
+                                                   const char** out_error);
+cem_status cem_extension_registry_uninstall(cem_handle profile,
+                                            const char* extension_id);
+cem_status cem_extension_registry_set_enabled(cem_handle profile,
+                                              const char* extension_id,
+                                              int enabled);
+
+/* ------------------------------------------------------------------------- */
+/* Extension action (toolbar)                                                 */
+/* ------------------------------------------------------------------------- */
+
+typedef struct cem_action_state {
+  uint32_t struct_size; /* caller sets to sizeof(cem_action_state) */
+  int visible;
+  int enabled;
+  int has_popup;
+  const char* title;
+  const char* icon_path; /* engine-owned; may be NULL */
+} cem_action_state;
+
+cem_status cem_extension_action_get(cem_handle profile, const char* extension_id,
+                                    cem_action_state* out_state);
+cem_status cem_extension_action_click(cem_handle profile, const char* extension_id);
+cem_status cem_extension_action_popup_show(cem_handle profile,
+                                           const char* extension_id,
+                                           void* host_window_anchor);
+cem_status cem_extension_action_popup_close(cem_handle profile,
+                                            const char* extension_id);
+
+/* ------------------------------------------------------------------------- */
+/* WebUI / resources                                                          */
+/* ------------------------------------------------------------------------- */
+
+cem_status cem_webui_register_bindings(void);
+/* Writes the chrome://extensions equivalent URL into `buf`. */
+cem_status cem_webui_get_extension_page_url(char* buf, size_t buf_len);
+
+cem_status cem_mojom_register_interfaces(void);
+cem_status cem_messages_init(void);
+
+cem_status cem_resource_load_pak(const char* pak_path);
+/* Returns bytes written, or a negative cem_status. */
+int cem_resource_get_by_id(uint32_t resource_id, void* buf, size_t buf_len);
+
+#ifdef __cplusplus
+} /* extern "C" */
+#endif
+
+#endif /* CEM_ENGINE_API_H_ */

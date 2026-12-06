@@ -1,0 +1,163 @@
+{
+  "note": "Declarations the engine depends on. Each was checked against Chromium 159.0.8154.58 (dddaafb376caed960222ec039fe068737c3bb2db) by fetching the upstream header. `--online` re-verifies against the live tree; `--offline` checks the engine still includes everything it needs.",
+  "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+  "required_includes": [
+    "base/functional/callback_helpers.h",
+    "base/logging.h",
+    "base/memory/raw_ptr.h",
+    "base/no_destructor.h",
+    "base/strings/string_number_conversions.h",
+    "chrome/browser/extensions/extension_service.h",
+    "chrome/browser/profiles/profile.h",
+    "content/public/browser/browser_context.h",
+    "extensions/browser/disable_reason.h",
+    "extensions/browser/extension_action.h",
+    "extensions/browser/extension_action_manager.h",
+    "extensions/browser/extension_registrar.h",
+    "extensions/browser/extension_registry.h",
+    "extensions/browser/extension_system.h",
+    "extensions/browser/extensions_browser_client.h",
+    "extensions/browser/uninstall_reason.h",
+    "extensions/common/extension.h",
+    "extensions/common/extension_id.h"
+  ],
+  "declarations": [
+    {
+      "symbol": "Profile::FromBrowserContext",
+      "header": "chrome/browser/profiles/profile.h",
+      "declaration": "static Profile* FromBrowserContext(content::BrowserContext* browser_context);",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "validate a host BrowserContext before binding"
+    },
+    {
+      "symbol": "ExtensionRegistry::Get",
+      "header": "extensions/browser/extension_registry.h",
+      "declaration": "static ExtensionRegistry* Get(content::BrowserContext* browser_context);",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "enumerate installed extensions"
+    },
+    {
+      "symbol": "ExtensionRegistry::GetExtensionById",
+      "header": "extensions/browser/extension_registry.h",
+      "declaration": "const Extension* GetExtensionById(const std::string& id, int include_mask) const;",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "look up an extension by id"
+    },
+    {
+      "symbol": "ExtensionRegistry::IncludeFlag",
+      "header": "extensions/browser/extension_registry.h",
+      "declaration": "ENABLED = 1 << 0",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "include mask for GetExtensionById",
+      "bare_name": "ExtensionRegistry::ENABLED"
+    },
+    {
+      "symbol": "ExtensionSystem::Get",
+      "header": "extensions/browser/extension_system.h",
+      "declaration": "static ExtensionSystem* Get(content::BrowserContext* context);",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "reach the extension system for a profile"
+    },
+    {
+      "symbol": "ExtensionRegistrar::Get",
+      "header": "extensions/browser/extension_registrar.h",
+      "declaration": "static ExtensionRegistrar* Get(content::BrowserContext* browser_context);",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "enable / disable / uninstall"
+    },
+    {
+      "symbol": "ExtensionRegistrar::EnableExtension",
+      "header": "extensions/browser/extension_registrar.h",
+      "declaration": "void EnableExtension(const ExtensionId& extension_id);",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "set_enabled(true)"
+    },
+    {
+      "symbol": "ExtensionRegistrar::DisableExtension",
+      "header": "extensions/browser/extension_registrar.h",
+      "declaration": "void DisableExtension(const ExtensionId& extension_id, const DisableReasonSet& disable_reasons);",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "set_enabled(false)"
+    },
+    {
+      "symbol": "DisableReasonSet",
+      "header": "extensions/browser/disable_reason.h",
+      "declaration": "using DisableReasonSet = base::flat_set<disable_reason::DisableReason>;",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "constructing disable reasons; note it is a flat_set, not an EnumSet"
+    },
+    {
+      "symbol": "ExtensionRegistrar::UninstallExtension",
+      "header": "extensions/browser/extension_registrar.h",
+      "declaration": "bool UninstallExtension(const std::string& extension_id, UninstallReason reason, std::u16string* error, base::OnceClosure done_callback = base::NullCallback());",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "uninstall"
+    },
+    {
+      "symbol": "UNINSTALL_REASON_USER_INITIATED",
+      "header": "extensions/browser/uninstall_reason.h",
+      "declaration": "UNINSTALL_REASON_USER_INITIATED,",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "uninstall reason"
+    },
+    {
+      "symbol": "ExtensionActionManager::Get",
+      "header": "extensions/browser/extension_action_manager.h",
+      "declaration": "static ExtensionActionManager* Get(content::BrowserContext* browser_context);",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "reach extension actions"
+    },
+    {
+      "symbol": "ExtensionsBrowserClient::Get",
+      "header": "extensions/browser/extensions_browser_client.h",
+      "declaration": "static ExtensionsBrowserClient* Get();",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "refuse to bind a profile on a host without the extension system, before a keyed-service factory DCHECKs"
+    },
+    {
+      "symbol": "ExtensionActionManager::GetExtensionAction",
+      "header": "extensions/browser/extension_action_manager.h",
+      "declaration": "ExtensionAction* GetExtensionAction(const Extension& extension) const;",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "toolbar action state"
+    },
+    {
+      "symbol": "ExtensionAction::kDefaultTabId",
+      "header": "extensions/browser/extension_action.h",
+      "declaration": "static const int kDefaultTabId;",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "default per-extension action state"
+    },
+    {
+      "symbol": "ExtensionAction::GetIsVisible",
+      "header": "extensions/browser/extension_action.h",
+      "declaration": "bool GetIsVisible(TabID tab_id) const {",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "action visibility"
+    },
+    {
+      "symbol": "ExtensionAction::HasPopup",
+      "header": "extensions/browser/extension_action.h",
+      "declaration": "bool HasPopup(TabID tab_id) const;",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "whether the action opens a popup"
+    },
+    {
+      "symbol": "ExtensionAction::GetTitle",
+      "header": "extensions/browser/extension_action.h",
+      "declaration": "std::string GetTitle(TabID tab_id) const { return GetValue(title_, tab_id); }",
+      "verified_against": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "used_for": "tooltip / accessibility label"
+    }
+  ],
+  "explicitly_absent": [
+    {
+      "symbol": "ExtensionAction::GetIsEnabled",
+      "reason": "does not exist at this revision; the engine uses GetIsVisible instead and documents why"
+    },
+    {
+      "symbol": "ExtensionService::DisableExtension / EnableExtension / UninstallExtension",
+      "reason": "moved to ExtensionRegistrar in Chromium 159; ExtensionService no longer declares them"
+    }
+  ]
+}

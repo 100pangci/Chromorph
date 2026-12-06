@@ -1,0 +1,135 @@
+diff --git a/chrome/browser/ui/layout_constants.cc b/chrome/browser/ui/layout_constants.cc
+index 974d4c2a8378d..5d663db749e3a 100644
+--- a/chrome/browser/ui/layout_constants.cc
++++ b/chrome/browser/ui/layout_constants.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/layout_constants.h"
+ 
++#include "base/command_line.h"
+ #include "base/notreached.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/ui/tabs/features.h"
+@@ -19,6 +20,8 @@
+ 
+ int GetLayoutConstant(LayoutConstant constant) {
+   const bool touch_ui = ui::TouchUiController::Get()->touch_ui();
++  static const bool classic_omnibox =
++      base::CommandLine::ForCurrentProcess()->HasSwitch("classic-omnibox");
+   const bool thorium_2024 = features::IsThorium2024();
+   switch (constant) {
+     case LayoutConstant::kAppMenuProfileRowAvatarIconSize:
+@@ -57,7 +60,7 @@ int GetLayoutConstant(LayoutConstant constant) {
+     case LayoutConstant::kLocationBarChildInternalSpacing:
+       return touch_ui ? 10 : 4;
+     case LayoutConstant::kLocationBarChildCornerRadius:
+-      return thorium_2024 ? 8 : 12;
++      return classic_omnibox ? 4 : (thorium_2024 ? 8 : 12);
+     case LayoutConstant::kLocationBarChipIconSize:
+       return 16;
+     case LayoutConstant::kLocationBarChipPadding:
+diff --git a/chrome/browser/ui/views/chrome_layout_provider.cc b/chrome/browser/ui/views/chrome_layout_provider.cc
+index 48d85c14c4a94..214cf109e49f0 100644
+--- a/chrome/browser/ui/views/chrome_layout_provider.cc
++++ b/chrome/browser/ui/views/chrome_layout_provider.cc
+@@ -6,6 +6,7 @@
+ 
+ #include <algorithm>
+ 
++#include "base/command_line.h"
+ #include "base/containers/fixed_flat_map.h"
+ #include "base/feature_list.h"
+ #include "chrome/browser/ui/ui_features.h"
+@@ -365,13 +366,15 @@ int ChromeLayoutProvider::GetCornerRadiusMetric(views::ShapeContextToken token,
+     return LayoutProvider::GetCornerRadiusMetric(token, size);
+   }
+ 
++  static const bool classic_omnibox =
++      base::CommandLine::ForCurrentProcess()->HasSwitch("classic-omnibox");
+   if (features::IsThorium2024()) {
+     switch (token) {
+       case ChromeShapeContextTokens::kExtensionsMenuButtonRadius:
+       case ChromeShapeContextTokens::kFindBarViewRadius:
+         return GetCornerRadiusMetric(views::Emphasis::kMedium, size);
+       case ChromeShapeContextTokens::kOmniboxExpandedRadius:
+-        return 16;
++        return classic_omnibox ? 8 : 16;
+       default:
+         break;
+     }
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+index 90478d729c9fb..183f0e4c452d1 100644
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -11,6 +11,7 @@
+ #include <utility>
+ 
+ #include "base/auto_reset.h"
++#include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+@@ -280,7 +281,11 @@ LocationBarView::LocationBarView(BrowserWindowInterface* browser,
+           }));
+       views::FocusRing::Get(this)->SetOutsetFocusRingDisabled(true);
+     }
+-    views::InstallPillHighlightPathGenerator(this);
++    static const bool classic_omnibox =
++        base::CommandLine::ForCurrentProcess()->HasSwitch("classic-omnibox");
++    if (!classic_omnibox) {
++      views::InstallPillHighlightPathGenerator(this);
++    }
+ 
+ #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
+     if (features::IsOsLevelGeolocationPermissionSupportEnabled()) {
+@@ -589,6 +594,13 @@ int LocationBarView::GetBorderRadius() const {
+ 
+ // static
+ int LocationBarView::ComputeBorderRadius(gfx::Size size) {
++  // Thorium: here and not in GetBorderRadius(), because the background is
++  // made by CreateRoundRectBackground(), which calls this directly.
++  static const bool classic_omnibox =
++      base::CommandLine::ForCurrentProcess()->HasSwitch("classic-omnibox");
++  if (classic_omnibox) {
++    return 4;
++  }
+   return ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+       views::Emphasis::kMaximum, size);
+ }
+@@ -1568,6 +1580,12 @@ void LocationBarView::RefreshBackground() {
+   }
+ 
+   SkColor border_color = SK_ColorTRANSPARENT;
++  static const bool classic_omnibox =
++      base::CommandLine::ForCurrentProcess()->HasSwitch("classic-omnibox");
++  if (classic_omnibox && !is_caret_visible) {
++    border_color = color_provider->GetColor(kColorLocationBarBorderOnMismatch);
++  }
++
+ 
+   // The custom focus border is disabled on macOS to avoid conflicting with
+   // native omnibox rendering.
+diff --git a/chrome/browser/ui/views/omnibox/omnibox_suggestion_button_row_view.cc b/chrome/browser/ui/views/omnibox/omnibox_suggestion_button_row_view.cc
+index 6d00e9634bec9..230ea34dc2af9 100644
+--- a/chrome/browser/ui/views/omnibox/omnibox_suggestion_button_row_view.cc
++++ b/chrome/browser/ui/views/omnibox/omnibox_suggestion_button_row_view.cc
+@@ -6,6 +6,7 @@
+ 
+ #include <algorithm>
+ 
++#include "base/command_line.h"
+ #include "base/functional/bind.h"
+ #include "base/memory/raw_ptr.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+@@ -299,7 +300,10 @@ class OmniboxSuggestionRowButton : public views::MdTextButton {
+     SetImageLabelSpacing(8);
+     SetCustomPadding(ChromeLayoutProvider::Get()->GetInsetsMetric(
+         INSETS_OMNIBOX_PILL_BUTTON));
+-    SetCornerRadius(GetLayoutConstant(LayoutConstant::kToolbarCornerRadius));
++    static const bool classic_omnibox =
++        base::CommandLine::ForCurrentProcess()->HasSwitch("classic-omnibox");
++    static const int kCornerRadius = classic_omnibox ? 4 : 8;
++    SetCornerRadius(kCornerRadius);
+ 
+     auto* const ink_drop = views::InkDrop::Get(this);
+     SetAnimationDuration(base::TimeDelta());

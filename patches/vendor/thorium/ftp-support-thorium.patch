@@ -1,0 +1,5499 @@
+diff --git a/android_webview/browser/aw_browser_context.cc b/android_webview/browser/aw_browser_context.cc
+index 3ff2cd2c3f65f..7cb2283a5310b 100644
+--- a/android_webview/browser/aw_browser_context.cc
++++ b/android_webview/browser/aw_browser_context.cc
+@@ -637,6 +637,9 @@ void AwBrowserContext::ConfigureNetworkContextParams(
+   // policy. (http://crbug.com/921750).
+   context_params->enforce_chrome_ct_policy = false;
+ 
++  // WebView does not support ftp yet.
++  context_params->enable_ftp_url_support = false;
++
+   context_params->enable_zstd = true;
+   context_params->stale_dns_enabled = enable_stale_dns_;
+ 
+diff --git a/chrome/app/app-Info.plist b/chrome/app/app-Info.plist
+index 6fada0a2b1a1f..6b2ec4b67e015 100644
+--- a/chrome/app/app-Info.plist
++++ b/chrome/app/app-Info.plist
+@@ -185,6 +185,14 @@
+ 				<string>https</string>
+ 			</array>
+ 		</dict>
++		<dict>
++			<key>CFBundleURLName</key>
++			<string>FTP site URL</string>
++			<key>CFBundleURLSchemes</key>
++			<array>
++				<string>ftp</string>
++			</array>
++		</dict>
+ 		<dict>
+ 			<key>CFBundleURLName</key>
+ 			<string>Local file URL</string>
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+index 49ae288c45123..c1d4e6d6005b8 100644
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -14093,6 +14093,9 @@ This can include information about installed software, files, your browser, the
+       <message name="IDS_DIRECTORY_LISTING_DATE_MODIFIED" desc="When viewing a local directory, this is the text for the column above the last modified dates.">
+         Date Modified
+       </message>
++      <message name="IDS_DIRECTORY_LISTING_PARSING_ERROR_BOX_TEXT" desc="Text to show in a box when we failed to parse FTP directory listing.">
++        Oh, no! This server is sending data <ph name="PRODUCT_NAME">$1<ex>Thorium</ex></ph> can't understand. Please <ph name="BEGIN_LINK">&lt;a href="https://issues.chromium.org/issues/new"&gt;</ph>report a bug<ph name="END_LINK">&lt;/a&gt;<ex>&lt;/a&gt;</ex></ph>, and include the <ph name="BEGIN2_LINK">&lt;a href="LOCATION"&gt;</ph>raw listing<ph name="END2_LINK">&lt;/a&gt;</ph>.
++      </message>
+ 
+       <!-- Saving Page-->
+       <message name="IDS_SAVE_PAGE_DESC_HTML_ONLY" desc="In the Save Page dialog, the description of saving only the HTML of a webpage.">
+diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
+index be2d5a518b43b..64bd241465df3 100644
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -8655,6 +8655,12 @@ const FeatureEntry kFeatureEntries[] = {
+      FEATURE_VALUE_TYPE(
+          heavy_ad_intervention::features::kHeavyAdPrivacyMitigations)},
+ 
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++    {"enable-ftp", flag_descriptions::kEnableFtpName,
++     flag_descriptions::kEnableFtpDescription, kOsAll,
++     FEATURE_VALUE_TYPE(network::features::kFtpProtocol)},
++#endif
++
+ #if BUILDFLAG(IS_CHROMEOS)
+     {"crostini-container-install",
+      flag_descriptions::kCrostiniContainerInstallName,
+diff --git a/chrome/browser/flag_descriptions.h b/chrome/browser/flag_descriptions.h
+index f6bd9c57bc352..2387aeeecb877 100644
+--- a/chrome/browser/flag_descriptions.h
++++ b/chrome/browser/flag_descriptions.h
+@@ -850,6 +850,15 @@ inline constexpr char kEnableDrDcDescription[] =
+     "(raster, webgl, video) "
+     " continues using the gpu main thread.";
+ 
++inline constexpr char kEnableFtpName[] =
++    "Enable support for FTP URLs";
++inline constexpr char kEnableFtpDescription[] =
++    "When enabled, the browser will handle navigations to ftp:// URLs by "
++    "either showing a directory listing or downloading the resource over FTP. "
++    "When disabled, the browser has no special handling for ftp:// URLs and "
++    "by default defers handling of the URL to the underlying platform. This "
++    "Thorium flag is enabled by default.";
++
+ inline constexpr char kEnableFullscreenToAnyScreenAndroidName[] =
+     "Enables use of the screen parameter for requestFullscreen.";
+ inline constexpr char kEnableFullscreenToAnyScreenAndroidDescription[] =
+diff --git a/chrome/browser/net/profile_network_context_service.cc b/chrome/browser/net/profile_network_context_service.cc
+index 31b1f2b2b0664..aa4b33f80c540 100644
+--- a/chrome/browser/net/profile_network_context_service.cc
++++ b/chrome/browser/net/profile_network_context_service.cc
+@@ -1473,6 +1473,15 @@ void ProfileNetworkContextService::ConfigureNetworkContextParamsInternal(
+     network_context_params->hsts_policy_bypass_list.push_back(*string_value);
+   }
+ 
++  // NOTE(mmenke): Keep these protocol handlers and
++  // ProfileIOData::SetUpJobFactoryDefaultsForBuilder in sync with
++  // ProfileIOData::IsHandledProtocol().
++  // TODO(mmenke): Find a better way of handling tracking supported schemes.
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++  network_context_params->enable_ftp_url_support =
++      base::FeatureList::IsEnabled(network::features::kFtpProtocol);
++#endif  // !BUILDFLAG(DISABLE_FTP_SUPPORT)
++
+   proxy_config_monitor_->AddToNetworkContextParams(network_context_params);
+ 
+   network_context_params->enable_certificate_reporting = true;
+diff --git a/chrome/browser/net/system_network_context_manager.cc b/chrome/browser/net/system_network_context_manager.cc
+index d914cb5a9a231..58d050db96654 100644
+--- a/chrome/browser/net/system_network_context_manager.cc
++++ b/chrome/browser/net/system_network_context_manager.cc
+@@ -1197,6 +1197,12 @@ SystemNetworkContextManager::CreateNetworkContextParams() {
+ 
+   network_context_params->http_cache_enabled = false;
+ 
++  // These are needed for PAC scripts that use FTP URLs.
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++  network_context_params->enable_ftp_url_support =
++      base::FeatureList::IsEnabled(network::features::kFtpProtocol);
++#endif
++
+   proxy_config_monitor_.AddToNetworkContextParams(network_context_params.get());
+ 
+   return network_context_params;
+diff --git a/chrome/browser/profiles/profile_io_data.cc b/chrome/browser/profiles/profile_io_data.cc
+index fdce7329412de..4c4771a4fd717 100644
+--- a/chrome/browser/profiles/profile_io_data.cc
++++ b/chrome/browser/profiles/profile_io_data.cc
+@@ -14,6 +14,7 @@
+ #include "components/web_distiller/core/url_constants.h"
+ #include "extensions/buildflags/buildflags.h"
+ #include "net/net_buildflags.h"
++#include "services/network/public/cpp/features.h"
+ #include "url/gurl.h"
+ 
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+@@ -64,6 +65,13 @@ bool ProfileIOData::IsHandledProtocol(std::string_view scheme) {
+         // BUILDFLAG(IS_CHROMEOS)
+   });
+ 
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++  if (scheme == url::kFtpScheme &&
++      base::FeatureList::IsEnabled(network::features::kFtpProtocol)) {
++    return true;
++  }
++#endif  // !BUILDFLAG(DISABLE_FTP_SUPPORT)
++
+   return kProtocolList.contains(scheme);
+ }
+ 
+diff --git a/chrome/browser/ui/login/login_tab_helper.cc b/chrome/browser/ui/login/login_tab_helper.cc
+index ee8c0418de51e..2c8c90bdebd43 100644
+--- a/chrome/browser/ui/login/login_tab_helper.cc
++++ b/chrome/browser/ui/login/login_tab_helper.cc
+@@ -103,13 +103,16 @@ void LoginTabHelper::DidFinishNavigation(
+     return;
+   }
+ 
+-  // Show a login prompt with the navigation's AuthChallengeInfo on HTTP 401/407
+-  // responses.
+-  int response_code = navigation_handle->GetResponseHeaders()->response_code();
+-  if (response_code !=
+-          net::HttpStatusCode::HTTP_PROXY_AUTHENTICATION_REQUIRED &&
+-      response_code != net::HttpStatusCode::HTTP_UNAUTHORIZED) {
+-    return;
++  // Show a login prompt with the navigation's AuthChallengeInfo on FTP
++  // navigations and on HTTP 401/407 responses.
++  if (!navigation_handle->GetURL().SchemeIs(url::kFtpScheme)) {
++    int response_code =
++        navigation_handle->GetResponseHeaders()->response_code();
++    if (response_code !=
++            net::HttpStatusCode::HTTP_PROXY_AUTHENTICATION_REQUIRED &&
++        response_code != net::HttpStatusCode::HTTP_UNAUTHORIZED) {
++      return;
++    }
+   }
+ 
+   challenge_ = navigation_handle->GetAuthChallengeInfo().value();
+diff --git a/chrome/common/net/net_resource_provider.cc b/chrome/common/net/net_resource_provider.cc
+index 61aa2c63c6bf4..c9ba5e815b505 100644
+--- a/chrome/common/net/net_resource_provider.cc
++++ b/chrome/common/net/net_resource_provider.cc
+@@ -37,6 +37,9 @@ struct LazyDirectoryListerCacher {
+     base::i18n::LanguageTag default_icu_locale =
+         base::i18n::GetDefaultIcuLocale();
+     value.Set("language", default_icu_locale.language_subtag());
++    value.Set(
++        "listingParsingErrorBoxText",
++        l10n_util::GetStringUTF8(IDS_DIRECTORY_LISTING_PARSING_ERROR_BOX_TEXT));
+     value.Set("textdirection", base::i18n::IsRTL() ? "rtl" : "ltr");
+     std::string str = webui::GetI18nTemplateHtml(
+         ui::ResourceBundle::GetSharedInstance().LoadDataResourceString(
+diff --git a/chrome/installer/util/shell_util.cc b/chrome/installer/util/shell_util.cc
+index cf7fd18c895d9..b3a1dce0f074b 100644
+--- a/chrome/installer/util/shell_util.cc
++++ b/chrome/installer/util/shell_util.cc
+@@ -1,4 +1,4 @@
+-// Copyright 2012 The Chromium Authors
++// Copyright 2026 The Chromium Authors and Alex313031
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ //
+diff --git a/chrome/installer/util/shell_util.h b/chrome/installer/util/shell_util.h
+index 5a8541471e5e3..b77c7a2cb9ad9 100644
+--- a/chrome/installer/util/shell_util.h
++++ b/chrome/installer/util/shell_util.h
+@@ -341,6 +341,7 @@ class ShellUtil {
+   // when the user makes Chrome the default browser.
+   static constexpr auto kBrowserProtocolAssociations =
+       std::to_array<std::wstring_view>({
++          L"ftp",
+           L"http",
+           L"https",
+       });
+@@ -348,6 +349,7 @@ class ShellUtil {
+   // Protocols that Chrome registers itself as being capable of handling.
+   static constexpr auto kPotentialProtocolAssociations =
+       std::to_array<std::wstring_view>({
++          L"ftp",
+           L"http",
+           L"https",
+           L"irc",
+diff --git a/components/safe_browsing/content/browser/safe_browsing_network_context.cc b/components/safe_browsing/content/browser/safe_browsing_network_context.cc
+index 2c71195692a74..18dc154e7e26f 100644
+--- a/components/safe_browsing/content/browser/safe_browsing_network_context.cc
++++ b/components/safe_browsing/content/browser/safe_browsing_network_context.cc
+@@ -128,6 +128,10 @@ class SafeBrowsingNetworkContext::SharedURLLoaderFactory
+     network_context_params->file_paths->trigger_migration = trigger_migration_;
+     network_context_params->file_paths->cookie_database_name = base::FilePath(
+         base::FilePath::StringType(kSafeBrowsingBaseFilename) + kCookiesFile);
++    // These are needed for PAC scripts that use FTP URLs.
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++    network_context_params->enable_ftp_url_support = true;
++#endif  // !BUILDFLAG(DISABLE_FTP_SUPPORT)
+     network_context_params->enable_encrypted_cookies = false;
+ 
+     return network_context_params;
+diff --git a/content/browser/browser_url_handler_impl.cc b/content/browser/browser_url_handler_impl.cc
+index d18502824afd0..7a4406fada45a 100644
+--- a/content/browser/browser_url_handler_impl.cc
++++ b/content/browser/browser_url_handler_impl.cc
+@@ -35,6 +35,7 @@ static bool HandleViewSource(GURL* url, BrowserContext* browser_context) {
+   std::vector<std::string> all_allowed_sub_schemes({
+       url::kHttpScheme,
+       url::kHttpsScheme,
++      url::kFtpScheme,
+       kChromeUIScheme,
+       url::kFileScheme,
+       url::kFileSystemScheme,
+diff --git a/content/browser/security/cpsp/child_process_security_policy_impl.cc b/content/browser/security/cpsp/child_process_security_policy_impl.cc
+index 9b3cc66949b37..3ce3a8abd2875 100644
+--- a/content/browser/security/cpsp/child_process_security_policy_impl.cc
++++ b/content/browser/security/cpsp/child_process_security_policy_impl.cc
+@@ -1211,6 +1211,9 @@ void ChildProcessSecurityPolicyImpl::RegisterDefaultSchemes() {
+   RegisterWebSafeScheme(url::kWsScheme);
+   RegisterWebSafeScheme(url::kWssScheme);
+ #endif  // BUILDFLAG(ENABLE_WEBSOCKETS)
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++  RegisterWebSafeScheme(url::kFtpScheme);
++#endif  // !BUILDFLAG(DISABLE_FTP_SUPPORT)
+   RegisterWebSafeScheme(url::kDataScheme);
+ 
+   // TODO(nick): https://crbug.com/651534 blob: and filesystem: schemes embed
+diff --git a/content/public/common/content_switches.cc b/content/public/common/content_switches.cc
+index aeec68d9de483..7027e54db494a 100644
+--- a/content/public/common/content_switches.cc
++++ b/content/public/common/content_switches.cc
+@@ -333,6 +333,9 @@ const char kEnableBlinkTestFeatures[] = "enable-blink-test-features";
+ // Exposes the window.internals object in JavaScript for testing.
+ const char kExposeInternalsForTesting[] = "expose-internals-for-testing";
+ 
++// Enables support for FTP URLs. See https://crbug.com/333943.
++const char kEnableFtp[] = "enable-ftp";
++
+ // Disables all RuntimeEnabledFeatures that can be enabled via OriginTrials.
+ const char kDisableOriginTrialControlledBlinkFeatures[] =
+     "disable-origin-trial-controlled-blink-features";
+diff --git a/content/public/common/content_switches.h b/content/public/common/content_switches.h
+index 83d9cfb6ff52e..36ec13c21238d 100644
+--- a/content/public/common/content_switches.h
++++ b/content/public/common/content_switches.h
+@@ -103,6 +103,7 @@ CONTENT_EXPORT extern const char kEnableExperimentalCookieFeatures[];
+ CONTENT_EXPORT extern const char kEnableExperimentalWebAssemblyFeatures[];
+ CONTENT_EXPORT extern const char kEnableExperimentalWebPlatformFeatures[];
+ CONTENT_EXPORT extern const char kEnableBlinkTestFeatures[];
++CONTENT_EXPORT extern const char kEnableFtp[];
+ CONTENT_EXPORT extern const char kExposeInternalsForTesting[];
+ CONTENT_EXPORT extern const char kEnableGpuMemoryBufferVideoFrames[];
+ CONTENT_EXPORT extern const char kEnableIsolatedWebAppsInRenderer[];
+diff --git a/content/public/renderer/render_frame.h b/content/public/renderer/render_frame.h
+index 4a6bef0d83785..a52a10579d697 100644
+--- a/content/public/renderer/render_frame.h
++++ b/content/public/renderer/render_frame.h
+@@ -159,6 +159,9 @@ class CONTENT_EXPORT RenderFrame :
+   virtual blink::AssociatedInterfaceProvider*
+   GetRemoteAssociatedInterfaces() = 0;
+ 
++  // Returns true if this frame is a FTP directory listing.
++  virtual bool IsFTPDirectoryListing() = 0;
++
+   // Notifies the browser of text selection changes made.
+   virtual void SetSelectedText(const std::u16string& selection_text,
+                                size_t offset,
+diff --git a/content/renderer/render_frame_impl.cc b/content/renderer/render_frame_impl.cc
+index ca04d96bd8681..55c2115971557 100644
+--- a/content/renderer/render_frame_impl.cc
++++ b/content/renderer/render_frame_impl.cc
+@@ -2487,6 +2487,10 @@ RenderFrameImpl::GetRemoteAssociatedInterfaces() {
+   return remote_associated_interfaces_.get();
+ }
+ 
++bool RenderFrameImpl::IsFTPDirectoryListing() {
++  return frame_->GetDocumentLoader()->IsListingFtpDirectory();
++}
++
+ void RenderFrameImpl::SetSelectedText(const std::u16string& selection_text,
+                                       size_t offset,
+                                       const gfx::Range& range) {
+diff --git a/content/renderer/render_frame_impl.h b/content/renderer/render_frame_impl.h
+index 8beffe8403d3f..a00b3cc320e6e 100644
+--- a/content/renderer/render_frame_impl.h
++++ b/content/renderer/render_frame_impl.h
+@@ -361,6 +361,7 @@ class CONTENT_EXPORT RenderFrameImpl
+       mojo::ScopedMessagePipeHandle interface_pipe) override;
+   blink::AssociatedInterfaceRegistry* GetAssociatedInterfaceRegistry() override;
+   blink::AssociatedInterfaceProvider* GetRemoteAssociatedInterfaces() override;
++  bool IsFTPDirectoryListing() override;
+   void SetSelectedText(const std::u16string& selection_text,
+                        size_t offset,
+                        const gfx::Range& range) override;
+diff --git a/ios/chrome/browser/profile/model/off_the_record_profile_ios_io_data.mm b/ios/chrome/browser/profile/model/off_the_record_profile_ios_io_data.mm
+index d4ae4f54554c0..c69d9d8b069b6 100644
+--- a/ios/chrome/browser/profile/model/off_the_record_profile_ios_io_data.mm
++++ b/ios/chrome/browser/profile/model/off_the_record_profile_ios_io_data.mm
+@@ -26,6 +26,7 @@
+ #import "ios/web/public/thread/web_thread.h"
+ #import "net/cookies/cookie_store.h"
+ #import "net/disk_cache/disk_cache.h"
++#import "net/ftp/ftp_network_layer.h"
+ #import "net/http/http_cache.h"
+ #import "net/http/http_network_session.h"
+ #import "net/http/http_server_properties.h"
+diff --git a/net/BUILD.gn b/net/BUILD.gn
+index 67db0dea153d1..8b9597bd0d4c0 100644
+--- a/net/BUILD.gn
++++ b/net/BUILD.gn
+@@ -74,6 +74,7 @@ buildflag_header("buildflags") {
+   header = "net_buildflags.h"
+   flags = [
+     "DISABLE_FILE_SUPPORT=$disable_file_support",
++    "DISABLE_FTP_SUPPORT=$disable_ftp_support",
+     "ENABLE_MDNS=$enable_mdns",
+     "ENABLE_REPORTING=$enable_reporting",
+     "ENABLE_WEBSOCKETS=$enable_websockets",
+@@ -1836,6 +1837,41 @@ component("net") {
+     ]
+   }
+ 
++  if (!disable_ftp_support) {
++    sources += [
++      "ftp/ftp_auth_cache.cc",
++      "ftp/ftp_auth_cache.h",
++      "ftp/ftp_ctrl_response_buffer.cc",
++      "ftp/ftp_ctrl_response_buffer.h",
++      "ftp/ftp_directory_listing_parser.cc",
++      "ftp/ftp_directory_listing_parser.h",
++      "ftp/ftp_directory_listing_parser_ls.cc",
++      "ftp/ftp_directory_listing_parser_ls.h",
++      "ftp/ftp_directory_listing_parser_vms.cc",
++      "ftp/ftp_directory_listing_parser_vms.h",
++      "ftp/ftp_directory_listing_parser_windows.cc",
++      "ftp/ftp_directory_listing_parser_windows.h",
++      "ftp/ftp_network_layer.cc",
++      "ftp/ftp_network_layer.h",
++      "ftp/ftp_network_session.cc",
++      "ftp/ftp_network_session.h",
++      "ftp/ftp_network_transaction.cc",
++      "ftp/ftp_network_transaction.h",
++      "ftp/ftp_request_info.h",
++      "ftp/ftp_response_info.cc",
++      "ftp/ftp_response_info.h",
++      "ftp/ftp_server_type.h",
++      "ftp/ftp_transaction.h",
++      "ftp/ftp_transaction_factory.h",
++      "ftp/ftp_util.cc",
++      "ftp/ftp_util.h",
++      "url_request/ftp_protocol_handler.cc",
++      "url_request/ftp_protocol_handler.h",
++      "url_request/url_request_ftp_job.cc",
++      "url_request/url_request_ftp_job.h",
++    ]
++  }
++
+   if (enable_websockets) {
+     sources += [
+       "server/http_connection.cc",
+@@ -4291,6 +4327,7 @@ fuzzer_test("net_spdy_headers_to_http_response_headers_fuzzer") {
+   libfuzzer_options = [ "max_len = 512" ]
+ }
+ 
++
+ fuzzer_test("net_unescape_url_component_fuzzer") {
+   sources = [ "base/unescape_url_component_fuzzer.cc" ]
+   deps = [
+diff --git a/net/DEPS b/net/DEPS
+index 5385d554186df..72a7cc54a52af 100644
+--- a/net/DEPS
++++ b/net/DEPS
+@@ -33,6 +33,14 @@ specific_include_rules = {
+     "+base/i18n",
+   ],
+ 
++  "ftp_directory_listing_parser\\.cc": [
++    "+base/i18n",
++  ],
++  "ftp_util\\.cc": [
++    "+base/i18n",
++    "+third_party/icu",
++  ],
++
+   # Within net, only used by file: requests.
+   "filename_util_icu\\.cc": [
+     "+base/i18n/file_util_icu.h",
+diff --git a/net/base/auth.h b/net/base/auth.h
+index e80006ee9ac79..c5ddb3f652b4e 100644
+--- a/net/base/auth.h
++++ b/net/base/auth.h
+@@ -31,8 +31,8 @@ class NET_EXPORT AuthChallengeInfo {
+   // The service issuing the challenge.
+   url::SchemeHostPort challenger;
+ 
+-  // The authentication scheme used, such as "basic" or "digest". The encoding
+-  // is ASCII.
++  // The authentication scheme used, such as "basic" or "digest". If the
++  // |source| is FTP_SERVER, this is an empty string. The encoding is ASCII.
+   std::string scheme;
+ 
+   // The realm of the challenge. May be empty. The encoding is UTF-8.
+diff --git a/net/base/dir_header.html b/net/base/dir_header.html
+index a2421e94b4465..10539e9ee4a0a 100644
+--- a/net/base/dir_header.html
++++ b/net/base/dir_header.html
+@@ -81,6 +81,13 @@ function onHasParentDirectory() {
+   link.href = root + "..";
+ }
+ 
++function onListingParsingError() {
++  var box = document.getElementById("listingParsingErrorBox");
++  box.innerHTML = box.innerHTML.replace("LOCATION", encodeURI(document.location)
++      + "?raw");
++  box.style.display = "block";
++}
++
+ function sortTable(column) {
+   var theader = document.getElementById("theader");
+   var oldOrder = theader.cells[column].dataset.order || '1';
+@@ -191,6 +198,13 @@ window.addEventListener('DOMContentLoaded', onLoad);
+     margin-bottom: 10px;
+     padding-bottom: 10px;
+   }
++
++  #listingParsingErrorBox {
++    border: 1px solid black;
++    background: #fae691;
++    padding: 10px;
++    display: none;
++  }
+ </style>
+ 
+ <title id="title"></title>
+@@ -199,6 +213,8 @@ window.addEventListener('DOMContentLoaded', onLoad);
+ 
+ <body>
+ 
++<div id="listingParsingErrorBox">$i18nRaw{listingParsingErrorBoxText}</div>
++
+ <h1 id="header">$i18n{header}</h1>
+ 
+ <div id="parentDirLinkBox" style="display:none">
+diff --git a/net/base/net_error_list.h b/net/base/net_error_list.h
+index 51d5349547a4a..2d806472b5e7c 100644
+--- a/net/base/net_error_list.h
++++ b/net/base/net_error_list.h
+@@ -18,7 +18,7 @@
+ //   300-399 HTTP errors
+ //   400-499 Cache errors
+ //   500-599 ?
+-//   600-699 <Obsolete: FTP errors>
++//   600-699 FTP errors
+ //   700-799 Certificate manager errors
+ //   800-899 DNS resolver errors
+ //   900-999 Blob errors
+@@ -687,8 +687,8 @@ NET_ERROR(NETWORK_IO_SUSPENDED, -331)
+ // NET_ERROR(SYN_REPLY_NOT_RECEIVED, -332)
+ 
+ // Obsolete. These were both used for FTP, which is no longer supported.
+-// NET_ERROR(ENCODING_CONVERSION_FAILED, -333)
+-// NET_ERROR(UNRECOGNIZED_FTP_DIRECTORY_LISTING_FORMAT, -334)
++NET_ERROR(ENCODING_CONVERSION_FAILED, -333)
++NET_ERROR(UNRECOGNIZED_FTP_DIRECTORY_LISTING_FORMAT, -334)
+ 
+ // Obsolete. Was only logged in NetLog when an HTTP/2 pushed stream expired.
+ // NET_ERROR(INVALID_SPDY_STREAM, -335)
+@@ -991,14 +991,36 @@ NET_ERROR(HTTPENGINE_PROVIDER_IN_USE, -508)
+ // )
+ // LINT.IfChange
+ 
+-// *** Code -600 is reserved (was FTP_PASV_COMMAND_FAILED). ***
+-// *** Code -601 is reserved (was FTP_FAILED). ***
+-// *** Code -602 is reserved (was FTP_SERVICE_UNAVAILABLE). ***
+-// *** Code -603 is reserved (was FTP_TRANSFER_ABORTED). ***
+-// *** Code -604 is reserved (was FTP_FILE_BUSY). ***
+-// *** Code -605 is reserved (was FTP_SYNTAX_ERROR). ***
+-// *** Code -606 is reserved (was FTP_COMMAND_NOT_SUPPORTED). ***
+-// *** Code -607 is reserved (was FTP_BAD_COMMAND_SEQUENCE). ***
++// A generic error for failed FTP control connection command.
++// If possible, please use or add a more specific error code.
++NET_ERROR(FTP_FAILED, -601)
++
++// The server cannot fulfill the request at this point. This is a temporary
++// error.
++// FTP response code 421.
++NET_ERROR(FTP_SERVICE_UNAVAILABLE, -602)
++
++// The server has aborted the transfer.
++// FTP response code 426.
++NET_ERROR(FTP_TRANSFER_ABORTED, -603)
++
++// The file is busy, or some other temporary error condition on opening
++// the file.
++// FTP response code 450.
++NET_ERROR(FTP_FILE_BUSY, -604)
++
++// Server rejected our command because of syntax errors.
++// FTP response codes 500, 501.
++NET_ERROR(FTP_SYNTAX_ERROR, -605)
++
++// Server does not support the command we issued.
++// FTP response codes 502, 504.
++NET_ERROR(FTP_COMMAND_NOT_SUPPORTED, -606)
++
++// Server rejected our command because we didn't issue the commands in right
++// order.
++// FTP response code 503.
++NET_ERROR(FTP_BAD_COMMAND_SEQUENCE, -607)
+ 
+ // PKCS #12 import failed due to incorrect password.
+ NET_ERROR(PKCS12_IMPORT_BAD_PASSWORD, -701)
+diff --git a/net/base/port_util.cc b/net/base/port_util.cc
+index 41cbfcaaccc55..a68729fbe42c5 100644
+--- a/net/base/port_util.cc
++++ b/net/base/port_util.cc
+@@ -186,6 +186,11 @@ bool IsPortAllowedForScheme(int port, std::string_view url_scheme) {
+     return true;
+   }
+ 
++  // FTP requests are permitted to use port 21.
++  if ((base::ToLowerASCII(url_scheme) == url::kFtpScheme) && port == 21) {
++    return true;
++  }
++
+   // Finally check against the generic list of restricted ports for all
+   // schemes.
+   for (int restricted_port : kRestrictedPorts) {
+diff --git a/net/docs/proxy.md b/net/docs/proxy.md
+index 08d7b66dff74e..02b37bfe7412f 100644
+--- a/net/docs/proxy.md
++++ b/net/docs/proxy.md
+@@ -109,6 +109,7 @@ about an HTTP proxy.
+ 
+ When using an HTTP proxy in Chrome, name resolution is always deferred to the
+ proxy. HTTP proxies can proxy `http://`, `https://`, `ws://` and `wss://` URLs.
++(Chromium's FTP support is deprecated, and HTTP proxies cannot proxy `ftp://` anymore)
+ 
+ Communication to HTTP proxy servers is insecure, meaning proxied `http://`
+ requests are sent in the clear. When proxying `https://` requests through an
+diff --git a/net/features.gni b/net/features.gni
+index e8c37c901d19c..2baba2ee98de0 100644
+--- a/net/features.gni
++++ b/net/features.gni
+@@ -15,6 +15,9 @@ declare_args() {
+   # WebSockets and socket stream code are not used when Cronet is being built.
+   enable_websockets = !is_cronet_build
+ 
++  # Disable FTP support.
++  disable_ftp_support = is_ios
++
+   # Enable Kerberos authentication. It is disabled by default on iOS, Fuchsia
+   # and Chromecast, at least for now. This feature needs configuration
+   # (krb5.conf and so on).
+diff --git a/net/ftp/DIR_METADATA b/net/ftp/DIR_METADATA
+new file mode 100644
+index 0000000000000..c611fb72b48b1
+--- /dev/null
++++ b/net/ftp/DIR_METADATA
+@@ -0,0 +1,11 @@
++# Metadata information for this directory.
++#
++# For more information on DIR_METADATA files, see:
++#   https://source.chromium.org/chromium/infra/infra/+/main:go/src/infra/tools/dirmd/README.md
++#
++# For the schema of this file, see Metadata message:
++#   https://source.chromium.org/chromium/infra/infra/+/main:go/src/infra/tools/dirmd/proto/dir_metadata.proto
++
++monorail {
++  component: "Internals>Network>FTP"
++}
+\ No newline at end of file
+diff --git a/net/ftp/OWNERS b/net/ftp/OWNERS
+new file mode 100644
+index 0000000000000..53e68eb7787a3
+--- /dev/null
++++ b/net/ftp/OWNERS
+@@ -0,0 +1 @@
++mmenke@chromium.org
+diff --git a/net/ftp/ftp_auth_cache.cc b/net/ftp/ftp_auth_cache.cc
+new file mode 100644
+index 0000000000000..293ddef910e7b
+--- /dev/null
++++ b/net/ftp/ftp_auth_cache.cc
+@@ -0,0 +1,62 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "net/ftp/ftp_auth_cache.h"
++
++#include "base/check_op.h"
++#include "url/gurl.h"
++
++namespace net {
++
++// static
++const size_t FtpAuthCache::kMaxEntries = 10;
++
++FtpAuthCache::Entry::Entry(const GURL& origin,
++                           const AuthCredentials& credentials)
++    : origin(origin),
++      credentials(credentials) {
++}
++
++FtpAuthCache::Entry::~Entry() = default;
++
++FtpAuthCache::FtpAuthCache() = default;
++
++FtpAuthCache::~FtpAuthCache() = default;
++
++FtpAuthCache::Entry* FtpAuthCache::Lookup(const GURL& origin) {
++  for (auto it = entries_.begin(); it != entries_.end(); ++it) {
++    if (it->origin == origin)
++      return &(*it);
++  }
++  return nullptr;
++}
++
++void FtpAuthCache::Add(const GURL& origin, const AuthCredentials& credentials) {
++  DCHECK(origin.SchemeIs("ftp"));
++  DCHECK_EQ(origin.DeprecatedGetOriginAsURL(), origin);
++
++  Entry* entry = Lookup(origin);
++  if (entry) {
++    entry->credentials = credentials;
++  } else {
++    entries_.push_front(Entry(origin, credentials));
++
++    // Prevent unbound memory growth of the cache.
++    if (entries_.size() > kMaxEntries)
++      entries_.pop_back();
++  }
++}
++
++void FtpAuthCache::Remove(const GURL& origin,
++                          const AuthCredentials& credentials) {
++  for (auto it = entries_.begin(); it != entries_.end(); ++it) {
++    if (it->origin == origin && it->credentials.Equals(credentials)) {
++      entries_.erase(it);
++      DCHECK(!Lookup(origin));
++      return;
++    }
++  }
++}
++
++}  // namespace net
+diff --git a/net/ftp/ftp_auth_cache.h b/net/ftp/ftp_auth_cache.h
+new file mode 100644
+index 0000000000000..a9c9f539a4427
+--- /dev/null
++++ b/net/ftp/ftp_auth_cache.h
+@@ -0,0 +1,63 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_AUTH_CACHE_H_
++#define NET_FTP_FTP_AUTH_CACHE_H_
++
++#include <stddef.h>
++
++#include <list>
++
++#include "net/base/auth.h"
++#include "net/base/net_export.h"
++#include "url/gurl.h"
++
++namespace net {
++
++// The FtpAuthCache class is a simple cache structure to store authentication
++// information for ftp. Provides lookup, insertion, and deletion of entries.
++// The parameter for doing lookups, insertions, and deletions is a GURL of the
++// server's address (not a full URL with path, since FTP auth isn't per path).
++// For example:
++//   GURL("ftp://myserver") -- OK (implied port of 21)
++//   GURL("ftp://myserver:21") -- OK
++//   GURL("ftp://myserver/PATH") -- WRONG, paths not allowed
++class NET_EXPORT_PRIVATE FtpAuthCache {
++ public:
++  // Maximum number of entries we allow in the cache.
++  static const size_t kMaxEntries;
++
++  struct Entry {
++    Entry(const GURL& origin, const AuthCredentials& credentials);
++    ~Entry();
++
++    GURL origin;
++    AuthCredentials credentials;
++  };
++
++  FtpAuthCache();
++  ~FtpAuthCache();
++
++  // Return Entry corresponding to given |origin| or NULL if not found.
++  Entry* Lookup(const GURL& origin);
++
++  // Add an entry for |origin| to the cache using |credentials|. If there is
++  // already an entry for |origin|, it will be overwritten.
++  void Add(const GURL& origin, const AuthCredentials& credentials);
++
++  // Remove the entry for |origin| from the cache, if one exists and matches
++  // |credentials|.
++  void Remove(const GURL& origin, const AuthCredentials& credentials);
++
++ private:
++  typedef std::list<Entry> EntryList;
++
++  // Internal representation of cache, an STL list. This makes lookups O(n),
++  // but we expect n to be very low.
++  EntryList entries_;
++};
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_AUTH_CACHE_H_
+diff --git a/net/ftp/ftp_ctrl_response_buffer.cc b/net/ftp/ftp_ctrl_response_buffer.cc
+new file mode 100644
+index 0000000000000..04f03b7fc16b5
+--- /dev/null
++++ b/net/ftp/ftp_ctrl_response_buffer.cc
+@@ -0,0 +1,159 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "net/ftp/ftp_ctrl_response_buffer.h"
++
++#include <utility>
++
++#include "base/check_op.h"
++#include "base/strings/string_util.h"
++#include "base/values.h"
++#include "net/base/net_errors.h"
++#include "net/base/parse_number.h"
++#include "net/log/net_log_event_type.h"
++#include "net/log/net_log_values.h"
++
++namespace net {
++
++// static
++const int FtpCtrlResponse::kInvalidStatusCode = -1;
++
++FtpCtrlResponse::FtpCtrlResponse() : status_code(kInvalidStatusCode) {}
++
++FtpCtrlResponse::FtpCtrlResponse(const FtpCtrlResponse& other) = default;
++
++FtpCtrlResponse::~FtpCtrlResponse() = default;
++
++FtpCtrlResponseBuffer::FtpCtrlResponseBuffer(const NetLogWithSource& net_log)
++    : multiline_(false), net_log_(net_log) {}
++
++FtpCtrlResponseBuffer::~FtpCtrlResponseBuffer() = default;
++
++int FtpCtrlResponseBuffer::ConsumeData(const char* data, int data_length) {
++  buffer_.append(data, data_length);
++  ExtractFullLinesFromBuffer();
++
++  while (!lines_.empty()) {
++    ParsedLine line = lines_.front();
++    lines_.pop();
++
++    if (multiline_) {
++      if (!line.is_complete || line.status_code != response_buf_.status_code) {
++        line_buf_.append(line.raw_text);
++        continue;
++      }
++
++      response_buf_.lines.push_back(line_buf_);
++
++      line_buf_ = line.status_text;
++      DCHECK_EQ(line.status_code, response_buf_.status_code);
++
++      if (!line.is_multiline) {
++        response_buf_.lines.push_back(line_buf_);
++        responses_.push(response_buf_);
++
++        // Prepare to handle following lines.
++        response_buf_ = FtpCtrlResponse();
++        line_buf_.clear();
++        multiline_ = false;
++      }
++    } else {
++      if (!line.is_complete)
++        return ERR_INVALID_RESPONSE;
++
++      response_buf_.status_code = line.status_code;
++      if (line.is_multiline) {
++        line_buf_ = line.status_text;
++        multiline_ = true;
++      } else {
++        response_buf_.lines.push_back(line.status_text);
++        responses_.push(response_buf_);
++
++        // Prepare to handle following lines.
++        response_buf_ = FtpCtrlResponse();
++        line_buf_.clear();
++      }
++    }
++  }
++
++  return OK;
++}
++
++namespace {
++
++base::DictValue NetLogFtpCtrlResponseParams(const FtpCtrlResponse* response) {
++  base::ListValue lines;
++  for (const auto& line : response->lines)
++    lines.Append(NetLogStringValue(line));
++
++  base::DictValue dict;
++  dict.Set("status_code", response->status_code);
++  dict.Set("lines", std::move(lines));
++  return dict;
++}
++
++}  // namespace
++
++FtpCtrlResponse FtpCtrlResponseBuffer::PopResponse() {
++  FtpCtrlResponse result = responses_.front();
++  responses_.pop();
++
++  net_log_.AddEvent(NetLogEventType::FTP_CONTROL_RESPONSE,
++                    [&] { return NetLogFtpCtrlResponseParams(&result); });
++
++  return result;
++}
++
++FtpCtrlResponseBuffer::ParsedLine::ParsedLine()
++    : has_status_code(false),
++      is_multiline(false),
++      is_complete(false),
++      status_code(FtpCtrlResponse::kInvalidStatusCode) {
++}
++
++FtpCtrlResponseBuffer::ParsedLine::ParsedLine(const ParsedLine& other) =
++    default;
++
++// static
++FtpCtrlResponseBuffer::ParsedLine FtpCtrlResponseBuffer::ParseLine(
++    const std::string& line) {
++  ParsedLine result;
++
++  if (line.length() >= 3) {
++    if (ParseInt32(std::string_view(line).substr(0, 3),
++                   ParseIntFormat::NON_NEGATIVE, &result.status_code)) {
++      result.has_status_code =
++          (100 <= result.status_code && result.status_code <= 599);
++    }
++    if (result.has_status_code && line.length() >= 4 && line[3] == ' ') {
++      result.is_complete = true;
++    } else if (result.has_status_code && line.length() >= 4 && line[3] == '-') {
++      result.is_complete = true;
++      result.is_multiline = true;
++    }
++  }
++
++  if (result.is_complete) {
++    result.status_text = line.substr(4);
++  } else {
++    result.status_text = line;
++  }
++
++  result.raw_text = line;
++
++  return result;
++}
++
++void FtpCtrlResponseBuffer::ExtractFullLinesFromBuffer() {
++  int cut_pos = 0;
++  for (size_t i = 0; i < buffer_.length(); i++) {
++    if (i >= 1 && buffer_[i - 1] == '\r' && buffer_[i] == '\n') {
++      lines_.push(ParseLine(buffer_.substr(cut_pos, i - cut_pos - 1)));
++      cut_pos = i + 1;
++    }
++  }
++  buffer_.erase(0, cut_pos);
++}
++
++}  // namespace net
+diff --git a/net/ftp/ftp_ctrl_response_buffer.h b/net/ftp/ftp_ctrl_response_buffer.h
+new file mode 100644
+index 0000000000000..f3546d9b7adb6
+--- /dev/null
++++ b/net/ftp/ftp_ctrl_response_buffer.h
+@@ -0,0 +1,101 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_CTRL_RESPONSE_BUFFER_H_
++#define NET_FTP_FTP_CTRL_RESPONSE_BUFFER_H_
++
++#include <string>
++#include <vector>
++
++#include "base/containers/queue.h"
++#include "net/base/net_export.h"
++#include "net/log/net_log_with_source.h"
++
++namespace net {
++
++struct NET_EXPORT_PRIVATE FtpCtrlResponse {
++  static const int kInvalidStatusCode;
++
++  FtpCtrlResponse();
++  FtpCtrlResponse(const FtpCtrlResponse& other);
++  ~FtpCtrlResponse();
++
++  int status_code;                 // Three-digit status code.
++  std::vector<std::string> lines;  // Response lines, without CRLFs.
++};
++
++class NET_EXPORT_PRIVATE FtpCtrlResponseBuffer {
++ public:
++  FtpCtrlResponseBuffer(const NetLogWithSource& net_log);
++  ~FtpCtrlResponseBuffer();
++  FtpCtrlResponseBuffer(const FtpCtrlResponseBuffer&) = delete;
++  FtpCtrlResponseBuffer& operator=(const FtpCtrlResponseBuffer&) =
++      delete;
++  // Called when data is received from the control socket. Returns error code.
++  int ConsumeData(const char* data, int data_length);
++
++  bool ResponseAvailable() const {
++    return !responses_.empty();
++  }
++
++  // Returns the next response. It is an error to call this function
++  // unless ResponseAvailable returns true.
++  FtpCtrlResponse PopResponse();
++
++ private:
++  struct ParsedLine {
++    ParsedLine();
++    ParsedLine(const ParsedLine& other);
++
++    // Indicates that this line begins with a valid 3-digit status code.
++    bool has_status_code;
++
++    // Indicates that this line has the dash (-) after the code, which
++    // means a multiline response.
++    bool is_multiline;
++
++    // Indicates that this line could be parsed as a complete and valid
++    // response line, without taking into account preceding lines (which
++    // may change its meaning into a continuation of the previous line).
++    bool is_complete;
++
++    // Part of response parsed as status code.
++    int status_code;
++
++    // Part of response parsed as status text.
++    std::string status_text;
++
++    // Text before parsing, without terminating CRLF.
++    std::string raw_text;
++  };
++
++  static ParsedLine ParseLine(const std::string& line);
++
++  void ExtractFullLinesFromBuffer();
++
++  // We keep not-yet-parsed data in a string buffer.
++  std::string buffer_;
++
++  base::queue<ParsedLine> lines_;
++
++  // True if we are in the middle of parsing a multi-line response.
++  bool multiline_;
++
++  // When parsing a multiline response, we don't know beforehand if a line
++  // will have a continuation. So always store last line of multiline response
++  // so we can append the continuation to it.
++  std::string line_buf_;
++
++  // Keep the response data while we add all lines to it.
++  FtpCtrlResponse response_buf_;
++
++  // As we read full responses (possibly multiline), we add them to the queue.
++  base::queue<FtpCtrlResponse> responses_;
++
++  NetLogWithSource net_log_;
++};
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_CTRL_RESPONSE_BUFFER_H_
+diff --git a/net/ftp/ftp_directory_listing_parser.cc b/net/ftp/ftp_directory_listing_parser.cc
+new file mode 100644
+index 0000000000000..35c149b9bca38
+--- /dev/null
++++ b/net/ftp/ftp_directory_listing_parser.cc
+@@ -0,0 +1,126 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "net/ftp/ftp_directory_listing_parser.h"
++
++#include "base/functional/callback.h"
++#include "base/functional/bind.h"
++#include "base/i18n/encoding_detection.h"
++#include "base/i18n/icu_string_conversions.h"
++#include "base/strings/string_split.h"
++#include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
++#include "net/base/net_errors.h"
++#include "net/ftp/ftp_directory_listing_parser_ls.h"
++#include "net/ftp/ftp_directory_listing_parser_vms.h"
++#include "net/ftp/ftp_directory_listing_parser_windows.h"
++#include "net/ftp/ftp_server_type.h"
++
++namespace net {
++
++namespace {
++
++// Fills in |raw_name| for all |entries| using |encoding|. Returns network
++// error code.
++int FillInRawName(const std::string& encoding,
++                  std::vector<FtpDirectoryListingEntry>* entries) {
++  for (size_t i = 0; i < entries->size(); i++) {
++    if (!base::UTF16ToCodepage(entries->at(i).name, encoding.c_str(),
++                               base::OnStringConversionError::SUBSTITUTE,
++                               &entries->at(i).raw_name)) {
++      return ERR_ENCODING_CONVERSION_FAILED;
++    }
++  }
++
++  return OK;
++}
++
++// Parses |text| as an FTP directory listing. Fills in |entries|
++// and |server_type| and returns network error code.
++int ParseListing(const std::u16string& text,
++                 const std::u16string& newline_separator,
++                 const std::string& encoding,
++                 const base::Time& current_time,
++                 std::vector<FtpDirectoryListingEntry>* entries,
++                 FtpServerType* server_type) {
++  std::vector<std::u16string> lines = base::SplitStringUsingSubstr(
++      text, newline_separator, base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++
++  struct {
++    base::OnceCallback<bool(void)> callback;
++    FtpServerType server_type;
++  } parsers[] = {
++    {
++      base::BindOnce(&ParseFtpDirectoryListingLs, lines, current_time, entries),
++      SERVER_LS
++    },
++    {
++      base::BindOnce(&ParseFtpDirectoryListingWindows, lines, entries),
++      SERVER_WINDOWS
++    },
++    {
++      base::BindOnce(&ParseFtpDirectoryListingVms, lines, entries),
++      SERVER_VMS
++    },
++  };
++
++  for (auto& parser : parsers) {
++    entries->clear();
++    if (std::move(parser.callback).Run()) {
++      *server_type = parser.server_type;
++      return FillInRawName(encoding, entries);
++    }
++  }
++
++  entries->clear();
++  return ERR_UNRECOGNIZED_FTP_DIRECTORY_LISTING_FORMAT;
++}
++
++// Detects encoding of |text| and parses it as an FTP directory listing.
++// Fills in |entries| and |server_type| and returns network error code.
++int DecodeAndParse(const std::string& text,
++                   const base::Time& current_time,
++                   std::vector<FtpDirectoryListingEntry>* entries,
++                   FtpServerType* server_type) {
++  std::string encoding;
++  if (!base::DetectEncoding(text, &encoding))
++    return ERR_ENCODING_DETECTION_FAILED;
++  const char* encoding_name = encoding.c_str();
++
++  std::u16string converted_text;
++  if (base::CodepageToUTF16(text, encoding_name,
++                            base::OnStringConversionError::SUBSTITUTE,
++                            &converted_text)) {
++    const char* const kNewlineSeparators[] = {"\n", "\r\n"};
++
++    for (const char* newline_separator : kNewlineSeparators) {
++      int rv = ParseListing(converted_text,
++                            base::ASCIIToUTF16(newline_separator),
++                            encoding_name, current_time, entries, server_type);
++      if (rv == OK)
++        return rv;
++    }
++  }
++
++  entries->clear();
++  *server_type = SERVER_UNKNOWN;
++  return ERR_UNRECOGNIZED_FTP_DIRECTORY_LISTING_FORMAT;
++}
++
++}  // namespace
++
++FtpDirectoryListingEntry::FtpDirectoryListingEntry()
++    : type(UNKNOWN),
++      size(-1) {
++}
++
++int ParseFtpDirectoryListing(const std::string& text,
++                             const base::Time& current_time,
++                             std::vector<FtpDirectoryListingEntry>* entries) {
++  FtpServerType server_type = SERVER_UNKNOWN;
++  int rv = DecodeAndParse(text, current_time, entries, &server_type);
++  return rv;
++}
++
++}  // namespace net
+diff --git a/net/ftp/ftp_directory_listing_parser.h b/net/ftp/ftp_directory_listing_parser.h
+new file mode 100644
+index 0000000000000..9f852b78bfdf2
+--- /dev/null
++++ b/net/ftp/ftp_directory_listing_parser.h
+@@ -0,0 +1,46 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_DIRECTORY_LISTING_PARSER_H_
++#define NET_FTP_FTP_DIRECTORY_LISTING_PARSER_H_
++
++#include <stdint.h>
++
++#include <string>
++#include <vector>
++
++#include "base/time/time.h"
++#include "net/base/net_export.h"
++
++namespace net {
++
++struct FtpDirectoryListingEntry {
++  enum Type {
++    UNKNOWN,
++    FILE,
++    DIRECTORY,
++    SYMLINK,
++  };
++
++  FtpDirectoryListingEntry();
++
++  Type type;
++  std::u16string name;   // Name (UTF-16-encoded).
++  std::string raw_name;  // Name in original character encoding.
++  int64_t size;          // File size, in bytes. -1 if not applicable.
++
++  // Last modified time, in local time zone.
++  base::Time last_modified;
++};
++
++// Parses an FTP directory listing |text|. On success fills in |entries|.
++// Returns network error code.
++NET_EXPORT int ParseFtpDirectoryListing(
++    const std::string& text,
++    const base::Time& current_time,
++    std::vector<FtpDirectoryListingEntry>* entries);
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_DIRECTORY_LISTING_PARSER_H_
+diff --git a/net/ftp/ftp_directory_listing_parser_ls.cc b/net/ftp/ftp_directory_listing_parser_ls.cc
+new file mode 100644
+index 0000000000000..697332eeb62fe
+--- /dev/null
++++ b/net/ftp/ftp_directory_listing_parser_ls.cc
+@@ -0,0 +1,227 @@
++// Copyright (c) 2012 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "net/ftp/ftp_directory_listing_parser_ls.h"
++
++#include <vector>
++
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_split.h"
++#include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/time/time.h"
++#include "net/ftp/ftp_directory_listing_parser.h"
++#include "net/ftp/ftp_util.h"
++
++namespace net {
++
++namespace {
++
++bool TwoColumnDateListingToTime(const std::u16string& date,
++                                const std::u16string& time,
++                                base::Time* result) {
++  base::Time::Exploded time_exploded = { 0 };
++
++  // Date should be in format YYYY-MM-DD.
++  std::vector<std::u16string> date_parts = base::SplitString(
++      date, u"-", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++  if (date_parts.size() != 3)
++    return false;
++  if (!base::StringToInt(date_parts[0], &time_exploded.year))
++    return false;
++  if (!base::StringToInt(date_parts[1], &time_exploded.month))
++    return false;
++  if (!base::StringToInt(date_parts[2], &time_exploded.day_of_month))
++    return false;
++
++  // Time should be in format HH:MM
++  if (time.length() != 5)
++    return false;
++
++  std::vector<std::u16string> time_parts = base::SplitString(
++      time, u":", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++  if (time_parts.size() != 2)
++    return false;
++  if (!base::StringToInt(time_parts[0], &time_exploded.hour))
++    return false;
++  if (!base::StringToInt(time_parts[1], &time_exploded.minute))
++    return false;
++  if (!time_exploded.HasValidValues())
++    return false;
++
++  // We don't know the time zone of the server, so just use UTC.
++  return base::Time::FromUTCExploded(time_exploded, result);
++}
++
++// Returns the column index of the end of the date listing and detected
++// last modification time.
++bool DetectColumnOffsetSizeAndModificationTime(
++    const std::vector<std::u16string>& columns,
++    const base::Time& current_time,
++    size_t* offset,
++    std::u16string* size,
++    base::Time* modification_time) {
++  // The column offset can be arbitrarily large if some fields
++  // like owner or group name contain spaces. Try offsets from left to right
++  // and use the first one that matches a date listing.
++  //
++  // Here is how a listing line should look like. A star ("*") indicates
++  // a required field:
++  //
++  //  * 1. permission listing
++  //    2. number of links (optional)
++  //  * 3. owner name (may contain spaces)
++  //    4. group name (optional, may contain spaces)
++  //  * 5. size in bytes
++  //  * 6. month
++  //  * 7. day of month
++  //  * 8. year or time <-- column_offset will be the index of this column
++  //    9. file name (optional, may contain spaces)
++  for (size_t i = 5U; i < columns.size(); i++) {
++    if (FtpUtil::LsDateListingToTime(columns[i - 2], columns[i - 1], columns[i],
++                                     current_time, modification_time)) {
++      *size = columns[i - 3];
++      *offset = i;
++      return true;
++    }
++  }
++
++  // Some FTP listings have swapped the "month" and "day of month" columns
++  // (for example Russian listings). We try to recognize them only after making
++  // sure no column offset works above (this is a more strict way).
++  for (size_t i = 5U; i < columns.size(); i++) {
++    if (FtpUtil::LsDateListingToTime(columns[i - 1], columns[i - 2], columns[i],
++                                     current_time, modification_time)) {
++      *size = columns[i - 3];
++      *offset = i;
++      return true;
++    }
++  }
++
++  // Some FTP listings use a different date format.
++  for (size_t i = 5U; i < columns.size(); i++) {
++    if (TwoColumnDateListingToTime(columns[i - 1],
++                                   columns[i],
++                                   modification_time)) {
++      *size = columns[i - 2];
++      *offset = i;
++      return true;
++    }
++  }
++
++  return false;
++}
++
++}  // namespace
++
++bool ParseFtpDirectoryListingLs(
++    const std::vector<std::u16string>& lines,
++    const base::Time& current_time,
++    std::vector<FtpDirectoryListingEntry>* entries) {
++  // True after we have received a "total n" listing header, where n is an
++  // integer. Only one such header is allowed per listing.
++  bool received_total_line = false;
++
++  for (size_t i = 0; i < lines.size(); i++) {
++    if (lines[i].empty())
++      continue;
++
++    std::vector<std::u16string> columns =
++        base::SplitString(base::CollapseWhitespace(lines[i], false), u" ",
++                          base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++
++    // Some FTP servers put a "total n" line at the beginning of the listing
++    // (n is an integer). Allow such a line, but only once, and only if it's
++    // the first non-empty line. Do not match the word exactly, because it may
++    // be in different languages (at least English and German have been seen
++    // in the field).
++    if (columns.size() == 2 && !received_total_line) {
++      received_total_line = true;
++
++      // Some FTP servers incorrectly return a negative integer for "n". Since
++      // this value is ignored anyway, just check any valid integer was
++      // provided.
++      int64_t total_number;
++      if (!base::StringToInt64(columns[1], &total_number))
++        return false;
++
++      continue;
++    }
++
++    FtpDirectoryListingEntry entry;
++
++    size_t column_offset;
++    std::u16string size;
++    if (!DetectColumnOffsetSizeAndModificationTime(columns,
++                                                   current_time,
++                                                   &column_offset,
++                                                   &size,
++                                                   &entry.last_modified)) {
++      // Some servers send a message in one of the first few lines.
++      // All those messages have in common is the string ".:",
++      // where "." means the current directory, and ":" separates it
++      // from the rest of the message, which may be empty.
++      if (lines[i].find(u".:") != std::u16string::npos)
++        continue;
++
++      return false;
++    }
++
++    // Do not check "validity" of the permission listing. It's quirky,
++    // and some servers send garbage here while other parts of the line are OK.
++
++    if (!columns[0].empty() && columns[0][0] == 'l') {
++      entry.type = FtpDirectoryListingEntry::SYMLINK;
++    } else if (!columns[0].empty() && columns[0][0] == 'd') {
++      entry.type = FtpDirectoryListingEntry::DIRECTORY;
++    } else {
++      entry.type = FtpDirectoryListingEntry::FILE;
++    }
++
++    if (!base::StringToInt64(size, &entry.size)) {
++      // Some FTP servers do not separate owning group name from file size,
++      // like "group1234". We still want to display the file name for that
++      // entry, but can't really get the size (What if the group is named
++      // "group1", and the size is in fact 234? We can't distinguish between
++      // that and "group" with size 1234). Use a dummy value for the size.
++      entry.size = -1;
++    }
++    if (entry.size < 0) {
++      // Some FTP servers have bugs that cause them to display the file size
++      // as negative. They're most likely big files like DVD ISO images.
++      // We still want to display them, so just say the real file size
++      // is unknown.
++      entry.size = -1;
++    }
++    if (entry.type != FtpDirectoryListingEntry::FILE)
++      entry.size = -1;
++
++    if (column_offset == columns.size() - 1) {
++      // If the end of the date listing is the last column, there is no file
++      // name. Some FTP servers send listing entries with empty names.
++      // It's not obvious how to display such an entry, so we ignore them.
++      // We don't want to make the parsing fail at this point though.
++      // Other entries can still be useful.
++      continue;
++    }
++
++    entry.name = FtpUtil::GetStringPartAfterColumns(lines[i],
++                                                    column_offset + 1);
++
++    if (entry.type == FtpDirectoryListingEntry::SYMLINK) {
++      std::u16string::size_type pos = entry.name.rfind(u" -> ");
++
++      // We don't require the " -> " to be present. Some FTP servers don't send
++      // the symlink target, possibly for security reasons.
++      if (pos != std::u16string::npos)
++        entry.name = entry.name.substr(0, pos);
++    }
++
++    entries->push_back(entry);
++  }
++
++  return true;
++}
++
++}  // namespace net
+diff --git a/net/ftp/ftp_directory_listing_parser_ls.h b/net/ftp/ftp_directory_listing_parser_ls.h
+new file mode 100644
+index 0000000000000..17285bd1ce2e7
+--- /dev/null
++++ b/net/ftp/ftp_directory_listing_parser_ls.h
+@@ -0,0 +1,29 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_DIRECTORY_LISTING_PARSER_LS_H_
++#define NET_FTP_FTP_DIRECTORY_LISTING_PARSER_LS_H_
++
++#include <string>
++#include <vector>
++
++#include "net/base/net_export.h"
++
++namespace base {
++class Time;
++}
++
++namespace net {
++
++struct FtpDirectoryListingEntry;
++
++// Parses "ls -l" FTP directory listing. Returns true on success.
++NET_EXPORT_PRIVATE bool ParseFtpDirectoryListingLs(
++    const std::vector<std::u16string>& lines,
++    const base::Time& current_time,
++    std::vector<FtpDirectoryListingEntry>* entries);
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_DIRECTORY_LISTING_PARSER_LS_H_
+diff --git a/net/ftp/ftp_directory_listing_parser_vms.cc b/net/ftp/ftp_directory_listing_parser_vms.cc
+new file mode 100644
+index 0000000000000..bc4361967ff9e
+--- /dev/null
++++ b/net/ftp/ftp_directory_listing_parser_vms.cc
+@@ -0,0 +1,308 @@
++// Copyright (c) 2012 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "net/ftp/ftp_directory_listing_parser_vms.h"
++
++#include <vector>
++
++#include "base/numerics/safe_math.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_split.h"
++#include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/time/time.h"
++#include "net/ftp/ftp_directory_listing_parser.h"
++#include "net/ftp/ftp_util.h"
++
++namespace net {
++
++namespace {
++
++// Converts the filename component in listing to the filename we can display.
++// Returns true on success.
++bool ParseVmsFilename(const std::u16string& raw_filename,
++                      std::u16string* parsed_filename,
++                      FtpDirectoryListingEntry::Type* type) {
++  // On VMS, the files and directories are versioned. The version number is
++  // separated from the file name by a semicolon. Example: ANNOUNCE.TXT;2.
++  std::vector<std::u16string> listing_parts = base::SplitString(
++      raw_filename, u";", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++  if (listing_parts.size() != 2)
++    return false;
++  int version_number;
++  if (!base::StringToInt(listing_parts[1], &version_number))
++    return false;
++  if (version_number < 0)
++    return false;
++
++  // Even directories have extensions in the listings. Don't display extensions
++  // for directories; it's awkward for non-VMS users. Also, VMS is
++  // case-insensitive, but generally uses uppercase characters. This may look
++  // awkward, so we convert them to lower case.
++  std::vector<std::u16string> filename_parts = base::SplitString(
++      listing_parts[0], u".", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++  if (filename_parts.size() != 2)
++    return false;
++  if (base::EqualsASCII(filename_parts[1], "DIR")) {
++    *parsed_filename = base::ToLowerASCII(filename_parts[0]);
++    *type = FtpDirectoryListingEntry::DIRECTORY;
++  } else {
++    *parsed_filename = base::ToLowerASCII(listing_parts[0]);
++    *type = FtpDirectoryListingEntry::FILE;
++  }
++  return true;
++}
++
++// VMS's directory listing gives file size in blocks. The exact file size is
++// unknown both because it is measured in blocks, but also because the block
++// size is unknown (but assumed to be 512 bytes).
++bool ApproximateFilesizeFromBlockCount(int64_t num_blocks, int64_t* out_size) {
++  if (num_blocks < 0)
++    return false;
++
++  const int kBlockSize = 512;
++  base::CheckedNumeric<int64_t> num_bytes = num_blocks;
++  num_bytes *= kBlockSize;
++
++  if (!num_bytes.IsValid())
++    return false;  // Block count is too large.
++
++  *out_size = num_bytes.ValueOrDie();
++  return true;
++}
++
++bool ParseVmsFilesize(const std::u16string& input, int64_t* size) {
++  if (base::ContainsOnlyChars(input, u"*")) {
++    // Response consisting of asterisks means unknown size.
++    *size = -1;
++    return true;
++  }
++
++  int64_t num_blocks;
++  if (base::StringToInt64(input, &num_blocks))
++    return ApproximateFilesizeFromBlockCount(num_blocks, size);
++
++  std::vector<std::u16string_view> parts = base::SplitStringPiece(
++      input, u"/", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++  if (parts.size() != 2)
++    return false;
++
++  int64_t blocks_used, blocks_allocated;
++  if (!base::StringToInt64(parts[0], &blocks_used))
++    return false;
++  if (!base::StringToInt64(parts[1], &blocks_allocated))
++    return false;
++  if (blocks_used > blocks_allocated)
++    return false;
++  if (blocks_used < 0 || blocks_allocated < 0)
++    return false;
++
++  return ApproximateFilesizeFromBlockCount(blocks_used, size);
++}
++
++bool LooksLikeVmsFileProtectionListingPart(const std::u16string& input) {
++  if (input.length() > 4)
++    return false;
++
++  // On VMS there are four different permission bits: Read, Write, Execute,
++  // and Delete. They appear in that order in the permission listing.
++  std::string pattern("RWED");
++  std::u16string match(input);
++  while (!match.empty() && !pattern.empty()) {
++    if (match[0] == pattern[0])
++      match = match.substr(1);
++    pattern = pattern.substr(1);
++  }
++  return match.empty();
++}
++
++bool LooksLikeVmsFileProtectionListing(const std::u16string& input) {
++  if (input.length() < 2)
++    return false;
++  if (input.front() != '(' || input.back() != ')')
++    return false;
++
++  // We expect four parts of the file protection listing: for System, Owner,
++  // Group, and World.
++  std::vector<std::u16string> parts = base::SplitString(
++      std::u16string_view(input).substr(1, input.length() - 2), u",",
++      base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++  if (parts.size() != 4)
++    return false;
++
++  return LooksLikeVmsFileProtectionListingPart(parts[0]) &&
++      LooksLikeVmsFileProtectionListingPart(parts[1]) &&
++      LooksLikeVmsFileProtectionListingPart(parts[2]) &&
++      LooksLikeVmsFileProtectionListingPart(parts[3]);
++}
++
++bool LooksLikeVmsUserIdentificationCode(const std::u16string& input) {
++  if (input.length() < 2)
++    return false;
++  return input.front() == '[' && input.back() == ']';
++}
++
++bool LooksLikeVMSError(const std::u16string& text) {
++  static const char* const kPermissionDeniedMessages[] = {
++    "%RMS-E-FNF",  // File not found.
++    "%RMS-E-PRV",  // Access denied.
++    "%SYSTEM-F-NOPRIV",
++    "privilege",
++  };
++
++  for (const char* message : kPermissionDeniedMessages) {
++    if (text.find(base::ASCIIToUTF16(message)) !=
++        std::u16string::npos)
++      return true;
++  }
++
++  return false;
++}
++
++bool VmsDateListingToTime(const std::vector<std::u16string>& columns,
++                          base::Time* time) {
++  DCHECK_EQ(4U, columns.size());
++
++  base::Time::Exploded time_exploded = { 0 };
++
++  // Date should be in format DD-MMM-YYYY.
++  std::vector<std::u16string_view> date_parts = base::SplitStringPiece(
++      columns[2], u"-", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++  if (date_parts.size() != 3)
++    return false;
++  if (!base::StringToInt(date_parts[0], &time_exploded.day_of_month))
++    return false;
++  if (!FtpUtil::AbbreviatedMonthToNumber(std::u16string(date_parts[1]),
++                                         &time_exploded.month))
++    return false;
++  if (!base::StringToInt(date_parts[2], &time_exploded.year))
++    return false;
++
++  // Time can be in format HH:MM, HH:MM:SS, or HH:MM:SS.mm. Try to recognize the
++  // last type first. Do not parse the seconds, they will be ignored anyway.
++  std::u16string time_column(columns[3]);
++  if (time_column.length() == 11 && time_column[8] == '.')
++    time_column = time_column.substr(0, 8);
++  if (time_column.length() == 8 && time_column[5] == ':')
++    time_column = time_column.substr(0, 5);
++  if (time_column.length() != 5)
++    return false;
++  std::vector<std::u16string_view> time_parts = base::SplitStringPiece(
++      time_column, u":", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++  if (time_parts.size() != 2)
++    return false;
++  if (!base::StringToInt(time_parts[0], &time_exploded.hour))
++    return false;
++  if (!base::StringToInt(time_parts[1], &time_exploded.minute))
++    return false;
++
++  // We don't know the time zone of the server, so just use UTC.
++  return base::Time::FromUTCExploded(time_exploded, time);
++}
++
++}  // namespace
++
++bool ParseFtpDirectoryListingVms(
++    const std::vector<std::u16string>& lines,
++    std::vector<FtpDirectoryListingEntry>* entries) {
++  // The first non-empty line is the listing header. It often
++  // starts with "Directory ", but not always. We set a flag after
++  // seing the header.
++  bool seen_header = false;
++
++  // Sometimes the listing doesn't end with a "Total" line, but
++  // it's only okay when it contains some errors (it's needed
++  // to distinguish it from "ls -l" format).
++  bool seen_error = false;
++
++  std::u16string total_of = u"Total of ";
++  char16_t space[2] = {' ', 0};
++  for (size_t i = 0; i < lines.size(); i++) {
++    if (lines[i].empty())
++      continue;
++
++    if (base::StartsWith(lines[i], total_of, base::CompareCase::SENSITIVE)) {
++      // After the "total" line, all following lines must be empty.
++      for (size_t j = i + 1; j < lines.size(); j++)
++        if (!lines[j].empty())
++          return false;
++
++      return true;
++    }
++
++    if (!seen_header) {
++      seen_header = true;
++      continue;
++    }
++
++    if (LooksLikeVMSError(lines[i])) {
++      seen_error = true;
++      continue;
++    }
++
++    std::vector<std::u16string> columns =
++        base::SplitString(base::CollapseWhitespace(lines[i], false), space,
++                          base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++
++    if (columns.size() == 1) {
++      // There can be no continuation if the current line is the last one.
++      if (i == lines.size() - 1)
++        return false;
++
++      // Skip the next line.
++      i++;
++
++      // This refers to the continuation line.
++      if (LooksLikeVMSError(lines[i])) {
++        seen_error = true;
++        continue;
++      }
++
++      // Join the current and next line and split them into columns.
++      columns = base::SplitString(
++          base::CollapseWhitespace(
++              lines[i - 1] + space + lines[i], false),
++          space, base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++    }
++
++    if (columns.empty())
++      return false;
++
++    FtpDirectoryListingEntry entry;
++    if (!ParseVmsFilename(columns[0], &entry.name, &entry.type))
++      return false;
++
++    // There are different variants of a VMS listing. Some display
++    // the protection listing and user identification code, some do not.
++    if (columns.size() == 6) {
++      if (!LooksLikeVmsFileProtectionListing(columns[5]))
++        return false;
++      if (!LooksLikeVmsUserIdentificationCode(columns[4]))
++        return false;
++
++      // Drop the unneeded data, so that the following code can always expect
++      // just four columns.
++      columns.resize(4);
++    }
++
++    if (columns.size() != 4)
++      return false;
++
++    if (!ParseVmsFilesize(columns[1], &entry.size))
++      return false;
++    if (entry.type != FtpDirectoryListingEntry::FILE)
++      entry.size = -1;
++    if (!VmsDateListingToTime(columns, &entry.last_modified))
++      return false;
++
++    entries->push_back(entry);
++  }
++
++  // The only place where we return true is after receiving the "Total" line,
++  // that should be present in every VMS listing. Alternatively, if the listing
++  // contains error messages, it's OK not to have the "Total" line.
++  return seen_error;
++}
++
++}  // namespace net
+diff --git a/net/ftp/ftp_directory_listing_parser_vms.h b/net/ftp/ftp_directory_listing_parser_vms.h
+new file mode 100644
+index 0000000000000..fe718e7e1115c
+--- /dev/null
++++ b/net/ftp/ftp_directory_listing_parser_vms.h
+@@ -0,0 +1,24 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_DIRECTORY_LISTING_PARSER_VMS_H_
++#define NET_FTP_FTP_DIRECTORY_LISTING_PARSER_VMS_H_
++
++#include <string>
++#include <vector>
++
++#include "net/base/net_export.h"
++
++namespace net {
++
++struct FtpDirectoryListingEntry;
++
++// Parses VMS FTP directory listing. Returns true on success.
++NET_EXPORT_PRIVATE bool ParseFtpDirectoryListingVms(
++    const std::vector<std::u16string>& lines,
++    std::vector<FtpDirectoryListingEntry>* entries);
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_DIRECTORY_LISTING_PARSER_VMS_H_
+diff --git a/net/ftp/ftp_directory_listing_parser_windows.cc b/net/ftp/ftp_directory_listing_parser_windows.cc
+new file mode 100644
+index 0000000000000..a3fe3f1bf4195
+--- /dev/null
++++ b/net/ftp/ftp_directory_listing_parser_windows.cc
+@@ -0,0 +1,74 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "net/ftp/ftp_directory_listing_parser_windows.h"
++
++#include <vector>
++
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_split.h"
++#include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/time/time.h"
++#include "net/ftp/ftp_directory_listing_parser.h"
++#include "net/ftp/ftp_util.h"
++
++namespace net {
++
++bool ParseFtpDirectoryListingWindows(
++    const std::vector<std::u16string>& lines,
++    std::vector<FtpDirectoryListingEntry>* entries) {
++  for (size_t i = 0; i < lines.size(); i++) {
++    if (lines[i].empty())
++      continue;
++
++    std::vector<std::u16string> columns =
++        base::SplitString(base::CollapseWhitespace(lines[i], false), u" ",
++                          base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++
++    // Every line of the listing consists of the following:
++    //
++    //   1. date
++    //   2. time
++    //   3. size in bytes (or "<DIR>" for directories)
++    //   4. filename (may be empty or contain spaces)
++    //
++    // For now, make sure we have 1-3, and handle 4 later.
++    if (columns.size() < 3)
++      return false;
++
++    FtpDirectoryListingEntry entry;
++    if (base::EqualsASCII(columns[2], "<DIR>")) {
++      entry.type = FtpDirectoryListingEntry::DIRECTORY;
++      entry.size = -1;
++    } else {
++      entry.type = FtpDirectoryListingEntry::FILE;
++      if (!base::StringToInt64(columns[2], &entry.size))
++        return false;
++      if (entry.size < 0)
++        return false;
++    }
++
++    if (!FtpUtil::WindowsDateListingToTime(columns[0],
++                                           columns[1],
++                                           &entry.last_modified)) {
++      return false;
++    }
++
++    entry.name = FtpUtil::GetStringPartAfterColumns(lines[i], 3);
++    if (entry.name.empty()) {
++      // Some FTP servers send listing entries with empty names.
++      // It's not obvious how to display such an entry, so ignore them.
++      // We don't want to make the parsing fail at this point though.
++      // Other entries can still be useful.
++      continue;
++    }
++
++    entries->push_back(entry);
++  }
++
++  return true;
++}
++
++}  // namespace net
+diff --git a/net/ftp/ftp_directory_listing_parser_windows.h b/net/ftp/ftp_directory_listing_parser_windows.h
+new file mode 100644
+index 0000000000000..c0b28d1e802a9
+--- /dev/null
++++ b/net/ftp/ftp_directory_listing_parser_windows.h
+@@ -0,0 +1,24 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_DIRECTORY_LISTING_PARSER_WINDOWS_H_
++#define NET_FTP_FTP_DIRECTORY_LISTING_PARSER_WINDOWS_H_
++
++#include <string>
++#include <vector>
++
++#include "net/base/net_export.h"
++
++namespace net {
++
++struct FtpDirectoryListingEntry;
++
++// Parses Windows FTP directory listing. Returns true on success.
++NET_EXPORT_PRIVATE bool ParseFtpDirectoryListingWindows(
++    const std::vector<std::u16string>& lines,
++    std::vector<FtpDirectoryListingEntry>* entries);
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_DIRECTORY_LISTING_PARSER_WINDOWS_H_
+diff --git a/net/ftp/ftp_network_layer.cc b/net/ftp/ftp_network_layer.cc
+new file mode 100644
+index 0000000000000..1d93f939d253e
+--- /dev/null
++++ b/net/ftp/ftp_network_layer.cc
+@@ -0,0 +1,34 @@
++// Copyright (c) 2008 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "net/ftp/ftp_network_layer.h"
++
++#include "base/check.h"
++#include "net/ftp/ftp_network_session.h"
++#include "net/ftp/ftp_network_transaction.h"
++#include "net/socket/client_socket_factory.h"
++
++namespace net {
++
++FtpNetworkLayer::FtpNetworkLayer(HostResolver* host_resolver)
++    : session_(new FtpNetworkSession(host_resolver)),
++      suspended_(false) {
++  DCHECK(host_resolver);
++}
++
++FtpNetworkLayer::~FtpNetworkLayer() = default;
++
++std::unique_ptr<FtpTransaction> FtpNetworkLayer::CreateTransaction() {
++  if (suspended_)
++    return nullptr;
++
++  return std::make_unique<FtpNetworkTransaction>(
++      session_->host_resolver(), ClientSocketFactory::GetDefaultFactory());
++}
++
++void FtpNetworkLayer::Suspend(bool suspend) {
++  suspended_ = suspend;
++}
++
++}  // namespace net
+diff --git a/net/ftp/ftp_network_layer.h b/net/ftp/ftp_network_layer.h
+new file mode 100644
+index 0000000000000..0d420ad46c3ee
+--- /dev/null
++++ b/net/ftp/ftp_network_layer.h
+@@ -0,0 +1,38 @@
++// Copyright (c) 2012 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_NETWORK_LAYER_H_
++#define NET_FTP_FTP_NETWORK_LAYER_H_
++
++#include <memory>
++
++#include "base/compiler_specific.h"
++#include "net/base/net_export.h"
++#include "net/ftp/ftp_transaction_factory.h"
++
++namespace net {
++
++class FtpNetworkSession;
++class HostResolver;
++
++class NET_EXPORT FtpNetworkLayer : public FtpTransactionFactory {
++ public:
++  explicit FtpNetworkLayer(HostResolver* host_resolver);
++  ~FtpNetworkLayer() override;
++  FtpNetworkLayer(const FtpNetworkLayer&) = delete;
++  FtpNetworkLayer& operator=(const FtpNetworkLayer&) =
++      delete;
++
++  // FtpTransactionFactory methods:
++  std::unique_ptr<FtpTransaction> CreateTransaction() override;
++  void Suspend(bool suspend) override;
++
++ private:
++  std::unique_ptr<FtpNetworkSession> session_;
++  bool suspended_;
++};
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_NETWORK_LAYER_H_
+diff --git a/net/ftp/ftp_network_session.cc b/net/ftp/ftp_network_session.cc
+new file mode 100644
+index 0000000000000..03ffe0a1fd809
+--- /dev/null
++++ b/net/ftp/ftp_network_session.cc
+@@ -0,0 +1,14 @@
++// Copyright (c) 2010 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "net/ftp/ftp_network_session.h"
++
++namespace net {
++
++FtpNetworkSession::FtpNetworkSession(HostResolver* host_resolver)
++    : host_resolver_(host_resolver) {}
++
++FtpNetworkSession::~FtpNetworkSession() = default;
++
++}  // namespace net
+diff --git a/net/ftp/ftp_network_session.h b/net/ftp/ftp_network_session.h
+new file mode 100644
+index 0000000000000..d33c149e876ae
+--- /dev/null
++++ b/net/ftp/ftp_network_session.h
+@@ -0,0 +1,29 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_NETWORK_SESSION_H_
++#define NET_FTP_FTP_NETWORK_SESSION_H_
++
++#include "base/memory/raw_ptr.h"
++#include "net/base/net_export.h"
++
++namespace net {
++
++class HostResolver;
++
++// This class holds session objects used by FtpNetworkTransaction objects.
++class NET_EXPORT_PRIVATE FtpNetworkSession {
++ public:
++  explicit FtpNetworkSession(HostResolver* host_resolver);
++  virtual ~FtpNetworkSession();
++
++  HostResolver* host_resolver() { return host_resolver_; }
++
++ private:
++  raw_ptr<HostResolver> const host_resolver_;
++};
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_NETWORK_SESSION_H_
+diff --git a/net/ftp/ftp_network_transaction.cc b/net/ftp/ftp_network_transaction.cc
+new file mode 100644
+index 0000000000000..5203b4b45cbae
+--- /dev/null
++++ b/net/ftp/ftp_network_transaction.cc
+@@ -0,0 +1,1300 @@
++// Copyright (c) 2012 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "net/ftp/ftp_network_transaction.h"
++
++#include <vector>
++
++#include "base/containers/span.h"
++#include "base/functional/bind.h"
++#include "base/functional/callback_helpers.h"
++#include "base/compiler_specific.h"
++#include "base/memory/scoped_refptr.h"
++#include "base/strings/escape.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_split.h"
++#include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/values.h"
++#include "net/base/address_list.h"
++#include "net/base/completion_once_callback.h"
++#include "net/base/ip_endpoint.h"
++#include "net/base/net_errors.h"
++#include "net/base/network_handle.h"
++#include "net/base/network_isolation_key.h"
++#include "net/base/parse_number.h"
++#include "net/base/port_util.h"
++#include "net/base/url_util.h"
++#include "net/ftp/ftp_request_info.h"
++#include "net/ftp/ftp_util.h"
++#include "net/log/net_log.h"
++#include "net/log/net_log_event_type.h"
++#include "net/log/net_log_source.h"
++#include "net/socket/client_socket_factory.h"
++#include "net/socket/stream_socket.h"
++#include "url/scheme_host_port.h"
++#include "url/url_constants.h"
++
++namespace net {
++
++namespace {
++
++const char kCRLF[] = "\r\n";
++
++const int kCtrlBufLen = 1024;
++
++// Returns true if |input| can be safely used as a part of an FTP command.
++bool IsValidFTPCommandSubstring(const std::string& input) {
++  // RFC 959 only allows ASCII strings, but at least Firefox can send non-ASCII
++  // characters in the command if the request path contains them. To be
++  // compatible, we do the same and allow non-ASCII characters in a command.
++
++  // Protect agains newline injection attack.
++  if (input.find_first_of("\r\n") != std::string::npos)
++    return false;
++
++  return true;
++}
++
++enum ErrorClass {
++  // The requested action was initiated. The client should expect another
++  // reply before issuing the next command.
++  ERROR_CLASS_INITIATED,
++
++  // The requested action has been successfully completed.
++  ERROR_CLASS_OK,
++
++  // The command has been accepted, but to complete the operation, more
++  // information must be sent by the client.
++  ERROR_CLASS_INFO_NEEDED,
++
++  // The command was not accepted and the requested action did not take place.
++  // This condition is temporary, and the client is encouraged to restart the
++  // command sequence.
++  ERROR_CLASS_TRANSIENT_ERROR,
++
++  // The command was not accepted and the requested action did not take place.
++  // This condition is rather permanent, and the client is discouraged from
++  // repeating the exact request.
++  ERROR_CLASS_PERMANENT_ERROR,
++};
++
++// Returns the error class for given response code. Caller should ensure
++// that |response_code| is in range 100-599.
++ErrorClass GetErrorClass(int response_code) {
++  if (response_code >= 100 && response_code <= 199)
++    return ERROR_CLASS_INITIATED;
++
++  if (response_code >= 200 && response_code <= 299)
++    return ERROR_CLASS_OK;
++
++  if (response_code >= 300 && response_code <= 399)
++    return ERROR_CLASS_INFO_NEEDED;
++
++  if (response_code >= 400 && response_code <= 499)
++    return ERROR_CLASS_TRANSIENT_ERROR;
++
++  if (response_code >= 500 && response_code <= 599)
++    return ERROR_CLASS_PERMANENT_ERROR;
++
++  // We should not be called on invalid error codes.
++  NOTREACHED() << response_code;
++}
++
++// Returns network error code for received FTP |response_code|.
++int GetNetErrorCodeForFtpResponseCode(int response_code) {
++  switch (response_code) {
++    case 421:
++      return ERR_FTP_SERVICE_UNAVAILABLE;
++    case 426:
++      return ERR_FTP_TRANSFER_ABORTED;
++    case 450:
++      return ERR_FTP_FILE_BUSY;
++    case 500:
++    case 501:
++      return ERR_FTP_SYNTAX_ERROR;
++    case 502:
++    case 504:
++      return ERR_FTP_COMMAND_NOT_SUPPORTED;
++    case 503:
++      return ERR_FTP_BAD_COMMAND_SEQUENCE;
++    default:
++      return ERR_FTP_FAILED;
++  }
++}
++
++// From RFC 2428 Section 3:
++//   The text returned in response to the EPSV command MUST be:
++//     <some text> (<d><d><d><tcp-port><d>)
++//   <d> is a delimiter character, ideally to be |
++bool ExtractPortFromEPSVResponse(const FtpCtrlResponse& response, int* port) {
++  if (response.lines.size() != 1)
++    return false;
++
++  std::string_view epsv_line(response.lines[0]);
++  size_t start = epsv_line.find('(');
++  // If the line doesn't have a '(' or doesn't have enough characters after the
++  // first '(', fail.
++  if (start == std::string_view::npos || epsv_line.length() - start < 7)
++    return false;
++
++  char separator = epsv_line[start + 1];
++
++  // Make sure we have "(<d><d><d>...", where <d> is not a number.
++  if ((separator >= '0' && separator <= '9') ||
++      epsv_line[start + 2] != separator || epsv_line[start + 3] != separator) {
++    return false;
++  }
++
++  // Skip over those characters.
++  start += 4;
++
++  // Make sure there's a terminal <d>.
++  size_t end = epsv_line.find(separator, start);
++  if (end == std::string_view::npos)
++    return false;
++
++  return ParseInt32(epsv_line.substr(start, end - start),
++                    ParseIntFormat::NON_NEGATIVE, port);
++}
++
++// There are two way we can receive IP address and port.
++// (127,0,0,1,23,21) IP address and port encapsulated in ().
++// 127,0,0,1,23,21  IP address and port without ().
++//
++// See RFC 959, Section 4.1.2
++bool ExtractPortFromPASVResponse(const FtpCtrlResponse& response, int* port) {
++  if (response.lines.size() != 1)
++    return false;
++
++  std::string line(response.lines[0]);
++  if (!base::IsStringASCII(line))
++    return false;
++  if (line.length() < 2)
++    return false;
++
++  size_t paren_pos = line.find('(');
++  if (paren_pos == std::string::npos) {
++    // Find the first comma and use it to locate the beginning
++    // of the response data.
++    size_t comma_pos = line.find(',');
++    if (comma_pos == std::string::npos)
++      return false;
++
++    size_t space_pos = line.rfind(' ', comma_pos);
++    if (space_pos != std::string::npos)
++      line = line.substr(space_pos + 1);
++  } else {
++    // Remove the parentheses and use the text inside them.
++    size_t closing_paren_pos = line.rfind(')');
++    if (closing_paren_pos == std::string::npos)
++      return false;
++    if (closing_paren_pos <= paren_pos)
++      return false;
++
++    line = line.substr(paren_pos + 1, closing_paren_pos - paren_pos - 1);
++  }
++
++  // Split the line into comma-separated pieces and extract
++  // the last two.
++  std::vector<std::string_view> pieces = base::SplitStringPiece(
++      line, ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++  if (pieces.size() != 6)
++    return false;
++
++  // Ignore the IP address supplied in the response. We are always going
++  // to connect back to the same server to prevent FTP PASV port scanning.
++  uint32_t p0, p1;
++  if (!ParseUint32(pieces[4], ParseIntFormat::NON_NEGATIVE, &p0))
++    return false;
++  if (!ParseUint32(pieces[5], ParseIntFormat::NON_NEGATIVE, &p1))
++    return false;
++  if (p0 > 0xFF || p1 > 0xFF)
++    return false;
++
++  *port = (p0 << 8) + p1;
++  return true;
++}
++
++}  // namespace
++
++FtpNetworkTransaction::FtpNetworkTransaction(
++    HostResolver* resolver,
++    ClientSocketFactory* socket_factory)
++    : command_sent_(COMMAND_NONE),
++      io_callback_(base::BindRepeating(&FtpNetworkTransaction::OnIOComplete,
++                                       base::Unretained(this))),
++      request_(nullptr),
++      resolver_(resolver),
++      read_ctrl_buf_(base::MakeRefCounted<IOBufferWithSize>(kCtrlBufLen)),
++      read_data_buf_len_(0),
++      last_error_(OK),
++      system_type_(SYSTEM_TYPE_UNKNOWN),
++      // Use image (binary) transfer by default. It should always work,
++      // whereas the ascii transfer may damage binary data.
++      data_type_(DATA_TYPE_IMAGE),
++      resource_type_(RESOURCE_TYPE_UNKNOWN),
++      use_epsv_(true),
++      data_connection_port_(0),
++      socket_factory_(socket_factory),
++      next_state_(STATE_NONE),
++      state_after_data_connect_complete_(STATE_NONE) {}
++
++FtpNetworkTransaction::~FtpNetworkTransaction() = default;
++
++int FtpNetworkTransaction::Stop(int error) {
++  if (command_sent_ == COMMAND_QUIT) {
++    if (error != ERR_EMPTY_RESPONSE)
++      return error;
++
++    // For empty responses, if this is propagating an error, then it will return
++    // the error. If the error occurred during a QUIT command, then this will
++    // return OK since there was no previous error. Some FTP servers are lazy
++    // and do not bother responding to QUIT commands.
++    // See https://crbug.com/633841
++    return last_error_;
++  }
++
++  next_state_ = STATE_CTRL_WRITE_QUIT;
++  last_error_ = error;
++  return OK;
++}
++
++int FtpNetworkTransaction::Start(
++    raw_ptr <FtpRequestInfo> request_info,
++    CompletionOnceCallback callback,
++    const NetLogWithSource& net_log,
++    const NetworkTrafficAnnotationTag& traffic_annotation) {
++  net_log_ = net_log;
++  request_ = request_info;
++  traffic_annotation_ = MutableNetworkTrafficAnnotationTag(traffic_annotation);
++
++  ctrl_response_buffer_ = std::make_unique<FtpCtrlResponseBuffer>(net_log_);
++
++  if (request_->url.has_username()) {
++    std::u16string username;
++    std::u16string password;
++    GetIdentityFromURL(request_->url, &username, &password);
++    credentials_.Set(username, password);
++  } else {
++    credentials_.Set(u"anonymous", u"chrome@example.com");
++  }
++
++  DetectTypecode();
++
++  if (request_->url.has_path()) {
++    std::string gurl_path(request_->url.path());
++
++    // Get rid of the typecode, see RFC 1738 section 3.2.2. FTP url-path.
++    std::string::size_type pos = gurl_path.rfind(';');
++    if (pos != std::string::npos)
++      gurl_path.resize(pos);
++
++    // This may unescape to non-ASCII characters, but we allow that. See the
++    // comment for IsValidFTPCommandSubstring.
++    if (!base::UnescapeBinaryURLComponentSafe(
++            gurl_path, true /* fail_on_path_separators*/, &unescaped_path_)) {
++      return ERR_INVALID_URL;
++    }
++  }
++
++  next_state_ = STATE_CTRL_RESOLVE_HOST;
++  int rv = DoLoop(OK);
++  if (rv == ERR_IO_PENDING)
++    user_callback_ = std::move(callback);
++  return rv;
++}
++
++int FtpNetworkTransaction::RestartWithAuth(const AuthCredentials& credentials,
++                                           CompletionOnceCallback callback) {
++  ResetStateForRestart();
++
++  credentials_ = credentials;
++
++  next_state_ = STATE_CTRL_RESOLVE_HOST;
++  int rv = DoLoop(OK);
++  if (rv == ERR_IO_PENDING)
++    user_callback_ = std::move(callback);
++  return rv;
++}
++
++int FtpNetworkTransaction::Read(IOBuffer* buf,
++                                int buf_len,
++                                CompletionOnceCallback callback) {
++  DCHECK(buf);
++  DCHECK_GT(buf_len, 0);
++
++  read_data_buf_ = buf;
++  read_data_buf_len_ = buf_len;
++
++  next_state_ = STATE_DATA_READ;
++  int rv = DoLoop(OK);
++  if (rv == ERR_IO_PENDING)
++    user_callback_ = std::move(callback);
++  return rv;
++}
++
++const FtpResponseInfo* FtpNetworkTransaction::GetResponseInfo() const {
++  return &response_;
++}
++
++LoadState FtpNetworkTransaction::GetLoadState() const {
++  if (next_state_ == STATE_CTRL_RESOLVE_HOST_COMPLETE)
++    return LOAD_STATE_RESOLVING_HOST;
++
++  if (next_state_ == STATE_CTRL_CONNECT_COMPLETE ||
++      next_state_ == STATE_DATA_CONNECT_COMPLETE)
++    return LOAD_STATE_CONNECTING;
++
++  if (next_state_ == STATE_DATA_READ_COMPLETE)
++    return LOAD_STATE_READING_RESPONSE;
++
++  if (command_sent_ == COMMAND_RETR && read_data_buf_.get())
++    return LOAD_STATE_READING_RESPONSE;
++
++  if (command_sent_ == COMMAND_QUIT)
++    return LOAD_STATE_IDLE;
++
++  if (command_sent_ != COMMAND_NONE)
++    return LOAD_STATE_SENDING_REQUEST;
++
++  return LOAD_STATE_IDLE;
++}
++
++uint64_t FtpNetworkTransaction::GetUploadProgress() const {
++  return 0;
++}
++
++void FtpNetworkTransaction::ResetStateForRestart() {
++  command_sent_ = COMMAND_NONE;
++  user_callback_.Reset();
++  response_ = FtpResponseInfo();
++  read_ctrl_buf_ = base::MakeRefCounted<IOBufferWithSize>(kCtrlBufLen);
++  ctrl_response_buffer_ = std::make_unique<FtpCtrlResponseBuffer>(net_log_);
++  read_data_buf_ = nullptr;
++  read_data_buf_len_ = 0;
++  if (write_buf_.get())
++    write_buf_->SetOffset(0);
++  last_error_ = OK;
++  data_connection_port_ = 0;
++  ctrl_socket_.reset();
++  data_socket_.reset();
++  next_state_ = STATE_NONE;
++  state_after_data_connect_complete_ = STATE_NONE;
++}
++
++void FtpNetworkTransaction::EstablishDataConnection(State state_after_connect) {
++  DCHECK(state_after_connect == STATE_CTRL_WRITE_RETR ||
++         state_after_connect == STATE_CTRL_WRITE_LIST);
++  state_after_data_connect_complete_ = state_after_connect;
++  next_state_ = use_epsv_ ? STATE_CTRL_WRITE_EPSV : STATE_CTRL_WRITE_PASV;
++}
++
++void FtpNetworkTransaction::DoCallback(int rv) {
++  DCHECK(rv != ERR_IO_PENDING);
++
++  std::move(user_callback_).Run(rv);
++}
++
++void FtpNetworkTransaction::OnIOComplete(int result) {
++  int rv = DoLoop(result);
++  if (rv != ERR_IO_PENDING)
++    DoCallback(rv);
++}
++
++int FtpNetworkTransaction::ProcessCtrlResponse() {
++  FtpCtrlResponse response = ctrl_response_buffer_->PopResponse();
++
++  int rv = OK;
++  switch (command_sent_) {
++    case COMMAND_NONE:
++      // TODO(phajdan.jr): https://crbug.com/526721: Check for errors in the
++      // welcome message.
++      next_state_ = STATE_CTRL_WRITE_USER;
++      break;
++    case COMMAND_USER:
++      rv = ProcessResponseUSER(response);
++      break;
++    case COMMAND_PASS:
++      rv = ProcessResponsePASS(response);
++      break;
++    case COMMAND_SYST:
++      rv = ProcessResponseSYST(response);
++      break;
++    case COMMAND_PWD:
++      rv = ProcessResponsePWD(response);
++      break;
++    case COMMAND_TYPE:
++      rv = ProcessResponseTYPE(response);
++      break;
++    case COMMAND_EPSV:
++      rv = ProcessResponseEPSV(response);
++      break;
++    case COMMAND_PASV:
++      rv = ProcessResponsePASV(response);
++      break;
++    case COMMAND_SIZE:
++      rv = ProcessResponseSIZE(response);
++      break;
++    case COMMAND_RETR:
++      rv = ProcessResponseRETR(response);
++      break;
++    case COMMAND_CWD:
++      rv = ProcessResponseCWD(response);
++      break;
++    case COMMAND_LIST:
++      rv = ProcessResponseLIST(response);
++      break;
++    case COMMAND_QUIT:
++      rv = ProcessResponseQUIT(response);
++      break;
++    default:
++      LOG(DFATAL) << "Unexpected value of command_sent_: " << command_sent_;
++      return ERR_UNEXPECTED;
++  }
++
++  // We may get multiple responses for some commands,
++  // see http://crbug.com/18036. Consume all responses, regardless of whether
++  // they make sense. On unexpected responses, SendFtpCommand expects all data
++  // to have already been consumed, even when sending the QUIT command.
++  while (ctrl_response_buffer_->ResponseAvailable() && rv == OK) {
++    response = ctrl_response_buffer_->PopResponse();
++
++    switch (command_sent_) {
++      case COMMAND_RETR:
++        rv = ProcessResponseRETR(response);
++        break;
++      case COMMAND_LIST:
++        rv = ProcessResponseLIST(response);
++        break;
++      default:
++        // Multiple responses for other commands are invalid.
++        rv = Stop(ERR_INVALID_RESPONSE);
++        break;
++    }
++  }
++
++  return rv;
++}
++
++// Used to prepare and send FTP command.
++int FtpNetworkTransaction::SendFtpCommand(const std::string& command,
++                                          const std::string& command_for_log,
++                                          Command cmd) {
++  // If we send a new command when we still have unprocessed responses
++  // for previous commands, the response receiving code will have no way to know
++  // which responses are for which command.
++  DCHECK(!ctrl_response_buffer_->ResponseAvailable());
++
++  DCHECK(!write_command_buf_.get());
++  DCHECK(!write_buf_.get());
++
++  if (!IsValidFTPCommandSubstring(command)) {
++    // Callers should validate the command themselves and return a more specific
++    // error code.
++    NOTREACHED();
++  }
++
++  command_sent_ = cmd;
++
++  write_command_buf_ =
++      base::MakeRefCounted<IOBufferWithSize>(command.length() + 2);
++  write_buf_ = base::MakeRefCounted<DrainableIOBuffer>(
++      write_command_buf_, write_command_buf_->size());
++  base::span<uint8_t> command_buffer = write_command_buf_->span();
++  command_buffer.first(command.size()).copy_from(base::as_byte_span(command));
++  command_buffer.subspan(command.size())
++      .copy_from(base::byte_span_from_cstring(kCRLF));
++
++  net_log_.AddEventWithStringParams(NetLogEventType::FTP_COMMAND_SENT,
++                                    "command", command_for_log);
++
++  next_state_ = STATE_CTRL_WRITE;
++  return OK;
++}
++
++std::string FtpNetworkTransaction::GetRequestPathForFtpCommand(
++    bool is_directory) const {
++  std::string path(current_remote_directory_ + unescaped_path_);
++
++  // Make sure that if the path is expected to be a file, it won't end
++  // with a trailing slash.
++  if (!is_directory && path.length() > 1 && path.back() == '/')
++    path.erase(path.length() - 1);
++
++  if (system_type_ == SYSTEM_TYPE_VMS) {
++    if (is_directory)
++      path = FtpUtil::UnixDirectoryPathToVMS(path);
++    else
++      path = FtpUtil::UnixFilePathToVMS(path);
++  }
++
++  DCHECK(IsValidFTPCommandSubstring(path));
++  return path;
++}
++
++void FtpNetworkTransaction::DetectTypecode() {
++  if (!request_->url.has_path())
++    return;
++  std::string gurl_path(request_->url.path());
++
++  // Extract the typecode, see RFC 1738 section 3.2.2. FTP url-path.
++  std::string::size_type pos = gurl_path.rfind(';');
++  if (pos == std::string::npos)
++    return;
++  std::string typecode_string(gurl_path.substr(pos));
++  if (typecode_string == ";type=a") {
++    data_type_ = DATA_TYPE_ASCII;
++    resource_type_ = RESOURCE_TYPE_FILE;
++  } else if (typecode_string == ";type=i") {
++    data_type_ = DATA_TYPE_IMAGE;
++    resource_type_ = RESOURCE_TYPE_FILE;
++  } else if (typecode_string == ";type=d") {
++    resource_type_ = RESOURCE_TYPE_DIRECTORY;
++  }
++}
++
++int FtpNetworkTransaction::DoLoop(int result) {
++  DCHECK(next_state_ != STATE_NONE);
++
++  int rv = result;
++  do {
++    State state = next_state_;
++    next_state_ = STATE_NONE;
++    switch (state) {
++      case STATE_CTRL_RESOLVE_HOST:
++        DCHECK(rv == OK);
++        rv = DoCtrlResolveHost();
++        break;
++      case STATE_CTRL_RESOLVE_HOST_COMPLETE:
++        rv = DoCtrlResolveHostComplete(rv);
++        break;
++      case STATE_CTRL_CONNECT:
++        DCHECK(rv == OK);
++        rv = DoCtrlConnect();
++        break;
++      case STATE_CTRL_CONNECT_COMPLETE:
++        rv = DoCtrlConnectComplete(rv);
++        break;
++      case STATE_CTRL_READ:
++        DCHECK(rv == OK);
++        rv = DoCtrlRead();
++        break;
++      case STATE_CTRL_READ_COMPLETE:
++        rv = DoCtrlReadComplete(rv);
++        break;
++      case STATE_CTRL_WRITE:
++        DCHECK(rv == OK);
++        rv = DoCtrlWrite();
++        break;
++      case STATE_CTRL_WRITE_COMPLETE:
++        rv = DoCtrlWriteComplete(rv);
++        break;
++      case STATE_CTRL_WRITE_USER:
++        DCHECK(rv == OK);
++        rv = DoCtrlWriteUSER();
++        break;
++      case STATE_CTRL_WRITE_PASS:
++        DCHECK(rv == OK);
++        rv = DoCtrlWritePASS();
++        break;
++      case STATE_CTRL_WRITE_SYST:
++        DCHECK(rv == OK);
++        rv = DoCtrlWriteSYST();
++        break;
++      case STATE_CTRL_WRITE_PWD:
++        DCHECK(rv == OK);
++        rv = DoCtrlWritePWD();
++        break;
++      case STATE_CTRL_WRITE_TYPE:
++        DCHECK(rv == OK);
++        rv = DoCtrlWriteTYPE();
++        break;
++      case STATE_CTRL_WRITE_EPSV:
++        DCHECK(rv == OK);
++        rv = DoCtrlWriteEPSV();
++        break;
++      case STATE_CTRL_WRITE_PASV:
++        DCHECK(rv == OK);
++        rv = DoCtrlWritePASV();
++        break;
++      case STATE_CTRL_WRITE_RETR:
++        DCHECK(rv == OK);
++        rv = DoCtrlWriteRETR();
++        break;
++      case STATE_CTRL_WRITE_SIZE:
++        DCHECK(rv == OK);
++        rv = DoCtrlWriteSIZE();
++        break;
++      case STATE_CTRL_WRITE_CWD:
++        DCHECK(rv == OK);
++        rv = DoCtrlWriteCWD();
++        break;
++      case STATE_CTRL_WRITE_LIST:
++        DCHECK(rv == OK);
++        rv = DoCtrlWriteLIST();
++        break;
++      case STATE_CTRL_WRITE_QUIT:
++        DCHECK(rv == OK);
++        rv = DoCtrlWriteQUIT();
++        break;
++      case STATE_DATA_CONNECT:
++        DCHECK(rv == OK);
++        rv = DoDataConnect();
++        break;
++      case STATE_DATA_CONNECT_COMPLETE:
++        rv = DoDataConnectComplete(rv);
++        break;
++      case STATE_DATA_READ:
++        DCHECK(rv == OK);
++        rv = DoDataRead();
++        break;
++      case STATE_DATA_READ_COMPLETE:
++        rv = DoDataReadComplete(rv);
++        break;
++      default:
++        NOTREACHED() << "bad state";
++    }
++  } while (rv != ERR_IO_PENDING && next_state_ != STATE_NONE);
++  return rv;
++}
++
++int FtpNetworkTransaction::DoCtrlResolveHost() {
++  next_state_ = STATE_CTRL_RESOLVE_HOST_COMPLETE;
++
++  resolve_request_ = resolver_->CreateRequest(
++      url::SchemeHostPort(request_->url), NetworkAnonymizationKey(),
++      handles::kInvalidNetworkHandle, net_log_, std::nullopt);
++  return resolve_request_->Start(base::BindOnce(
++      &FtpNetworkTransaction::OnIOComplete, base::Unretained(this)));
++}
++
++int FtpNetworkTransaction::DoCtrlResolveHostComplete(int result) {
++  if (result == OK)
++    next_state_ = STATE_CTRL_CONNECT;
++  return result;
++}
++
++int FtpNetworkTransaction::DoCtrlConnect() {
++  next_state_ = STATE_CTRL_CONNECT_COMPLETE;
++  // TODO(https://crbug.com/1123197): Pass a non-null NetworkQualityEstimator.
++  NetworkQualityEstimator* network_quality_estimator = nullptr;
++
++  DCHECK(resolve_request_);
++  DCHECK(!resolve_request_->GetAddressResults().empty());
++
++  ctrl_socket_ = socket_factory_->CreateTransportClientSocket(
++      resolve_request_->GetAddressResults(), handles::kInvalidNetworkHandle,
++      nullptr, network_quality_estimator, net_log_.net_log(),
++      net_log_.source());
++  net_log_.AddEventReferencingSource(NetLogEventType::FTP_CONTROL_CONNECTION,
++                                     ctrl_socket_->NetLog().source());
++  return ctrl_socket_->Connect(io_callback_);
++}
++
++int FtpNetworkTransaction::DoCtrlConnectComplete(int result) {
++  if (result == OK) {
++    // Put the peer's IP address and port into the response.
++    IPEndPoint ip_endpoint;
++    result = ctrl_socket_->GetPeerAddress(&ip_endpoint);
++    if (result == OK) {
++      response_.remote_endpoint = ip_endpoint;
++      next_state_ = STATE_CTRL_READ;
++
++      if (ip_endpoint.GetFamily() == ADDRESS_FAMILY_IPV4) {
++        // Do not use EPSV for IPv4 connections. Some servers become confused
++        // and we time out while waiting to connect. PASV is perfectly fine for
++        // IPv4. Note that this blocks IPv4 not to use EPSV instead of allowing
++        // IPv6 to use it, to make the code more future-proof:
++        // all future protocols should just use EPSV.
++        use_epsv_ = false;
++      }
++    }
++  }
++  return result;
++}
++
++int FtpNetworkTransaction::DoCtrlRead() {
++  next_state_ = STATE_CTRL_READ_COMPLETE;
++  return ctrl_socket_->Read(read_ctrl_buf_.get(), kCtrlBufLen, io_callback_);
++}
++
++int FtpNetworkTransaction::DoCtrlReadComplete(int result) {
++  if (result == 0) {
++    // Some servers (for example Pure-FTPd) apparently close the control
++    // connection when anonymous login is not permitted. For more details
++    // see http://crbug.com/25023.
++    if (command_sent_ == COMMAND_USER &&
++        credentials_.username() == u"anonymous") {
++      response_.needs_auth = true;
++    }
++    return Stop(ERR_EMPTY_RESPONSE);
++  }
++  if (result < 0)
++    return Stop(result);
++
++  ctrl_response_buffer_->ConsumeData(read_ctrl_buf_->data(), result);
++
++  if (!ctrl_response_buffer_->ResponseAvailable()) {
++    // Read more data from the control socket.
++    next_state_ = STATE_CTRL_READ;
++    return OK;
++  }
++
++  return ProcessCtrlResponse();
++}
++
++int FtpNetworkTransaction::DoCtrlWrite() {
++  next_state_ = STATE_CTRL_WRITE_COMPLETE;
++
++  return ctrl_socket_->Write(write_buf_.get(), write_buf_->BytesRemaining(),
++                             io_callback_,
++                             NetworkTrafficAnnotationTag(traffic_annotation_));
++}
++
++int FtpNetworkTransaction::DoCtrlWriteComplete(int result) {
++  if (result < 0)
++    return result;
++
++  write_buf_->DidConsume(result);
++  if (write_buf_->BytesRemaining() == 0) {
++    // Clear the write buffer.
++    write_buf_ = nullptr;
++    write_command_buf_ = nullptr;
++
++    next_state_ = STATE_CTRL_READ;
++  } else {
++    next_state_ = STATE_CTRL_WRITE;
++  }
++  return OK;
++}
++
++// FTP Commands and responses
++
++// USER Command.
++int FtpNetworkTransaction::DoCtrlWriteUSER() {
++  std::string command = "USER " + base::UTF16ToUTF8(credentials_.username());
++
++  if (!IsValidFTPCommandSubstring(command))
++    return Stop(ERR_MALFORMED_IDENTITY);
++
++  next_state_ = STATE_CTRL_READ;
++  return SendFtpCommand(command, "USER ***", COMMAND_USER);
++}
++
++int FtpNetworkTransaction::ProcessResponseUSER(
++    const FtpCtrlResponse& response) {
++  switch (GetErrorClass(response.status_code)) {
++    case ERROR_CLASS_INITIATED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_OK:
++      next_state_ = STATE_CTRL_WRITE_SYST;
++      break;
++    case ERROR_CLASS_INFO_NEEDED:
++      next_state_ = STATE_CTRL_WRITE_PASS;
++      break;
++    case ERROR_CLASS_TRANSIENT_ERROR:
++    case ERROR_CLASS_PERMANENT_ERROR:
++      response_.needs_auth = true;
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++  }
++  return OK;
++}
++
++// PASS command.
++int FtpNetworkTransaction::DoCtrlWritePASS() {
++  std::string command = "PASS " + base::UTF16ToUTF8(credentials_.password());
++
++  if (!IsValidFTPCommandSubstring(command))
++    return Stop(ERR_MALFORMED_IDENTITY);
++
++  next_state_ = STATE_CTRL_READ;
++  return SendFtpCommand(command, "PASS ***", COMMAND_PASS);
++}
++
++int FtpNetworkTransaction::ProcessResponsePASS(
++    const FtpCtrlResponse& response) {
++  switch (GetErrorClass(response.status_code)) {
++    case ERROR_CLASS_INITIATED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_OK:
++      next_state_ = STATE_CTRL_WRITE_SYST;
++      break;
++    case ERROR_CLASS_INFO_NEEDED:
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++    case ERROR_CLASS_TRANSIENT_ERROR:
++    case ERROR_CLASS_PERMANENT_ERROR:
++      response_.needs_auth = true;
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++  }
++  return OK;
++}
++
++// SYST command.
++int FtpNetworkTransaction::DoCtrlWriteSYST() {
++  std::string command = "SYST";
++  next_state_ = STATE_CTRL_READ;
++  return SendFtpCommand(command, command, COMMAND_SYST);
++}
++
++int FtpNetworkTransaction::ProcessResponseSYST(
++    const FtpCtrlResponse& response) {
++  switch (GetErrorClass(response.status_code)) {
++    case ERROR_CLASS_INITIATED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_OK: {
++      // All important info should be on the first line.
++      std::string line = response.lines[0];
++      // The response should be ASCII, which allows us to do case-insensitive
++      // comparisons easily. If it is not ASCII, we leave the system type
++      // as unknown.
++      if (base::IsStringASCII(line)) {
++        line = base::ToLowerASCII(line);
++
++        // Remove all whitespace, to correctly handle cases like fancy "V M S"
++        // response instead of "VMS".
++        base::RemoveChars(line, base::kWhitespaceASCII, &line);
++
++        // The "magic" strings we test for below have been gathered by an
++        // empirical study. VMS needs to come first because some VMS systems
++        // also respond with "UNIX emulation", which is not perfect. It is much
++        // more reliable to talk to these servers in their native language.
++        if (line.find("vms") != std::string::npos) {
++          system_type_ = SYSTEM_TYPE_VMS;
++        } else if (line.find("l8") != std::string::npos ||
++                   line.find("unix") != std::string::npos ||
++                   line.find("bsd") != std::string::npos) {
++          system_type_ = SYSTEM_TYPE_UNIX;
++        } else if (line.find("win32") != std::string::npos ||
++                   line.find("windows") != std::string::npos) {
++          system_type_ = SYSTEM_TYPE_WINDOWS;
++        } else if (line.find("os/2") != std::string::npos) {
++          system_type_ = SYSTEM_TYPE_OS2;
++        }
++      }
++      next_state_ = STATE_CTRL_WRITE_PWD;
++      break;
++    }
++    case ERROR_CLASS_INFO_NEEDED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_TRANSIENT_ERROR:
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++    case ERROR_CLASS_PERMANENT_ERROR:
++      // Server does not recognize the SYST command so proceed.
++      next_state_ = STATE_CTRL_WRITE_PWD;
++      break;
++  }
++  return OK;
++}
++
++// PWD command.
++int FtpNetworkTransaction::DoCtrlWritePWD() {
++  std::string command = "PWD";
++  next_state_ = STATE_CTRL_READ;
++  return SendFtpCommand(command, command, COMMAND_PWD);
++}
++
++int FtpNetworkTransaction::ProcessResponsePWD(const FtpCtrlResponse& response) {
++  switch (GetErrorClass(response.status_code)) {
++    case ERROR_CLASS_INITIATED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_OK: {
++      // The info we look for should be on the first line.
++      std::string line = response.lines[0];
++      if (line.empty())
++        return Stop(ERR_INVALID_RESPONSE);
++      std::string::size_type quote_pos = line.find('"');
++      if (quote_pos != std::string::npos) {
++        line = line.substr(quote_pos + 1);
++        quote_pos = line.find('"');
++        if (quote_pos == std::string::npos)
++          return Stop(ERR_INVALID_RESPONSE);
++        line = line.substr(0, quote_pos);
++      }
++      if (system_type_ == SYSTEM_TYPE_VMS)
++        line = FtpUtil::VMSPathToUnix(line);
++      if (!line.empty() && line.back() == '/')
++        line.erase(line.length() - 1);
++      // Fail if the "path" contains characters not allowed in commands.
++      // This does mean that files with CRs or LFs in their names aren't
++      // handled, but that's probably for the best.
++      if (!IsValidFTPCommandSubstring(line))
++        return Stop(ERR_INVALID_RESPONSE);
++      current_remote_directory_ = line;
++      next_state_ = STATE_CTRL_WRITE_TYPE;
++      break;
++    }
++    case ERROR_CLASS_INFO_NEEDED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_TRANSIENT_ERROR:
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++    case ERROR_CLASS_PERMANENT_ERROR:
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++  }
++  return OK;
++}
++
++// TYPE command.
++int FtpNetworkTransaction::DoCtrlWriteTYPE() {
++  std::string command = "TYPE ";
++  if (data_type_ == DATA_TYPE_ASCII) {
++    command += "A";
++  } else if (data_type_ == DATA_TYPE_IMAGE) {
++    command += "I";
++  } else {
++    NOTREACHED();
++  }
++  next_state_ = STATE_CTRL_READ;
++  return SendFtpCommand(command, command, COMMAND_TYPE);
++}
++
++int FtpNetworkTransaction::ProcessResponseTYPE(
++    const FtpCtrlResponse& response) {
++  switch (GetErrorClass(response.status_code)) {
++    case ERROR_CLASS_INITIATED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_OK:
++      next_state_ = STATE_CTRL_WRITE_SIZE;
++      break;
++    case ERROR_CLASS_INFO_NEEDED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_TRANSIENT_ERROR:
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++    case ERROR_CLASS_PERMANENT_ERROR:
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++  }
++  return OK;
++}
++
++// EPSV command
++int FtpNetworkTransaction::DoCtrlWriteEPSV() {
++  const std::string command = "EPSV";
++  next_state_ = STATE_CTRL_READ;
++  return SendFtpCommand(command, command, COMMAND_EPSV);
++}
++
++int FtpNetworkTransaction::ProcessResponseEPSV(
++    const FtpCtrlResponse& response) {
++  switch (GetErrorClass(response.status_code)) {
++    case ERROR_CLASS_INITIATED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_OK: {
++      int port;
++      if (!ExtractPortFromEPSVResponse(response, &port))
++        return Stop(ERR_INVALID_RESPONSE);
++      if (IsWellKnownPort(port) ||
++          !IsPortAllowedForScheme(port, url::kFtpScheme)) {
++        return Stop(ERR_UNSAFE_PORT);
++      }
++      data_connection_port_ = static_cast<uint16_t>(port);
++      next_state_ = STATE_DATA_CONNECT;
++      break;
++    }
++    case ERROR_CLASS_INFO_NEEDED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_TRANSIENT_ERROR:
++    case ERROR_CLASS_PERMANENT_ERROR:
++      use_epsv_ = false;
++      next_state_ = STATE_CTRL_WRITE_PASV;
++      return OK;
++  }
++  return OK;
++}
++
++// PASV command
++int FtpNetworkTransaction::DoCtrlWritePASV() {
++  std::string command = "PASV";
++  next_state_ = STATE_CTRL_READ;
++  return SendFtpCommand(command, command, COMMAND_PASV);
++}
++
++int FtpNetworkTransaction::ProcessResponsePASV(
++    const FtpCtrlResponse& response) {
++  switch (GetErrorClass(response.status_code)) {
++    case ERROR_CLASS_INITIATED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_OK: {
++      int port;
++      if (!ExtractPortFromPASVResponse(response, &port))
++        return Stop(ERR_INVALID_RESPONSE);
++      if (IsWellKnownPort(port) ||
++          !IsPortAllowedForScheme(port, url::kFtpScheme)) {
++        return Stop(ERR_UNSAFE_PORT);
++      }
++      data_connection_port_ = static_cast<uint16_t>(port);
++      next_state_ = STATE_DATA_CONNECT;
++      break;
++    }
++    case ERROR_CLASS_INFO_NEEDED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_TRANSIENT_ERROR:
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++    case ERROR_CLASS_PERMANENT_ERROR:
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++  }
++  return OK;
++}
++
++// RETR command
++int FtpNetworkTransaction::DoCtrlWriteRETR() {
++  std::string command = "RETR " + GetRequestPathForFtpCommand(false);
++  next_state_ = STATE_CTRL_READ;
++  return SendFtpCommand(command, command, COMMAND_RETR);
++}
++
++int FtpNetworkTransaction::ProcessResponseRETR(
++    const FtpCtrlResponse& response) {
++  // Resource type should be either filled in by DetectTypecode() or
++  // detected with CWD. RETR is sent only when the resource is a file.
++  DCHECK_EQ(RESOURCE_TYPE_FILE, resource_type_);
++
++  switch (GetErrorClass(response.status_code)) {
++    case ERROR_CLASS_INITIATED:
++      // We want the client to start reading the response at this point.
++      // It got here either through Start or RestartWithAuth. We want that
++      // method to complete. Not setting next state here will make DoLoop exit
++      // and in turn make Start/RestartWithAuth complete.
++      break;
++    case ERROR_CLASS_OK:
++      next_state_ = STATE_CTRL_WRITE_QUIT;
++      break;
++    case ERROR_CLASS_INFO_NEEDED:
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++    case ERROR_CLASS_TRANSIENT_ERROR:
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++    case ERROR_CLASS_PERMANENT_ERROR:
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++  }
++
++  return OK;
++}
++
++// SIZE command
++int FtpNetworkTransaction::DoCtrlWriteSIZE() {
++  std::string command = "SIZE " + GetRequestPathForFtpCommand(false);
++  next_state_ = STATE_CTRL_READ;
++  return SendFtpCommand(command, command, COMMAND_SIZE);
++}
++
++int FtpNetworkTransaction::ProcessResponseSIZE(
++    const FtpCtrlResponse& response) {
++  switch (GetErrorClass(response.status_code)) {
++    case ERROR_CLASS_INITIATED:
++      break;
++    case ERROR_CLASS_OK:
++      if (response.lines.size() != 1)
++        return Stop(ERR_INVALID_RESPONSE);
++      int64_t size;
++      if (!base::StringToInt64(response.lines[0], &size))
++        return Stop(ERR_INVALID_RESPONSE);
++      if (size < 0)
++        return Stop(ERR_INVALID_RESPONSE);
++
++      // A successful response to SIZE does not mean the resource is a file.
++      // Some FTP servers (for example, the qnx one) send a SIZE even for
++      // directories.
++      response_.expected_content_size = size;
++      break;
++    case ERROR_CLASS_INFO_NEEDED:
++      break;
++    case ERROR_CLASS_TRANSIENT_ERROR:
++      break;
++    case ERROR_CLASS_PERMANENT_ERROR:
++      // It's possible that SIZE failed because the path is a directory.
++      // TODO(xunjieli): https://crbug.com/526724: Add a test for this case.
++      if (resource_type_ == RESOURCE_TYPE_UNKNOWN &&
++          response.status_code != 550) {
++        return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++      }
++      break;
++  }
++
++  // If the resource is known beforehand to be a file, RETR should be issued,
++  // otherwise do CWD which will detect the resource type.
++  if (resource_type_ == RESOURCE_TYPE_FILE)
++    EstablishDataConnection(STATE_CTRL_WRITE_RETR);
++  else
++    next_state_ = STATE_CTRL_WRITE_CWD;
++  return OK;
++}
++
++// CWD command
++int FtpNetworkTransaction::DoCtrlWriteCWD() {
++  std::string command = "CWD " + GetRequestPathForFtpCommand(true);
++  next_state_ = STATE_CTRL_READ;
++  return SendFtpCommand(command, command, COMMAND_CWD);
++}
++
++int FtpNetworkTransaction::ProcessResponseCWD(const FtpCtrlResponse& response) {
++  // CWD should be invoked only when the resource is not a file.
++  DCHECK_NE(RESOURCE_TYPE_FILE, resource_type_);
++
++  switch (GetErrorClass(response.status_code)) {
++    case ERROR_CLASS_INITIATED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_OK:
++      resource_type_ = RESOURCE_TYPE_DIRECTORY;
++      EstablishDataConnection(STATE_CTRL_WRITE_LIST);
++      break;
++    case ERROR_CLASS_INFO_NEEDED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_TRANSIENT_ERROR:
++      // Some FTP servers send response 451 (not a valid CWD response according
++      // to RFC 959) instead of 550.
++      if (response.status_code == 451)
++        return ProcessResponseCWDNotADirectory();
++
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++    case ERROR_CLASS_PERMANENT_ERROR:
++      if (response.status_code == 550)
++        return ProcessResponseCWDNotADirectory();
++
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++  }
++
++  return OK;
++}
++
++int FtpNetworkTransaction::ProcessResponseCWDNotADirectory() {
++  if (resource_type_ == RESOURCE_TYPE_DIRECTORY) {
++    // We're assuming that the resource is a directory, but the server
++    // says it's not true. The most probable interpretation is that it
++    // doesn't exist (with FTP we can't be sure).
++    return Stop(ERR_FILE_NOT_FOUND);
++  }
++
++  // If it is not a directory, it is probably a file.
++  resource_type_ = RESOURCE_TYPE_FILE;
++
++  EstablishDataConnection(STATE_CTRL_WRITE_RETR);
++  return OK;
++}
++
++// LIST command
++int FtpNetworkTransaction::DoCtrlWriteLIST() {
++  // Use the -l option for mod_ftp configured in LISTIsNLST mode: the option
++  // forces LIST output instead of NLST (which would be ambiguous for us
++  // to parse).
++  std::string command("LIST -l");
++  if (system_type_ == SYSTEM_TYPE_VMS)
++    command = "LIST *.*;0";
++
++  next_state_ = STATE_CTRL_READ;
++  return SendFtpCommand(command, command, COMMAND_LIST);
++}
++
++int FtpNetworkTransaction::ProcessResponseLIST(
++    const FtpCtrlResponse& response) {
++  // Resource type should be either filled in by DetectTypecode() or
++  // detected with CWD. LIST is sent only when the resource is a directory.
++  DCHECK_EQ(RESOURCE_TYPE_DIRECTORY, resource_type_);
++
++  switch (GetErrorClass(response.status_code)) {
++    case ERROR_CLASS_INITIATED:
++      // We want the client to start reading the response at this point.
++      // It got here either through Start or RestartWithAuth. We want that
++      // method to complete. Not setting next state here will make DoLoop exit
++      // and in turn make Start/RestartWithAuth complete.
++      response_.is_directory_listing = true;
++      break;
++    case ERROR_CLASS_OK:
++      response_.is_directory_listing = true;
++      next_state_ = STATE_CTRL_WRITE_QUIT;
++      break;
++    case ERROR_CLASS_INFO_NEEDED:
++      return Stop(ERR_INVALID_RESPONSE);
++    case ERROR_CLASS_TRANSIENT_ERROR:
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++    case ERROR_CLASS_PERMANENT_ERROR:
++      return Stop(GetNetErrorCodeForFtpResponseCode(response.status_code));
++  }
++  return OK;
++}
++
++// QUIT command
++int FtpNetworkTransaction::DoCtrlWriteQUIT() {
++  std::string command = "QUIT";
++  next_state_ = STATE_CTRL_READ;
++  return SendFtpCommand(command, command, COMMAND_QUIT);
++}
++
++int FtpNetworkTransaction::ProcessResponseQUIT(
++    const FtpCtrlResponse& response) {
++  ctrl_socket_->Disconnect();
++  return last_error_;
++}
++
++// Data Connection
++
++int FtpNetworkTransaction::DoDataConnect() {
++  next_state_ = STATE_DATA_CONNECT_COMPLETE;
++  IPEndPoint ip_endpoint;
++  AddressList data_address;
++  // Connect to the same host as the control socket to prevent PASV port
++  // scanning attacks.
++  int rv = ctrl_socket_->GetPeerAddress(&ip_endpoint);
++  if (rv != OK)
++    return Stop(rv);
++  data_address = AddressList::CreateFromIPAddress(
++      ip_endpoint.address(), data_connection_port_);
++  // TODO(https://crbug.com/1123197): Pass a non-null NetworkQualityEstimator.
++  NetworkQualityEstimator* network_quality_estimator = nullptr;
++
++  data_socket_ = socket_factory_->CreateTransportClientSocket(
++      data_address, handles::kInvalidNetworkHandle, nullptr,
++      network_quality_estimator, net_log_.net_log(), net_log_.source());
++  net_log_.AddEventReferencingSource(NetLogEventType::FTP_DATA_CONNECTION,
++                                     data_socket_->NetLog().source());
++  return data_socket_->Connect(io_callback_);
++}
++
++int FtpNetworkTransaction::DoDataConnectComplete(int result) {
++  if (result != OK && use_epsv_) {
++    // It's possible we hit a broken server, sadly. They can break in different
++    // ways. Some time out, some reset a connection. Fall back to PASV.
++    // TODO(phajdan.jr): https://crbug.com/526723: remember it for future
++    // transactions with this server.
++    use_epsv_ = false;
++    next_state_ = STATE_CTRL_WRITE_PASV;
++    return OK;
++  }
++
++  if (result != OK)
++    return Stop(result);
++
++  next_state_ = state_after_data_connect_complete_;
++  return OK;
++}
++
++int FtpNetworkTransaction::DoDataRead() {
++  DCHECK(read_data_buf_.get());
++  DCHECK_GT(read_data_buf_len_, 0);
++
++  if (!data_socket_ || !data_socket_->IsConnected()) {
++    // If we don't destroy the data socket completely, some servers will wait
++    // for us (http://crbug.com/21127). The half-closed TCP connection needs
++    // to be closed on our side too.
++    data_socket_.reset();
++
++    if (ctrl_socket_->IsConnected()) {
++      // Wait for the server's response, we should get it before sending QUIT.
++      next_state_ = STATE_CTRL_READ;
++      return OK;
++    }
++
++    // We are no longer connected to the server, so just finish the transaction.
++    return Stop(OK);
++  }
++
++  next_state_ = STATE_DATA_READ_COMPLETE;
++  read_data_buf_->data()[0] = 0;
++  return data_socket_->Read(
++      read_data_buf_.get(), read_data_buf_len_, io_callback_);
++}
++
++int FtpNetworkTransaction::DoDataReadComplete(int result) {
++  return result;
++}
++
++}  // namespace net
+diff --git a/net/ftp/ftp_network_transaction.h b/net/ftp/ftp_network_transaction.h
+new file mode 100644
+index 0000000000000..d4ad2f542b8ab
+--- /dev/null
++++ b/net/ftp/ftp_network_transaction.h
+@@ -0,0 +1,268 @@
++// Copyright (c) 2012 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_NETWORK_TRANSACTION_H_
++#define NET_FTP_FTP_NETWORK_TRANSACTION_H_
++
++#include <stdint.h>
++
++#include <memory>
++#include <string>
++#include <utility>
++
++#include "base/compiler_specific.h"
++#include "base/gtest_prod_util.h"
++#include "base/memory/raw_ptr.h"
++#include "base/memory/ref_counted.h"
++#include "net/base/auth.h"
++#include "net/base/completion_once_callback.h"
++#include "net/base/completion_repeating_callback.h"
++#include "net/base/net_export.h"
++#include "net/dns/host_resolver.h"
++#include "net/ftp/ftp_ctrl_response_buffer.h"
++#include "net/ftp/ftp_response_info.h"
++#include "net/ftp/ftp_transaction.h"
++#include "net/log/net_log_with_source.h"
++#include "net/traffic_annotation/network_traffic_annotation.h"
++
++namespace net {
++
++class ClientSocketFactory;
++class StreamSocket;
++
++class NET_EXPORT_PRIVATE FtpNetworkTransaction : public FtpTransaction {
++ public:
++  FtpNetworkTransaction(HostResolver* resolver,
++                        ClientSocketFactory* socket_factory);
++  ~FtpNetworkTransaction() override;
++
++  int Stop(int error);
++
++  // FtpTransaction methods:
++  int Start(raw_ptr <FtpRequestInfo> request_info,
++            CompletionOnceCallback callback,
++            const NetLogWithSource& net_log,
++            const NetworkTrafficAnnotationTag& traffic_annotation) override;
++  int RestartWithAuth(const AuthCredentials& credentials,
++                      CompletionOnceCallback callback) override;
++  int Read(IOBuffer* buf,
++           int buf_len,
++           CompletionOnceCallback callback) override;
++  const FtpResponseInfo* GetResponseInfo() const override;
++  LoadState GetLoadState() const override;
++  uint64_t GetUploadProgress() const override;
++
++ private:
++  FRIEND_TEST_ALL_PREFIXES(FtpNetworkTransactionTest,
++                           DownloadTransactionEvilPasvUnsafeHost);
++
++  enum Command {
++    COMMAND_NONE,
++    COMMAND_USER,
++    COMMAND_PASS,
++    COMMAND_SYST,
++    COMMAND_TYPE,
++    COMMAND_EPSV,
++    COMMAND_PASV,
++    COMMAND_PWD,
++    COMMAND_SIZE,
++    COMMAND_RETR,
++    COMMAND_CWD,
++    COMMAND_LIST,
++    COMMAND_QUIT,
++  };
++
++  // Major categories of remote system types, as returned by SYST command.
++  enum SystemType {
++    SYSTEM_TYPE_UNKNOWN,
++    SYSTEM_TYPE_UNIX,
++    SYSTEM_TYPE_WINDOWS,
++    SYSTEM_TYPE_OS2,
++    SYSTEM_TYPE_VMS,
++  };
++
++  // Data representation type, see RFC 959 section 3.1.1. Data Types.
++  // We only support the two most popular data types.
++  enum DataType {
++    DATA_TYPE_ASCII,
++    DATA_TYPE_IMAGE,
++  };
++
++  // In FTP we need to issue different commands depending on whether a resource
++  // is a file or directory. If we don't know that, we're going to autodetect
++  // it.
++  enum ResourceType {
++    RESOURCE_TYPE_UNKNOWN,
++    RESOURCE_TYPE_FILE,
++    RESOURCE_TYPE_DIRECTORY,
++  };
++
++  enum State {
++    // Control connection states:
++    STATE_CTRL_RESOLVE_HOST,
++    STATE_CTRL_RESOLVE_HOST_COMPLETE,
++    STATE_CTRL_CONNECT,
++    STATE_CTRL_CONNECT_COMPLETE,
++    STATE_CTRL_READ,
++    STATE_CTRL_READ_COMPLETE,
++    STATE_CTRL_WRITE,
++    STATE_CTRL_WRITE_COMPLETE,
++    STATE_CTRL_WRITE_USER,
++    STATE_CTRL_WRITE_PASS,
++    STATE_CTRL_WRITE_SYST,
++    STATE_CTRL_WRITE_TYPE,
++    STATE_CTRL_WRITE_EPSV,
++    STATE_CTRL_WRITE_PASV,
++    STATE_CTRL_WRITE_PWD,
++    STATE_CTRL_WRITE_RETR,
++    STATE_CTRL_WRITE_SIZE,
++    STATE_CTRL_WRITE_CWD,
++    STATE_CTRL_WRITE_LIST,
++    STATE_CTRL_WRITE_QUIT,
++    // Data connection states:
++    STATE_DATA_CONNECT,
++    STATE_DATA_CONNECT_COMPLETE,
++    STATE_DATA_READ,
++    STATE_DATA_READ_COMPLETE,
++    STATE_NONE
++  };
++
++  // Resets the members of the transaction so it can be restarted.
++  void ResetStateForRestart();
++
++  // Establishes the data connection and switches to |state_after_connect|.
++  // |state_after_connect| should only be RETR or LIST.
++  void EstablishDataConnection(State state_after_connect);
++
++  void DoCallback(int result);
++  void OnIOComplete(int result);
++
++  // Executes correct ProcessResponse + command_name function based on last
++  // issued command. Returns error code.
++  int ProcessCtrlResponse();
++
++  int SendFtpCommand(const std::string& command,
++                     const std::string& command_for_log,
++                     Command cmd);
++
++  // Returns request path suitable to be included in an FTP command. If the path
++  // will be used as a directory, |is_directory| should be true.
++  std::string GetRequestPathForFtpCommand(bool is_directory) const;
++
++  // See if the request URL contains a typecode and make us respect it.
++  void DetectTypecode();
++
++  // Runs the state transition loop.
++  int DoLoop(int result);
++
++  // Each of these methods corresponds to a State value.  Those with an input
++  // argument receive the result from the previous state.  If a method returns
++  // ERR_IO_PENDING, then the result from OnIOComplete will be passed to the
++  // next state method as the result arg.
++  int DoCtrlResolveHost();
++  int DoCtrlResolveHostComplete(int result);
++  int DoCtrlConnect();
++  int DoCtrlConnectComplete(int result);
++  int DoCtrlRead();
++  int DoCtrlReadComplete(int result);
++  int DoCtrlWrite();
++  int DoCtrlWriteComplete(int result);
++  int DoCtrlWriteUSER();
++  int ProcessResponseUSER(const FtpCtrlResponse& response);
++  int DoCtrlWritePASS();
++  int ProcessResponsePASS(const FtpCtrlResponse& response);
++  int DoCtrlWriteSYST();
++  int ProcessResponseSYST(const FtpCtrlResponse& response);
++  int DoCtrlWritePWD();
++  int ProcessResponsePWD(const FtpCtrlResponse& response);
++  int DoCtrlWriteTYPE();
++  int ProcessResponseTYPE(const FtpCtrlResponse& response);
++  int DoCtrlWriteEPSV();
++  int ProcessResponseEPSV(const FtpCtrlResponse& response);
++  int DoCtrlWritePASV();
++  int ProcessResponsePASV(const FtpCtrlResponse& response);
++  int DoCtrlWriteRETR();
++  int ProcessResponseRETR(const FtpCtrlResponse& response);
++  int DoCtrlWriteSIZE();
++  int ProcessResponseSIZE(const FtpCtrlResponse& response);
++  int DoCtrlWriteCWD();
++  int ProcessResponseCWD(const FtpCtrlResponse& response);
++  int ProcessResponseCWDNotADirectory();
++  int DoCtrlWriteLIST();
++  int ProcessResponseLIST(const FtpCtrlResponse& response);
++  int DoCtrlWriteQUIT();
++  int ProcessResponseQUIT(const FtpCtrlResponse& response);
++
++  int DoDataConnect();
++  int DoDataConnectComplete(int result);
++  int DoDataRead();
++  int DoDataReadComplete(int result);
++
++  Command command_sent_;
++
++  CompletionRepeatingCallback io_callback_;
++  CompletionOnceCallback user_callback_;
++
++  NetLogWithSource net_log_;
++  raw_ptr<FtpRequestInfo> request_;
++  MutableNetworkTrafficAnnotationTag traffic_annotation_;
++  FtpResponseInfo response_;
++
++  raw_ptr<HostResolver> resolver_;
++  // Cancels the outstanding request on destruction.
++  std::unique_ptr<HostResolver::ResolveHostRequest> resolve_request_;
++
++  // User buffer passed to the Read method for control socket.
++  scoped_refptr<IOBuffer> read_ctrl_buf_;
++
++  std::unique_ptr<FtpCtrlResponseBuffer> ctrl_response_buffer_;
++
++  scoped_refptr<IOBuffer> read_data_buf_;
++  int read_data_buf_len_;
++
++  // Buffer holding the command line to be written to the control socket.
++  scoped_refptr<IOBufferWithSize> write_command_buf_;
++
++  // Buffer passed to the Write method of control socket. It actually writes
++  // to the write_command_buf_ at correct offset.
++  scoped_refptr<DrainableIOBuffer> write_buf_;
++
++  int last_error_;
++
++  SystemType system_type_;
++
++  // Data type to be used for the TYPE command.
++  DataType data_type_;
++
++  // Detected resource type (file or directory).
++  ResourceType resource_type_;
++
++  // Initially we favour EPSV over PASV for transfers but should any
++  // EPSV fail, we fall back to PASV for the duration of connection.
++  bool use_epsv_;
++
++  AuthCredentials credentials_;
++
++  // Current directory on the remote server, as returned by last PWD command,
++  // with any trailing slash removed.
++  std::string current_remote_directory_;
++
++  uint16_t data_connection_port_;
++
++  raw_ptr<ClientSocketFactory> const socket_factory_;
++
++  std::string unescaped_path_;
++
++  std::unique_ptr<StreamSocket> ctrl_socket_;
++  std::unique_ptr<StreamSocket> data_socket_;
++
++  State next_state_;
++
++  // State to switch to after data connection is complete.
++  State state_after_data_connect_complete_;
++};
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_NETWORK_TRANSACTION_H_
+diff --git a/net/ftp/ftp_request_info.h b/net/ftp/ftp_request_info.h
+new file mode 100644
+index 0000000000000..dabb860f4891a
+--- /dev/null
++++ b/net/ftp/ftp_request_info.h
+@@ -0,0 +1,20 @@
++// Copyright (c) 2010 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_REQUEST_INFO_H_
++#define NET_FTP_FTP_REQUEST_INFO_H_
++
++#include "url/gurl.h"
++
++namespace net {
++
++class FtpRequestInfo {
++ public:
++  // The requested URL.
++  GURL url;
++};
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_REQUEST_INFO_H_
+diff --git a/net/ftp/ftp_response_info.cc b/net/ftp/ftp_response_info.cc
+new file mode 100644
+index 0000000000000..807e16084c41d
+--- /dev/null
++++ b/net/ftp/ftp_response_info.cc
+@@ -0,0 +1,17 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "net/ftp/ftp_response_info.h"
++
++namespace net {
++
++FtpResponseInfo::FtpResponseInfo()
++    : needs_auth(false),
++      expected_content_size(-1),
++      is_directory_listing(false) {
++}
++
++FtpResponseInfo::~FtpResponseInfo() = default;
++
++}  // namespace net
+diff --git a/net/ftp/ftp_response_info.h b/net/ftp/ftp_response_info.h
+new file mode 100644
+index 0000000000000..491121c92dacf
+--- /dev/null
++++ b/net/ftp/ftp_response_info.h
+@@ -0,0 +1,46 @@
++// Copyright (c) 2010 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_RESPONSE_INFO_H_
++#define NET_FTP_FTP_RESPONSE_INFO_H_
++
++#include <stdint.h>
++
++#include "base/time/time.h"
++#include "net/base/ip_endpoint.h"
++#include "net/base/net_export.h"
++
++namespace net {
++
++class NET_EXPORT_PRIVATE FtpResponseInfo {
++ public:
++  FtpResponseInfo();
++  ~FtpResponseInfo();
++
++  // True if authentication failed and valid authentication credentials are
++  // needed.
++  bool needs_auth;
++
++  // The time at which the request was made that resulted in this response.
++  // For cached responses, this time could be "far" in the past.
++  base::Time request_time;
++
++  // The time at which the response headers were received.  For cached
++  // responses, this time could be "far" in the past.
++  base::Time response_time;
++
++  // Expected content size, in bytes, as reported by SIZE command. Only valid
++  // for file downloads. -1 means unknown size.
++  int64_t expected_content_size;
++
++  // True if the response data is of a directory listing.
++  bool is_directory_listing;
++
++  // Remote address of the socket which fetched this resource.
++  IPEndPoint remote_endpoint;
++};
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_RESPONSE_INFO_H_
+diff --git a/net/ftp/ftp_server_type.h b/net/ftp/ftp_server_type.h
+new file mode 100644
+index 0000000000000..c12a7d4318fea
+--- /dev/null
++++ b/net/ftp/ftp_server_type.h
+@@ -0,0 +1,27 @@
++// Copyright (c) 2009 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_SERVER_TYPE_H_
++#define NET_FTP_FTP_SERVER_TYPE_H_
++
++namespace net {
++
++enum FtpServerType {
++  // Cases in which we couldn't parse the server's response. That means
++  // a server type we don't recognize, a security attack (when what we're
++  // connecting to isn't an FTP server), or a broken server.
++  SERVER_UNKNOWN = 0,
++
++  SERVER_LS = 1,       // Server using /bin/ls -l listing style.
++  SERVER_WINDOWS = 2,  // Server using Windows listing style.
++  SERVER_VMS = 3,      // Server using VMS listing style.
++  SERVER_NETWARE = 4,  // OBSOLETE. Server using Netware listing style.
++  SERVER_OS2 = 5,      // OBSOLETE. Server using OS/2 listing style.
++
++  NUM_OF_SERVER_TYPES
++};
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_SERVER_TYPE_H_
+diff --git a/net/ftp/ftp_transaction.h b/net/ftp/ftp_transaction.h
+new file mode 100644
+index 0000000000000..139089e036002
+--- /dev/null
++++ b/net/ftp/ftp_transaction.h
+@@ -0,0 +1,82 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_TRANSACTION_H_
++#define NET_FTP_FTP_TRANSACTION_H_
++
++#include <stdint.h>
++
++#include "net/base/completion_once_callback.h"
++#include "net/base/io_buffer.h"
++#include "net/base/load_states.h"
++#include "net/base/net_export.h"
++#include "net/traffic_annotation/network_traffic_annotation.h"
++
++namespace net {
++
++class AuthCredentials;
++class FtpResponseInfo;
++class FtpRequestInfo;
++class NetLogWithSource;
++
++// Represents a single FTP transaction.
++class NET_EXPORT_PRIVATE FtpTransaction {
++ public:
++  // Stops any pending IO and destroys the transaction object.
++  virtual ~FtpTransaction() {}
++
++  // Starts the FTP transaction (i.e., sends the FTP request).
++  //
++  // Returns OK if the transaction could be started synchronously, which means
++  // that the request was served from the cache (only supported for directory
++  // listings).  ERR_IO_PENDING is returned to indicate that |callback| will be
++  // notified once response info is available or if an IO error occurs.  Any
++  // other return value indicates that the transaction could not be started.
++  //
++  // Regardless of the return value, the caller is expected to keep the
++  // request_info object alive until Destroy is called on the transaction.
++  //
++  // NOTE: The transaction is not responsible for deleting the callback object.
++  //
++  // Profiling information for the request is saved to |net_log| if non-NULL.
++  virtual int Start(raw_ptr <FtpRequestInfo> request_info,
++                    CompletionOnceCallback callback,
++                    const NetLogWithSource& net_log,
++                    const NetworkTrafficAnnotationTag& traffic_annotation) = 0;
++
++  // Restarts the FTP transaction with authentication credentials.
++  virtual int RestartWithAuth(const AuthCredentials& credentials,
++                              CompletionOnceCallback callback) = 0;
++
++  // Once response info is available for the transaction, response data may be
++  // read by calling this method.
++  //
++  // Response data is copied into the given buffer and the number of bytes
++  // copied is returned.  ERR_IO_PENDING is returned if response data is not yet
++  // available.  |callback| is notified when the data copy completes, and it is
++  // passed the number of bytes that were successfully copied.  Or, if a read
++  // error occurs, |callback| is notified of the error.  Any other negative
++  // return value indicates that the transaction could not be read.
++  //
++  // NOTE: The transaction is not responsible for deleting the callback object.
++  //
++  virtual int Read(IOBuffer* buf,
++                   int buf_len,
++                   CompletionOnceCallback callback) = 0;
++
++  // Returns the response info for this transaction or NULL if the response
++  // info is not available.
++  virtual const FtpResponseInfo* GetResponseInfo() const = 0;
++
++  // Returns the load state for this transaction.
++  virtual LoadState GetLoadState() const = 0;
++
++  // Returns the upload progress in bytes.  If there is no upload data,
++  // zero will be returned.
++  virtual uint64_t GetUploadProgress() const = 0;
++};
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_TRANSACTION_H_
+diff --git a/net/ftp/ftp_transaction_factory.h b/net/ftp/ftp_transaction_factory.h
+new file mode 100644
+index 0000000000000..9c482681e62dd
+--- /dev/null
++++ b/net/ftp/ftp_transaction_factory.h
+@@ -0,0 +1,31 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_TRANSACTION_FACTORY_H_
++#define NET_FTP_FTP_TRANSACTION_FACTORY_H_
++
++#include <memory>
++
++#include "net/base/net_export.h"
++
++namespace net {
++
++class FtpTransaction;
++
++// An interface to a class that can create FtpTransaction objects.
++class NET_EXPORT FtpTransactionFactory {
++ public:
++  virtual ~FtpTransactionFactory() {}
++
++  // Creates a FtpTransaction object.
++  virtual std::unique_ptr<FtpTransaction> CreateTransaction() = 0;
++
++  // Suspends the creation of new transactions. If |suspend| is false, creation
++  // of new transactions is resumed.
++  virtual void Suspend(bool suspend) = 0;
++};
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_TRANSACTION_FACTORY_H_
+diff --git a/net/ftp/ftp_util.cc b/net/ftp/ftp_util.cc
+new file mode 100644
+index 0000000000000..cbaa91831782c
+--- /dev/null
++++ b/net/ftp/ftp_util.cc
+@@ -0,0 +1,381 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "net/ftp/ftp_util.h"
++
++#include <map>
++#include <vector>
++
++#include "base/check_op.h"
++#include "base/compiler_specific.h"
++#include "base/containers/span.h"
++#include "base/i18n/case_conversion.h"
++#include "base/i18n/char_iterator.h"
++#include "base/i18n/unicodestring.h"
++#include "base/memory/singleton.h"
++#include "base/numerics/safe_conversions.h"
++#include "base/strings/strcat.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_split.h"
++#include "base/strings/string_tokenizer.h"
++#include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/time/time.h"
++#include "third_party/icu/source/common/unicode/uchar.h"
++#include "third_party/icu/source/i18n/unicode/datefmt.h"
++#include "third_party/icu/source/i18n/unicode/dtfmtsym.h"
++
++using base::ASCIIToUTF16;
++using std::u16string_view;
++
++// For examples of Unix<->VMS path conversions, see the unit test file. On VMS
++// a path looks differently depending on whether it's a file or directory.
++
++namespace net {
++
++// static
++std::string FtpUtil::UnixFilePathToVMS(const std::string& unix_path) {
++  if (unix_path.empty())
++    return std::string();
++
++  base::StringTokenizer tokenizer(unix_path, "/");
++  std::vector<std::string_view> tokens;
++  while (tokenizer.GetNext())
++    tokens.push_back(tokenizer.token_piece());
++
++  if (unix_path[0] == '/') {
++    // It's an absolute path.
++
++    if (tokens.empty()) {
++      // It's just "/" or a series of slashes, which all mean the same thing.
++      return "[]";
++    }
++
++    if (tokens.size() == 1)
++      return std::string(tokens.front());  // Return without leading slashes.
++
++    std::string result = base::StrCat({tokens[0], ":["});
++    if (tokens.size() == 2) {
++      // Don't ask why, it just works that way on VMS.
++      result.append("000000");
++    } else {
++      base::StrAppend(&result, {tokens[1]});
++      for (size_t i = 2; i < tokens.size() - 1; i++)
++        base::StrAppend(&result, {".", tokens[i]});
++    }
++    base::StrAppend(&result, {"]", tokens.back()});
++    return result;
++  }
++
++  if (tokens.size() == 1)
++    return unix_path;
++
++  std::string result("[");
++  for (size_t i = 0; i < tokens.size() - 1; i++)
++    base::StrAppend(&result, {".", tokens[i]});
++  base::StrAppend(&result, {"]", tokens.back()});
++  return result;
++}
++
++// static
++std::string FtpUtil::UnixDirectoryPathToVMS(const std::string& unix_path) {
++  if (unix_path.empty())
++    return std::string();
++
++  std::string path(unix_path);
++
++  if (path.back() != '/')
++    path.append("/");
++
++  // Reuse logic from UnixFilePathToVMS by appending a fake file name to the
++  // real path and removing it after conversion.
++  path.append("x");
++  path = UnixFilePathToVMS(path);
++  return path.substr(0, path.length() - 1);
++}
++
++// static
++std::string FtpUtil::VMSPathToUnix(const std::string& vms_path) {
++  if (vms_path.empty())
++    return ".";
++
++  if (vms_path[0] == '/') {
++    // This is not really a VMS path. Most likely the server is emulating UNIX.
++    // Return path as-is.
++    return vms_path;
++  }
++
++  if (vms_path == "[]")
++    return "/";
++
++  std::string result(vms_path);
++  if (vms_path[0] == '[') {
++    // It's a relative path.
++    base::ReplaceFirstSubstringAfterOffset(
++        &result, 0, "[.", std::string_view());
++  } else {
++    // It's an absolute path.
++    result.insert(0, "/");
++    base::ReplaceSubstringsAfterOffset(&result, 0, ":[000000]", "/");
++    base::ReplaceSubstringsAfterOffset(&result, 0, ":[", "/");
++  }
++  std::replace(result.begin(), result.end(), '.', '/');
++  std::replace(result.begin(), result.end(), ']', '/');
++
++  // Make sure the result doesn't end with a slash.
++  if (!result.empty() && result.back() == '/')
++    result = result.substr(0, result.length() - 1);
++
++  return result;
++}
++
++namespace {
++
++// Lazy-initialized map of abbreviated month names.
++class AbbreviatedMonthsMap {
++ public:
++  static AbbreviatedMonthsMap* GetInstance() {
++    return base::Singleton<AbbreviatedMonthsMap>::get();
++  }
++
++  // Converts abbreviated month name |text| to its number (in range 1-12).
++  // On success returns true and puts the number in |number|.
++  bool GetMonthNumber(const std::u16string& text, int* number) {
++    // Ignore the case of the month names. The simplest way to handle that
++    // is to make everything lowercase.
++    std::u16string text_lower(base::i18n::ToLower(text));
++
++    if (map_.find(text_lower) == map_.end())
++      return false;
++
++    *number = map_[text_lower];
++    return true;
++  }
++
++ private:
++  friend struct base::DefaultSingletonTraits<AbbreviatedMonthsMap>;
++
++  // Constructor, initializes the map based on ICU data. It is much faster
++  // to do that just once.
++  AbbreviatedMonthsMap() {
++    int32_t locales_count;
++    const icu::Locale* locales =
++        icu::DateFormat::getAvailableLocales(locales_count);
++
++    const auto available_locales = UNSAFE_BUFFERS(
++        base::span(locales, base::checked_cast<size_t>(locales_count)));
++    for (const icu::Locale& locale : available_locales) {
++      UErrorCode status(U_ZERO_ERROR);
++
++      icu::DateFormatSymbols format_symbols(locale, status);
++
++      // If we cannot get format symbols for some locale, it's not a fatal
++      // error. Just try another one.
++      if (U_FAILURE(status))
++        continue;
++
++      int32_t months_count;
++      const icu::UnicodeString* months =
++          format_symbols.getShortMonths(months_count);
++
++      const auto short_months = UNSAFE_BUFFERS(
++          base::span(months, base::checked_cast<size_t>(months_count)));
++      int month_number = 1;
++      for (const icu::UnicodeString& short_month : short_months) {
++        std::u16string month_name(
++            base::i18n::UnicodeStringToString16(short_month));
++
++        // Ignore the case of the month names. The simplest way to handle that
++        // is to make everything lowercase.
++        month_name = base::i18n::ToLower(month_name);
++
++        map_[month_name] = month_number;
++
++        // Sometimes ICU returns longer strings, but in FTP listings a shorter
++        // abbreviation is used (for example for the Russian locale). Make sure
++        // we always have a map entry for a three-letter abbreviation.
++        map_[month_name.substr(0, 3)] = month_number;
++        ++month_number;
++      }
++    }
++
++    // Fail loudly if the data returned by ICU is obviously incomplete.
++    // This is intended to catch cases like http://crbug.com/177428
++    // much earlier. Note that the issue above turned out to be non-trivial
++    // to reproduce - crash data is much better indicator of a problem
++    // than incomplete bug reports.
++    CHECK_EQ(1, map_[u"jan"]);
++    CHECK_EQ(2, map_[u"feb"]);
++    CHECK_EQ(3, map_[u"mar"]);
++    CHECK_EQ(4, map_[u"apr"]);
++    CHECK_EQ(5, map_[u"may"]);
++    CHECK_EQ(6, map_[u"jun"]);
++    CHECK_EQ(7, map_[u"jul"]);
++    CHECK_EQ(8, map_[u"aug"]);
++    CHECK_EQ(9, map_[u"sep"]);
++    CHECK_EQ(10, map_[u"oct"]);
++    CHECK_EQ(11, map_[u"nov"]);
++    CHECK_EQ(12, map_[u"dec"]);
++  }
++  AbbreviatedMonthsMap(const AbbreviatedMonthsMap&) = delete;
++  AbbreviatedMonthsMap& operator=(const AbbreviatedMonthsMap&) =
++      delete;
++  // Maps lowercase month names to numbers in range 1-12.
++  std::map<std::u16string, int> map_;
++};
++
++}  // namespace
++
++// static
++bool FtpUtil::AbbreviatedMonthToNumber(const std::u16string& text,
++                                       int* number) {
++  return AbbreviatedMonthsMap::GetInstance()->GetMonthNumber(text, number);
++}
++
++// static
++bool FtpUtil::LsDateListingToTime(const std::u16string& month,
++                                  const std::u16string& day,
++                                  const std::u16string& rest,
++                                  const base::Time& current_time,
++                                  base::Time* result) {
++  base::Time::Exploded time_exploded = { 0 };
++
++  if (!AbbreviatedMonthToNumber(month, &time_exploded.month)) {
++    // Work around garbage sent by some servers in the same column
++    // as the month. Take just last 3 characters of the string.
++    if (month.length() < 3 ||
++        !AbbreviatedMonthToNumber(month.substr(month.length() - 3),
++                                  &time_exploded.month)) {
++      return false;
++    }
++  }
++
++  if (!base::StringToInt(day, &time_exploded.day_of_month))
++    return false;
++  if (time_exploded.day_of_month > 31)
++    return false;
++
++  if (!base::StringToInt(rest, &time_exploded.year)) {
++    // Maybe it's time. Does it look like time? Note that it can be any of
++    // "HH:MM", "H:MM", "HH:M" or maybe even "H:M".
++    if (rest.length() > 5)
++      return false;
++
++    size_t colon_pos = rest.find(':');
++    if (colon_pos == std::u16string::npos)
++      return false;
++    if (colon_pos > 2)
++      return false;
++
++    std::u16string_view rest_view(rest);
++    if (!base::StringToInt(rest_view.substr(0, colon_pos),
++                           &time_exploded.hour)) {
++      return false;
++    }
++    if (!base::StringToInt(rest_view.substr(colon_pos + 1),
++                           &time_exploded.minute)) {
++      return false;
++    }
++
++    // Guess the year.
++    base::Time::Exploded current_exploded;
++    current_time.UTCExplode(&current_exploded);
++
++    // If it's not possible for the parsed date to be in the current year,
++    // use the previous year.
++    if (time_exploded.month > current_exploded.month ||
++        (time_exploded.month == current_exploded.month &&
++         time_exploded.day_of_month > current_exploded.day_of_month)) {
++      time_exploded.year = current_exploded.year - 1;
++    } else {
++      time_exploded.year = current_exploded.year;
++    }
++  }
++
++  // We don't know the time zone of the listing, so just use UTC.
++  return base::Time::FromUTCExploded(time_exploded, result);
++}
++
++// static
++bool FtpUtil::WindowsDateListingToTime(const std::u16string& date,
++                                       const std::u16string& time,
++                                       base::Time* result) {
++  base::Time::Exploded time_exploded = { 0 };
++
++  // Date should be in format MM-DD-YY[YY].
++  std::vector<std::u16string_view> date_parts = base::SplitStringPiece(
++      date, u"-", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++  if (date_parts.size() != 3)
++    return false;
++  if (!base::StringToInt(date_parts[0], &time_exploded.month))
++    return false;
++  if (!base::StringToInt(date_parts[1], &time_exploded.day_of_month))
++    return false;
++  if (!base::StringToInt(date_parts[2], &time_exploded.year))
++    return false;
++  if (time_exploded.year < 0)
++    return false;
++  // If year has only two digits then assume that 00-79 is 2000-2079,
++  // and 80-99 is 1980-1999.
++  if (time_exploded.year < 80)
++    time_exploded.year += 2000;
++  else if (time_exploded.year < 100)
++    time_exploded.year += 1900;
++
++  // Time should be in format HH:MM[(AM|PM)]
++  if (time.length() < 5)
++    return false;
++
++  std::vector<std::u16string_view> time_parts =
++      base::SplitStringPiece(std::u16string_view(time).substr(0, 5), u":",
++                             base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++  if (time_parts.size() != 2)
++    return false;
++  if (!base::StringToInt(time_parts[0], &time_exploded.hour))
++    return false;
++  if (!base::StringToInt(time_parts[1], &time_exploded.minute))
++    return false;
++  if (!time_exploded.HasValidValues())
++    return false;
++
++  if (time.length() > 5) {
++    if (time.length() != 7)
++      return false;
++    std::u16string am_or_pm(time.substr(5, 2));
++    if (base::EqualsASCII(am_or_pm, "PM")) {
++      if (time_exploded.hour < 12)
++        time_exploded.hour += 12;
++    } else if (base::EqualsASCII(am_or_pm, "AM")) {
++      if (time_exploded.hour == 12)
++        time_exploded.hour = 0;
++    } else {
++      return false;
++    }
++  }
++
++  // We don't know the time zone of the server, so just use UTC.
++  return base::Time::FromUTCExploded(time_exploded, result);
++}
++
++// static
++std::u16string FtpUtil::GetStringPartAfterColumns(const std::u16string& text,
++                                                  int columns) {
++  base::i18n::UTF16CharIterator iter(text);
++
++  for (int i = 0; i < columns; i++) {
++    // Skip the leading whitespace.
++    while (!iter.end() && u_isspace(iter.get()))
++      iter.Advance();
++
++    // Skip the actual text of i-th column.
++    while (!iter.end() && !u_isspace(iter.get()))
++      iter.Advance();
++  }
++
++  std::u16string result(text.substr(iter.array_pos()));
++  base::TrimWhitespace(result, base::TRIM_ALL, &result);
++  return result;
++}
++
++}  // namespace net
+diff --git a/net/ftp/ftp_util.h b/net/ftp/ftp_util.h
+new file mode 100644
+index 0000000000000..53d58d778a3a0
+--- /dev/null
++++ b/net/ftp/ftp_util.h
+@@ -0,0 +1,57 @@
++// Copyright (c) 2011 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_FTP_FTP_UTIL_H_
++#define NET_FTP_FTP_UTIL_H_
++
++#include <string>
++
++#include "net/base/net_export.h"
++
++namespace base {
++class Time;
++}
++
++namespace net {
++
++class NET_EXPORT_PRIVATE FtpUtil {
++ public:
++  // Converts Unix file path to VMS path (must be a file, and not a directory).
++  static std::string UnixFilePathToVMS(const std::string& unix_path);
++
++  // Converts Unix directory path to VMS path (must be a directory).
++  static std::string UnixDirectoryPathToVMS(const std::string& unix_path);
++
++  // Converts VMS path to Unix-style path.
++  static std::string VMSPathToUnix(const std::string& vms_path);
++
++  // Converts abbreviated month (like Nov) to its number (in range 1-12).
++  // Note: in some locales abbreviations are more than three letters long,
++  // and this function also handles them correctly.
++  static bool AbbreviatedMonthToNumber(const std::u16string& text, int* number);
++
++  // Converts a "ls -l" date listing to time. The listing comes in three
++  // columns. The first one contains month, the second one contains day
++  // of month. The third one is either a time (and then we guess the year based
++  // on |current_time|), or is a year (and then we don't know the time).
++  static bool LsDateListingToTime(const std::u16string& month,
++                                  const std::u16string& day,
++                                  const std::u16string& rest,
++                                  const base::Time& current_time,
++                                  base::Time* result);
++
++  // Converts a Windows date listing to time. Returns true on success.
++  static bool WindowsDateListingToTime(const std::u16string& date,
++                                       const std::u16string& time,
++                                       base::Time* result);
++
++  // Skips |columns| columns from |text| (whitespace-delimited), and returns the
++  // remaining part, without leading/trailing whitespace.
++  static std::u16string GetStringPartAfterColumns(const std::u16string& text,
++                                                  int columns);
++};
++
++}  // namespace net
++
++#endif  // NET_FTP_FTP_UTIL_H_
+diff --git a/net/proxy_resolution/pac_file_fetcher_impl.cc b/net/proxy_resolution/pac_file_fetcher_impl.cc
+index 4de14b856427e..76d804c426dc8 100644
+--- a/net/proxy_resolution/pac_file_fetcher_impl.cc
++++ b/net/proxy_resolution/pac_file_fetcher_impl.cc
+@@ -332,8 +332,8 @@ PacFileFetcherImpl::PacFileFetcherImpl(URLRequestContext* url_request_context)
+ }
+ 
+ bool PacFileFetcherImpl::IsUrlSchemeAllowed(const GURL& url) const {
+-  // Always allow http://, https://, and data:.
+-  if (url.SchemeIsHTTPOrHTTPS() || url.SchemeIs("data"))
++  // Always allow http://, https://, data:, and ftp://.
++  if (url.SchemeIsHTTPOrHTTPS() || url.SchemeIs("ftp") || url.SchemeIs("data"))
+     return true;
+ 
+   // Disallow any other URL scheme.
+diff --git a/net/url_request/ftp_protocol_handler.cc b/net/url_request/ftp_protocol_handler.cc
+new file mode 100644
+index 0000000000000..c6e6c58851774
+--- /dev/null
++++ b/net/url_request/ftp_protocol_handler.cc
+@@ -0,0 +1,58 @@
++// Copyright (c) 2012 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "net/url_request/ftp_protocol_handler.h"
++
++#include "base/check_op.h"
++#include "base/memory/ptr_util.h"
++#include "net/base/net_errors.h"
++#include "net/base/port_util.h"
++#include "net/ftp/ftp_auth_cache.h"
++#include "net/ftp/ftp_network_layer.h"
++#include "net/url_request/url_request.h"
++#include "net/url_request/url_request_error_job.h"
++#include "net/url_request/url_request_ftp_job.h"
++#include "url/gurl.h"
++
++namespace net {
++
++std::unique_ptr<FtpProtocolHandler> FtpProtocolHandler::Create(
++    HostResolver* host_resolver,
++    FtpAuthCache* auth_cache) {
++  DCHECK(auth_cache);
++  return base::WrapUnique(new FtpProtocolHandler(
++      base::WrapUnique(new FtpNetworkLayer(host_resolver)), auth_cache));
++}
++
++std::unique_ptr<FtpProtocolHandler> FtpProtocolHandler::CreateForTesting(
++    std::unique_ptr<FtpTransactionFactory> ftp_transaction_factory,
++    FtpAuthCache* auth_cache) {
++  return base::WrapUnique(
++      new FtpProtocolHandler(std::move(ftp_transaction_factory), auth_cache));
++}
++
++FtpProtocolHandler::~FtpProtocolHandler() = default;
++
++std::unique_ptr<URLRequestJob> FtpProtocolHandler::CreateJob(
++    URLRequest* request) const {
++  DCHECK_EQ("ftp", request->url().scheme());
++
++  if (!IsPortAllowedForScheme(request->url().EffectiveIntPort(),
++                              request->url().scheme())) {
++    return std::make_unique<URLRequestErrorJob>(request, ERR_UNSAFE_PORT);
++  }
++
++  return std::make_unique<URLRequestFtpJob>(
++      request, ftp_transaction_factory_.get(), ftp_auth_cache_);
++}
++
++FtpProtocolHandler::FtpProtocolHandler(
++    std::unique_ptr<FtpTransactionFactory> ftp_transaction_factory,
++    FtpAuthCache* auth_cache)
++    : ftp_transaction_factory_(std::move(ftp_transaction_factory)),
++      ftp_auth_cache_(auth_cache) {
++  DCHECK(ftp_transaction_factory_);
++}
++
++}  // namespace net
+diff --git a/net/url_request/ftp_protocol_handler.h b/net/url_request/ftp_protocol_handler.h
+new file mode 100644
+index 0000000000000..c3cb4d8600b9c
+--- /dev/null
++++ b/net/url_request/ftp_protocol_handler.h
+@@ -0,0 +1,59 @@
++// Copyright (c) 2012 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_URL_REQUEST_FTP_PROTOCOL_HANDLER_H_
++#define NET_URL_REQUEST_FTP_PROTOCOL_HANDLER_H_
++
++#include <memory>
++
++#include "base/memory/raw_ptr.h"
++#include "base/compiler_specific.h"
++#include "base/memory/raw_ptr.h"
++#include "base/memory/ref_counted.h"
++#include "net/base/net_export.h"
++#include "net/url_request/url_request_job_factory.h"
++
++namespace net {
++
++class FtpAuthCache;
++class FtpTransactionFactory;
++class HostResolver;
++class URLRequestJob;
++
++// Implements a ProtocolHandler for FTP.
++class NET_EXPORT FtpProtocolHandler :
++    public URLRequestJobFactory::ProtocolHandler {
++ public:
++  ~FtpProtocolHandler() override;
++  FtpProtocolHandler(const FtpProtocolHandler&) = delete;
++  FtpProtocolHandler& operator=(const FtpProtocolHandler&) =
++      delete;
++
++  // Creates an FtpProtocolHandler using the specified HostResolver and
++  // FtpAuthCache. |auth_cache| cannot be null.
++  static std::unique_ptr<FtpProtocolHandler> Create(HostResolver* host_resolver,
++                                                    FtpAuthCache* auth_cache);
++
++  // Creates an FtpProtocolHandler using the specified FtpTransactionFactory, to
++  // allow a mock to be used for testing.
++  static std::unique_ptr<FtpProtocolHandler> CreateForTesting(
++      std::unique_ptr<FtpTransactionFactory> ftp_transaction_factory,
++      FtpAuthCache* auth_cache);
++
++  std::unique_ptr<URLRequestJob> CreateJob(URLRequest* request) const override;
++
++ private:
++  friend class FtpTestURLRequestContext;
++
++  explicit FtpProtocolHandler(
++      std::unique_ptr<FtpTransactionFactory> ftp_transaction_factory,
++      FtpAuthCache* auth_cache);
++
++  std::unique_ptr<FtpTransactionFactory> ftp_transaction_factory_;
++  raw_ptr<FtpAuthCache> ftp_auth_cache_;
++};
++
++}  // namespace net
++
++#endif  // NET_URL_REQUEST_FTP_PROTOCOL_HANDLER_H_
+diff --git a/net/url_request/url_request.h b/net/url_request/url_request.h
+index 460212448b8b7..06397f4caf700 100644
+--- a/net/url_request/url_request.h
++++ b/net/url_request/url_request.h
+@@ -802,7 +802,8 @@ class NET_EXPORT URLRequest : public base::SupportsUserData {
+   }
+ 
+   // The number of bytes in the raw response body (before any decompression,
+-  // etc.). This is only available after the final Read completes.
++  // etc.). This is only available after the final Read completes. Not available
++  // for FTP responses.
+   int64_t received_response_content_length() const {
+     return received_response_content_length_;
+   }
+diff --git a/net/url_request/url_request_context.h b/net/url_request/url_request_context.h
+index f1676812dabba..1d840eba71b9f 100644
+--- a/net/url_request/url_request_context.h
++++ b/net/url_request/url_request_context.h
+@@ -59,6 +59,10 @@ class URLRequest;
+ class URLRequestJobFactory;
+ class URLRequestContextBuilder;
+ 
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++class FtpAuthCache;
++#endif  // !BUILDFLAG(DISABLE_FTP_SUPPORT)
++
+ #if BUILDFLAG(ENABLE_REPORTING)
+ class NetworkErrorLoggingService;
+ class PersistentReportingAndNelStore;
+@@ -261,6 +265,13 @@ class NET_EXPORT URLRequestContext final {
+   // no longer depend on network-bound URLRequestContexts.
+   handles::NetworkHandle bound_network() const { return bound_network_; }
+ 
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++  void set_ftp_auth_cache(FtpAuthCache* auth_cache) {
++    ftp_auth_cache_ = auth_cache;
++  }
++  FtpAuthCache* ftp_auth_cache() { return ftp_auth_cache_; }
++#endif  // !BUILDFLAG(DISABLE_FTP_SUPPORT)
++
+   void AssertCalledOnValidThread() {
+     DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+   }
+@@ -394,6 +405,10 @@ class NET_EXPORT URLRequestContext final {
+ 
+   std::unique_ptr<TransportSecurityPersister> transport_security_persister_;
+ 
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++  raw_ptr<FtpAuthCache> ftp_auth_cache_;
++#endif  // !BUILDFLAG(DISABLE_FTP_SUPPORT)
++
+   std::unique_ptr<std::set<raw_ptr<const URLRequest, SetExperimental>>>
+       url_requests_;
+ 
+diff --git a/net/url_request/url_request_context_builder.cc b/net/url_request/url_request_context_builder.cc
+index dd9f02403d1bf..515cd065cdb43 100644
+--- a/net/url_request/url_request_context_builder.cc
++++ b/net/url_request/url_request_context_builder.cc
+@@ -61,6 +61,12 @@
+ #include "net/url_request/url_request_job_factory.h"
+ #include "url/url_constants.h"
+ 
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++#include "net/ftp/ftp_auth_cache.h"                // nogncheck
++#include "net/ftp/ftp_network_layer.h"             // nogncheck
++#include "net/url_request/ftp_protocol_handler.h"  // nogncheck
++#endif
++
+ #if BUILDFLAG(ENABLE_REPORTING)
+ #include "net/network_error_logging/network_error_logging_service.h"
+ #include "net/network_error_logging/persistent_reporting_and_nel_store.h"
+@@ -637,11 +643,23 @@ std::unique_ptr<URLRequestContext> URLRequestContextBuilder::Build() {
+ 
+   std::unique_ptr<URLRequestJobFactory> job_factory =
+       std::make_unique<URLRequestJobFactory>();
++  // Adds caller-provided protocol handlers first so that these handlers are
++  // used over the ftp handler below.
+   for (auto& scheme_handler : protocol_handlers_) {
+     job_factory->SetProtocolHandler(scheme_handler.first,
+                                     std::move(scheme_handler.second));
+   }
+   protocol_handlers_.clear();
++
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++  if (ftp_enabled_) {
++    context->set_ftp_auth_cache(new FtpAuthCache());
++    job_factory->SetProtocolHandler(
++        url::kFtpScheme, FtpProtocolHandler::Create(context->host_resolver(),
++                                                    context->ftp_auth_cache()));
++  }
++#endif  // !BUILDFLAG(DISABLE_FTP_SUPPORT)
++
+   context->set_job_factory(std::move(job_factory));
+   return context;
+ }
+diff --git a/net/url_request/url_request_context_builder.h b/net/url_request/url_request_context_builder.h
+index 4f98a8360306f..99177114c7e03 100644
+--- a/net/url_request/url_request_context_builder.h
++++ b/net/url_request/url_request_context_builder.h
+@@ -251,6 +251,11 @@ class NET_EXPORT URLRequestContextBuilder {
+   void set_http_user_agent_settings(
+       std::unique_ptr<HttpUserAgentSettings> http_user_agent_settings);
+ 
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++  // Control support for ftp:// requests. By default it's disabled.
++  void set_ftp_enabled(bool enable) { ftp_enabled_ = enable; }
++#endif
++
+   // Sets a valid ProtocolHandler for a scheme.
+   // A ProtocolHandler already exists for |scheme| will be overwritten.
+   void SetProtocolHandler(
+@@ -538,6 +543,11 @@ class NET_EXPORT URLRequestContextBuilder {
+   std::string user_agent_;
+   std::unique_ptr<HttpUserAgentSettings> http_user_agent_settings_;
+ 
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++  // Include support for ftp:// requests.
++  bool ftp_enabled_ = false;
++#endif
++
+   bool http_cache_enabled_ = true;
+   bool cookie_store_set_by_client_ = false;
+   bool suppress_setting_socket_performance_watcher_factory_for_testing_ = false;
+diff --git a/net/url_request/url_request_ftp_job.cc b/net/url_request/url_request_ftp_job.cc
+new file mode 100644
+index 0000000000000..af18ffe25b1e1
+--- /dev/null
++++ b/net/url_request/url_request_ftp_job.cc
+@@ -0,0 +1,327 @@
++// Copyright (c) 2012 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "net/url_request/url_request_ftp_job.h"
++
++#include "base/functional/bind.h"
++#include "base/compiler_specific.h"
++#include "base/location.h"
++#include "base/metrics/histogram_macros.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/task/single_thread_task_runner.h"
++#include "net/base/auth.h"
++#include "net/base/host_port_pair.h"
++#include "net/base/load_flags.h"
++#include "net/base/net_errors.h"
++#include "net/ftp/ftp_auth_cache.h"
++#include "net/ftp/ftp_network_transaction.h"
++#include "net/ftp/ftp_response_info.h"
++#include "net/ftp/ftp_transaction_factory.h"
++#include "net/http/http_response_headers.h"
++#include "net/http/http_transaction_factory.h"
++#include "net/proxy_resolution/proxy_resolution_request.h"
++#include "net/url_request/url_request.h"
++#include "net/url_request/url_request_context.h"
++#include "net/url_request/url_request_error_job.h"
++
++namespace net {
++
++class URLRequestFtpJob::AuthData {
++ public:
++  AuthState state;  // Whether we need, have, or gave up on authentication.
++  AuthCredentials credentials;  // The credentials to use for auth.
++
++  AuthData();
++  ~AuthData();
++};
++
++URLRequestFtpJob::AuthData::AuthData() : state(AUTH_STATE_NEED_AUTH) {}
++
++URLRequestFtpJob::AuthData::~AuthData() = default;
++
++URLRequestFtpJob::URLRequestFtpJob(
++    URLRequest* request,
++    FtpTransactionFactory* ftp_transaction_factory,
++    FtpAuthCache* ftp_auth_cache)
++    : URLRequestJob(request),
++      proxy_resolution_service_(
++          request_->context()->proxy_resolution_service()),
++      read_in_progress_(false),
++      ftp_transaction_factory_(ftp_transaction_factory),
++      ftp_auth_cache_(ftp_auth_cache) {
++  DCHECK(proxy_resolution_service_);
++  DCHECK(ftp_transaction_factory);
++  DCHECK(ftp_auth_cache);
++}
++
++URLRequestFtpJob::~URLRequestFtpJob() {
++  Kill();
++}
++
++bool URLRequestFtpJob::IsSafeRedirect(const GURL& location) {
++  // Disallow all redirects.
++  return false;
++}
++
++bool URLRequestFtpJob::GetMimeType(std::string* mime_type) const {
++  // When auth has been cancelled, return a blank text/plain page instead of
++  // triggering a download.
++  if (auth_data_ && auth_data_->state == AUTH_STATE_CANCELED) {
++    *mime_type = "text/plain";
++    return true;
++  }
++
++  if (ftp_transaction_->GetResponseInfo()->is_directory_listing) {
++    *mime_type = "text/vnd.chromium.ftp-dir";
++    return true;
++  }
++
++  // FTP resources other than directory listings ought to be handled as raw
++  // binary data, not sniffed into HTML or etc.
++  *mime_type = "application/octet-stream";
++  return true;
++}
++
++IPEndPoint URLRequestFtpJob::GetResponseRemoteEndpoint() const {
++  if (!ftp_transaction_)
++    return IPEndPoint();
++  return ftp_transaction_->GetResponseInfo()->remote_endpoint;
++}
++
++void URLRequestFtpJob::Start() {
++  DCHECK(!proxy_resolve_request_);
++  DCHECK(!ftp_transaction_);
++
++  int rv = OK;
++  if (request_->load_flags() & LOAD_BYPASS_PROXY) {
++    proxy_info_.UseDirect();
++  } else {
++    DCHECK_EQ(request_->context()->proxy_resolution_service(),
++              proxy_resolution_service_);
++    rv = proxy_resolution_service_->ResolveProxy(
++        request_->url(), "GET", NetworkAnonymizationKey(),
++        request_->target_network(), &proxy_info_,
++        base::BindOnce(&URLRequestFtpJob::OnResolveProxyComplete,
++                       base::Unretained(this)),
++        &proxy_resolve_request_, request_->net_log(), request_->priority());
++
++    if (rv == ERR_IO_PENDING)
++      return;
++  }
++  OnResolveProxyComplete(rv);
++}
++
++void URLRequestFtpJob::Kill() {
++  if (proxy_resolve_request_) {
++    proxy_resolve_request_.reset();
++  }
++  if (ftp_transaction_)
++    ftp_transaction_.reset();
++  URLRequestJob::Kill();
++  weak_factory_.InvalidateWeakPtrs();
++}
++
++void URLRequestFtpJob::GetResponseInfo(HttpResponseInfo* info) {
++  // Don't expose the challenge if it has already been successfully
++  // authenticated.
++  if (!auth_data_ || auth_data_->state == AUTH_STATE_HAVE_AUTH)
++    return;
++
++  std::unique_ptr<AuthChallengeInfo> challenge = GetAuthChallengeInfo();
++  if (challenge)
++    info->auth_challenge = *challenge;
++}
++
++void URLRequestFtpJob::OnResolveProxyComplete(int result) {
++  proxy_resolve_request_ = nullptr;
++
++  if (result != OK) {
++    OnStartCompletedAsync(result);
++    return;
++  }
++
++  // Native FTP transactions support only direct connections. DIRECT is
++  // represented by an empty ProxyChain rather than a ProxyServer scheme.
++  for (const ProxyChain& proxy_chain : proxy_info_.proxy_list().AllChains()) {
++    if (proxy_chain.is_direct()) {
++      StartFtpTransaction();
++      return;
++    }
++  }
++
++  OnStartCompletedAsync(ERR_NO_SUPPORTED_PROXIES);
++}
++
++void URLRequestFtpJob::StartFtpTransaction() {
++  // Create a transaction.
++  DCHECK(!ftp_transaction_);
++
++  ftp_request_info_.url = request_->url();
++  ftp_transaction_ = ftp_transaction_factory_->CreateTransaction();
++
++  int rv;
++  if (ftp_transaction_) {
++    rv = ftp_transaction_->Start(
++        &ftp_request_info_,
++        base::BindOnce(&URLRequestFtpJob::OnStartCompleted,
++                       base::Unretained(this)),
++        request_->net_log(), request_->traffic_annotation());
++    if (rv == ERR_IO_PENDING)
++      return;
++  } else {
++    rv = ERR_FAILED;
++  }
++  // The transaction started synchronously, but we need to notify the
++  // URLRequest delegate via the message loop.
++  OnStartCompletedAsync(rv);
++}
++
++void URLRequestFtpJob::OnStartCompleted(int result) {
++  if (result == OK) {
++    DCHECK(ftp_transaction_);
++
++    // FTP obviously doesn't have HTTP Content-Length header. We have to pass
++    // the content size information manually.
++    set_expected_content_size(
++        ftp_transaction_->GetResponseInfo()->expected_content_size);
++
++    if (auth_data_ && auth_data_->state == AUTH_STATE_HAVE_AUTH) {
++      LogFtpStartResult(FTPStartResult::kSuccessAuth);
++    } else {
++      LogFtpStartResult(FTPStartResult::kSuccessNoAuth);
++    }
++
++    NotifyHeadersComplete();
++  } else if (ftp_transaction_ /* May be null if creation fails. */ &&
++             ftp_transaction_->GetResponseInfo()->needs_auth) {
++    HandleAuthNeededResponse();
++  } else {
++    LogFtpStartResult(FTPStartResult::kFailed);
++    NotifyStartError(result);
++  }
++}
++
++void URLRequestFtpJob::OnStartCompletedAsync(int result) {
++  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
++      FROM_HERE, base::BindOnce(&URLRequestFtpJob::OnStartCompleted,
++                                weak_factory_.GetWeakPtr(), result));
++}
++
++void URLRequestFtpJob::OnReadCompleted(int result) {
++  read_in_progress_ = false;
++  ReadRawDataComplete(result);
++}
++
++void URLRequestFtpJob::RestartTransactionWithAuth() {
++  DCHECK(auth_data_.get() && auth_data_->state == AUTH_STATE_HAVE_AUTH);
++
++  int rv = ftp_transaction_->RestartWithAuth(
++      auth_data_->credentials,
++      base::BindOnce(&URLRequestFtpJob::OnStartCompleted,
++                     base::Unretained(this)));
++  if (rv == ERR_IO_PENDING)
++    return;
++
++  OnStartCompletedAsync(rv);
++}
++
++LoadState URLRequestFtpJob::GetLoadState() const {
++  if (proxy_resolve_request_)
++    return proxy_resolve_request_->GetLoadState();
++  return ftp_transaction_ ? ftp_transaction_->GetLoadState() : LOAD_STATE_IDLE;
++}
++
++bool URLRequestFtpJob::NeedsAuth() {
++  return auth_data_.get() && auth_data_->state == AUTH_STATE_NEED_AUTH;
++}
++
++std::unique_ptr<AuthChallengeInfo> URLRequestFtpJob::GetAuthChallengeInfo() {
++  std::unique_ptr<AuthChallengeInfo> result =
++      std::make_unique<AuthChallengeInfo>();
++  result->is_proxy = false;
++  result->challenger = url::SchemeHostPort(request_->url());
++  // scheme, realm, path, and challenge are kept empty.
++  DCHECK(result->scheme.empty());
++  DCHECK(result->realm.empty());
++  DCHECK(result->challenge.empty());
++  DCHECK(result->path.empty());
++  return result;
++}
++
++void URLRequestFtpJob::SetAuth(const AuthCredentials& credentials) {
++  DCHECK(ftp_transaction_);
++  DCHECK(NeedsAuth());
++
++  auth_data_->state = AUTH_STATE_HAVE_AUTH;
++  auth_data_->credentials = credentials;
++
++  ftp_auth_cache_->Add(request_->url().DeprecatedGetOriginAsURL(), auth_data_->credentials);
++
++  RestartTransactionWithAuth();
++}
++
++void URLRequestFtpJob::CancelAuth() {
++  DCHECK(ftp_transaction_);
++  DCHECK(NeedsAuth());
++
++  auth_data_->state = AUTH_STATE_CANCELED;
++
++  ftp_transaction_.reset();
++  NotifyHeadersComplete();
++}
++
++int URLRequestFtpJob::ReadRawData(IOBuffer* buf, int buf_size) {
++  DCHECK_NE(buf_size, 0);
++  DCHECK(!read_in_progress_);
++
++  if (!ftp_transaction_)
++    return 0;
++
++  int rv =
++      ftp_transaction_->Read(buf, buf_size,
++                             base::BindOnce(&URLRequestFtpJob::OnReadCompleted,
++                                            base::Unretained(this)));
++
++  if (rv == ERR_IO_PENDING)
++    read_in_progress_ = true;
++  return rv;
++}
++
++void URLRequestFtpJob::HandleAuthNeededResponse() {
++  GURL origin = request_->url().DeprecatedGetOriginAsURL();
++
++  if (auth_data_.get()) {
++    if (auth_data_->state == AUTH_STATE_CANCELED) {
++      NotifyHeadersComplete();
++      return;
++    }
++
++    if (ftp_transaction_ && auth_data_->state == AUTH_STATE_HAVE_AUTH) {
++      ftp_auth_cache_->Remove(origin, auth_data_->credentials);
++
++      // The user entered invalid auth
++      LogFtpStartResult(FTPStartResult::kFailed);
++    }
++  } else {
++    auth_data_ = std::make_unique<AuthData>();
++  }
++  auth_data_->state = AUTH_STATE_NEED_AUTH;
++
++  FtpAuthCache::Entry* cached_auth = nullptr;
++  if (ftp_transaction_ && ftp_transaction_->GetResponseInfo()->needs_auth)
++    cached_auth = ftp_auth_cache_->Lookup(origin);
++  if (cached_auth) {
++    // Retry using cached auth data.
++    SetAuth(cached_auth->credentials);
++  } else {
++    // Prompt for a username/password.
++    NotifyHeadersComplete();
++  }
++}
++
++void URLRequestFtpJob::LogFtpStartResult(FTPStartResult result) {
++  UMA_HISTOGRAM_ENUMERATION("Net.FTP.StartResult", result);
++}
++
++}  // namespace net
+diff --git a/net/url_request/url_request_ftp_job.h b/net/url_request/url_request_ftp_job.h
+new file mode 100644
+index 0000000000000..5b5d56be0909e
+--- /dev/null
++++ b/net/url_request/url_request_ftp_job.h
+@@ -0,0 +1,102 @@
++// Copyright (c) 2012 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef NET_URL_REQUEST_URL_REQUEST_FTP_JOB_H_
++#define NET_URL_REQUEST_URL_REQUEST_FTP_JOB_H_
++
++#include <memory>
++#include <string>
++
++#include "base/memory/raw_ptr.h"
++#include "base/memory/weak_ptr.h"
++#include "net/base/auth.h"
++#include "net/base/ip_endpoint.h"
++#include "net/base/net_export.h"
++#include "net/ftp/ftp_request_info.h"
++#include "net/ftp/ftp_transaction.h"
++#include "net/proxy_resolution/proxy_info.h"
++#include "net/proxy_resolution/proxy_resolution_service.h"
++#include "net/url_request/url_request_job.h"
++
++namespace net {
++
++// These values are persisted to logs. Entries should not be renumbered and
++// numeric values should never be reused.
++enum class FTPStartResult : int {
++  kSuccessNoAuth = 0,
++  kSuccessAuth = 1,
++  kFailed = 2,
++  kMaxValue = kFailed
++};
++
++class FtpAuthCache;
++class FtpTransactionFactory;
++class ProxyResolutionRequest;
++
++// A URLRequestJob subclass that is built on top of FtpTransaction. It
++// provides an implementation for FTP.
++class NET_EXPORT_PRIVATE URLRequestFtpJob : public URLRequestJob {
++ public:
++  URLRequestFtpJob(URLRequest* request,
++                   FtpTransactionFactory* ftp_transaction_factory,
++                   FtpAuthCache* ftp_auth_cache);
++  ~URLRequestFtpJob() override;
++  void Start() override;
++  URLRequestFtpJob(const URLRequestFtpJob&) = delete;
++  URLRequestFtpJob& operator=(const URLRequestFtpJob&) =
++      delete;
++ protected:
++  // Overridden from URLRequestJob:
++  bool IsSafeRedirect(const GURL& location) override;
++  bool GetMimeType(std::string* mime_type) const override;
++  IPEndPoint GetResponseRemoteEndpoint() const override;
++  void Kill() override;
++  void GetResponseInfo(HttpResponseInfo* info) override;
++
++ private:
++  class AuthData;
++
++  void OnResolveProxyComplete(int result);
++
++  void StartFtpTransaction();
++
++  void OnStartCompleted(int result);
++  void OnStartCompletedAsync(int result);
++  void OnReadCompleted(int result);
++
++  void RestartTransactionWithAuth();
++
++  // Overridden from URLRequestJob:
++  LoadState GetLoadState() const override;
++  bool NeedsAuth() override;
++  std::unique_ptr<AuthChallengeInfo> GetAuthChallengeInfo() override;
++  void SetAuth(const AuthCredentials& credentials) override;
++  void CancelAuth() override;
++
++  int ReadRawData(IOBuffer* buf, int buf_size) override;
++
++  void HandleAuthNeededResponse();
++
++  void LogFtpStartResult(FTPStartResult result);
++
++  raw_ptr<ProxyResolutionService> proxy_resolution_service_;
++  ProxyInfo proxy_info_;
++  std::unique_ptr<ProxyResolutionRequest> proxy_resolve_request_;
++
++  FtpRequestInfo ftp_request_info_;
++  std::unique_ptr<FtpTransaction> ftp_transaction_;
++
++  bool read_in_progress_;
++
++  std::unique_ptr<AuthData> auth_data_;
++
++  raw_ptr<FtpTransactionFactory> ftp_transaction_factory_;
++  raw_ptr<FtpAuthCache> ftp_auth_cache_;
++
++  base::WeakPtrFactory<URLRequestFtpJob> weak_factory_{this};
++};
++
++}  // namespace net
++
++#endif  // NET_URL_REQUEST_URL_REQUEST_FTP_JOB_H_
+diff --git a/net/url_request/url_request_job_factory.cc b/net/url_request/url_request_job_factory.cc
+index 091a592299eb8..8ba690c1c5f20 100644
+--- a/net/url_request/url_request_job_factory.cc
++++ b/net/url_request/url_request_job_factory.cc
+@@ -19,9 +19,9 @@ namespace {
+ 
+ URLRequestInterceptor* g_interceptor_for_testing = nullptr;
+ 
+-// TODO(mmenke): Look into removing this class and
+-// URLRequestJobFactory::ProtocolHandlers completely. The only other subclass
+-// is iOS-only.
++// TODO(mmenke): Once FTP support is removed, look into removing this class, and
++// URLRequestJobFactory::ProtocolHandlers completely. The only other subclass is
++// iOS-only.
+ class HttpProtocolHandler : public URLRequestJobFactory::ProtocolHandler {
+  public:
+   // URLRequest::is_for_websockets() must match `is_for_websockets`, or requests
+diff --git a/services/network/network_context.cc b/services/network/network_context.cc
+index b8e4c44459884..66f45bf8e8ba5 100644
+--- a/services/network/network_context.cc
++++ b/services/network/network_context.cc
+@@ -213,6 +213,10 @@
+ #include "services/network/sct_auditing/sct_auditing_handler.h"
+ #endif  // BUILDFLAG(IS_CT_SUPPORTED)
+ 
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++#include "net/ftp/ftp_auth_cache.h"
++#endif  // !BUILDFLAG(DISABLE_FTP_SUPPORT)
++
+ #if BUILDFLAG(ENABLE_WEBSOCKETS)
+ #include "services/network/websocket.h"
+ #include "services/network/websocket_factory.h"
+@@ -3203,6 +3207,17 @@ void NetworkContext::AddAuthCacheEntry(
+     const net::NetworkAnonymizationKey& network_anonymization_key,
+     const net::AuthCredentials& credentials,
+     AddAuthCacheEntryCallback callback) {
++  if (challenge.challenger.scheme() == url::kFtpScheme) {
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++    net::FtpAuthCache* auth_cache = url_request_context_->ftp_auth_cache();
++    auth_cache->Add(challenge.challenger.GetURL(), credentials);
++#else
++    NOTREACHED();
++#endif  // BUILDFLAG(DISABLE_FTP_SUPPORT)
++    std::move(callback).Run();
++    return;
++  }
++
+   net::HttpAuthCache* http_auth_cache =
+       url_request_context_->http_transaction_factory()
+           ->GetSession()
+@@ -3614,6 +3629,12 @@ URLRequestContextOwner NetworkContext::MakeURLRequestContext(
+   }
+   builder.set_hsts_policy_bypass_list(params_->hsts_policy_bypass_list);
+ 
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++  builder.set_ftp_enabled(params_->enable_ftp_url_support);
++#else  // BUILDFLAG(DISABLE_FTP_SUPPORT)
++  DCHECK(!params_->enable_ftp_url_support);
++#endif
++
+ #if BUILDFLAG(ENABLE_REPORTING)
+   bool reporting_enabled = base::FeatureList::IsEnabled(features::kReporting);
+   if (reporting_enabled) {
+diff --git a/services/network/public/cpp/features.cc b/services/network/public/cpp/features.cc
+index 75b177504275f..fc87b3065bc32 100644
+--- a/services/network/public/cpp/features.cc
++++ b/services/network/public/cpp/features.cc
+@@ -169,6 +169,12 @@ BASE_FEATURE_PARAM(bool,
+                    "AcceptCHOffloadForSubframe",
+                    false);
+ 
++// Enables support for FTP URLs. When disabled FTP URLs will behave the same as
++// any other URL scheme that's unknown to the UA. See https://crbug.com/333943
++BASE_FEATURE(kFtpProtocol,
++             "FtpProtocol",
++             base::FEATURE_ENABLED_BY_DEFAULT);
++
+ // https://fetch.spec.whatwg.org/#cors-non-wildcard-request-header-name
+ BASE_FEATURE(kCorsNonWildcardRequestHeadersSupport,
+              base::FEATURE_DISABLED_BY_DEFAULT);
+diff --git a/services/network/public/cpp/features.h b/services/network/public/cpp/features.h
+index 8d962dd1d035e..7ba7e6e61c802 100644
+--- a/services/network/public/cpp/features.h
++++ b/services/network/public/cpp/features.h
+@@ -167,6 +167,9 @@ BASE_DECLARE_FEATURE(kFrameTopHeader);
+ COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
+ BASE_DECLARE_FEATURE(kFrameAncestorsHeader);
+ 
++COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
++BASE_DECLARE_FEATURE(kFtpProtocol);
++
+ // Updates the request body, headers, and referrer policy for CORS
+ // redirects, following 4.4. HTTP-redirect fetch:
+ // https://fetch.spec.whatwg.org/#http-redirect-fetch
+diff --git a/services/network/public/cpp/simple_url_loader.cc b/services/network/public/cpp/simple_url_loader.cc
+index 9ddbee989c356..f23ef7fef1aca 100644
+--- a/services/network/public/cpp/simple_url_loader.cc
++++ b/services/network/public/cpp/simple_url_loader.cc
+@@ -1996,7 +1996,7 @@ void SimpleURLLoaderImpl::OnReceiveResponse(
+ 
+   // Assume a 200 response unless headers were received indicating otherwise.
+   // No headers indicates this was not a real HTTP response (Could be a file
+-  // URL, chrome URL, response could have been provided by something else, etc).
++  // URL, chrome URL, FTP, response could have been provided by something else, etc).
+   int response_code = 200;
+   if (response_head->headers)
+     response_code = response_head->headers->response_code();
+diff --git a/services/network/public/cpp/url_util.cc b/services/network/public/cpp/url_util.cc
+index 999ff62b99a18..656446b0e8baa 100644
+--- a/services/network/public/cpp/url_util.cc
++++ b/services/network/public/cpp/url_util.cc
+@@ -4,12 +4,25 @@
+ 
+ #include "services/network/public/cpp/url_util.h"
+ 
++#include "base/feature_list.h"
++#include "build/build_config.h"
++#include "net/net_buildflags.h"
++#include "services/network/public/cpp/features.h"
++#include "services/network/public/cpp/is_potentially_trustworthy.h"
+ #include "url/gurl.h"
++#include "url/url_constants.h"
+ 
+ namespace network {
+ 
+ bool IsURLHandledByNetworkService(const GURL& url) {
+-  return (url.SchemeIsHTTPOrHTTPS() || url.SchemeIsWSOrWSS());
++  if (url.SchemeIsHTTPOrHTTPS() || url.SchemeIsWSOrWSS())
++    return true;
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++  if (url.SchemeIs(url::kFtpScheme) &&
++      base::FeatureList::IsEnabled(features::kFtpProtocol))
++    return true;
++#endif
++  return false;
+ }
+ 
+ GURL SerializeResponseUrlForReporting(const GURL& url) {
+diff --git a/services/network/public/mojom/network_context.mojom b/services/network/public/mojom/network_context.mojom
+index 13555304ffcdc..0eb53a8e56330 100644
+--- a/services/network/public/mojom/network_context.mojom
++++ b/services/network/public/mojom/network_context.mojom
+@@ -430,6 +430,10 @@ struct NetworkContextParams {
+   // used to fetch PAC scripts. Note that currently data URLs are always enabled
+   // and file URLs are always disabled.
+ 
++  // True if ftp URLs should be supported.
++  // Must be false if built without FTP support.
++  bool enable_ftp_url_support = false;
++
+   // Whether or not to check the Android platform's cleartext policy for
+   // requests. Under some conditions, Android may advise us to block cleartext
+   // traffic.
+@@ -1873,12 +1877,14 @@ interface NetworkContext {
+   LoadHttpAuthCacheProxyEntries(mojo_base.mojom.UnguessableToken cache_key)
+       => ();
+ 
+-  // Adds an entry to the HttpAuthCache. `network_anonymization_key` is the
+-  // NetworkAnonymizationKey to restrict the credentials to, and is only
+-  // respected for server (not proxy) HTTP auth and only when the NetworkService
+-  // was configured to split the auth cache by NetworkAnonymizationKey.
+-  // `challenge` may not necessarily contain a stateful challenge that requires
+-  // a persistent connection, allowing the cache to be pre-populated.
++  // Adds an entry to the HttpAuthCache or FtpAuthCache (determined by whether
++  // the |challenger| field within |challenge| is an ftp:// URL).
++  // |network_isolation_key| is the NetworkIsolationKey to restrict the
++  // credentials to, and is only respected for server (not proxy) HTTP auth
++  // and only when the NetworkService was configured to split the auth cache by
++  // NetworkIsolationKey. |challenge| may not necessarily contain a stateful
++  // challenge that requires a persistent connection, allowing the cache to be
++  // pre-populated.
+   AddAuthCacheEntry(AuthChallengeInfo challenge,
+                     NetworkAnonymizationKey network_anonymization_key,
+                     AuthCredentials credentials) => ();
+diff --git a/third_party/blink/public/web/web_document_loader.h b/third_party/blink/public/web/web_document_loader.h
+index b6da61a76551f..2012846a800d7 100644
+--- a/third_party/blink/public/web/web_document_loader.h
++++ b/third_party/blink/public/web/web_document_loader.h
+@@ -134,6 +134,9 @@ class BLINK_EXPORT WebDocumentLoader {
+   // committed in this WebDocumentLoader had transient activation.
+   virtual bool LastNavigationHadTransientUserActivation() const = 0;
+ 
++  // Returns true when the document is a FTP directory.
++  virtual bool IsListingFtpDirectory() const = 0;
++
+   // Sets the CodeCacheHosts for this loader.
+   virtual void SetCodeCacheHost(
+       CrossVariantMojoRemote<mojom::CodeCacheHostInterfaceBase> code_cache_host,
+diff --git a/third_party/blink/renderer/core/loader/document_loader.cc b/third_party/blink/renderer/core/loader/document_loader.cc
+index 2f6e51b799309..9ffa728b209bf 100644
+--- a/third_party/blink/renderer/core/loader/document_loader.cc
++++ b/third_party/blink/renderer/core/loader/document_loader.cc
+@@ -173,6 +173,7 @@
+ #include "third_party/blink/renderer/platform/loader/fetch/resource_timing_utils.h"
+ #include "third_party/blink/renderer/platform/loader/fetch/unique_identifier.h"
+ #include "third_party/blink/renderer/platform/loader/fetch/url_loader/navigation_body_loader.h"
++#include "third_party/blink/renderer/platform/loader/ftp_directory_listing.h"
+ #include "third_party/blink/renderer/platform/loader/static_data_navigation_body_loader.h"
+ #include "third_party/blink/renderer/platform/mhtml/archive_resource.h"
+ #include "third_party/blink/renderer/platform/mhtml/mhtml_archive.h"
+@@ -432,6 +433,7 @@ struct SameSizeAsDocumentLoader
+   bool text_fragment_token_had_trusted_initiator;
+   String internal_scroll_to_text_fragment;
+   bool was_discarded;
++  bool listing_ftp_directory;
+   bool loading_main_document_from_mhtml_archive;
+   bool loading_srcdoc;
+   KURL fallback_base_url;
+@@ -1425,7 +1427,7 @@ void DocumentLoader::BodyDataReceivedImpl(BodyData& data) {
+   DCHECK(!frame_->GetPage()->Paused());
+   time_of_last_data_received_ = clock_->NowTicks();
+ 
+-  if (loading_main_document_from_mhtml_archive_) {
++  if (listing_ftp_directory_ || loading_main_document_from_mhtml_archive_) {
+     // 1) Ftp directory listings accumulate data buffer and transform it later
+     //    to the actual document content.
+     // 2) Mhtml archives accumulate data buffer and parse it as mhtml later
+@@ -1548,6 +1550,12 @@ void DocumentLoader::FinishedLoading(base::TimeTicks finish_time) {
+          MainThreadDebugger::Instance(frame_->DomWindow()->GetIsolate())
+              ->IsPaused());
+ 
++  if (listing_ftp_directory_) {
++    data_buffer_ = GenerateFtpDirectoryListingHtml(
++        response_.CurrentRequestUrl(), data_buffer_.get());
++    ProcessDataBuffer();
++  }
++
+   if (loading_main_document_from_mhtml_archive_ && state_ < kCommitted) {
+     // The browser process should block any navigation to an MHTML archive
+     // inside iframes. See NavigationRequest::OnResponseStarted().
+@@ -1701,6 +1709,17 @@ DocumentPolicy::ParsedDocumentPolicy DocumentLoader::CreateDocumentPolicy() {
+ void DocumentLoader::HandleResponse() {
+   DCHECK(frame_);
+ 
++  if (response_.CurrentRequestUrl().ProtocolIs("ftp") &&
++      response_.MimeType() == "text/vnd.chromium.ftp-dir") {
++    if (response_.CurrentRequestUrl().Query() == "raw") {
++      // Interpret the FTP LIST command result as text.
++      response_.SetMimeType(AtomicString("text/plain"));
++    } else {
++      // FTP directory listing: Make up an HTML for the entries.
++      listing_ftp_directory_ = true;
++      response_.SetMimeType(AtomicString("text/html"));
++    }
++  }
+   // Non-2xx HTTP responses in <object> frames are intercepted by browser-side
+   // navigation to render fallback content. Static data commits (e.g.
+   // javascript: URLs after document.open(), MHTML subframes, or synthetic test
+diff --git a/third_party/blink/renderer/core/loader/document_loader.h b/third_party/blink/renderer/core/loader/document_loader.h
+index de83c37e34ebf..ec646db36c820 100644
+--- a/third_party/blink/renderer/core/loader/document_loader.h
++++ b/third_party/blink/renderer/core/loader/document_loader.h
+@@ -368,6 +368,8 @@ class CORE_EXPORT DocumentLoader : public GarbageCollected<DocumentLoader>,
+     return devtools_navigation_token_;
+   }
+ 
++  bool IsListingFtpDirectory() const override { return listing_ftp_directory_; }
++
+   UseCounterImpl& GetUseCounter() { return use_counter_; }
+ 
+   PrefetchedSignedExchangeManager* GetPrefetchedSignedExchangeManager() const;
+@@ -836,6 +838,8 @@ class CORE_EXPORT DocumentLoader : public GarbageCollected<DocumentLoader>,
+   // See WebNavigationParams for definition.
+   const bool was_discarded_ = false;
+ 
++  bool listing_ftp_directory_ = false;
++
+   // True when loading the main document from the MHTML archive. It implies an
+   // |archive_| to be created. Nested documents will also inherit from the same
+   // |archive_|, but won't have |loading_main_document_from_mhtml_archive_| set.
+diff --git a/third_party/blink/renderer/platform/loader/BUILD.gn b/third_party/blink/renderer/platform/loader/BUILD.gn
+index 0d9efc194fa77..159835a835fa1 100644
+--- a/third_party/blink/renderer/platform/loader/BUILD.gn
++++ b/third_party/blink/renderer/platform/loader/BUILD.gn
+@@ -184,6 +184,8 @@ blink_platform_sources("loader") {
+     "fetch/worker_resource_timing_notifier.h",
+     "integrity_report.cc",
+     "integrity_report.h",
++    "ftp_directory_listing.cc",
++    "ftp_directory_listing.h",
+     "link_header.cc",
+     "link_header.h",
+     "mixed_content.cc",
+diff --git a/third_party/blink/renderer/platform/loader/ftp_directory_listing.cc b/third_party/blink/renderer/platform/loader/ftp_directory_listing.cc
+new file mode 100644
+index 0000000000000..5a2d34837a138
+--- /dev/null
++++ b/third_party/blink/renderer/platform/loader/ftp_directory_listing.cc
+@@ -0,0 +1,117 @@
++// Copyright 2018 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "third_party/blink/renderer/platform/loader/ftp_directory_listing.h"
++
++#include <optional>
++#include <string>
++#include <vector>
++
++#include "base/byte_size.h"
++#include "base/containers/span.h"
++#include "base/i18n/encoding_detection.h"
++#include "base/i18n/icu_string_conversions.h"
++#include "base/numerics/safe_conversions.h"
++#include "base/strings/escape.h"
++#include "base/strings/string_util.h"
++#include "base/strings/sys_string_conversions.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/time/time.h"
++#include "net/base/module/directory_listing.h"
++#include "net/base/net_errors.h"
++#include "net/ftp/ftp_directory_listing_parser.h"
++#include "net/net_buildflags.h"
++#include "third_party/blink/renderer/platform/loader/fetch/resource_error.h"
++#include "third_party/blink/renderer/platform/weborigin/kurl.h"
++#include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
++#include "url/gurl.h"
++
++namespace blink {
++
++namespace {
++
++std::u16string ConvertPathToUTF16(const std::string& path) {
++  // Per RFC 2640, FTP servers should use UTF-8 or its proper subset ASCII,
++  // but many old FTP servers use legacy encodings. Try UTF-8 first.
++  if (base::IsStringUTF8(path)) {
++    return base::UTF8ToUTF16(path);
++  }
++
++  // Try detecting the encoding. The sample is rather small though, so it may
++  // fail.
++  std::string encoding;
++  if (base::DetectEncoding(path, &encoding) && encoding != "US-ASCII") {
++    std::u16string path_utf16;
++    if (base::CodepageToUTF16(path, encoding.c_str(),
++                              base::OnStringConversionError::SUBSTITUTE,
++                              &path_utf16)) {
++      return path_utf16;
++    }
++  }
++
++  // Use system native encoding as the last resort.
++  return base::WideToUTF16(base::SysNativeMBToWide(path));
++}
++
++}  // namespace
++
++scoped_refptr<SharedBuffer> GenerateFtpDirectoryListingHtml(
++    const KURL& url,
++    const SharedBuffer* input) {
++  const GURL gurl = GURL(url);
++  scoped_refptr<SharedBuffer> output = SharedBuffer::Create();
++  base::UnescapeRule::Type unescape_rules =
++      base::UnescapeRule::SPACES |
++      base::UnescapeRule::URL_SPECIAL_CHARS_EXCEPT_PATH_SEPARATORS;
++  std::string unescaped_path =
++      base::UnescapeURLComponent(gurl.path(), unescape_rules);
++  const std::string header =
++      net::GetDirectoryListingHeader(ConvertPathToUTF16(unescaped_path));
++  output->Append(base::as_byte_span(header));
++
++  // If this isn't top level directory (i.e. the path isn't "/",)
++  // add a link to the parent directory.
++  if (gurl.path().length() > 1) {
++    const std::string link = net::GetParentDirectoryLink();
++    output->Append(base::as_byte_span(link));
++  }
++
++  std::string flatten;
++  for (const auto& span : *input) {
++    flatten.append(span.data(), span.size());
++  }
++
++  std::vector<net::FtpDirectoryListingEntry> entries;
++  int rv = net::ERR_NOT_IMPLEMENTED;
++#if !BUILDFLAG(DISABLE_FTP_SUPPORT)
++  rv = net::ParseFtpDirectoryListing(flatten, base::Time::Now(), &entries);
++#endif
++  if (rv != net::OK) {
++    const std::string script = "<script>onListingParsingError();</script>\n";
++    output->Append(base::as_byte_span(script));
++    return output;
++  }
++  for (const net::FtpDirectoryListingEntry& entry : entries) {
++    // Skip the current and parent directory entries in the listing.
++    // net::GetParentDirectoryLink() takes care of them.
++    if (base::EqualsASCII(entry.name, ".") ||
++        base::EqualsASCII(entry.name, "..")) {
++      continue;
++    }
++
++    bool is_directory =
++        (entry.type == net::FtpDirectoryListingEntry::DIRECTORY);
++    std::optional<base::ByteSize> size;
++    if (entry.type == net::FtpDirectoryListingEntry::FILE) {
++      size = base::ByteSize(base::as_unsigned(entry.size));
++    }
++    std::string entry_string = net::GetDirectoryListingEntry(
++        entry.name, entry.raw_name, is_directory, size, entry.last_modified);
++    output->Append(base::as_byte_span(entry_string));
++  }
++
++  return output;
++}
++
++}  // namespace blink
+diff --git a/third_party/blink/renderer/platform/loader/ftp_directory_listing.h b/third_party/blink/renderer/platform/loader/ftp_directory_listing.h
+new file mode 100644
+index 0000000000000..61c13976aa552
+--- /dev/null
++++ b/third_party/blink/renderer/platform/loader/ftp_directory_listing.h
+@@ -0,0 +1,24 @@
++// Copyright 2018 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_LOADER_FTP_DIRECTORY_LISTING_H_
++#define THIRD_PARTY_BLINK_RENDERER_PLATFORM_LOADER_FTP_DIRECTORY_LISTING_H_
++
++#include "base/memory/scoped_refptr.h"
++#include "third_party/blink/renderer/platform/platform_export.h"
++#include "third_party/blink/renderer/platform/wtf/forward.h"
++
++namespace blink {
++
++class KURL;
++
++// Translates |input|, an FTP LISTING result, to an HTML and returns it. When
++// an error happens that is written in the result HTML.
++PLATFORM_EXPORT scoped_refptr<SharedBuffer> GenerateFtpDirectoryListingHtml(
++    const KURL& url,
++    const SharedBuffer* input);
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_PLATFORM_LOADER_FTP_DIRECTORY_LISTING_H_

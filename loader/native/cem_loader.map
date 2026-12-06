@@ -1,0 +1,18 @@
+/*
+ * Loader symbol map. Only the JNI entry points are visible.
+ *
+ * The class is org.cem.loader.nativebridge.NativeLoader, so every symbol is
+ * Java_org_cem_loader_nativebridge_NativeLoader_<method>. verify_jni.py derives
+ * this prefix from the Java source path; changing the Java package without
+ * changing this file is a hard test failure.
+ */
+{
+  global:
+    Java_org_cem_loader_nativebridge_NativeLoader_nativeProbeHost;
+    Java_org_cem_loader_nativebridge_NativeLoader_nativeInitialize;
+    Java_org_cem_loader_nativebridge_NativeLoader_nativeIsInitialized;
+    Java_org_cem_loader_nativebridge_NativeLoader_nativeShutdown;
+    Java_org_cem_loader_nativebridge_NativeLoader_nativeLastReport;
+  local:
+    *;
+};

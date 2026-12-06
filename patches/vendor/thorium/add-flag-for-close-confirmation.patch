@@ -1,0 +1,210 @@
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+index c1d4e6d6005b8..6c349934e4043 100644
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -14217,6 +14217,10 @@ Please help our engineers fix this problem. Tell us what happened right before y
+         </message>
+       </if>
+ 
++      <!-- Window close confirmation -->
++      <message name="IDS_CONFIRM_CLOSE_WINDOW" desc="Question shown before closing a browser window when close confirmation is enabled.">
++        Do you want to close this window?
++      </message>
+       <if expr="is_win">
+         <message name="IDS_RESTORE_WINDOW_MENU_WIN" desc="The Windows browser window menu item text for restoring the window.">
+           &amp;Restore
+diff --git a/chrome/browser/ui/unload_controller.cc b/chrome/browser/ui/unload_controller.cc
+index e359e9cc62b7e..a60ef69fe87ce 100644
+--- a/chrome/browser/ui/unload_controller.cc
++++ b/chrome/browser/ui/unload_controller.cc
+@@ -5,7 +5,9 @@
+ #include "chrome/browser/ui/unload_controller.h"
+ 
+ #include <algorithm>
++#include <string>
+ 
++#include "base/command_line.h"
+ #include "base/functional/bind.h"
+ #include "base/location.h"
+ #include "base/task/single_thread_task_runner.h"
+@@ -33,12 +35,14 @@
+ #include "chrome/browser/ui/tabs/tab_group_model.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
++#include "chrome/browser/ui/views/message_box_dialog.h"
+ #include "chrome/browser/ui/web_applications/app_browser_controller.h"
+ #include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
+ #include "chrome/browser/web_applications/policy/web_app_policy_manager.h"
+ #include "chrome/browser/web_applications/web_app_provider.h"
+ #include "chrome/browser/web_applications/web_app_tab_helper.h"
+ #include "chrome/common/chrome_features.h"
++#include "chrome/grit/generated_resources.h"
+ #include "components/keep_alive_registry/keep_alive_registry.h"
+ #include "components/performance_manager/public/priority/priority.h"
+ #include "components/sessions/core/session_id.h"
+@@ -50,6 +54,8 @@
+ #include "content/public/browser/render_view_host.h"
+ #include "content/public/browser/web_contents.h"
+ #include "extensions/buildflags/buildflags.h"
++#include "ui/base/l10n/l10n_util.h"
++#include "ui/strings/grit/ui_strings.h"
+ 
+ #if BUILDFLAG(ENABLE_EXTENSIONS)
+ #include "chrome/browser/profiles/profile.h"
+@@ -556,6 +562,8 @@ bool UnloadController::RunBeforeUnloadForShutdown(
+ void UnloadController::ResetBeforeUnloadForShutdown() {
+   cancel_download_confirmation_state_ =
+       CancelDownloadConfirmationState::kNotPrompted;
++  close_multitab_confirmation_state_ =
++      CancelDownloadConfirmationState::kNotPrompted;
+   if (state_ != State::kRunningBeforeUnloadForShutdown &&
+       state_ != State::kBeforeUnloadConfirmed) {
+     return;
+@@ -1056,10 +1064,12 @@ UnloadController::MaybeWarnBeforeClosing(
+     return WarnBeforeClosingResult::kOkToClose;
+   }
+ 
+-  // `CanCloseWithInProgressDownloads()` may trigger a modal dialog.
+-  bool can_close_with_downloads = CanCloseWithInProgressDownloads();
+-  if (can_close_with_downloads) {
+-    return WarnBeforeClosingResult::kOkToClose;
++  if (CanCloseWithMultipleTabs()) {
++    // `CanCloseWithInProgressDownloads()` may trigger a modal dialog.
++    bool can_close_with_downloads = CanCloseWithInProgressDownloads();
++    if (can_close_with_downloads) {
++      return WarnBeforeClosingResult::kOkToClose;
++    }
+   }
+ 
+   DCHECK(!warn_before_closing_callback_)
+@@ -1157,6 +1167,67 @@ bool UnloadController::CanCloseWithInProgressDownloads() {
+   return false;
+ }
+ 
++bool UnloadController::CanCloseWithMultipleTabs() {
++  const base::CommandLine* command_line =
++      base::CommandLine::ForCurrentProcess();
++  if (!command_line->HasSwitch("close-confirmation")) {
++    return true;
++  }
++
++  if (close_multitab_confirmation_state_ !=
++      CancelDownloadConfirmationState::kNotPrompted) {
++    return close_multitab_confirmation_state_ !=
++           CancelDownloadConfirmationState::kWaitingForResponse;
++  }
++
++  if (!g_browser_process->profile_manager()) {
++    return true;
++  }
++
++  const int tab_count = browser_->tab_strip_model()->count();
++  if (tab_count == 0) {
++    return true;
++  }
++
++  int total_window_count = 0;
++  ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
++      [&total_window_count, this](BrowserWindowInterface* browser) {
++        if (browser != browser_ &&
++            !browser->capabilities()->IsAttemptingToCloseBrowser()) {
++          ++total_window_count;
++        }
++        return true;
++      });
++
++  const std::string flag_value =
++      command_line->GetSwitchValueASCII("close-confirmation");
++  if (flag_value == "last") {
++    if (total_window_count >= 1 || tab_count <= 1) {
++      return true;
++    }
++  } else if (flag_value == "multiple") {
++    if (total_window_count == 0) {
++      return true;
++    }
++  } else if (flag_value != "any") {
++    return true;
++  }
++
++  close_multitab_confirmation_state_ =
++      CancelDownloadConfirmationState::kWaitingForResponse;
++
++  MessageBoxDialog::Show(
++      BrowserWindow::FromBrowser(browser_)->GetNativeWindow(),
++      l10n_util::GetStringUTF16(IDS_CONFIRM_CLOSE_WINDOW), std::u16string(),
++      chrome::MESSAGE_BOX_TYPE_QUESTION,
++      l10n_util::GetStringUTF16(IDS_APP_CLOSE),
++      l10n_util::GetStringUTF16(IDS_APP_CANCEL), std::u16string(),
++      base::BindOnce(&UnloadController::MultitabResponse,
++                     weak_factory_.GetWeakPtr()));
++
++  return false;
++}
++
+ base::WeakPtr<UnloadController> UnloadController::GetWeakPtr() {
+   return weak_factory_.GetWeakPtr();
+ }
+@@ -1188,6 +1259,21 @@ void UnloadController::InProgressDownloadResponse(bool cancel_downloads) {
+   chrome::ShowDownloads(browser_);
+ }
+ 
++void UnloadController::MultitabResponse(chrome::MessageBoxResult result) {
++  if (result == chrome::MESSAGE_BOX_RESULT_YES) {
++    close_multitab_confirmation_state_ =
++        CancelDownloadConfirmationState::kResponseReceived;
++    std::move(warn_before_closing_callback_)
++        .Run(WarnBeforeClosingResult::kOkToClose);
++    return;
++  }
++
++  close_multitab_confirmation_state_ =
++      CancelDownloadConfirmationState::kNotPrompted;
++  std::move(warn_before_closing_callback_)
++      .Run(WarnBeforeClosingResult::kDoNotClose);
++}
++
+ void UnloadController::FinishWarnBeforeClosing(WarnBeforeClosingResult result) {
+   switch (result) {
+     case WarnBeforeClosingResult::kOkToClose:
+diff --git a/chrome/browser/ui/unload_controller.h b/chrome/browser/ui/unload_controller.h
+index e8dac602beb8c..b661e0767b72f 100644
+--- a/chrome/browser/ui/unload_controller.h
++++ b/chrome/browser/ui/unload_controller.h
+@@ -16,6 +16,7 @@
+ #include "chrome/browser/tab_contents/web_contents_collection.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/download_close_type.h"
++#include "chrome/browser/ui/simple_message_box.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
+ #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+ 
+@@ -275,6 +276,9 @@ class UnloadController : public WebContentsCollection::Observer,
+   // Returns true if the window can close, false otherwise.
+   bool CanCloseWithInProgressDownloads();
+ 
++  // Returns whether the window may close under the close-confirmation mode.
++  bool CanCloseWithMultipleTabs();
++
+   base::WeakPtr<UnloadController> GetWeakPtr();
+ 
+  private:
+@@ -294,6 +298,8 @@ class UnloadController : public WebContentsCollection::Observer,
+   // downloads running.
+   void InProgressDownloadResponse(bool cancel_downloads);
+ 
++  void MultitabResponse(chrome::MessageBoxResult result);
++
+  private:
+   void RenderProcessGone(content::WebContents* web_contents,
+                          base::TerminationStatus status) override;
+@@ -448,6 +454,9 @@ class UnloadController : public WebContentsCollection::Observer,
+   CancelDownloadConfirmationState cancel_download_confirmation_state_ =
+       CancelDownloadConfirmationState::kNotPrompted;
+ 
++  CancelDownloadConfirmationState close_multitab_confirmation_state_ =
++      CancelDownloadConfirmationState::kNotPrompted;
++
+   WarnBeforeClosingCallback warn_before_closing_callback_;
+ 
+   using BrowserDidCloseCallbackList =

@@ -1,0 +1,140 @@
+# Chromorph — engine build graph.
+#
+# This file is *included* by the Chromium tree at patch-apply time (see
+# tools/build/build_engine.py, which stages engine/ and loader/native/ into
+# src/ before running gn gen). It does not replace any upstream target; it adds
+# the Chromorph engine shared object and its build stamp.
+#
+# Everything else — the extension system itself, its APIs, its UI — is upstream
+# code compiled by upstream GN targets. There is intentionally no Chromorph
+# re-implementation here.
+#
+# Target names below were verified against Chromium 159.0.8154.58
+# (dddaafb376caed960222ec039fe068737c3bb2db).
+
+import("//build/config/android/rules.gni")
+import("//extensions/buildflags/buildflags.gni")
+
+if (!enable_extensions_core) {
+  # Chromorph engine targets are meaningless without the upstream extension system.
+  # Failing loudly here is better than producing a shell library.
+  assert(false,
+         "Chromorph engine requires enable_extensions_core=true; " +
+             "apply patches/android-extensions before building.")
+}
+
+# ---------------------------------------------------------------------------
+# 1. Export surface
+# ---------------------------------------------------------------------------
+#
+# A group, not a source_set: half of these targets are android_library /
+# generate_jni, and a source_set's public_deps must be native targets. The
+# group only exists so the engine has one dependency that names the complete
+# surface it is allowed to call into.
+group("cem_engine_exports") {
+  public_deps = [
+    # Core extension system. :browser aggregates the browser_context keyed
+    # service factories, the API implementations, and the source files.
+    "//extensions/browser:browser",
+    "//extensions/common:common",
+    "//extensions/renderer:renderer",
+
+    # Chrome-side extension support (install, management, APIs).
+    "//chrome/browser/extensions:extensions",
+    # All Chrome extension API implementations (storage, web_request, tabs,
+    # declarative_net_request, management, developer_private, ...).
+    "//chrome/browser/extensions/api:api",
+
+    # Android UI glue that the host app can drive.
+    "//chrome/browser/ui/android/extensions:extensions",
+
+    # Extension WebUI (chrome://extensions).
+    "//chrome/browser/ui/webui/extensions:extensions",
+  ]
+}
+
+# ---------------------------------------------------------------------------
+# 2. Build stamp
+# ---------------------------------------------------------------------------
+
+action("cem_engine_stamp") {
+  script = "//engine/gen_stamp.py"
+  outputs = [ "$root_gen_dir/cem/engine_stamp.json" ]
+  args = [
+    "--out",
+    rebase_path(outputs[0], root_build_dir),
+    "--target-cpu",
+    target_cpu,
+    "--chromium-version",
+    "159.0.8154.58",
+    "--chromium-commit",
+    "dddaafb376caed960222ec039fe068737c3bb2db",
+    # is_official must reflect the actual build, not a hardcoded true: a debug
+    # engine that claims official makes the stamp useless for diagnostics.
+    "--is-official",
+    is_official_build ? "true" : "false",
+    "--extensions-core",
+    "true",
+    "--desktop-android-thorium",
+    "true",
+  ]
+}
+
+# The build id must be an actual value compiled into the engine, not a literal
+# fallback. Generate it from the stamp inputs so a rebuild with a different
+# configuration cannot reuse a stale id.
+action("cem_engine_build_id") {
+  script = "//engine/gen_build_id.py"
+  outputs = [ "$root_gen_dir/cem/cem_engine_build_id.h" ]
+  args = [
+    "--out",
+    rebase_path(outputs[0], root_build_dir),
+    "--chromium-commit",
+    "dddaafb376caed960222ec039fe068737c3bb2db",
+    "--target-cpu",
+    target_cpu,
+  ]
+}
+
+# ---------------------------------------------------------------------------
+# 3. Engine shared object
+# ---------------------------------------------------------------------------
+#
+# The loader dlopens this. References to host-provided symbols are listed in
+# engine/exports/HostSymbols.json and must be resolved against the host from
+# the loader's namespace (see loader/native).
+shared_library("cem_engine") {
+  output_name = "cem_engine"
+
+  # Export only the documented C ABI (see engine/exports/cem_engine_api.h).
+  # C++ symbols remain hidden so the loader cannot accidentally depend on
+  # upstream internals whose layout may differ between builds.
+  defines = [ "CEM_ENGINE_BUILD=1" ]
+
+  sources = [ "src/cem_engine.cc" ]
+
+  deps = [
+    ":cem_engine_build_id",
+    ":cem_engine_exports",
+  ]
+
+  # The generated header lives under $root_gen_dir; expose it on the include
+  # path for this target only.
+  include_dirs = [ "$root_gen_dir" ]
+
+  # Keep the exported set small and auditable. The version script is an input
+  # so editing it forces a relink (without this, adding a symbol to the map
+  # would not rebuild the library).
+  ldflags = [
+    "-Wl,--version-script=" +
+        rebase_path("//engine/exports/cem_engine.map", root_build_dir),
+  ]
+  inputs = [ "//engine/exports/cem_engine.map" ]
+}
+
+group("cem_engine_all") {
+  deps = [
+    ":cem_engine",
+    ":cem_engine_stamp",
+  ]
+}

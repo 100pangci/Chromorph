@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Packages the module is designed for. Chrome stable is the primary
+         target; variants are listed so the user can scope them explicitly,
+         but the runtime probe decides whether grafting is safe. -->
+    <string-array name="xposed_scope">
+        <item>com.android.chrome</item>
+        <item>com.chrome.beta</item>
+        <item>com.chrome.dev</item>
+        <item>com.chrome.canary</item>
+    </string-array>
+</resources>

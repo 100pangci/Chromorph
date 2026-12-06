@@ -1,0 +1,37 @@
+# Normalize line endings for everything a person edits.
+* text=auto eol=lf
+
+# Patches must keep their exact bytes: a CRLF conversion makes `git apply`
+# and GNU patch reject every hunk. The vendored Thorium series is checked
+# by sha256 in patches/vendor/MANIFEST.json.
+*.patch text eol=lf
+*.diff  text eol=lf
+
+# Source and build files.
+*.py    text eol=lf
+*.java  text eol=lf
+*.kt    text eol=lf
+*.kts   text eol=lf
+*.c     text eol=lf
+*.cc    text eol=lf
+*.cpp   text eol=lf
+*.h     text eol=lf
+*.gn    text eol=lf
+*.gni   text eol=lf
+*.json  text eol=lf
+*.xml   text eol=lf
+*.md    text eol=lf
+*.txt   text eol=lf
+*.lock  text eol=lf
+*.map   text eol=lf
+*.inc   text eol=lf
+
+# Shell entry points stay executable.
+*.sh    text eol=lf
+
+# Binaries.
+*.jar   binary
+*.so    binary
+*.apk   binary
+*.png   binary
+*.zip   binary

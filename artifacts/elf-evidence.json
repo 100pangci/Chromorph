@@ -1,0 +1,35 @@
+{
+  "lib_path": "artifacts/elf/libchrome.so",
+  "size_bytes": 207227464,
+  "sha256": "538a21c5d15e5c21ee99b760d2482217c37e445799001a63b1914c731b3e301f",
+  "defined_dynsym_count": 353,
+  "java_symbol_count": 350,
+  "cpp_symbol_count": 0,
+  "other_exported_symbols": [
+    {"name": "CrashpadHandlerMain", "ndx": "17"},
+    {"name": "NativeChildProcessService_onCreate", "ndx": "17"},
+    {"name": "JNI_OnLoad", "ndx": "17"}
+  ],
+  "symtab_present": false,
+  "build_id": "12bc2fc5eb8176410e9dff1799a0dc9304705c30",
+  "needed": [
+    "libdl.so",
+    "libm.so",
+    "libandroid.so",
+    "liblog.so",
+    "libbinder_ndk.so",
+    "libjnigraphics.so",
+    "libaaudio.so",
+    "libmediandk.so",
+    "libEGL.so",
+    "libc.so"
+  ],
+  "machine": "AArch64",
+  "stripped": true,
+  "required_symbols_found": {
+    "_ZN4base11CommandLine17ForCurrentProcessEv": false,
+    "_ZN10extensions17ExtensionRegistry3GetEPN7content14BrowserContextE": false,
+    "_ZN7content11WebContents19FromJavaWebContentsERKN4base7android7JavaRefIPvEE": false
+  },
+  "conclusion": "No: official libchrome.so exports only JNI entry points (350 Java_* plus 3 C helpers) in its dynamic symbol table, contains no defined Itanium-mangled C++ symbols, and has no .symtab, so an external separately built .so cannot dlsym any internal Chrome C++ API at runtime."
+}

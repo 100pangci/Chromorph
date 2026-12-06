@@ -1,0 +1,954 @@
+{
+ "source_root": "upstream\\chromium-158",
+ "host_java_classes": 15417,
+ "host_dynamic_symbols": 353,
+ "gated_targets": 142,
+ "extensions_jni_in_host": [],
+ "buckets": {
+  "engine_only": [
+   {
+    "target": "//extensions/browser/api/alarms:alarms",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/app_current_window_internal:app_current_window_internal",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/app_runtime:app_runtime",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/app_window:app_window",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/audio:audio",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/automation_internal:automation_internal",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/bluetooth:bluetooth",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/bluetooth_low_energy:bluetooth_low_energy",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/bluetooth_socket:bluetooth_socket",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api:api",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api:api_implementations",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api:api_keyed_service_factories",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api:api_provider",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api:extensions_api_client",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/cec_private:cec_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/clipboard:clipboard",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/clipboard:clipboard_types",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/content_settings:content_settings",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/cookies:cookies",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/declarative_net_request:declarative_net_request",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/declarative_net_request/filter_list_converter:support",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/declarative_net_request/filter_list_converter:filter_list_converter",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/declarative_net_request/filter_list_converter:unit_tests",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/diagnostics:diagnostics",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/dns:dns",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/feedback_private:feedback_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/file_handlers:file_handlers",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/file_system:file_system",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/guest_view/app_view:app_view",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/guest_view:guest_view",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/guest_view/web_view:web_view",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/i18n:i18n",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/idle:idle",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/management:management",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/media_perception_private:media_perception_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/messaging:messaging",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/messaging:native_messaging",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/metrics_private:metrics_private",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/mime_handler:mime_handler",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/mime_handler_private:mime_handler_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/networking_private:networking_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/offscreen:offscreen",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/permissions:permissions",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/power:power",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/printer_provider:printer_provider",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/protocol_handlers:protocol_handlers",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/proxy:proxy",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/proxy:proxy_api",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/runtime:runtime",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/scripting:scripting",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/serial:serial",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/socket:socket",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/sockets_tcp:sockets_tcp",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/sockets_tcp_server:sockets_tcp_server",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/sockets_udp:sockets_udp",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/storage:settings_observer",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/storage:settings_namespace",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/storage:storage",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/system_cpu:system_cpu",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/system_display:system_display",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/system_display:display_info_provider",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/system_info:system_info",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/system_memory:system_memory",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/system_network:system_network",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/system_storage:system_storage",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/test:test",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/user_scripts:user_scripts",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/virtual_keyboard:virtual_keyboard",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/virtual_keyboard_private:virtual_keyboard_private",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/virtual_keyboard_private:virtual_keyboard_delegate",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/api/webcam_private:webcam_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/api/webstore_private:webstore_private",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser:browser",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser:url_fetcher",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser:browser_context_keyed_service_factories",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser:core_keyed_service_factories",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser:browser_sources",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser:keepalive",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser:crx_installer",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser:webstore_installer",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser:test_support",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser:unit_tests",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/forced_extensions:forced_extensions",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/guest_view/web_view/web_ui:web_ui",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/install:install",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/kiosk:kiosk",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/mime_handler:mime_handler",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/mime_handler:mime_handler_registry",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/mime_handler:mime_handler_page",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/mime_handler:unit_tests",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/mime_handler:test_helpers",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/mime_handler:stream_container",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/browser/updater:updater",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/browser/updater:test_support",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions:extensions_resources",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions:extensions_resources_grd",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions:extensions_browser_resources",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions:test_support",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/common/api:api",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/common/api:extensions_features",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/common:common_constants",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/common:export",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/common:export_impl",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/common:constants_impl",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/common:extension_features",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/common:common",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/common:core_api_provider",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/common:test_support",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/common:unit_tests",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/components/javascript_dialog_extensions_client:javascript_dialog_extensions_client",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/components/native_app_window:native_app_window",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//extensions/renderer:renderer",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/renderer:unit_test_support",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/renderer:unit_tests",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/renderer/resources:extensions_renderer_resources",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//extensions/renderer/resources:extensions_renderer_generated_resources",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/activity_log_private:activity_log_private",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/autofill_private:autofill_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/bookmarks/test:test_support",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/braille_display_private:braille_display_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/braille_display_private:controller",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/browsing_data:browsing_data",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api:api",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api:api_implementations",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api:keyed_service_factories",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/command_line_private:command_line_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/commands:commands",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/content_settings:content_settings",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/context_menus:context_menus",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/contextual_tasks_private:contextual_tasks_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/contextual_tasks_private:browser_tests",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/crash_report_private:crash_report_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/debugger:debugger",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/desktop_capture:desktop_capture",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/dictation_private:dictation_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/document_scan:document_scan",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/document_scan:profile_prefs_registry_util",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/downloads_internal:downloads_internal",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/enterprise_device_attributes:enterprise_device_attributes",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/enterprise_hardware_platform:enterprise_hardware_platform",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/enterprise_kiosk_input:enterprise_kiosk_input",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/enterprise_login:enterprise_login",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/enterprise_networking_attributes:enterprise_networking_attributes",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/enterprise_platform_keys:enterprise_platform_keys",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/enterprise_platform_keys:enterprise_platform_keys_registry_util",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/enterprise_platform_keys_private:enterprise_platform_keys_private",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/enterprise_platform_keys_private:browser_tests",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/enterprise_webrtc:enterprise_webrtc",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/experimental_actor:experimental_actor",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/experimental_ai_data:experimental_ai_data",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/extension_action:extension_action",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/font_settings:font_settings",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/gcm:gcm",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/glic_private:glic_private",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/history:history",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/indigo_private:indigo_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/input_ime:input_ime",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/mdns:mdns",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/messaging/android:jni_headers",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/messaging/android:java",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/messaging:messaging",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/messaging:test_support",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/messaging:unit_tests",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/messaging:platform_browser_tests",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/mime_handlers:browser_tests",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/module:module",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/networking_private:networking_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/notifications:notifications",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/omnibox:omnibox",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/page_capture:page_capture",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/passwords_private:passwords_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/passwords_private:test_support",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/pdf_viewer_private:pdf_viewer_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/pdf_viewer_private:browser_tests",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/pdf_viewer_private:unit_tests",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/platform_keys:platform_keys",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/preference:preference",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/processes:processes",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/quick_unlock_private:quick_unlock_private",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/reading_list:reading_list",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/resources_private:resources_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/runtime:runtime",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/safe_browsing_private:safe_browsing_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/search:search",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/settings_overrides:settings_overrides",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/side_panel:side_panel",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/tab_capture:tab_capture",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/tab_groups:tab_groups",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/terminal:terminal",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/terminal:startup_status",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/web_authentication_proxy:web_authentication_proxy",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/web_navigation:web_navigation",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/web_view:web_view",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/webrtc_desktop_capture_private:webrtc_desktop_capture_private",
+    "reason": "not gated but its Java package is absent from the host dex"
+   },
+   {
+    "target": "//chrome/browser/extensions/api/webrtc_logging_private:webrtc_logging_private",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions:external_loader",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions:extensions",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions:test_extension_system",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions:test_support",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions:chrome_extensions_browser_client",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions:unit_tests",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions:browser_tests",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions:interactive_ui_tests",
+    "reason": "gated by enable_extensions_core"
+   },
+   {
+    "target": "//chrome/browser/extensions/keyed_services:keyed_service_factories",
+    "reason": "gated by enable_extensions_core"
+   }
+  ]
+ },
+ "counts": {
+  "engine_only": 204
+ },
+ "conflicts": [
+  {
+   "facility": "PartitionAlloc",
+   "why": "host has its own allocator; a second copy corrupts refcounts and kills the process"
+  },
+  {
+   "facility": "base::FeatureList",
+   "why": "field-trial state must be one instance; a second makes extension features read different values"
+  },
+  {
+   "facility": "Mojo interface registry",
+   "why": "two registries cannot see each other's interfaces"
+  },
+  {
+   "facility": "V8 snapshot",
+   "why": "engine and host must use the same snapshot or the heap is corrupted"
+  },
+  {
+   "facility": "BrowserProcess / Profile lifetime",
+   "why": "constructing a second one inside the host violates the no-reinitialise rule"
+  }
+ ],
+ "top_external_deps": [
+  [
+   "//base",
+   181
+  ],
+  [
+   "//extensions/common",
+   108
+  ],
+  [
+   "//content/public/browser",
+   100
+  ],
+  [
+   "//extensions/browser",
+   82
+  ],
+  [
+   "//extensions/common/api",
+   79
+  ],
+  [
+   "//extensions/browser:browser_sources",
+   66
+  ],
+  [
+   "//chrome/common/extensions/api",
+   53
+  ],
+  [
+   "//chrome/browser/extensions",
+   51
+  ],
+  [
+   "//chrome/browser/profiles:profile",
+   46
+  ],
+  [
+   "//url",
+   39
+  ],
+  [
+   "//build:chromeos_buildflags",
+   35
+  ],
+  [
+   "//net",
+   34
+  ],
+  [
+   "//content/public/common",
+   26
+  ],
+  [
+   "//extensions/buildflags",
+   26
+  ],
+  [
+   "//extensions/browser/api:extensions_api_client",
+   22
+  ],
+  [
+   "//components/prefs",
+   21
+  ],
+  [
+   "//content/test:test_support",
+   21
+  ],
+  [
+   "//extensions/common:mojom",
+   20
+  ],
+  [
+   "//skia",
+   19
+  ],
+  [
+   "//components/keyed_service/content",
+   19
+  ],
+  [
+   "//base/test:test_support",
+   18
+  ],
+  [
+   "//mojo/public/cpp/bindings",
+   17
+  ],
+  [
+   "//testing/gtest",
+   17
+  ],
+  [
+   "//extensions:test_support",
+   17
+  ],
+  [
+   "//ui/base",
+   16
+  ]
+ ]
+}

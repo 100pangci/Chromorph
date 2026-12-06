@@ -1,0 +1,287 @@
+diff --git a/chrome/browser/ui/tabs/BUILD.gn b/chrome/browser/ui/tabs/BUILD.gn
+index ef685bab09e4f..b92d02b116a91 100644
+--- a/chrome/browser/ui/tabs/BUILD.gn
++++ b/chrome/browser/ui/tabs/BUILD.gn
+@@ -107,7 +107,10 @@ if (!is_android) {
+       "features.h",
+     ]
+     public_deps = [ "//base" ]
+-    deps = [ "//chrome/browser/ui:ui_features" ]
++    deps = [
++      "//base:i18n",
++      "//chrome/browser/ui:ui_features",
++    ]
+   }
+ 
+   source_set("tab_menu") {
+diff --git a/chrome/browser/ui/tabs/features.cc b/chrome/browser/ui/tabs/features.cc
+index 0d032920b1564..52c4b19d4991f 100644
+--- a/chrome/browser/ui/tabs/features.cc
++++ b/chrome/browser/ui/tabs/features.cc
+@@ -6,6 +6,7 @@
+ 
+ #include "base/feature.h"
+ #include "base/feature_list.h"
++#include "base/i18n/rtl.h"
+ #include "base/time/time.h"
+ #include "chrome/browser/ui/ui_features.h"
+ 
+@@ -16,6 +17,9 @@ BASE_FEATURE(kTabGroupHome, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kSessionRestoreShowThrobberOnVisible,
+              base::FEATURE_DISABLED_BY_DEFAULT);
+ 
++BASE_FEATURE(kThoriumLeftAlignedTabStripComboButton,
++             base::FEATURE_DISABLED_BY_DEFAULT);
++
+ BASE_FEATURE(kTabSearchPerformanceImprovements,
+              base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kVerticalTabsNewBadge, base::FEATURE_ENABLED_BY_DEFAULT);
+@@ -28,6 +32,14 @@ BASE_FEATURE(kNewHorizontalPinnedTabStyling, base::FEATURE_DISABLED_BY_DEFAULT);
+ // newly opened tab to close that tab and return focus to the opener tab.
+ BASE_FEATURE(kBackToOpener, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
++bool IsTabStripComboButtonBeforeTabStrip() {
++  // Views mirror child layout in RTL. Convert Thorium's physical-side
++  // preference to the corresponding logical child position.
++  const bool physically_left =
++      base::FeatureList::IsEnabled(kThoriumLeftAlignedTabStripComboButton);
++  return physically_left != base::i18n::IsRTL();
++}
++
+ bool IsNewHorizontalPinnedTabStylingEnabled() {
+   return base::FeatureList::IsEnabled(kTabStripUnification) &&
+          base::FeatureList::IsEnabled(kNewHorizontalPinnedTabStyling);
+diff --git a/chrome/browser/ui/tabs/features.h b/chrome/browser/ui/tabs/features.h
+index f7b3a01425d53..9e0c648ae141a 100644
+--- a/chrome/browser/ui/tabs/features.h
++++ b/chrome/browser/ui/tabs/features.h
+@@ -19,6 +19,10 @@ BASE_DECLARE_FEATURE(kTabGroupHome);
+ // to be broken crbug.com/413080225#comment8).
+ BASE_DECLARE_FEATURE(kSessionRestoreShowThrobberOnVisible);
+ 
++// Places the horizontal tab strip combo button on the physical left. It is on
++// the physical right by default.
++BASE_DECLARE_FEATURE(kThoriumLeftAlignedTabStripComboButton);
++
+ // Enables performance optimizations for Tab Search when large numbers of tabs
+ // are open, including asynchronous favicon loading and de-duplicated profile
+ // data push on bubble show.
+@@ -31,6 +35,10 @@ BASE_DECLARE_FEATURE(kTabStripUnification);
+ 
+ BASE_DECLARE_FEATURE(kNewHorizontalPinnedTabStyling);
+ 
++// Returns whether the horizontal combo button should be inserted before the
++// tab strip in logical child order.
++bool IsTabStripComboButtonBeforeTabStrip();
++
+ bool IsNewHorizontalPinnedTabStylingEnabled();
+ 
+ }  // namespace tabs
+diff --git a/chrome/browser/ui/tabs/tab_strip_prefs.cc b/chrome/browser/ui/tabs/tab_strip_prefs.cc
+index 9a855747c23c7..02d02dbf4decb 100644
+--- a/chrome/browser/ui/tabs/tab_strip_prefs.cc
++++ b/chrome/browser/ui/tabs/tab_strip_prefs.cc
+@@ -56,7 +56,9 @@ TabSearchPosition GetTabSearchPosition(
+       return TabSearchPosition::kVerticalTabstrip;
+     }
+   }
+-  return TabSearchPosition::kLeadingHorizontalTabstrip;
++  return tabs::IsTabStripComboButtonBeforeTabStrip()
++             ? TabSearchPosition::kLeadingHorizontalTabstrip
++             : TabSearchPosition::kTrailingHorizontalTabstrip;
+ }
+ 
+ }  // namespace tabs
+diff --git a/chrome/browser/ui/tabs/tab_strip_prefs.h b/chrome/browser/ui/tabs/tab_strip_prefs.h
+index 938648e706934..e151de1e69634 100644
+--- a/chrome/browser/ui/tabs/tab_strip_prefs.h
++++ b/chrome/browser/ui/tabs/tab_strip_prefs.h
+@@ -16,6 +16,7 @@ namespace tabs {
+ 
+ enum class TabSearchPosition {
+   kLeadingHorizontalTabstrip,
++  kTrailingHorizontalTabstrip,
+   kVerticalTabstrip,
+ };
+ 
+diff --git a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
+index 0605ec4e47cad..2710e554cb9e6 100644
+--- a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
++++ b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
+@@ -171,6 +171,8 @@ std::unique_ptr<TabStrip> CreateTabStrip(
+ HorizontalTabStripRegionViewOld::HorizontalTabStripRegionViewOld(
+     BrowserView* browser_view)
+     : browser_view_(browser_view),
++      render_combo_button_before_tab_strip_(
++          tabs::IsTabStripComboButtonBeforeTabStrip()),
+       action_view_controller_(std::make_unique<views::ActionViewController>()) {
+   views::SetCascadingColorProviderColor(
+       this, views::kCascadingBackgroundColor,
+@@ -181,16 +183,22 @@ HorizontalTabStripRegionViewOld::HorizontalTabStripRegionViewOld(
+ 
+   BrowserWindowInterface* const browser = browser_view->browser();
+ 
++  std::unique_ptr<TabStripComboButton> combo_button;
+   if (browser &&
+       (browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL)) {
+-    combo_button_ = AddChildView(std::make_unique<TabStripComboButton>(
+-        browser, TabStripComboButton::Context::kHorizontalTabStrip));
+-    combo_button_->SetProperty(views::kCrossAxisAlignmentKey,
+-                               views::LayoutAlignment::kCenter);
+-    // Set ignore layout here before Layout() runs so that the layout manager
+-    // does not set visibility of the combo button to false. This can happen
+-    // when it reports a preferred size of 0. See b/567198990.
+-    combo_button_->SetProperty(views::kViewIgnoredByLayoutKey, true);
++    combo_button = std::make_unique<TabStripComboButton>(
++        browser, TabStripComboButton::Context::kHorizontalTabStrip);
++    combo_button->SetProperty(views::kCrossAxisAlignmentKey,
++                              views::LayoutAlignment::kCenter);
++    // Leading buttons overlap the strip and must be excluded from layout
++    // before the first layout pass, even when their preferred size is zero.
++    // Trailing buttons participate in FlexLayout normally.
++    combo_button->SetProperty(views::kViewIgnoredByLayoutKey,
++                              render_combo_button_before_tab_strip_);
++  }
++
++  if (combo_button && render_combo_button_before_tab_strip_) {
++    combo_button_ = AddChildView(std::move(combo_button));
+   }
+ 
+ 
+@@ -257,6 +265,13 @@ HorizontalTabStripRegionViewOld::HorizontalTabStripRegionViewOld(
+ 
+   SetProperty(views::kElementIdentifierKey, kTabStripRegionElementId);
+ 
++  if (combo_button && !render_combo_button_before_tab_strip_) {
++    combo_button_ = AddChildView(std::move(combo_button));
++    combo_button_->SetProperty(
++        views::kMarginsKey,
++        gfx::Insets::TLBR(0, 0, 0,
++                          GetLayoutConstant(LayoutConstant::kTabStripPadding)));
++  }
+   if (tab_strip_action_container) {
+     tab_strip_action_container_ =
+         AddChildView(std::move(tab_strip_action_container));
+@@ -341,9 +356,9 @@ views::View::Views HorizontalTabStripRegionViewOld::GetChildrenInZOrder() {
+   return children;
+ }
+ 
+-// The TabSearchButton need bounds that overlap the TabStripContainer, which
+-// FlexLayout doesn't currently support. Because of this the TSB bounds are
+-// manually calculated.
++// A leading TabStripComboButton needs bounds that overlap the tab strip, which
++// FlexLayout doesn't currently support. Its bounds are therefore calculated
++// manually.
+ void HorizontalTabStripRegionViewOld::Layout(PassKey) {
+   if (!tab_strip_set_) {
+     return;
+@@ -352,7 +367,7 @@ void HorizontalTabStripRegionViewOld::Layout(PassKey) {
+   UpdateTabStripMargin();
+   LayoutSuperclass<views::AccessiblePaneView>(this);
+ 
+-  if (combo_button_) {
++  if (combo_button_ && render_combo_button_before_tab_strip_) {
+     AdjustViewBoundsRect(combo_button_, 0);
+   }
+ 
+@@ -572,7 +587,8 @@ HorizontalTabStripRegionViewOld::GetExpandOnHoverLock(
+ }
+ 
+ bool HorizontalTabStripRegionViewOld::HasLeadingButtons() const {
+-  if (combo_button_ && combo_button_->GetVisible() &&
++  if (render_combo_button_before_tab_strip_ && combo_button_ &&
++      combo_button_->GetVisible() &&
+       ((combo_button_->start_button() &&
+         combo_button_->start_button()->GetVisible()) ||
+        (combo_button_->end_button() &&
+@@ -650,10 +666,11 @@ void HorizontalTabStripRegionViewOld::UpdateTabStripMargin() {
+   std::optional<int> tab_strip_left_margin;
+   int current_leading_width = 0;
+ 
+-  if (combo_button_ && ((combo_button_->start_button() &&
+-                         combo_button_->start_button()->GetVisible()) ||
+-                        (combo_button_->end_button() &&
+-                         combo_button_->end_button()->GetVisible()))) {
++  if (render_combo_button_before_tab_strip_ && combo_button_ &&
++      ((combo_button_->start_button() &&
++        combo_button_->start_button()->GetVisible()) ||
++       (combo_button_->end_button() &&
++        combo_button_->end_button()->GetVisible()))) {
+     combo_button_->SetPaintToLayer();
+     combo_button_->layer()->SetFillsBoundsOpaquely(false);
+     current_leading_width +=
+@@ -743,7 +760,15 @@ HorizontalTabStripRegionViewNew::HorizontalTabStripRegionViewNew(
+     // Set ignore layout here before Layout() runs so that the layout manager
+     // does not set visibility of the combo button to false. This can happen
+     // when it reports a preferred size of 0. See b/567198990.
+-    combo_button_->SetProperty(views::kViewIgnoredByLayoutKey, true);
++    combo_button_->SetProperty(
++        views::kViewIgnoredByLayoutKey,
++        tabs::IsTabStripComboButtonBeforeTabStrip());
++    if (!tabs::IsTabStripComboButtonBeforeTabStrip()) {
++      combo_button_->SetProperty(
++          views::kMarginsKey,
++          gfx::Insets::TLBR(0, 0, 0,
++                            GetLayoutConstant(LayoutConstant::kTabStripPadding)));
++    }
+ 
+     if (glic::GlicEnabling::IsProfileEligible(browser_view->GetProfile())) {
+       tab_strip_action_container =
+@@ -850,7 +875,8 @@ void HorizontalTabStripRegionViewNew::ChildPreferredSizeChanged(
+ }
+ 
+ bool HorizontalTabStripRegionViewNew::HasLeadingButtons() const {
+-  if (combo_button_ && combo_button_->GetVisible() &&
++  if (tabs::IsTabStripComboButtonBeforeTabStrip() && combo_button_ &&
++      combo_button_->GetVisible() &&
+       ((combo_button_->start_button() &&
+         combo_button_->start_button()->GetVisible()) ||
+        (combo_button_->end_button() &&
+@@ -864,7 +890,7 @@ void HorizontalTabStripRegionViewNew::Layout(PassKey) {
+   UpdateTabStripMargin();
+   LayoutSuperclass<BaseTabStripRegionView>(this);
+ 
+-  if (combo_button_) {
++  if (combo_button_ && tabs::IsTabStripComboButtonBeforeTabStrip()) {
+     AdjustViewBoundsRect(combo_button_, 0);
+   }
+ 
+@@ -1027,7 +1053,8 @@ void HorizontalTabStripRegionViewNew::AddTabStripView(
+       views::kFlexBehaviorKey,
+       views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
+                                views::MaximumFlexSizeRule::kPreferred));
+-  const size_t index = combo_button_ ? 1 : 0;
++  const size_t index =
++      combo_button_ && tabs::IsTabStripComboButtonBeforeTabStrip() ? 1 : 0;
+   AddChildViewAt(std::move(view), index);
+   UpdateTabStripMargin();
+ }
+@@ -1075,10 +1102,11 @@ void HorizontalTabStripRegionViewNew::UpdateTabStripMargin() {
+   std::optional<int> tab_strip_left_margin;
+   int current_leading_width = 0;
+ 
+-  if (combo_button_ && ((combo_button_->start_button() &&
+-                         combo_button_->start_button()->GetVisible()) ||
+-                        (combo_button_->end_button() &&
+-                         combo_button_->end_button()->GetVisible()))) {
++  if (tabs::IsTabStripComboButtonBeforeTabStrip() && combo_button_ &&
++      ((combo_button_->start_button() &&
++        combo_button_->start_button()->GetVisible()) ||
++       (combo_button_->end_button() &&
++        combo_button_->end_button()->GetVisible()))) {
+     combo_button_->SetPaintToLayer();
+     combo_button_->layer()->SetFillsBoundsOpaquely(false);
+     current_leading_width +=
+diff --git a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h
+index dcb05e7fa4c1a..d63e4bffa7daa 100644
+--- a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h
++++ b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h
+@@ -131,6 +131,8 @@ class HorizontalTabStripRegionViewOld : public TabStripRegionView {
+   raw_ptr<TabStripComboButton> combo_button_ = nullptr;
+   raw_ptr<views::Button> new_tab_button_ = nullptr;
+ 
++  const bool render_combo_button_before_tab_strip_;
++
+   std::unique_ptr<views::ActionViewController> action_view_controller_;
+ 
+   const base::CallbackListSubscription subscription_ =

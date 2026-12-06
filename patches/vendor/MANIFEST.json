@@ -1,0 +1,61 @@
+{
+  "generated_at": "2026-12-05T19:20:25Z",
+  "root": "patches/vendor",
+  "files": [
+    {
+      "path": "patches/vendor/thorium/add-flag-to-hide-extensions-menu.patch",
+      "sha256": "f555f7cdfd8ce23e46b2d6aed8818a7955fd75dd10dc9cf6add45ba10a65eb33",
+      "size": 2271
+    },
+    {
+      "path": "patches/vendor/thorium/add-quick-extension-toggle-menu.patch",
+      "sha256": "ee0f396d77746ce7f2199b853094d9a9843d8803f7bad0c4295c59cd5c48a613",
+      "size": 42414
+    },
+    {
+      "path": "patches/vendor/thorium/allow_manifest_v2_extensions.patch",
+      "sha256": "fa4a01bdaa1294c076533375e562ad0b75e1573f03479ba3d505a1e8b0a9519d",
+      "size": 4232
+    },
+    {
+      "path": "patches/vendor/thorium/android-disable-signin-without-account-manager.patch",
+      "sha256": "2a456192b0203fb5cf2ac65ec248facaa23de64975e88bb59d53201d720a6bb1",
+      "size": 10925
+    },
+    {
+      "path": "patches/vendor/thorium/android-extensions-opt-in-ui.patch",
+      "sha256": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9",
+      "size": 15176
+    },
+    {
+      "path": "patches/vendor/thorium/android-extensions-support.patch",
+      "sha256": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b",
+      "size": 288144
+    },
+    {
+      "path": "patches/vendor/thorium/android-thorium-branding.patch",
+      "sha256": "a1a76c625e7f0ddbd33b7c7fab552b72069787ba38d1ac20f7e5b48e59455aa5",
+      "size": 11288
+    },
+    {
+      "path": "patches/vendor/thorium/enable-android-devtools-frontend.patch",
+      "sha256": "21325c249e529f0a0e313e6e4a19a8457fd276b1797176d9512e9c0527f428d4",
+      "size": 9063
+    },
+    {
+      "path": "patches/vendor/thorium/enable-extension-in-incognito.patch",
+      "sha256": "68ac4719a3836953b25332566fbab78cbe4558d065abeca6eedcae75f0992687",
+      "size": 108438
+    },
+    {
+      "path": "patches/vendor/thorium/fix-extensions-menu-scrollbar.patch",
+      "sha256": "92b7c39414f425b06a95caa6824fe17c6108b02383d2c23353cc1a1d1c72ff92",
+      "size": 9945
+    },
+    {
+      "path": "patches/vendor/thorium/show-hosted-apps-in-extensions.patch",
+      "sha256": "fc95538b71fd265882a2a3eb1fd191adcf387ea9744853a8dfadbc4c646b50db",
+      "size": 1125
+    }
+  ]
+}
