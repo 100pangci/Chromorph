@@ -43,7 +43,7 @@ vanadium  158.0.8127.107.0 5e0db4233662  （titanium 子模块，同 commit）
 
 | 文件 | 内容 |
 |---|---|
-| `patches/vendor/thorium/*.patch` | 154 个 Thorium 补丁（含扩展相关 11 个），含 sha256 |
+| `patches/vendor/thorium/*.patch` | 165 个 Thorium 补丁（含扩展相关 11 个），逐个 sha256 见 MANIFEST |
 | `patches/vendor/thorium/series.txt` | Thorium 官方 165 条序列 |
 | `patches/android-extensions/thorium-android-full.stack.json` | 165 条 |
 | `patches/android-extensions/cem-minimal-extensions.stack.json` | 10 条，引擎所需最小集 |
@@ -57,8 +57,8 @@ vanadium  158.0.8127.107.0 5e0db4233662  （titanium 子模块，同 commit）
 
 | 工具 | 结果 |
 |---|---|
-| `build_loader_native.py` | **真实编译**：`libcem_loader.so` 64.4 KiB（arm64-v8a）、32.2 KiB（armeabi-v7a），各导出 5 个 JNI 符号 |
-| `build_module.py` | **构建成功**：APK 64.6 KiB，含两个 ABI 的 `.so`，apksigner 验签通过 |
+| `build_loader_native.py` | **真实编译**（`llvm-strip --strip-unneeded`）：`libcem_loader.so` 350,080 B（arm64-v8a）、207,312 B（armeabi-v7a），各导出 5 个 JNI 符号 |
+| `build_module.py` | **构建成功**：APK 348,851 B（2026-12-06 构建），含两个 ABI 的 `libcem_loader.so` 与 arm64 诊断用 `libcem_host_probe.so`，apksigner 验签通过 |
 | `verify_exports.py` | 25 个符号三方一致（map / header / JSON） |
 | `verify_jni.py` | 5 个 JNI 入口，按 Java 路径推导完整前缀比对 |
 | `verify_mangling.py` | 18 个 mangled 名字经 `llvm-cxxfilt` 逐条验证 |
@@ -191,8 +191,10 @@ python tools/analysis/host_matrix.py \
     --apk artifacts/chrome-apks/base.apk \
     --apk artifacts/chrome-apks/split_chrome.apk \
     --apk artifacts/chrome-apks/split_on_demand.apk \
-    --json artifacts/host-matrix-chrome-158-merged.json
+    --json artifacts/host-matrix-chrome-158-merged.json \
+    --classes-out artifacts/all-dex-classes.txt
 # extension_system_compiled=false, impl_classes_present=[]
+# all-dex-classes.txt 是 extensions_closure.py 的宿主证据输入（33,749 条）
 
 # 3. 模块安装与运行
 adb install -r builds/cem-module/cem-loader-2.0.0-alpha1-debug.apk

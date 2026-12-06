@@ -10,7 +10,7 @@ Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩�
 
 | 结论 | 证据 |
 |---|---|
-| 官方 Chrome 手机版**不含**扩展系统 | GN 闭包 204 个扩展目标全部 `engine_only`，宿主 dex 中 0 个可复用类、0 个扩展 JNI 入口 |
+| 官方 Chrome 手机版**不含**扩展系统 | GN 闭包 183 个目标中 175 个 `engine_only`；可复用的只有 URL-override shim，扩展 API 与 `ExtensionRegistry` 均不存在，0 个扩展 JNI 入口 |
 | `libchrome.so` 提供 **0 个** C++ 导出 | 动态符号表实测，因此"dlopen 宿主"方案被数据否决 |
 | 经 JNI 面**可以**从原生代码拿到真实宿主对象 | `WebContentsImpl.isIncognito` 普通页 `false`、无痕页 `true`，VM 调用与直接指针调用一致 |
 | 该 JNI 面**跨版本稳定** | Chrome 157.0.8103.78 与 158.0.8127.107 方法名、mux switch(133)、ArtMethod 字索引完全一致 |
@@ -35,7 +35,7 @@ tools/                sync / build / analysis 工具链
 tests/                测试入口
 ```
 
-`artifacts/`（分析证据）、`builds/`（APK 与签名密钥）、`upstream/`（上游检出）都不在仓库里，按需生成。
+`artifacts/` 下只有少量人工整理的结论文件（`*.json` / `*.md`）在仓库里；分析中间产物（APK、dex 反汇编、`libchrome.so`）、`builds/`（APK 与签名密钥）、`upstream/`（上游检出）都不入库，按需生成。
 
 ## 快速开始
 
@@ -68,7 +68,7 @@ python chromorph.py build-module
 
 - 扩展系统在官方手机 Chrome 中不存在，引擎无法在未打补丁的宿主上初始化；
 - 引擎需要在 Linux 主机上针对打了补丁的 Chromium 构建，Windows 上只能构建模块与原生 loader；
-- 按 GPL-3.0 分发，**不提供任何担保**。
+- 按 GPL-3.0-or-later 分发，**不提供任何担保**。
 
 ## 参与贡献
 

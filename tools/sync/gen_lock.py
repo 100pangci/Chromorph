@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Regenerate upstream.lock from live upstream state.
 
 Only run deliberately. For every repo the script resolves the requested ref to

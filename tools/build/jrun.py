@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Java process runner with strict process-tree cleanup.
 
 Operator requirement: "Java 跑完要杀进程，不然内存会爆的" — every Java

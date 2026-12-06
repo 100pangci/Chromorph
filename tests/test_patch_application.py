@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Integration test: apply real Thorium patch hunks to real Chromium files.
 
 This is the only way to prove the patch stack is valid without a 120 GiB
@@ -138,22 +141,38 @@ def main(argv=None) -> int:
                         help="fail when a case could not run (offline)")
     args = parser.parse_args(argv)
 
-    failures = 0
-    skips = 0
+    # Default is lenient: a network failure is reported as SKIP with a reason,
+    # not as a code failure. --strict flips that. This used to be a bool return
+    # tested with `if not run_case(...)`, which was always false for the string
+    # results and made an offline run print "2/2 passed". Compare the tri-state
+    # explicitly here so that can never recur.
+    allow_offline = not args.strict
+    passed = failures = skips = 0
     with tempfile.TemporaryDirectory(prefix="cem-patch-test-") as tmp:
         root = Path(tmp)
         for i, (patch_file, upstream_path, token) in enumerate(CASES):
             case_root = root / f"case{i}"
             case_root.mkdir()
             try:
-                if not run_case(case_root, patch_file, upstream_path, token,
-                                allow_offline=args.offline_skip):
-                    failures += 1
+                outcome = run_case(case_root, patch_file, upstream_path, token,
+                                   allow_offline=allow_offline)
             except Exception as exc:
                 cc.error(f"{upstream_path}: {exc}")
+                outcome = FAIL
+            if outcome == PASS:
+                passed += 1
+            elif outcome == SKIP:
+                skips += 1
+            else:
                 failures += 1
 
-    print(f"\n{len(CASES) - failures}/{len(CASES)} patch cases passed")
+    total = len(CASES)
+    summary = f"\n{passed}/{total} patch cases passed"
+    if skips:
+        summary += f", {skips} skipped (offline)"
+    if failures:
+        summary += f", {failures} failed"
+    print(summary)
     return 0 if failures == 0 else 1
 
 

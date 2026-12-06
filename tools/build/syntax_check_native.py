@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Compile-check the CEM native loader with the real NDK toolchain.
 
 The loader has no Chromium dependency: it uses <jni.h> from the NDK and

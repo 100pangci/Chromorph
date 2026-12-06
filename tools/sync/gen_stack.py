@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Generate patch stack manifests from the vendored Thorium series.
 
 Two stacks are produced:

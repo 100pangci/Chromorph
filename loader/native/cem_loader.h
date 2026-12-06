@@ -1,3 +1,6 @@
+// Copyright 2026 The Chromorph Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // CEM loader public interface (JNI-facing).
 //
 // The loader is the only CEM component that talks to both sides:

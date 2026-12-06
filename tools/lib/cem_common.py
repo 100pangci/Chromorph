@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Shared helpers for the CEM toolchain.
 
 Every CEM tool imports from this module. It intentionally has no third-party

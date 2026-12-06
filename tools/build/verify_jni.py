@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Check that Java native declarations match JNI symbols in the loader.
 
 A mismatch here produces UnsatisfiedLinkError at runtime, in the host process,

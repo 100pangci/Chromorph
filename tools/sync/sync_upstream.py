@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """CEM upstream synchronization.
 
 Fetches every pinned upstream at the exact commit recorded in upstream.lock and

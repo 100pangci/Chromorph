@@ -11,8 +11,9 @@
       "license": "BSD-3-Clause",
       "license_file": "licenses/BSD-3-Clause.txt",
       "copyright": "Copyright 2015 The Chromium Authors",
-      "redistributed": true,
-      "notes": "Full checkout under upstream/chromium/src. Not committed to CEM git history; fetched via pinned tag."
+      "redistributed": false,
+      "notes": "Full checkout under upstream/chromium/src. Not committed to CEM git history; fetched via pinned tag.",
+      "redistribution_note": "Not redistributed: fetched at the pinned commit by the sync tool, never committed."
     },
     {
       "name": "Thorium (Alex313031)",
@@ -25,7 +26,8 @@
       "license_file": "licenses/BSD-3-Clause.txt",
       "copyright": "Copyright 2023 Alex313031 and contributors",
       "redistributed": true,
-      "notes": "Patch files vendored into patches/vendor/thorium. The android-extensions-support patch is the primary source of Android extension enablement."
+      "notes": "Patch files vendored into patches/vendor/thorium. The android-extensions-support patch is the primary source of Android extension enablement.",
+      "redistribution_note": "Patch files are vendored under patches/vendor/thorium/. One patch (default API keys) has its credential literals redacted; that is noted in the file header."
     },
     {
       "name": "Titanium Browser for Android (jqssun)",
@@ -37,7 +39,7 @@
       "license_file": "licenses/GPL-2.0.txt",
       "copyright": "Copyright 2024-2026 jqssun and contributors",
       "redistributed": false,
-      "notes": "REFERENCE ONLY. GPL-2.0 code must not be linked into CEM release builds unless the whole distribution is GPL-2.0 compliant. Its extension-staging approach informs CEM's design but is not copied.",
+      "notes": "REFERENCE ONLY. GPL-2.0. Its extension-staging approach informed the design; no code is copied and none is combined with Chromorph artifacts. Listed for attribution of the idea, not as a link target.",
       "submodule": {
         "path": "vanadium",
         "url": "https://github.com/GrapheneOS/Vanadium.git",
@@ -55,7 +57,7 @@
       "license_file": "licenses/GPL-2.0.txt",
       "copyright": "Copyright 2016-2026 GrapheneOS",
       "redistributed": false,
-      "notes": "REFERENCE ONLY. Hardening patch ideas reviewed; no code is incorporated into BSD-licensed CEM artifacts."
+      "notes": "REFERENCE ONLY. GPL-2.0 hardening patch ideas were reviewed. No Vanadium code is copied or combined with Chromorph; it is not linked into any artifact."
     },
     {
       "name": "Xposed API",
@@ -72,7 +74,7 @@
   "release_policy": {
     "project_license": "GPL-3.0-or-later",
     "gpl_allowed_in_release": true,
-    "gpl_note": "Chromorph as a whole is distributed under GPL-3.0-or-later (see LICENSE). This is compatible with the GPL-2.0 reference sources and with the BSD/Apache build inputs below; the BSD and Apache license texts are retained because the code they cover remains under those licenses.",
+    "gpl_note": "Chromorph as a whole is distributed under GPL-3.0-or-later (see LICENSE). The BSD-3-Clause Chromium and Thorium code it builds on is GPL-compatible, and the Apache-2.0 Xposed jar is a compile-time dependency only. The two GPL-2.0 sources (Titanium, Vanadium) are read for reference and are never combined with Chromorph code; no compatibility claim is made for them.",
     "required_attribution": [
       "Chromium Authors (BSD-3-Clause)",
       "Alex313031/Thorium (BSD-3-Clause)",

@@ -1,3 +1,6 @@
+// Copyright 2026 The Chromorph Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 /*
  * CEM 2.0 engine C ABI.
  *

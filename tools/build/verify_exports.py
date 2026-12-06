@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Verify the three-way contract between engine header, version script and JSON.
 
 If these three ever disagree, the loader will dlopen an engine that does not

@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Deterministic patch application with dry-run, conflict detection and journaling.
 
 A patch stack is applied in order to the Chromium src tree. Every step records

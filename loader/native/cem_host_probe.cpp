@@ -1,3 +1,6 @@
+// Copyright 2026 The Chromorph Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // CEM host-native PoC: the minimal experiment that decides whether a native
 // graft can reach real Chrome objects.
 //

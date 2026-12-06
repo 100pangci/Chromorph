@@ -46,15 +46,50 @@ jobs:
           print("license texts present for every source")
           EOF
 
-      - name: No committed secrets or build output
+      - name: No committed secrets, build output, or bulk artifacts
         shell: bash
         run: |
-          set -e
-          if git ls-files | grep -E '\.(keystore|jks|p12)$|(^|/)builds/|\.apk$|\.idsig$'; then
-            echo "::error::committed signing material or build output"; exit 1
+          set -euo pipefail
+          # Capture the file list first and fail if that command itself fails.
+          # The earlier version piped `git ls-files` into `grep` inside an `if`,
+          # where a failed `git ls-files` produced empty input, made the
+          # condition false, and let the step exit 0 -- a fail-open gate.
+          files="$(git ls-files)"
+          test -n "$files"
+
+          # 1. Signing material, keys, env files, and build output.
+          bad=$(printf '%s\n' "$files" | grep -iE \
+            '(\.(keystore|jks|p12|pfx|bks|pem|key|env)$|(^|/)(builds|\.env)/|(^|/)id_rsa|(^|/)\.local\.json$|\.(apk|aab|idsig|apkm|xapk)$)' \
+            || true)
+          if [ -n "$bad" ]; then
+            echo "::error::committed signing material, key, or build output:"
+            printf '%s\n' "$bad"
+            exit 1
           fi
-          # The large evidence and any upstream checkout must not be tracked.
-          if git ls-files | grep -E '^artifacts/(elf/libchrome\.so|orderfile/|dex-scratch/|cipd/|chrome-)|^upstream/'; then
-            echo "::error::committed bulk artifact or upstream tree"; exit 1
+
+          # 2. Bulk analysis output and any upstream checkout. Artifacts are
+          #    allow-listed rather than deny-listed: only the curated result
+          #    files may be tracked, anything else under artifacts/ fails.
+          bulk=$(printf '%s\n' "$files" | grep -E '^upstream/' || true)
+          unexpected=$(printf '%s\n' "$files" | grep -E '^artifacts/' \
+            | grep -vE '^artifacts/[^/]+\.(json|md)$|^artifacts/elf-evidence\.(json|txt)$' \
+            || true)
+          if [ -n "$bulk" ] || [ -n "$unexpected" ]; then
+            echo "::error::committed bulk artifact or upstream tree:"
+            printf '%s\n' "$bulk" "$unexpected"
+            exit 1
           fi
-          echo "no signing material, build output, or bulk artifacts tracked"
+
+          # 3. A content-level scan for credential shapes in tracked text,
+          #    including the vendored patches (their credential literals were
+          #    redacted; a real key reintroduced here fails the build). Only
+          #    the compile-time Xposed jar is skipped -- it is binary.
+          hits=$(git grep -nIE \
+            '(-----BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35})' \
+            -- . ':!*.jar' || true)
+          if [ -n "$hits" ]; then
+            echo "::error::possible credential in tracked source:"
+            printf '%s\n' "$hits" | head -20
+            exit 1
+          fi
+          echo "no signing material, build output, bulk artifacts, or credential shapes tracked"

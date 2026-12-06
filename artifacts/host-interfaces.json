@@ -2240,12 +2240,14 @@
     "what_it_does_not_prove": [
       "that the same trick reaches a C++-only host component (all non-JNI C++ exports remain 0)",
       "that a native extension engine can be initialised (still blocked on the engine artifact)",
-      "cross-version behaviour (only 158.0.8127.107 measured so far)"
+      "that the host contains any extension API (it does not: only the URL-override shim; no ExtensionRegistry, no extension loading)",
+      "of a different mux layout: the switch number is build-specific and must be re-read from each build's dex (see cross_version)"
     ],
     "artifacts": {
       "module_apk": {
         "path": "builds\\cem-module\\cem-loader-2.0.0-alpha1-debug.apk",
-        "sha256": "d3ebf0501789da8d27ae3331fc487ac7bbb2f3613a29e647966121f0e6878995"
+        "sha256": "7cc06d16974ab0cb96d9703e0279e2de7be8b51fbf72fa4909966db7c18c4ec5",
+        "note": "Digest of the 2026-12-06 debug build. Rebuilds differ (timestamps in the APK); verify a build with apksigner verify, not by this digest."
       },
       "probe_so": {
         "path": "builds\\native\\probe\\arm64-v8a\\libcem_host_probe.so",
@@ -2263,18 +2265,20 @@
     }
   },
   "extensions_closure": {
-    "source_tree": "upstream/chromium-158",
-    "gate": "enable_extensions_core; on Android it is enabled only by is_desktop_android, which defaults false (build/config/chrome_build.gni:37)",
-    "host_java_classes_scanned": 15417,
-    "host_dynamic_symbols": 353,
-    "extensions_jni_in_host": [],
-    "buckets": {
-      "reusable_host": 0,
-      "engine_only": 204,
+    "counts": {
+      "engine_only": 175,
+      "reusable_host": 2,
       "adapter": 0,
-      "conflict": 5
+      "build_only": 6
     },
-    "conclusion": "None of the 204 extension targets is present in the installed host in any reachable form. The 5 conflicts are facilities, not targets: they cannot be duplicated by an engine even if the targets were built.",
+    "tree": "upstream/chromium/src (159.0.8154.58; evidence from host 158)",
+    "host_evidence": "artifacts/all-dex-classes.txt (33,749 classes, Chrome 157+158), artifacts/elf/official.dynsyms.txt (353 syms)",
+    "host_reusable": [
+      "org.chromium.chrome.browser.extensions.ExtensionsUrlOverrideRegistryManager"
+    ],
+    "host_reusable_is": "the always-compiled URL-override shim (android_library \"java\" is not behind an extensions guard); it does not provide ExtensionRegistry, extension loading, or any extension API",
+    "extensions_jni_in_host": [],
+    "conclusion": "The extension system proper is not in the host. 175 targets are engine-only; the 2 reusable targets are one URL-override shim. The 5 conflicts are facilities, not targets: they cannot be duplicated by an engine even if the targets were built.",
     "measurement": "python tools/analysis/extensions_closure.py --summary --json artifacts/extensions-closure.json"
   },
   "cross_version": {

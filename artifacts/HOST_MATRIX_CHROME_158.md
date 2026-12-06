@@ -33,5 +33,5 @@ Missing:
 - `_ZN4base11CommandLine16ForCurrentProcessEv`
 - `_ZN4base11PathService3GetEiPNS_8FilePathE`
 - `_ZNK4base11FeatureList9IsEnabledERKNS_7FeatureE`
-- `_ZN10extensions17ExtensionRegistry3GetEPN7content15BrowserContextE`
-- `_ZN10extensions15ExtensionSystem3GetEPN7content15BrowserContextE`
+- `_ZN10extensions17ExtensionRegistry3GetEPN7content14BrowserContextE`
+- `_ZN10extensions15ExtensionSystem3GetEPN7content14BrowserContextE`

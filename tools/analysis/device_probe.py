@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Probe a connected Android device for CEM-relevant host facts.
 
 Run this with the device attached; it produces the evidence the loader design

@@ -69,7 +69,7 @@
       "role": "reference-only",
       "checkout": "upstream/titanium/vanadium",
       "checkout_via": "titanium submodule",
-      "notes": "GPL-2.0 reference for hardening patches only. Never mixed into BSD-licensed release builds without explicit GPL review. Checked out as Titanium's pinned submodule, which is the same commit."
+      "notes": "GPL-2.0 reference only: no code is combined with this project. It is read for hardening ideas and is not linked into any Chromorph artifact. Checked out as Titanium's pinned submodule, which is the same commit."
     }
   },
   "toolchain": {

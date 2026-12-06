@@ -26,14 +26,10 @@ android {
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
-
-        externalNativeBuild {
-            cmake {
-                // Placeholder: the real native build is driven by GN inside the
-                // Chromium checkout. This CMake path exists for unit harnesses.
-                arguments += listOf("-DANDROID_STL=c++_shared")
-            }
-        }
+        // No externalNativeBuild block: there is no CMakeLists.txt here. The
+        // native .so is built by tools/build/build_loader_native.py and placed
+        // in lib/<abi>/ directly. A cmake block without a CMakeLists would make
+        // Gradle fail with "path not found".
     }
 
     buildTypes {

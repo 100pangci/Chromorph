@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Chromorph unified CLI.
 
 The entry points named in the project plan:

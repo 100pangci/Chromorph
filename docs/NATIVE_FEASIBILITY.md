@@ -107,22 +107,24 @@
 |---|---|---|
 | `enable_extensions_core=false`（手机 Android） | `extensions/buildflags/buildflags.gni` | 宿主不含扩展系统 |
 | `is_desktop_android` 默认 `false` | `build/config/chrome_build.gni:37` | Android 上扩展开关只能显式 opt-in；官方 Chrome 构建用的是默认值（已由 157/158 的 dex 实测确认无扩展类） |
-| GN 闭包 204 个目标 | `tools/analysis/extensions_closure.py` | **全部 ENGINE_ONLY**：宿主 dex 中 0 个可复用、动态符号表 0 个扩展 JNI 入口 |
+| GN 闭包 183 个目标 | `tools/analysis/extensions_closure.py` | **175 个 ENGINE_ONLY，2 个可复用（都只是 URL-override shim 的两半）**；动态符号表 0 个扩展 JNI 入口 |
 | `ExtensionUi` 接口"始终编译" | 源码注释 | **158 实测中被 R8 剥离，该 seam 不可用** |
 | stub 工厂目标存在 | `*/stub/BUILD.gn` | 上游预留替换点，但 158 产物中不存在 |
 | Thorium 用独立开关实现手机+扩展 | `android-extensions-support.patch` | 唯一已知的可行构建形态 |
 | 引擎构建产物 | **未构建**（需 Linux 主机） | 待构建 |
 
-**任务 5 的四类分类结果（实测）**：
+**任务 5 的分类结果（实测，`python tools/analysis/extensions_closure.py --check` 锁定）**：
 
 | 类别 | 数量 | 依据 |
 |---|---|---|
-| 可复用宿主组件 | **0** | 204 个目标没有一个的 Java 包出现在宿主 dex（15,417 个类）里；宿主 353 个动态符号中 `Java_org_chromium_extensions*` / `Java_org_chromium_chrome_browser_extensions*` 为 **0** |
-| 必须单独引擎构建 | **204** | 142 个由 `enable_extensions_core` 门控，62 个未门控但 Java 包同样不在宿主中 |
+| 可复用宿主组件 | **2**（同一组件的 Java 与 C++ 两半） | `chrome/browser/android/extensions` 的 `:java` 与 `:android`：URL-override shim，其 `android_library("java")` 不在任何扩展门控内。宿主 dex 中有 `ExtensionsUrlOverrideRegistryManager`（157、158 均已实测），没有它的 `Factory`。它**不提供** `ExtensionRegistry`、不加载扩展、不是扩展 API |
+| 排除的测试目标 | 33 | `testonly = true` 与 `*_test(s)`/`test_support` 目标从不随 APK 发布，不计入分类 |
+| 必须单独引擎构建 | **175** | 178 个目标被扩展门控（`enable_extensions_core` / `enable_extensions` / `enable_platform_apps` / `!is_android` 等），另有 4 个未门控但宿主中无任何证据 |
+| 构建期生成，不入 APK | **6** | `generate_jni` / `grit` 目标，不参与“是否存在”的判定 |
 | 需适配层适配 | **0** | 没有可供适配的宿主扩展接口 |
 | ABI 或生命周期冲突 | **5 项设施** | PartitionAlloc、`base::FeatureList`、Mojo 注册表、V8 snapshot、`BrowserProcess`/`Profile` 生命周期 |
 
-这五项冲突是"设施"而不是"目标"：即使把 204 个目标编进引擎，只要引擎与宿主在同一进程内各自持有一套上述设施，二者就必然互相破坏。这正是路线 B（独立进程 + IPC）存在的原因，也是路线 A2 无法替代路线 B 的原因——A2 只能调用宿主已有的 JNI 方法，而宿主根本没有扩展方法可调。
+这五项冲突是"设施"而不是"目标"：即使把 175 个目标编进引擎，只要引擎与宿主在同一进程内各自持有一套上述设施，二者就必然互相破坏。这正是路线 B（独立进程 + IPC）存在的原因，也是路线 A2 无法替代路线 B 的原因——A2 只能调用宿主已有的 JNI 方法，而宿主根本没有扩展方法可调。
 
 ---
 

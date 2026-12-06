@@ -1,3 +1,6 @@
+// Copyright 2026 The Chromorph Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // JNI bindings for the loader.
 //
 // These are the only native entry points the LSPosed Java module calls. They

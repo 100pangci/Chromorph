@@ -1,3 +1,6 @@
+// Copyright 2026 The Chromorph Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "loader/native/host_symbols.h"
 
 #include <dlfcn.h>

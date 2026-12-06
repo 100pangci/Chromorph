@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Generate the loader's symbol probe table from the HostSymbols.json contract.
 
 Historically the table was hand-written in host_symbols.cpp while

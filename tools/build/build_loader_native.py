@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Build libcem_loader.so with the NDK, without a Chromium checkout.
 
 The loader talks to the host only through dlopen/dlsym and to the engine only

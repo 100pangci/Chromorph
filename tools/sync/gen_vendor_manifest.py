@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Write the vendored patch manifest (paths + sha256) for integrity checks."""
 
 from __future__ import annotations

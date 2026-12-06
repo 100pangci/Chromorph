@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Build or configure the native CEM engine.
 
 The engine build consumes the patched Chromium checkout under

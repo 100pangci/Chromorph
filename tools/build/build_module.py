@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Build the CEM LSPosed module APK without Gradle.
 
 Gradle is deliberately avoided: it downloads daemons, spawns long-lived JVMs and

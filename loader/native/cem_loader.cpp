@@ -1,3 +1,6 @@
+// Copyright 2026 The Chromorph Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "loader/native/cem_loader.h"
 
 #include "loader/native/host_symbols.h"

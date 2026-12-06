@@ -1,11 +1,106 @@
 {
-  "generated_at": "2026-12-05T19:20:25Z",
+  "generated_at": "2026-12-06T10:39:26Z",
   "root": "patches/vendor",
   "files": [
+    {
+      "path": "patches/vendor/thorium/add-ac3-eac3-ffmpeg-decoders.patch",
+      "sha256": "39b4873faa98101c44ffc50588422b6412c9bba4daf0e43476b6a37c19275530",
+      "size": 41943
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-for-auto-dark-mode.patch",
+      "sha256": "10c9b9634f269ef9211023e2d2943ca07979c6e377ea47898ef7bf035ee0e749",
+      "size": 3685
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-for-close-confirmation.patch",
+      "sha256": "87cbf5d3324a987583538382404b5c13e97f7fcb66d3945c1ecb61ff26c18eeb",
+      "size": 8325
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-for-custom-ntp.patch",
+      "sha256": "c9cd864f097da784b2e1c99833ea0bab69f10e53c0fbcf349b447697226a956c",
+      "size": 2204
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-for-double-click-close-tab.patch",
+      "sha256": "5e398a7f42dbd06a5bad84b722e677f5c74a8e806b0104442868ca8403c35e09",
+      "size": 2160
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-for-encrypted-client-hello.patch",
+      "sha256": "160adfaca54b8be542482ff92b0edcf4026f02531c09439db0e8193f4e5f7798",
+      "size": 1243
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-for-hover-activate-tab.patch",
+      "sha256": "5c44d7e7d107c128fe1f11e4eb0eb9c1f6738a9002f9feb4ca48615a7ccebd03",
+      "size": 7391
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-for-incognito-themes.patch",
+      "sha256": "001d2a3875c435dac042e38996b22f8e2077ddabfe029e90c01b8d06019e46e6",
+      "size": 6570
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-for-open-bookmarks-in-new-tab.patch",
+      "sha256": "5f658b64742d77f7bbbfe078f99f88efc061209fc3ac89d3b6efd6beb2333b1d",
+      "size": 3041
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-for-open-omnibox-url-in-new-tab.patch",
+      "sha256": "1bbd5b5c38eb777f69bd6f41206f742a3abd0fd43891156975075643d239deb1",
+      "size": 3874
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-for-right-click-close-tab.patch",
+      "sha256": "5f1696355022e1875a247fb2f1b747ec2c55a67f5a2038adfa7fd95952d9126b",
+      "size": 11898
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-for-system-linux-theme.patch",
+      "sha256": "db6f0890e0e046872f11d9d4fb0a530a7d97e93dd51b9c079b5d10e175e45ca6",
+      "size": 1571
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-for-tab-hover-cards.patch",
+      "sha256": "18fcec58d6b0ca7b68a1b5462556b8085b86cb6e94020324474d84f3fa6a733a",
+      "size": 6056
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-to-clear-data-on-exit.patch",
+      "sha256": "a34100068b5d073ad8f3d938fe3b9715ea2c9ef639a99aeb6a88a845bf9686e6",
+      "size": 4508
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-to-close-window-with-last-tab.patch",
+      "sha256": "6a72e48b4be72e623c51e7e2f192830af7f9ef5758f95766597802f634f80e74",
+      "size": 2383
+    },
     {
       "path": "patches/vendor/thorium/add-flag-to-hide-extensions-menu.patch",
       "sha256": "f555f7cdfd8ce23e46b2d6aed8818a7955fd75dd10dc9cf6add45ba10a65eb33",
       "size": 2271
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-to-hide-tab-close-buttons.patch",
+      "sha256": "4666fb28301e989e46b06c53955befe37f6fbfebdae3a8d60af102b2e071127f",
+      "size": 2859
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-to-keep-all-history.patch",
+      "sha256": "1442e646beedd1862741f704aaba10511df7e203c698fa5b6ba31905cd774bcb",
+      "size": 2658
+    },
+    {
+      "path": "patches/vendor/thorium/add-flag-to-scroll-tabs.patch",
+      "sha256": "3450581ad276ddeee68f3d8ad63dc94847e4ff5242343a7a463e7612071fe520",
+      "size": 3470
+    },
+    {
+      "path": "patches/vendor/thorium/add-hevc-ffmpeg-decoder-parser.patch",
+      "sha256": "ff4c2b3aee1e6e68dade349de34b3600737ae33b56a38242ccec0df0e300baf1",
+      "size": 127916
     },
     {
       "path": "patches/vendor/thorium/add-quick-extension-toggle-menu.patch",
@@ -13,9 +108,24 @@
       "size": 42414
     },
     {
+      "path": "patches/vendor/thorium/allow-insecure-downloads.patch",
+      "sha256": "2ca5f4b9c26b8eb1cd047f642d049a4bee444107f361195be9f5c4d70fd1f8ec",
+      "size": 7160
+    },
+    {
+      "path": "patches/vendor/thorium/allow-webaudio-autoplay.patch",
+      "sha256": "cd3d6dc398d8fc44c054dc9dbcfcc2789036f5cf8bdd453a941e4139dc784ab7",
+      "size": 1072
+    },
+    {
       "path": "patches/vendor/thorium/allow_manifest_v2_extensions.patch",
       "sha256": "fa4a01bdaa1294c076533375e562ad0b75e1573f03479ba3d505a1e8b0a9519d",
       "size": 4232
+    },
+    {
+      "path": "patches/vendor/thorium/always-enable-reload-menu.patch",
+      "sha256": "ffcd8ed8c5bb98bb069477587503785376ee228348ffc6f7b7520787ba980832",
+      "size": 1999
     },
     {
       "path": "patches/vendor/thorium/android-disable-signin-without-account-manager.patch",
@@ -38,9 +148,154 @@
       "size": 11288
     },
     {
+      "path": "patches/vendor/thorium/angle-fallbacks-angle.patch",
+      "sha256": "75524e360ee04600e53ce0dcc671bf36f292d7b9aad929df2e0e61d9bc4d5b0d",
+      "size": 697619
+    },
+    {
+      "path": "patches/vendor/thorium/angle-fallbacks.patch",
+      "sha256": "cb0453c5e0154989301407b50a47869ce0025c64890daf52c80b13253eabcb84",
+      "size": 14319
+    },
+    {
+      "path": "patches/vendor/thorium/angle-lockfree.patch",
+      "sha256": "849a64b0a87bde976ce1561ef007faed2fba2c6e12ba7dc8aea4b5822a98616d",
+      "size": 823
+    },
+    {
+      "path": "patches/vendor/thorium/bookmark-default-prefs.patch",
+      "sha256": "5bab85d7a928cc467b3a093b4df3aa31167df294a131ba0c52983cb0a8dddabf",
+      "size": 5143
+    },
+    {
+      "path": "patches/vendor/thorium/bookmark-dialog-default-folder.patch",
+      "sha256": "325553eac8a5ec89ae945cc3e715402bad276617ae51aef61fb7b847c160ed82",
+      "size": 1870
+    },
+    {
+      "path": "patches/vendor/thorium/classic-omnibox.patch",
+      "sha256": "3b31863c2b9fd0028c531679efaf9813cc274ea4bedae1d40b77858f0491acda",
+      "size": 5727
+    },
+    {
+      "path": "patches/vendor/thorium/content-gpu-vaapi-libva-config.patch",
+      "sha256": "ec2f7aee58debd858ec3b59d3917f4f3987a806423dc218c2023b5406c1bffea",
+      "size": 853
+    },
+    {
+      "path": "patches/vendor/thorium/context-menu-other-search-engines.patch",
+      "sha256": "d196367d77a706aaf7de095306cdce1e77db1e66f7651caedb90fb70d78e10f0",
+      "size": 27572
+    },
+    {
+      "path": "patches/vendor/thorium/custom-tab-width.patch",
+      "sha256": "f4670c8126e45119a76429820b4387ad42b2255301431d6bbf6e38949724df60",
+      "size": 1694
+    },
+    {
+      "path": "patches/vendor/thorium/depot-tools-package-vs2022.patch",
+      "sha256": "7111c2694a00d92d555843bab00c00b8e54c1331dd0c33e566d12428d4972362",
+      "size": 3033
+    },
+    {
+      "path": "patches/vendor/thorium/developer-crx-installation.patch",
+      "sha256": "0aff42419394e8ad9f2b1693f9038e9ba903ac24df0bf144b41723069b0aea9a",
+      "size": 32984
+    },
+    {
+      "path": "patches/vendor/thorium/disable-aero.patch",
+      "sha256": "2d4721b93d872f9a9e90423c4938700999aa40fb5f52680aab85bdacaf3a8c07",
+      "size": 1463
+    },
+    {
+      "path": "patches/vendor/thorium/disable-ai-entrypoints-by-default.patch",
+      "sha256": "c291816d9bfa71fa6809a84319e542d798c65c3207b41e2cc23e5fa3149bea07",
+      "size": 11106
+    },
+    {
+      "path": "patches/vendor/thorium/disable-alternate-error-pages-by-default.patch",
+      "sha256": "e5725eb6ab0cb0e387ba14036cd66ff0eef4cb0f6d0ca794f4286b060fff6178",
+      "size": 1038
+    },
+    {
+      "path": "patches/vendor/thorium/disable-background-mode-by-default.patch",
+      "sha256": "196e208756d01e8c297795fb4818ca466b2fa2ed55c30f13a74ee08b42265ded",
+      "size": 1013
+    },
+    {
+      "path": "patches/vendor/thorium/disable-default-browser-prompt.patch",
+      "sha256": "a515a2e9235be4b8ddc188ea10fad81762e898426e9fb7bf2e51a1346a945a44",
+      "size": 3340
+    },
+    {
+      "path": "patches/vendor/thorium/disable-download-quarantine.patch",
+      "sha256": "f8942d37bea92b63e61b7c51c0f1e7e9b9cc30fcc5c8738bf45874c5e8fc6eab",
+      "size": 15231
+    },
+    {
+      "path": "patches/vendor/thorium/disable-encryption.patch",
+      "sha256": "6f19d0038cee642d9a984f2fb1fafae4b971029f29efb32f79c9e110fe4f293c",
+      "size": 8458
+    },
+    {
+      "path": "patches/vendor/thorium/disable-feature-promos.patch",
+      "sha256": "c1aef59acc169b65a553c97409e8efee662e734aa9a3ad84248edcf3d4bc2213",
+      "size": 4499
+    },
+    {
+      "path": "patches/vendor/thorium/disable-fetching-field-trials.patch",
+      "sha256": "bb58dcf5501de123672f0bfa239c25937184a2f286d074fae33e25f31468a987",
+      "size": 3584
+    },
+    {
+      "path": "patches/vendor/thorium/disable-middle-click-paste-with-autoscroll.patch",
+      "sha256": "cc876848d8443c36f5f36292f86e81914fda857d26c762740caba0800e01f4ad",
+      "size": 10028
+    },
+    {
+      "path": "patches/vendor/thorium/disable-privacy-sandbox.patch",
+      "sha256": "fd88830074bec176272589aaa23631ec71b0f14731b668e4977c6d1847d694c8",
+      "size": 1419
+    },
+    {
+      "path": "patches/vendor/thorium/disable-qr-code-generator.patch",
+      "sha256": "cfabf3b591de8346936a3e5b2d242121f2a0dc021f0b60592fb3be2c6c96c9c4",
+      "size": 3673
+    },
+    {
+      "path": "patches/vendor/thorium/disable-startup-warning-infobars.patch",
+      "sha256": "e42206c22b9fe3f308b5f000bf4dc1962ed6232640f58f0a68cf12d650c98906",
+      "size": 6551
+    },
+    {
+      "path": "patches/vendor/thorium/disable-thorium-icons.patch",
+      "sha256": "efee0b94304246a1e6b556f49d84e4b47f387aea149a9c24ab6b060c5411dce3",
+      "size": 248790
+    },
+    {
+      "path": "patches/vendor/thorium/disable-vulkan-gpu-log-warnings.patch",
+      "sha256": "1f14297ade9e323cc696fdbbe5ea1d9011464baca7fe56a6606b0b6bb118e557",
+      "size": 1280
+    },
+    {
+      "path": "patches/vendor/thorium/dom-distiller-reader-mode.patch",
+      "sha256": "7d76e8ff08313bf6b9db79c0be7cf2bc0bba456bb0426a2eafc3bdc744d4b465",
+      "size": 2438
+    },
+    {
+      "path": "patches/vendor/thorium/downloads-page-enhancements.patch",
+      "sha256": "88412d6e54c7dbf69ffe58994799b080545c64e1acd0b6342628fcf916927abc",
+      "size": 5306
+    },
+    {
       "path": "patches/vendor/thorium/enable-android-devtools-frontend.patch",
       "sha256": "21325c249e529f0a0e313e6e4a19a8457fd276b1797176d9512e9c0527f428d4",
       "size": 9063
+    },
+    {
+      "path": "patches/vendor/thorium/enable-chrome-labs-by-default.patch",
+      "sha256": "dcca94d2bee800a03e2f0220a81dff77dfb842c4495731095853fa2684069875",
+      "size": 1565
     },
     {
       "path": "patches/vendor/thorium/enable-extension-in-incognito.patch",
@@ -48,14 +303,529 @@
       "size": 108438
     },
     {
+      "path": "patches/vendor/thorium/enable-hevc-ffmpeg-decoding.patch",
+      "sha256": "b95180181131ea3fdbf6294292cb7e99fcf2575bb9315633d8cc5b83407ace76",
+      "size": 4865
+    },
+    {
+      "path": "patches/vendor/thorium/enable-mpeg2-ac3-eac3-decoding.patch",
+      "sha256": "6c4644e119fe5a5ce9ec947e84ed84d6a140ce34ca57968ab6686daf6bd321da",
+      "size": 4797
+    },
+    {
+      "path": "patches/vendor/thorium/enable-parallel-downloading-by-default.patch",
+      "sha256": "2289b6e0aabf5c2b8a6661ee70d6fe740a4e879452ab03d85b4b642a63124e51",
+      "size": 751
+    },
+    {
+      "path": "patches/vendor/thorium/enable-saving-pages-from-all-schemes.patch",
+      "sha256": "664215e9586feba62074a967aa60008cf2df8b762cf14f2f1768ef097cf74d8b",
+      "size": 4157
+    },
+    {
+      "path": "patches/vendor/thorium/enable-sharing-hub-page-action.patch",
+      "sha256": "baab658b8b4e9e9fac4fc3a0de59588b235e31690ff348150f2b8d7013782e88",
+      "size": 13483
+    },
+    {
+      "path": "patches/vendor/thorium/enable-webrtc-h265-l1t2-l1t3-by-default.patch",
+      "sha256": "8f010fdcb805418fb122abeface4a98263e8a99386a5c7f5be9a3e56c461e48c",
+      "size": 1022
+    },
+    {
+      "path": "patches/vendor/thorium/enable-whats-new-by-default.patch",
+      "sha256": "9c4bdef73fcd496cd1751f98293462ac754a5bb14bde87c66a092f881ab90cdc",
+      "size": 766
+    },
+    {
+      "path": "patches/vendor/thorium/enable-xnnpack-arm-fp16-vector.patch",
+      "sha256": "3a6e7d02888ccc46c4144a1c31397786d659ad8a401ae0e9cd1c2d41be97c519",
+      "size": 431
+    },
+    {
+      "path": "patches/vendor/thorium/expand-chrome-color-choices.patch",
+      "sha256": "0a099ca3979230cfacce6e898d707677f02d74a730d5f67db9a8a93ef1950998",
+      "size": 870
+    },
+    {
+      "path": "patches/vendor/thorium/ffmpeg-branding.patch",
+      "sha256": "75e63500810e81f407ff53264529597f6d1f7c0ca8a83dafb4d4f8cce2cd5dc2",
+      "size": 889
+    },
+    {
       "path": "patches/vendor/thorium/fix-extensions-menu-scrollbar.patch",
       "sha256": "92b7c39414f425b06a95caa6824fe17c6108b02383d2c23353cc1a1d1c72ff92",
       "size": 9945
     },
     {
+      "path": "patches/vendor/thorium/fix-ffmpeg-android-x86-disable-hevc-nasm.patch",
+      "sha256": "8c50d5b67cb4961bbd88e41ea148423808974e7ab44b4df811d645a489d003ca",
+      "size": 1363
+    },
+    {
+      "path": "patches/vendor/thorium/fix-policy-templates.patch",
+      "sha256": "e3d0a939a21f833d73771a492f6c962d1886aa5cfc2a00f11d459bcd9fbab3f9",
+      "size": 5449
+    },
+    {
+      "path": "patches/vendor/thorium/fix-webui-config-lookup-url.patch",
+      "sha256": "2409702f669609c5859283f9e0538cee60da9b7e5faf44acc7208a58b98a36c7",
+      "size": 1192
+    },
+    {
+      "path": "patches/vendor/thorium/force-disable-tab-outlines.patch",
+      "sha256": "a2e123d254d1c570f6adab035a8ee741980200f65cfbe4a162c93e20e65b4258",
+      "size": 1444
+    },
+    {
+      "path": "patches/vendor/thorium/ftp-support-thorium.patch",
+      "sha256": "62bebe52d1adfd1ea3ea5157f3aea3602b6d042ec95f46719237bb518b2a2823",
+      "size": 192931
+    },
+    {
+      "path": "patches/vendor/thorium/GPC.patch",
+      "sha256": "9449a3b4d9cb1c9121d85a0a52648e5173fc2a296f5edb7a37b22bf449879ad0",
+      "size": 29463
+    },
+    {
+      "path": "patches/vendor/thorium/hide-cast-context-menu.patch",
+      "sha256": "83c704ebca74e83608642887501c7ee9fbb9d4c6549d276ca5aa26662fa2646b",
+      "size": 2794
+    },
+    {
+      "path": "patches/vendor/thorium/increase-bookmark-open-prompt-threshold.patch",
+      "sha256": "e97049fb3d4ec103258f8800953341a49f66bd855a5cc7cdaaadc04b85876ff7",
+      "size": 531
+    },
+    {
+      "path": "patches/vendor/thorium/increase-dnr-limits.patch",
+      "sha256": "29e6e92f3e4f88f52bbab0cb387ba3774b4f5dc82667355f46ab6ff5d1494d2a",
+      "size": 3275
+    },
+    {
+      "path": "patches/vendor/thorium/keep-doh-enabled-on-managed-devices.patch",
+      "sha256": "8d9bf23eda43cd5cda481cbe81e94d2f2f31c60368659ed44730077aa75a36f4",
+      "size": 3371
+    },
+    {
+      "path": "patches/vendor/thorium/keep-expired-flags.patch",
+      "sha256": "7b00f19a0dcc09b8b2021cb7c0ac96ccde05737f5ed0d97fc98bfdcac35aa1fb",
+      "size": 1962
+    },
+    {
+      "path": "patches/vendor/thorium/keyboard_shortcuts.patch",
+      "sha256": "2f5f3537002b0d4e6197187aa47c722d311e8b295ccaf0fa080b246eae2321d5",
+      "size": 21024
+    },
+    {
+      "path": "patches/vendor/thorium/linux-disable-custom-titlebar-default.patch",
+      "sha256": "bfa5bcaed108b0bbe43d2f4985a40539b0b29b5130b5e55287c2474f332259bc",
+      "size": 2247
+    },
+    {
+      "path": "patches/vendor/thorium/linux-memory-details-branding.patch",
+      "sha256": "1408fec3de4abcedc5028a4d92766c1ed30e91173c46f0faa01d8fbf0811857f",
+      "size": 892
+    },
+    {
+      "path": "patches/vendor/thorium/linux-obsolete-system-policy.patch",
+      "sha256": "1dd5a74e9ff9bdc7633557f2e4470a677870144ad2d4f48667f78acb0d3ebd55",
+      "size": 1165
+    },
+    {
+      "path": "patches/vendor/thorium/linux-shell-integration-branding.patch",
+      "sha256": "a77b944ab613eae40c64822af6b6d9af81108cd7939d597c1bbbb647153229ef",
+      "size": 682
+    },
+    {
+      "path": "patches/vendor/thorium/linux-widevine-cdm-locations.patch",
+      "sha256": "5b83fdd65a8f47b8fee920d5fb030f7447cf5adcc23abce79810eb99304fe63b",
+      "size": 2688
+    },
+    {
+      "path": "patches/vendor/thorium/llvm-optimized-toolchain-build.patch",
+      "sha256": "a69e4b4979669b39aa19c6d2ba98361f6f824c10df2ea445d5d59881cbd22973",
+      "size": 22660
+    },
+    {
+      "path": "patches/vendor/thorium/mini_installer.patch",
+      "sha256": "496103b31c41a642bc793a7c2f637016eda23954cafba0977d651314698791ef",
+      "size": 101100
+    },
+    {
+      "path": "patches/vendor/thorium/multi-column-bookmarks.patch",
+      "sha256": "2dfac37f21bf7ca12ac5e9da96fc92652cc73da24270bda3d4cbcb0abcf8543a",
+      "size": 49164
+    },
+    {
+      "path": "patches/vendor/thorium/new-tab-to-left-context-menu.patch",
+      "sha256": "c718043318275c8fb6040303d47594ee50ab8c93f059ad48135e93fa35f785c5",
+      "size": 3566
+    },
+    {
+      "path": "patches/vendor/thorium/notify-shell-after-download-complete.patch",
+      "sha256": "183e7bc68a822bf3acee07f1461ec24d8e8a232893ec37b625c44533fae1ad03",
+      "size": 2382
+    },
+    {
+      "path": "patches/vendor/thorium/omnibox-search-engine-icon-branding.patch",
+      "sha256": "fd7f48f0ff89ebc3d37385ef91bf5b26e0b76271a05f69b4d24e389a6175aaca",
+      "size": 3176
+    },
+    {
+      "path": "patches/vendor/thorium/open_in_same_tab.patch",
+      "sha256": "5a0ba7208ebd0ddf029340addf73a08fb2a99ca97c30bd2fba00242b6da9ba04",
+      "size": 8064
+    },
+    {
+      "path": "patches/vendor/thorium/perfetto-generated-header-build-order.patch",
+      "sha256": "dd5d4246203f1175591b5e5c165bb590289d80a61a4d337639c53e75c1c8c9ad",
+      "size": 30323
+    },
+    {
+      "path": "patches/vendor/thorium/preinstall-ublock-origin.patch",
+      "sha256": "5ec29bbfb58be9739ce8704cf16c44414e7882f03493c386ea2954a778f29a9f",
+      "size": 16498
+    },
+    {
+      "path": "patches/vendor/thorium/prevent-url-elisions-by-default.patch",
+      "sha256": "c289deba6bcfaee8936d7f3bbac10457c8080659a059b34c01888c7bb3b97e23",
+      "size": 926
+    },
+    {
+      "path": "patches/vendor/thorium/prominent-active-tab-titles.patch",
+      "sha256": "0e381550f13ef242639f62593a74baf2334a255b0d930c31253dd5c66dfc95a6",
+      "size": 3080
+    },
+    {
+      "path": "patches/vendor/thorium/quiet-notification-defaults.patch",
+      "sha256": "10625cc79d25ebc71f35d15e04c2aab3972d1c129232b44cbc6b9a8350086ee3",
+      "size": 1669
+    },
+    {
+      "path": "patches/vendor/thorium/raspi-netflix-chromeos-ua.patch",
+      "sha256": "00d514297fcd1d7b2c56b62207cfc545385d168e6d03bf9da545913d082bf5ca",
+      "size": 1185
+    },
+    {
+      "path": "patches/vendor/thorium/rectangular-tabs.patch",
+      "sha256": "0ee538176bff5d61c882cd269b13585f1890882008935d4dbdd7b0a20408c67b",
+      "size": 5407
+    },
+    {
+      "path": "patches/vendor/thorium/reduce-doh-request-headers.patch",
+      "sha256": "4b785e63bcb660d16f04b8aa290a5d9b4af2a22181469a204b48b952328c7500",
+      "size": 4539
+    },
+    {
+      "path": "patches/vendor/thorium/relax-bad-flags-warning.patch",
+      "sha256": "dcbcca08a9d3dccb97a72ca05669ce93373495b5bb3ea64abc1e1b51d32512b9",
+      "size": 1819
+    },
+    {
+      "path": "patches/vendor/thorium/restore-tab-button.patch",
+      "sha256": "772b5e8119eb49596c21f7062269a9ec77bf44372b150548d19f4f6a17c5a8f9",
+      "size": 11831
+    },
+    {
+      "path": "patches/vendor/thorium/restore_download_shelf.patch",
+      "sha256": "4e5387116de18411faf8ee5ec618bf551c7ae837591b1f63ecf37a84a4bb0057",
+      "size": 184211
+    },
+    {
+      "path": "patches/vendor/thorium/secure-doh-without-system-dns-config.patch",
+      "sha256": "6aef698f0bcc85fc270238ae231db8e5fab718baf975e8880d9e1d66495d9a75",
+      "size": 3156
+    },
+    {
       "path": "patches/vendor/thorium/show-hosted-apps-in-extensions.patch",
       "sha256": "fc95538b71fd265882a2a3eb1fd191adcf387ea9744853a8dfadbc4c646b50db",
       "size": 1125
+    },
+    {
+      "path": "patches/vendor/thorium/status-bubble-instant-expand.patch",
+      "sha256": "49a1f3d4479c2779b129726a3e8b2666460032ef35372fc7c4117f284efdb463",
+      "size": 477
+    },
+    {
+      "path": "patches/vendor/thorium/tab-strip-combo-button-position.patch",
+      "sha256": "0bfaf571d23dffa5f99a8a565e63f360bc225016de3201020991b39e4122e85f",
+      "size": 13022
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-2024-menu-interactions.patch",
+      "sha256": "9beeca4538e6db2488fe8b07c525d1cb1529e94becdbfe6187f14262fcf6caf4",
+      "size": 1524
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-2024-ui-core.patch",
+      "sha256": "c665f3f68e898ccdd39f02d8685657956d74e51162e0ed1ac8510f855da9fd61",
+      "size": 142571
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-app-menu-icons.patch",
+      "sha256": "a5ec5076471954d8a3dc1900783f4749352847390fba54179e75f63e05c3d39c",
+      "size": 2190
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-app-metadata-branding.patch",
+      "sha256": "501766b377f202b8716170fbde209979cb29dc39d89b05dd1a99a2c9a6003743",
+      "size": 8253
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-app-vector-icons.patch",
+      "sha256": "d6e34887816261edbdb7bf94af1a2ccb3c82880bb40d0a028c39f4744158c681",
+      "size": 2074
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-blink-feature-defaults.patch",
+      "sha256": "dbe3641be37a48eefbf0afcbb277144a9ad4472445efdbec761ad33507d42508",
+      "size": 1947
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-browser-resource-branding.patch",
+      "sha256": "9781def71265e15e0f670e2747aafb9dee63cb19003e6ef822ff4406108c3b32",
+      "size": 4129
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-browser-ui-default-prefs.patch",
+      "sha256": "ecaed8799a72c8844f8b84cc3d0e995351ea2dd900230f68f410916680462b58",
+      "size": 2510
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-build-config-and-simd.patch",
+      "sha256": "0c4083a8e93de27d2608deae6eb4221f33d8d244baf934c0759107fd11dd49b0",
+      "size": 24451
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-build-platform-tools.patch",
+      "sha256": "11e331ee67d4385b15f6c694e64b9b17e6ab204e943f7312145cda18948f5b90",
+      "size": 4541
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-chrome-build-targets.patch",
+      "sha256": "744be104ed551117d0150e304a6e61229b0a08a6f5cbc3e02465fddc557edf8a",
+      "size": 1643
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-chrome-labs-experiments.patch",
+      "sha256": "c5eb1a5fcc29a9cac859bed30426b191a60789412710624792224fd1c609ba3f",
+      "size": 5780
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-chrome-urls-page.patch",
+      "sha256": "0086d9cee263ee136905d04c03499817eddb1ee1ccd0127c68f68069fa63f412",
+      "size": 1502
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-common-branding-paths.patch",
+      "sha256": "0bf2e474c2a3725146857dc91fd5586b5d6684a726a3bd4762da47d18ddecdb0",
+      "size": 8872
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-content-shell-branding.patch",
+      "sha256": "1702cf8c91cdea5b3232b63ef48b60b4cf51ff50b12159c33c58b6979bb377c8",
+      "size": 8400
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-debug-mode.patch",
+      "sha256": "d1ddea815bbdaf6fb34165a2370ab567c4d45195ceb6480c59417a4fadeb0ca9",
+      "size": 7655
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-default-api-keys.patch",
+      "sha256": "2938c1350e56a8fd2019fcd6284d2cb73cee8dea9f5638a29708887284eac137",
+      "size": 4605
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-dino-game.patch",
+      "sha256": "d942f9502f3f23411611c75e54e8206150d0bfc6e4f41aa848c7249d86ad33db",
+      "size": 7461
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-first-run-branding.patch",
+      "sha256": "b7162fdcac4c7849fb81c1c101af2bc3d69e5d1647557a1d1770a3145bcb5e35",
+      "size": 2050
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-first-run-welcome.patch",
+      "sha256": "1313e977030e910dae34c1fa1555687949c44c104e8a35c136d6f956f1ab2f07",
+      "size": 701
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-flags-page-branding.patch",
+      "sha256": "335e204f41133ba90718a0ad42732229f687553828c2d2d4c57d0293aac7f83e",
+      "size": 1921
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-flags-registration.patch",
+      "sha256": "c0ea40251eca8556a4e0d8deb123b092cb638e209ac3ce6ace8e934b135a50c1",
+      "size": 2323
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-install-static-branding.patch",
+      "sha256": "576b02cd5d65f07d3fd7d4c6e178b2268728f6bcf0e6dfaf581670b4fb89c41f",
+      "size": 3878
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-internal-url-scheme-alias.patch",
+      "sha256": "32ce0c4e097be6f76e1dde9a4cf220b971b7e767fede3cda22f502da3a3a605f",
+      "size": 19572
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-internal-url-scheme-branding.patch",
+      "sha256": "edeca6acc01c07d065c6fb34a48597ab5f5bbc099874206acc48df4e28e35f29",
+      "size": 18830
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-linux-installer-packaging.patch",
+      "sha256": "4cbf0474160b0e0f9b3e67cfe36e79714d99c9a31bd6f1a26a266b3f924b7b82",
+      "size": 60806
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-media-switches.patch",
+      "sha256": "a3dcdda25ceb7cb34e46fa32e5b9567bd4d87c741bf9d8b18e008e4017eb7264",
+      "size": 2629
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-root-build-targets.patch",
+      "sha256": "5360568b00825396c7982caa5fc68ece8c16266ac734f6ca7ae28f74c46f1048",
+      "size": 5421
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-sandbox-compat.patch",
+      "sha256": "cb8a27df7e71ffe426f248a73863fb77e7b76f8790a2b02248afc8bf103ceb80",
+      "size": 1322
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-search-engines-data.patch",
+      "sha256": "3fa705f706197c4ea880a7a8354b5a6dbee4e3bd8a7a95f31b4a9b20101f49f6",
+      "size": 2499
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-startup-logging.patch",
+      "sha256": "2b51c60f0dbcb176bffd84bd1d8fe0418e0a387a9a7981f296029186fa36a606",
+      "size": 2138
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-theme-resources.patch",
+      "sha256": "0d08ca5cd8265899377ae53cb9a8eac955860b024aa8866a4e42b5ed4e3ef0d3",
+      "size": 5155
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-ui-debug-shell.patch",
+      "sha256": "5c00c0052f155d997268e248546a2e527e4fed6d28b35cb8b3b55fdb96ee6b45",
+      "size": 5879
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-vector-icons.patch",
+      "sha256": "de5d86dc70db535495f6e4e2fe31bed57b59969a5a78f83de679b3b8aff8a64b",
+      "size": 3146
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-version-page-branding.patch",
+      "sha256": "a32268b6e05d139f2e210e52008e99547d82b318b653e62608e7207ec53da4e6",
+      "size": 5092
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-views-vector-icons.patch",
+      "sha256": "2f9b16d3f449c0db19e4f24cd282c2fe28b8ca4f01881dc65d0a9accbbe1b8a0",
+      "size": 506
+    },
+    {
+      "path": "patches/vendor/thorium/thorium-webui-image-resources.patch",
+      "sha256": "0104754abab9b17f599189bced2ed48a732b25eb0dca8f98a84a074a595881f7",
+      "size": 2567
+    },
+    {
+      "path": "patches/vendor/thorium/thorium_webui.patch",
+      "sha256": "b239a2213df0287c9b4f1e06cb36e120d05c2c9bcfecd3f63c9b43ef1372d3c8",
+      "size": 16788
+    },
+    {
+      "path": "patches/vendor/thorium/thoriumos-ash-vector-icons.patch",
+      "sha256": "bc2e45c0ea459cda23d58d98af9254a70635d0c6a9471c873f9db72ab119e6eb",
+      "size": 4702
+    },
+    {
+      "path": "patches/vendor/thorium/thoriumos-disable-stats-reporting.patch",
+      "sha256": "110d009a78ea7629bcff6c8159de9832ab5456f9e7f48202e5cc383d5451d732",
+      "size": 982
+    },
+    {
+      "path": "patches/vendor/thorium/thoriumos-help-app-discovery.patch",
+      "sha256": "a1d501afb30f34af0ea78c891da2bc45fc8563d067147cc493bf4d71d093e4d4",
+      "size": 12500
+    },
+    {
+      "path": "patches/vendor/thorium/thoriumos-sample-system-web-app.patch",
+      "sha256": "c1e6dad59762d3988feff2dc8d60870daf854683e5d9faec1b961b827ee55df6",
+      "size": 11675
+    },
+    {
+      "path": "patches/vendor/thorium/toolbar-avatar-button-visibility.patch",
+      "sha256": "13dab0619b38d814c87048f2cd67ef3674f23bd863b770b23e2200928f1e3f6d",
+      "size": 1933
+    },
+    {
+      "path": "patches/vendor/thorium/v8-linux-snapshot-toolchain.patch",
+      "sha256": "94edd28f1ea05c9b2c50fd0097d91cf02199a954bd87c41ed427e53786ef4df9",
+      "size": 2473
+    },
+    {
+      "path": "patches/vendor/thorium/v8-remove-local-sse2-override.patch",
+      "sha256": "5491525350686e4ca30fdbe0d1e83d68733fafc36065eca3f3bb21d5d7680aab",
+      "size": 437
+    },
+    {
+      "path": "patches/vendor/thorium/views-menu-delay.patch",
+      "sha256": "adf8f47c2c529267d95ad795a54c40b5a34666176f1d9e0a16f2b0c562319a67",
+      "size": 2801
+    },
+    {
+      "path": "patches/vendor/thorium/webgl-angle-d3d9-metrics.patch",
+      "sha256": "867c58e3ccfd07e27f782596cc64212b6b77b81b40d16b8e2b4bd9b85720f7c5",
+      "size": 1187
+    },
+    {
+      "path": "patches/vendor/thorium/widevine-cdm-prebuilt-signatures.patch",
+      "sha256": "9496712f68da7055ce20fabc1a968ce1406a1aff9bfbe2ffb3bed957e5d6dad7",
+      "size": 530
+    },
+    {
+      "path": "patches/vendor/thorium/widevine-cdm-support.patch",
+      "sha256": "9c3b64a927f3f328fb0541ed229d613500219f2800dff0554a02d88026f77447",
+      "size": 4322
+    },
+    {
+      "path": "patches/vendor/thorium/windows-chrome-proxy-branding.patch",
+      "sha256": "7b9e40fa7a1e690887fcd494316951436e6641c6358f291ea042dbdeaac38178",
+      "size": 745
+    },
+    {
+      "path": "patches/vendor/thorium/windows-gdi-font-rendering-skia.patch",
+      "sha256": "cf0e68776d4245bab028da26c6f3f912b28d3557b5abfc68c2837ade3e2d2323",
+      "size": 46819
+    },
+    {
+      "path": "patches/vendor/thorium/windows-gdi-font-rendering.patch",
+      "sha256": "38feaa641aca27be2589411f2fc410ed7fd31bd3bda1da1771ce53da3c0abe08",
+      "size": 70792
+    },
+    {
+      "path": "patches/vendor/thorium/windows-profile-shortcut-icon-version.patch",
+      "sha256": "a2c366b2dbc6245a88507480628d0ed667474887c94dd5bb1bd402040715910c",
+      "size": 930
+    },
+    {
+      "path": "patches/vendor/thorium/windows-thorium-flags-conf.patch",
+      "sha256": "622ef4184b291a640e5c9324ee9ef65d97a4439eb388e49557b961cebefb964a",
+      "size": 4072
+    },
+    {
+      "path": "patches/vendor/thorium/zstd-clang-cl-bmi2-detection.patch",
+      "sha256": "0869d091df15168683845eaf6f6a9970498849b43c00f5c7d1352f6f4592e136",
+      "size": 543
     }
   ]
 }

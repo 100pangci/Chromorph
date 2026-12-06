@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Verify upstream integrity: pins, patch digests, licenses, and tree state.
 
 Exit code 0 only when every check passes. This is the gate that CI and release

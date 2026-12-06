@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Build the official-Chrome host capability matrix from one or more APKs.
 
 Answers the five-category question from the plan:
@@ -271,6 +274,9 @@ def analyze(apks: Path | Sequence[Path]) -> dict:
         ),
         "classes": findings,
         "native": native_findings,
+        # Not part of the report: the merged class universe, consumed by
+        # --classes-out and popped before the JSON is written.
+        "_all_classes": sorted(class_apks),
     }
     return summary
 
@@ -320,6 +326,10 @@ def main(argv=None) -> int:
         help="APK file to analyze; repeat the flag to merge a base APK and its splits")
     parser.add_argument("--json", help="write JSON report")
     parser.add_argument("--markdown", help="write Markdown report")
+    parser.add_argument(
+        "--classes-out", metavar="TXT",
+        help="write every class name found (one dotted name per line); this is "
+             "the host evidence file tools/analysis/extensions_closure.py reads")
     args = parser.parse_args(argv)
 
     apks = [Path(value) for value in args.apk]
@@ -332,6 +342,13 @@ def main(argv=None) -> int:
     except cc.CemError as exc:
         cc.error(str(exc))
         return 1
+    all_classes = result.pop("_all_classes", [])
+    if args.classes_out:
+        target = Path(args.classes_out)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("\n".join(all_classes) + "\n", encoding="utf-8",
+                          newline="\n")
+        cc.ok(f"wrote {len(all_classes)} class names to {args.classes_out}")
     if args.json:
         cc.save_json(Path(args.json), result)
         cc.ok(f"wrote {args.json}")

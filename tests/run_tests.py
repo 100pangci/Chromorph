@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """CEM test runner.
 
 Tests are plain Python (no pytest dependency) and cover the parts of CEM that
@@ -62,10 +65,25 @@ def need_evidence(*names: str) -> str | None:
     return None
 
 
-def need_upstream_158() -> str | None:
-    if not (REPO_ROOT / "upstream" / "chromium-158" / "extensions").exists():
-        return "upstream/chromium-158 not checked out (run chromorph.py sync-upstream)"
+def need_upstream() -> str | None:
+    lock = cc.load_lock()
+    checkout = lock["upstreams"]["chromium"]["checkout"]
+    if not (REPO_ROOT / checkout / "extensions").exists():
+        return f"{checkout} not checked out (run chromorph.py sync-upstream)"
     return None
+
+
+def need_closure_inputs() -> str | None:
+    """The closure check needs the 159 checkout plus its host-side evidence.
+
+    The evidence files are what make the check meaningful; without them the
+    tool would classify every target as engine-only again, which is exactly the
+    vacuous result this check exists to prevent.
+    """
+    reasons = [need_upstream(),
+               need_evidence("all-dex-classes.txt", "elf/official.dynsyms.txt")]
+    reasons = [r for r in reasons if r]
+    return "; ".join(reasons) if reasons else None
 
 
 TESTS = [
@@ -87,7 +105,7 @@ TESTS = [
      lambda: need_evidence("elf/libchrome.so", "orderfile/orderfile.arm64.out",
                            "dex-scratch/base.disasm.txt",
                            "dex-scratch/split.disasm.txt")),
-    ("tools/analysis/extensions_closure.py", ["--check"], need_upstream_158),
+    ("tools/analysis/extensions_closure.py", ["--check"], need_closure_inputs),
     ("tools/build/build_host_probe.py", ["--check"], None),
 ]
 
@@ -143,13 +161,27 @@ def test_vendor_manifest() -> tuple[bool, str]:
         return False, "patches/vendor/MANIFEST.json missing (run gen_vendor_manifest.py)"
     data = cc.load_json(manifest)
     bad = []
+    listed = set()
     for item in data["files"]:
+        listed.add(item["path"])
         path = cc.REPO_ROOT / item["path"]
         if not path.exists():
             bad.append(f"{item['path']} missing")
         elif cc.sha256_file(path) != item["sha256"]:
             bad.append(f"{item['path']} digest mismatch")
-    return not bad, "\n".join(bad) or f"{len(data['files'])} vendored files verified"
+    # Coverage matters as much as the digests: a manifest that pins only some
+    # of the vendored patches silently stops protecting the rest. The earlier
+    # manifest listed 11 of 165 files and every check passed. Regenerate with
+    # tools/sync/gen_vendor_manifest.py, which rglobs the whole directory.
+    actual = {cc.rel(p) for p in (cc.PATCHES_DIR / "vendor").rglob("*")
+              if p.is_file() and p.name not in ("MANIFEST.json", "series.txt")}
+    unlisted = sorted(actual - listed)
+    if unlisted:
+        bad.append(f"{len(unlisted)} vendored file(s) not in MANIFEST: "
+                   + ", ".join(unlisted[:5]))
+    return not bad, "\n".join(bad) or (
+        f"{len(data['files'])} vendored files verified; manifest covers all "
+        f"{len(actual)}")
 
 
 def test_host_adapters_present() -> tuple[bool, str]:

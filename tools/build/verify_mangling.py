@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Verify every mangled symbol in host_symbols.cpp against llvm-cxxfilt.
 
 Itanium ABI mangled names embed the length of every name component. A single
@@ -65,7 +68,13 @@ def cxxfilt() -> Path | None:
     found = cc.which("llvm-cxxfilt")
     if found:
         return Path(found)
-    ndk = cc.android_ndk_root()
+    try:
+        ndk = cc.android_ndk_root()
+    except cc.CemError:
+        # No NDK and no PATH tool. Returning None lets main() report it as a
+        # clean "tool not found" and honour --allow-missing-tool; letting the
+        # CemError escape turned a fresh-clone run into a traceback.
+        return None
     host = "windows-x86_64" if cc.host_is_windows() else "linux-x86_64"
     cand = ndk / "toolchains" / "llvm" / "prebuilt" / host / "bin" / "llvm-cxxfilt.exe"
     if cand.exists():

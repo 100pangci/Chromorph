@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Verify that the engine calls only APIs that exist at the pinned Chromium revision.
 
 The engine cannot be compiled on this host, so signature drift would otherwise

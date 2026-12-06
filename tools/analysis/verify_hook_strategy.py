@@ -1,3 +1,6 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Verify the loader's lifecycle hook strategy stays version-independent.
 
 Why this exists

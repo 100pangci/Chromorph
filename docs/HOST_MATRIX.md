@@ -166,7 +166,7 @@ LSPosed 启用模块并授予 `com.android.chrome` 作用域后，必须让 `lsp
 | 原生符号可行性 | **已实测**（`libchrome.so` 0 个 C++ 导出，条件 A 不成立） |
 | hook 点跨版本有效性 | **已实测**（T1/T2/T3 三层，Chrome 158 真机全部安装并触发） |
 | 引擎源码完整性 | **部分**（GN 目标已在真实树中核对；构建需 Linux + 120 GiB） |
-| 模块 APK | **已构建**（240.6 KiB，含静态链接 `libcem_loader.so`，apksigner 验签通过） |
+| 模块 APK | **已构建**（348,851 B，2026-12-06；含两个 ABI 的 `libcem_loader.so`，apksigner 验签通过） |
 | 引擎注入官方 Chrome | **不可能**（宿主 0 个 C++ 导出；适配器明确拒绝，不是失败而是判定） |
 
 ---
