@@ -92,7 +92,12 @@ def _patch_tool() -> str | None:
 
 def _run_git_apply(cwd: Path, path: Path, strip: int, *, check: bool,
                    reverse: bool) -> subprocess.CompletedProcess:
-    cmd = ["git", "apply"]
+    # -c core.autocrlf=false is load-bearing. With autocrlf=true (the default
+    # on Windows GitHub runners and many Windows installs) git apply rewrites
+    # the file with CRLF after applying, so a revert no longer restores the
+    # original bytes and the tree silently changes line endings. The upstream
+    # Chromium tree is LF; forcing LF here makes apply and reverse exact.
+    cmd = ["git", "-c", "core.autocrlf=false", "apply"]
     if check:
         cmd.append("--check")
     cmd += ["--whitespace=nowarn", f"-p{strip}"]

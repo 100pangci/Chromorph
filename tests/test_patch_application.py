@@ -101,7 +101,13 @@ def run_case(root: Path, patch_file: str, upstream_path: str, token: str,
         cc.error(f"{upstream_path}: hunk not present in {patch_file}")
         return FAIL
     hunk_file = root / "one.patch"
-    hunk_file.write_text(hunk, encoding="utf-8")
+    # newline="\n" is not optional. On Windows, write_text defaults to
+    # os.linesep translation, so every context and added line in the patch
+    # gained a CR. GNU patch tolerates that (fuzz), git apply does not:
+    # `git apply --check` errors with "patch does not apply" on a file whose
+    # context is byte-identical. CI has no patch.exe, so the Windows runner
+    # fell back to git apply and the test failed there while passing locally.
+    hunk_file.write_text(hunk, encoding="utf-8", newline="\n")
 
     saved_src = ap.SRC
     ap.SRC = src

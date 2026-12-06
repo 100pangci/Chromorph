@@ -76,7 +76,10 @@ def main(argv=None) -> int:
             return 1
         cc.ok(f"{OUTPUT.name} matches HostSymbols.json")
         return 0
-    OUTPUT.write_text(expected, encoding="utf-8")
+    # LF line endings explicitly: Windows would otherwise write CRLF, and the
+    # --check comparison against a generated string would then fail on this
+    # host only (the checked-in file is LF).
+    OUTPUT.write_text(expected, encoding="utf-8", newline="\n")
     cc.ok(f"wrote {cc.rel(OUTPUT)}")
     return 0
 
