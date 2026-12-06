@@ -1,0 +1,494 @@
+{
+  "generated_at": "2026-12-06T14:18:41Z",
+  "host_target": {
+    "version": "159.0.8154.58",
+    "milestone": 159,
+    "abi": "arm64-v8a"
+  },
+  "artifacts": {
+    "chrome-public-159.0.8154.58": {
+      "project": "Chromium Android Desktop (spotdemo4 build)",
+      "upstream": "https://github.com/spotdemo4/chromium-android-desktop",
+      "chromium_version": "159.0.8154.58",
+      "abi": "arm64-v8a",
+      "files": {
+        "ChromePublic_arm64.apk": {
+          "kind": "apk",
+          "present": true,
+          "size": 375022365,
+          "sha256": "36235ab02a5777cf9f8dbf9fe17e7d58f9dcd54602441985330530008fea6531",
+          "manifest": {
+            "permissions": [
+              "name='android.permission.ACCESS_COARSE_LOCATION",
+              "name='android.permission.ACCESS_FINE_LOCATION",
+              "name='android.permission.ACCESS_NETWORK_STATE",
+              "name='android.permission.CAMERA",
+              "name='android.permission.CAPTURE_KEYBOARD",
+              "name='android.permission.DOWNLOAD_WITHOUT_NOTIFICATION",
+              "name='android.permission.FOREGROUND_SERVICE",
+              "name='android.permission.FOREGROUND_SERVICE_CAMERA",
+              "name='android.permission.FOREGROUND_SERVICE_MICROPHONE",
+              "name='android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+              "name='android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "name='android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+              "name='android.permission.FOREGROUND_SERVICE_SHORT_SERVICE",
+              "name='android.permission.RUN_USER_INITIATED_JOBS",
+              "name='android.permission.GET_ACCOUNTS",
+              "name='android.permission.INTERNET",
+              "name='android.permission.MANAGE_ACCOUNTS",
+              "name='android.permission.MODIFY_AUDIO_SETTINGS",
+              "name='android.permission.NFC",
+              "name='android.permission.POST_NOTIFICATIONS",
+              "name='android.permission.POST_PROMOTED_NOTIFICATIONS",
+              "name='android.permission.QUERY_ALL_PACKAGES",
+              "name='android.permission.READ_EXTERNAL_STORAGE",
+              "name='android.permission.RECEIVE_BOOT_COMPLETED",
+              "name='android.permission.RECORD_AUDIO",
+              "name='android.permission.REPOSITION_SELF_WINDOWS",
+              "name='android.permission.USE_CREDENTIALS",
+              "name='android.permission.VIBRATE",
+              "name='android.permission.WAKE_LOCK",
+              "name='android.permission.WRITE_EXTERNAL_STORAGE",
+              "name='android.permission.CREDENTIAL_MANAGER_QUERY_CANDIDATE_CREDENTIALS",
+              "name='android.permission.CREDENTIAL_MANAGER_SET_ALLOWED_PROVIDERS",
+              "name='android.permission.CREDENTIAL_MANAGER_SET_ORIGIN",
+              "name='android.permission.QUERY_ADVANCED_PROTECTION_MODE",
+              "name='android.permission.ACCESS_HID",
+              "name='android.permission.USE_LOOPBACK_INTERFACE",
+              "name='android.permission.ACCESS_LOCAL_NETWORK",
+              "name='org.chromium.chrome.permission.C2D_MESSAGE",
+              "name='org.chromium.chrome.permission.READ_WRITE_BOOKMARK_FOLDERS",
+              "name='org.chromium.chrome.TOS_ACKED",
+              "name='com.chrome.permission.DEVICE_EXTRAS",
+              "name='com.google.android.c2dm.permission.RECEIVE",
+              "name='com.android.launcher.permission.INSTALL_SHORTCUT",
+              "name='com.google.android.apps.now.CURRENT_ACCOUNT_ACCESS",
+              "name='android.permission.USE_PINNED_WINDOWING_LAYER",
+              "name='com.google.android.apps.aicore.service.BIND_SERVICE",
+              "name='android.permission.USE_BIOMETRIC",
+              "name='android.permission.USE_FINGERPRINT"
+            ],
+            "native_code": [
+              "'arm64-v8a'"
+            ],
+            "locales": [
+              " '--_--' 'af' 'am' 'ar' 'as' 'az' 'be' 'bg' 'bn' 'bs' 'ca' 'cs' 'da' 'de' 'el' 'en-GB' 'en-US' 'es' 'es-US' 'et' 'eu' 'fa' 'fi' 'fr' 'fr-CA' 'gl' 'gu' 'hi' 'hr' 'hu' 'hy' 'in' 'is' 'it' 'iw' 'ja' 'ka' 'kk' 'km' 'kn' 'ko' 'ky' 'lo' 'lt' 'lv' 'mk' 'ml' 'mn' 'mr' 'ms' 'my' 'nb' 'ne' 'nl' 'or' 'pa' 'pl' 'pt' 'pt-BR' 'pt-PT' 'ro' 'ru' 'si' 'sk' 'sl' 'sq' 'sr' 'sr-Latn' 'sv' 'sw' 'ta' 'te' 'th' 'tl' 'tr' 'uk' 'ur' 'uz' 'vi' 'zh' 'zh-CN' 'zh-HK' 'zh-TW' 'zu"
+            ],
+            "package": "org.chromium.chrome",
+            "version_code": "815405874",
+            "version_name": "159.0.8154.58",
+            "target_sdk": "37"
+          },
+          "zip": {
+            "dex": [
+              {
+                "name": "classes.dex",
+                "size": 10308276
+              },
+              {
+                "name": "classes2.dex",
+                "size": 2678920
+              }
+            ],
+            "lib": {
+              "arm64-v8a": [
+                {
+                  "name": "libchrome.so",
+                  "size": 260901448
+                },
+                {
+                  "name": "libchromium_android_linker.so",
+                  "size": 16368
+                },
+                {
+                  "name": "libcrashpad_handler_trampoline.so",
+                  "size": 6128
+                },
+                {
+                  "name": "libimpress_api_jni.so",
+                  "size": 18641032
+                },
+                {
+                  "name": "libandroidx.xr.arcore.openxr.so",
+                  "size": 695448
+                },
+                {
+                  "name": "libandroidx.xr.runtime.openxr.so",
+                  "size": 559672
+                },
+                {
+                  "name": "libarcore_sdk_c.so",
+                  "size": 68056
+                },
+                {
+                  "name": "libarcore_sdk_jni.so",
+                  "size": 100808
+                }
+              ]
+            },
+            "assets": 333,
+            "total_entries": 4279
+          },
+          "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+          "libchrome": {
+            "name": "libchrome.so",
+            "size": 260901448,
+            "elf_type": "DYN (Shared object file)",
+            "machine": "AArch64",
+            "build_id": "49099085ba0ec110f5a054935f3041af944befe4",
+            "dynamic_symbols": 361,
+            "java_symbols": 358,
+            "cxx_symbols": 0,
+            "zip_entry": "lib/arm64-v8a/libchrome.so"
+          }
+        }
+      },
+      "problems": [],
+      "version_match": {
+        "grade": "exact",
+        "basis": "full versionName equality"
+      },
+      "engine_input_allowed": true
+    },
+    "titanium-158.0.8127.107": {
+      "project": "Titanium browser (jqssun)",
+      "upstream": "https://github.com/jqssun/android-titanium-browser",
+      "chromium_version": "158.0.8127.107",
+      "abi": "arm64-v8a",
+      "files": {
+        "158.0.8127.107-1796203080-arm64-v8a.apk": {
+          "kind": "apk",
+          "present": true,
+          "size": 338255408,
+          "sha256": "af36c61289a1a44967c5c0c4d3f5a881a815b887d05f5a31905f1c016912ec58",
+          "manifest": {
+            "permissions": [
+              "name='android.permission.ACCESS_COARSE_LOCATION",
+              "name='android.permission.ACCESS_FINE_LOCATION",
+              "name='android.permission.ACCESS_NETWORK_STATE",
+              "name='android.permission.CAMERA",
+              "name='android.permission.CAPTURE_KEYBOARD",
+              "name='android.permission.DOWNLOAD_WITHOUT_NOTIFICATION",
+              "name='android.permission.FOREGROUND_SERVICE",
+              "name='android.permission.FOREGROUND_SERVICE_CAMERA",
+              "name='android.permission.FOREGROUND_SERVICE_MICROPHONE",
+              "name='android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+              "name='android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "name='android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+              "name='android.permission.FOREGROUND_SERVICE_SHORT_SERVICE",
+              "name='android.permission.RUN_USER_INITIATED_JOBS",
+              "name='android.permission.GET_ACCOUNTS",
+              "name='android.permission.INTERNET",
+              "name='android.permission.MANAGE_ACCOUNTS",
+              "name='android.permission.MODIFY_AUDIO_SETTINGS",
+              "name='android.permission.NFC",
+              "name='android.permission.POST_NOTIFICATIONS",
+              "name='android.permission.POST_PROMOTED_NOTIFICATIONS",
+              "name='android.permission.QUERY_ALL_PACKAGES",
+              "name='android.permission.READ_EXTERNAL_STORAGE",
+              "name='android.permission.RECEIVE_BOOT_COMPLETED",
+              "name='android.permission.RECORD_AUDIO",
+              "name='android.permission.REPOSITION_SELF_WINDOWS",
+              "name='android.permission.USE_CREDENTIALS",
+              "name='android.permission.VIBRATE",
+              "name='android.permission.WAKE_LOCK",
+              "name='android.permission.WRITE_EXTERNAL_STORAGE",
+              "name='android.permission.CREDENTIAL_MANAGER_QUERY_CANDIDATE_CREDENTIALS",
+              "name='android.permission.CREDENTIAL_MANAGER_SET_ALLOWED_PROVIDERS",
+              "name='android.permission.CREDENTIAL_MANAGER_SET_ORIGIN",
+              "name='android.permission.QUERY_ADVANCED_PROTECTION_MODE",
+              "name='android.permission.ACCESS_HID",
+              "name='android.permission.USE_LOOPBACK_INTERFACE",
+              "name='android.permission.ACCESS_LOCAL_NETWORK",
+              "name='io.github.jqssun.helium.permission.C2D_MESSAGE",
+              "name='io.github.jqssun.helium.permission.READ_WRITE_BOOKMARK_FOLDERS",
+              "name='io.github.jqssun.helium.TOS_ACKED",
+              "name='com.chrome.permission.DEVICE_EXTRAS",
+              "name='com.google.android.c2dm.permission.RECEIVE",
+              "name='com.android.launcher.permission.INSTALL_SHORTCUT",
+              "name='com.google.android.apps.now.CURRENT_ACCOUNT_ACCESS",
+              "name='android.permission.USE_PINNED_WINDOWING_LAYER",
+              "name='com.google.android.apps.aicore.service.BIND_SERVICE",
+              "name='android.permission.USE_BIOMETRIC",
+              "name='android.permission.USE_FINGERPRINT"
+            ],
+            "native_code": [
+              "'arm64-v8a'"
+            ],
+            "locales": [
+              " '--_--' 'af' 'am' 'ar' 'as' 'az' 'be' 'bg' 'bn' 'bs' 'ca' 'cs' 'da' 'de' 'el' 'en-GB' 'en-US' 'es' 'es-US' 'et' 'eu' 'fa' 'fi' 'fr' 'fr-CA' 'gl' 'gu' 'hi' 'hr' 'hu' 'hy' 'in' 'is' 'it' 'iw' 'ja' 'ka' 'kk' 'km' 'kn' 'ko' 'ky' 'lo' 'lt' 'lv' 'mk' 'ml' 'mn' 'mr' 'ms' 'my' 'nb' 'ne' 'nl' 'or' 'pa' 'pl' 'pt' 'pt-BR' 'pt-PT' 'ro' 'ru' 'si' 'sk' 'sl' 'sq' 'sr' 'sr-Latn' 'sv' 'sw' 'ta' 'te' 'th' 'tl' 'tr' 'uk' 'ur' 'uz' 'vi' 'zh' 'zh-CN' 'zh-HK' 'zh-TW' 'zu"
+            ],
+            "package": "io.github.jqssun.helium",
+            "version_code": "812710774",
+            "version_name": "158.0.8127.107",
+            "target_sdk": "36"
+          },
+          "zip": {
+            "dex": [
+              {
+                "name": "classes.dex",
+                "size": 10411760
+              },
+              {
+                "name": "classes2.dex",
+                "size": 2686844
+              }
+            ],
+            "lib": {
+              "arm64-v8a": [
+                {
+                  "name": "libchrome.so",
+                  "size": 229575240
+                },
+                {
+                  "name": "libchromium_android_linker.so",
+                  "size": 16464
+                },
+                {
+                  "name": "libimpress_api_jni.so",
+                  "size": 18641032
+                },
+                {
+                  "name": "libandroidx.xr.arcore.openxr.so",
+                  "size": 695448
+                },
+                {
+                  "name": "libandroidx.xr.runtime.openxr.so",
+                  "size": 559672
+                },
+                {
+                  "name": "libarcore_sdk_c.so",
+                  "size": 68056
+                },
+                {
+                  "name": "libarcore_sdk_jni.so",
+                  "size": 100808
+                }
+              ]
+            },
+            "assets": 335,
+            "total_entries": 4253
+          },
+          "signer_sha256": "095540494d53f48ca051bc86c392c46edb29725da5592bd8af3c3d027b3166bb",
+          "libchrome": {
+            "name": "libchrome.so",
+            "size": 229575240,
+            "elf_type": "DYN (Shared object file)",
+            "machine": "AArch64",
+            "build_id": "7c3eb608d7d8f93644f3b6cd1d1d18c402b7d10b",
+            "dynamic_symbols": 355,
+            "java_symbols": 352,
+            "cxx_symbols": 0,
+            "zip_entry": "lib/arm64-v8a/libchrome.so"
+          }
+        }
+      },
+      "problems": [],
+      "version_match": {
+        "grade": "adjacent-milestone",
+        "basis": "milestones 158 vs 159"
+      },
+      "engine_input_allowed": false
+    },
+    "official-chrome-158.0.8127.107": {
+      "project": "Official Google Chrome for Android (device pull)",
+      "upstream": "https://play.google.com/store/apps/details?id=com.android.chrome",
+      "chromium_version": "158.0.8127.107",
+      "abi": "arm64-v8a",
+      "files": {
+        "base.apk": {
+          "kind": "apk",
+          "present": true,
+          "size": 230592792,
+          "sha256": "a94edd7f86369b498f37adcd90d73f53e0b56d4e9aec33793b167f8f582afab3",
+          "manifest": {
+            "permissions": [
+              "name='android.permission.ACCESS_COARSE_LOCATION",
+              "name='android.permission.ACCESS_FINE_LOCATION",
+              "name='android.permission.ACCESS_NETWORK_STATE",
+              "name='android.permission.CAMERA",
+              "name='android.permission.CAPTURE_KEYBOARD",
+              "name='android.permission.DOWNLOAD_WITHOUT_NOTIFICATION",
+              "name='android.permission.FOREGROUND_SERVICE",
+              "name='android.permission.FOREGROUND_SERVICE_CAMERA",
+              "name='android.permission.FOREGROUND_SERVICE_MICROPHONE",
+              "name='android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+              "name='android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "name='android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+              "name='android.permission.FOREGROUND_SERVICE_SHORT_SERVICE",
+              "name='android.permission.RUN_USER_INITIATED_JOBS",
+              "name='android.permission.GET_ACCOUNTS",
+              "name='android.permission.INTERNET",
+              "name='android.permission.MANAGE_ACCOUNTS",
+              "name='android.permission.MODIFY_AUDIO_SETTINGS",
+              "name='android.permission.NFC",
+              "name='android.permission.POST_NOTIFICATIONS",
+              "name='android.permission.POST_PROMOTED_NOTIFICATIONS",
+              "name='android.permission.QUERY_ALL_PACKAGES",
+              "name='android.permission.READ_EXTERNAL_STORAGE",
+              "name='android.permission.RECEIVE_BOOT_COMPLETED",
+              "name='android.permission.RECORD_AUDIO",
+              "name='android.permission.REPOSITION_SELF_WINDOWS",
+              "name='android.permission.USE_CREDENTIALS",
+              "name='android.permission.VIBRATE",
+              "name='android.permission.WAKE_LOCK",
+              "name='android.permission.WRITE_EXTERNAL_STORAGE",
+              "name='android.permission.CREDENTIAL_MANAGER_QUERY_CANDIDATE_CREDENTIALS",
+              "name='android.permission.CREDENTIAL_MANAGER_SET_ALLOWED_PROVIDERS",
+              "name='android.permission.CREDENTIAL_MANAGER_SET_ORIGIN",
+              "name='android.permission.QUERY_ADVANCED_PROTECTION_MODE",
+              "name='android.permission.ACCESS_HID",
+              "name='android.permission.USE_LOOPBACK_INTERFACE",
+              "name='com.android.chrome.permission.C2D_MESSAGE",
+              "name='com.android.chrome.permission.READ_WRITE_BOOKMARK_FOLDERS",
+              "name='com.android.chrome.TOS_ACKED",
+              "name='com.chrome.permission.DEVICE_EXTRAS",
+              "name='com.google.android.c2dm.permission.RECEIVE",
+              "name='com.android.launcher.permission.INSTALL_SHORTCUT",
+              "name='com.google.android.apps.now.CURRENT_ACCOUNT_ACCESS",
+              "name='android.permission.USE_PINNED_WINDOWING_LAYER",
+              "name='com.google.android.finsky.permission.DSE",
+              "name='com.google.android.googlequicksearchbox.permission.LENS_SERVICE",
+              "name='com.google.android.providers.gsf.permission.READ_GSERVICES",
+              "name='com.sec.enterprise.knox.MDM_CONTENT_PROVIDER",
+              "name='com.google.android.apps.aicore.service.BIND_SERVICE"
+            ],
+            "native_code": [
+              "'arm64-v8a'"
+            ],
+            "locales": [
+              " '--_--"
+            ],
+            "package": "com.android.chrome",
+            "version_code": "812710704",
+            "version_name": "158.0.8127.107",
+            "target_sdk": "36"
+          },
+          "zip": {
+            "dex": [
+              {
+                "name": "classes.dex",
+                "size": 3681772
+              }
+            ],
+            "lib": {
+              "arm64-v8a": [
+                {
+                  "name": "libarcore_sdk_c.so",
+                  "size": 68056
+                },
+                {
+                  "name": "libchrome.so",
+                  "size": 207227464
+                },
+                {
+                  "name": "libchromium_android_linker.so",
+                  "size": 16144
+                },
+                {
+                  "name": "libcrashpad_handler_trampoline.so",
+                  "size": 6192
+                },
+                {
+                  "name": "libelements.so",
+                  "size": 2634200
+                },
+                {
+                  "name": "liboptimization_guide_internal.so",
+                  "size": 247832
+                }
+              ]
+            },
+            "assets": 11,
+            "total_entries": 4375
+          },
+          "signer_sha256": "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83",
+          "libchrome": {
+            "name": "libchrome.so",
+            "size": 207227464,
+            "elf_type": "DYN (Shared object file)",
+            "machine": "AArch64",
+            "build_id": "12bc2fc5eb8176410e9dff1799a0dc9304705c30",
+            "dynamic_symbols": 353,
+            "java_symbols": 350,
+            "cxx_symbols": 0,
+            "zip_entry": "lib/arm64-v8a/libchrome.so"
+          }
+        },
+        "split_chrome.apk": {
+          "kind": "apk",
+          "present": true,
+          "size": 8409295,
+          "sha256": "ecc72a82c4e1516ed77325e77432d23c1ac9dea368bb31e3bff6e69c16b336a7",
+          "manifest": {
+            "permissions": [
+              "name='com.google.android.c2dm.permission.RECEIVE",
+              "name='android.permission.INTERNET",
+              "name='android.permission.USE_BIOMETRIC",
+              "name='android.permission.USE_FINGERPRINT"
+            ],
+            "native_code": [],
+            "locales": [
+              ""
+            ],
+            "package": "com.android.chrome",
+            "version_code": "812710704",
+            "version_name": "158.0.8127.107",
+            "target_sdk": "36"
+          },
+          "zip": {
+            "dex": [
+              {
+                "name": "classes.dex",
+                "size": 8383324
+              }
+            ],
+            "lib": {},
+            "assets": 0,
+            "total_entries": 3
+          },
+          "signer_sha256": "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83"
+        },
+        "split_on_demand.apk": {
+          "kind": "apk",
+          "present": true,
+          "size": 7008743,
+          "sha256": "28415b35a2da7cdcdca9a9b62fe09ed73e00dbcbe82593afad8da18cb5d2d5d4",
+          "manifest": {
+            "permissions": [
+              "name='android.permission.READ_CONTACTS",
+              "name='android.permission.ACCESS_NETWORK_STATE",
+              "name='android.permission.WAKE_LOCK"
+            ],
+            "native_code": [],
+            "locales": [
+              ""
+            ],
+            "package": "com.android.chrome",
+            "version_code": "812710704",
+            "version_name": "158.0.8127.107",
+            "target_sdk": "36"
+          },
+          "zip": {
+            "dex": [
+              {
+                "name": "classes.dex",
+                "size": 6952904
+              }
+            ],
+            "lib": {},
+            "assets": 3,
+            "total_entries": 6
+          },
+          "signer_sha256": "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83"
+        }
+      },
+      "problems": [],
+      "version_match": {
+        "grade": "adjacent-milestone",
+        "basis": "milestones 158 vs 159"
+      },
+      "engine_input_allowed": false
+    }
+  }
+}

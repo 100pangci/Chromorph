@@ -1,0 +1,83 @@
+{
+  "generated_at": "2026-12-07",
+  "note": "Facts measured on the Linux build host after a successful link. The .so itself is not committed (builds/ is ignored); this record is what the documentation cites.",
+  "source": {
+    "chromium_tag": "159.0.8154.58",
+    "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+    "patch_stack": "cem-minimal-extensions",
+    "patch_count": 10,
+    "args_gn": "engine/configs/cem_engine.args.gn"
+  },
+  "host": {
+    "os": "Fedora Linux 45",
+    "cpu_cores": 16,
+    "ram_gib": 30,
+    "disk_free_gib_after_sync": 247,
+    "source_tree_gib": 43,
+    "gn_version": "2616 (4df39f484f1f)",
+    "use_siso": false,
+    "sdk_release": "public"
+  },
+  "build": {
+    "target": "//engine:cem_engine_all",
+    "targets_total": 51285,
+    "duration_minutes_approx": 75,
+    "final_rc": 0,
+    "failures": 0
+  },
+  "artifact": {
+    "name": "libcem_engine.so",
+    "path_on_build_host": "builds/engine/arm64-release/libcem_engine.so",
+    "size_bytes": 120719944,
+    "sha256": "0bc0e2030b4e65cf730b642d7e898b6cc3e3c3c963b27387c4065968cff52643",
+    "elf_class": "ELF64",
+    "machine": "AArch64",
+    "gnu_build_id": "faaf06e5233755167e0d4b540a7ffadaf39f2735",
+    "compiled_build_id": "fa13198b7e63e04f",
+    "exported_symbols_count": 25,
+    "exported_symbols": [
+      "cem_engine_abi_version",
+      "cem_engine_build_id",
+      "cem_engine_init",
+      "cem_engine_shutdown",
+      "cem_host_bind_at_runtime",
+      "cem_host_probe",
+      "cem_host_last_error",
+      "cem_profile_create",
+      "cem_profile_destroy",
+      "cem_profile_get_pref_service",
+      "cem_extension_registry_get",
+      "cem_extension_registry_get_ids",
+      "cem_extension_registry_install_unpacked",
+      "cem_extension_registry_uninstall",
+      "cem_extension_registry_set_enabled",
+      "cem_extension_action_get",
+      "cem_extension_action_click",
+      "cem_extension_action_popup_show",
+      "cem_extension_action_popup_close",
+      "cem_webui_register_bindings",
+      "cem_webui_get_extension_page_url",
+      "cem_mojom_register_interfaces",
+      "cem_messages_init",
+      "cem_resource_load_pak",
+      "cem_resource_get_by_id"
+    ],
+    "stamp": {
+      "chromium_version": "159.0.8154.58",
+      "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "is_official": true,
+      "enable_extensions_core": true,
+      "is_desktop_android_thorium": true
+    }
+  },
+  "link_fixes_required": [
+    "JNI Zero multiplexing constants are defined in the app's final JNI registration unit; the engine links //chrome/android:libchrome__jni_registration_source_set",
+    "All exports are hidden by -fvisibility=hidden; cem_engine_api.h declares them with CEM_EXPORT (visibility default)",
+    "extern C functions must qualify cem::kIdSlots / cem::ThreadIdBuffer"
+  ],
+  "limitations": [
+    "The engine has never been loaded into a host process; loading a separate .so into official Chrome is rejected by the measured symbol surface (0 C++ exports in libchrome.so).",
+    "install_unpacked is compiled in and uses the synchronous UnpackedInstaller::LoadFromCommandLine path, but has not executed on a device.",
+    "The engine build does not install an ExtensionsBrowserClient; cem_profile_create fails closed without one, so grafting that global is a prerequisite of any in-host run."
+  ]
+}

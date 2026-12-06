@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "CEM Acceptance Fixture",
+  "version": "1.0.0",
+  "description": "Minimal unpacked extension used to prove that the CEM engine can install and register an extension on the host. It declares one content script that does nothing; the acceptance result is the extension id appearing in the host registry, not any page behaviour.",
+  "content_scripts": [
+    {
+      "matches": ["https://example.com/*"],
+      "js": ["content.js"]
+    }
+  ]
+}

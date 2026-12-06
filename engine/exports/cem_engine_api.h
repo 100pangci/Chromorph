@@ -29,6 +29,29 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/*
+ * Export visibility.
+ *
+ * The engine is compiled with Chromium's default `-fvisibility=hidden`, which
+ * applies to extern "C" functions too. The version script only *filters* the
+ * dynamic symbol table; it cannot promote a hidden symbol into it. Without an
+ * explicit default-visibility attribute on the declaration, every entry point
+ * listed in cem_engine.map would be absent from .dynsym and dlsym() would fail
+ * for all of them (measured: the first successful link produced a .dynsym of
+ * 427 entries, all UND, zero cem_* symbols).
+ *
+ * The declaration is what carries the attribute: a definition that follows a
+ * declaration with default visibility inherits it. Every export is therefore
+ * declared below with CEM_EXPORT.
+ */
+#if defined(__GNUC__) || defined(__clang__)
+#define CEM_EXPORT __attribute__((visibility("default")))
+#elif defined(_WIN32)
+#define CEM_EXPORT __declspec(dllexport)
+#else
+#define CEM_EXPORT
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -83,28 +106,28 @@ typedef struct cem_host_bindings {
 /* ------------------------------------------------------------------------- */
 
 /* Returns the ABI version the library was built with. Safe before init. */
-uint32_t cem_engine_abi_version(void);
+CEM_EXPORT uint32_t cem_engine_abi_version(void);
 
 /* Returns a stable build id (hex string) identifying this engine binary. */
-const char* cem_engine_build_id(void);
+CEM_EXPORT const char* cem_engine_build_id(void);
 
 /* Binds host-provided facilities. Must be called before cem_engine_init.
  * Passing NULL bindings makes the engine use its own allocator, which is only
  * correct when the engine owns every object it hands out. */
-cem_status cem_host_bind_at_runtime(const cem_host_bindings* bindings);
+CEM_EXPORT cem_status cem_host_bind_at_runtime(const cem_host_bindings* bindings);
 
 /* Probes the host for a capability. Returns CEM_OK when present.
  * Capability names are listed in engine/exports/HostSymbols.json. */
-cem_status cem_host_probe(const char* capability);
+CEM_EXPORT cem_status cem_host_probe(const char* capability);
 
 /* Last error message for the calling thread. Never returns NULL. */
-const char* cem_host_last_error(void);
+CEM_EXPORT const char* cem_host_last_error(void);
 
 /* Initialises engine singletons. Must be called on the host's UI thread. */
-cem_status cem_engine_init(const cem_engine_config* config);
+CEM_EXPORT cem_status cem_engine_init(const cem_engine_config* config);
 
 /* Shuts the engine down and releases every handle. Idempotent. */
-cem_status cem_engine_shutdown(void);
+CEM_EXPORT cem_status cem_engine_shutdown(void);
 
 /* ------------------------------------------------------------------------- */
 /* Profile / BrowserContext binding                                           */
@@ -113,27 +136,27 @@ cem_status cem_engine_shutdown(void);
 /* `browser_context` is a host-owned content::BrowserContext* passed as void*
  * only because its layout never crosses the boundary: the engine casts it back
  * and immediately validates it against its own registry. */
-cem_status cem_profile_create(void* browser_context, int is_off_the_record,
+CEM_EXPORT cem_status cem_profile_create(void* browser_context, int is_off_the_record,
                               cem_handle* out_profile);
-cem_status cem_profile_destroy(cem_handle profile);
-cem_status cem_profile_get_pref_service(cem_handle profile, cem_handle* out_prefs);
+CEM_EXPORT cem_status cem_profile_destroy(cem_handle profile);
+CEM_EXPORT cem_status cem_profile_get_pref_service(cem_handle profile, cem_handle* out_prefs);
 
 /* ------------------------------------------------------------------------- */
 /* Extension registry                                                         */
 /* ------------------------------------------------------------------------- */
 
-cem_status cem_extension_registry_get(cem_handle profile, const char* extension_id,
+CEM_EXPORT cem_status cem_extension_registry_get(cem_handle profile, const char* extension_id,
                                       cem_handle* out_extension);
 /* Returns the number of extensions written, or a negative cem_status.
  * If `out_ids` is NULL, returns the count needed. */
-int cem_extension_registry_get_ids(cem_handle profile, const char** out_ids,
+CEM_EXPORT int cem_extension_registry_get_ids(cem_handle profile, const char** out_ids,
                                    int capacity);
-cem_status cem_extension_registry_install_unpacked(cem_handle profile,
+CEM_EXPORT cem_status cem_extension_registry_install_unpacked(cem_handle profile,
                                                    const char* path,
                                                    const char** out_error);
-cem_status cem_extension_registry_uninstall(cem_handle profile,
+CEM_EXPORT cem_status cem_extension_registry_uninstall(cem_handle profile,
                                             const char* extension_id);
-cem_status cem_extension_registry_set_enabled(cem_handle profile,
+CEM_EXPORT cem_status cem_extension_registry_set_enabled(cem_handle profile,
                                               const char* extension_id,
                                               int enabled);
 
@@ -150,29 +173,29 @@ typedef struct cem_action_state {
   const char* icon_path; /* engine-owned; may be NULL */
 } cem_action_state;
 
-cem_status cem_extension_action_get(cem_handle profile, const char* extension_id,
+CEM_EXPORT cem_status cem_extension_action_get(cem_handle profile, const char* extension_id,
                                     cem_action_state* out_state);
-cem_status cem_extension_action_click(cem_handle profile, const char* extension_id);
-cem_status cem_extension_action_popup_show(cem_handle profile,
+CEM_EXPORT cem_status cem_extension_action_click(cem_handle profile, const char* extension_id);
+CEM_EXPORT cem_status cem_extension_action_popup_show(cem_handle profile,
                                            const char* extension_id,
                                            void* host_window_anchor);
-cem_status cem_extension_action_popup_close(cem_handle profile,
+CEM_EXPORT cem_status cem_extension_action_popup_close(cem_handle profile,
                                             const char* extension_id);
 
 /* ------------------------------------------------------------------------- */
 /* WebUI / resources                                                          */
 /* ------------------------------------------------------------------------- */
 
-cem_status cem_webui_register_bindings(void);
+CEM_EXPORT cem_status cem_webui_register_bindings(void);
 /* Writes the chrome://extensions equivalent URL into `buf`. */
-cem_status cem_webui_get_extension_page_url(char* buf, size_t buf_len);
+CEM_EXPORT cem_status cem_webui_get_extension_page_url(char* buf, size_t buf_len);
 
-cem_status cem_mojom_register_interfaces(void);
-cem_status cem_messages_init(void);
+CEM_EXPORT cem_status cem_mojom_register_interfaces(void);
+CEM_EXPORT cem_status cem_messages_init(void);
 
-cem_status cem_resource_load_pak(const char* pak_path);
+CEM_EXPORT cem_status cem_resource_load_pak(const char* pak_path);
 /* Returns bytes written, or a negative cem_status. */
-int cem_resource_get_by_id(uint32_t resource_id, void* buf, size_t buf_len);
+CEM_EXPORT int cem_resource_get_by_id(uint32_t resource_id, void* buf, size_t buf_len);
 
 #ifdef __cplusplus
 } /* extern "C" */

@@ -93,6 +93,22 @@ void Shutdown();
 // Initialize, so a reference would dangle outside the internal lock.
 LoadReport LastReport();
 
+// Installs an unpacked extension by path through the initialized engine.
+//
+// `browser_context` is a host-owned BrowserContext*, obtained by the Java layer
+// from Profile.getNativeBrowserContextPointer() and passed as an opaque
+// jlong -- the C ABI never dereferences it. Returns an empty string on success
+// or a human-readable error; never throws.
+std::string InstallUnpackedExtension(void* browser_context,
+                                     const std::string& extension_path);
+
+// Enumerates installed extension ids for the profile, comma-separated.
+//
+// Returns the ids (possibly empty) on success, or a string starting with
+// "error:" when the engine is unavailable. Used by the device acceptance
+// harness to prove the registry sees what install_unpacked registered.
+std::string ListExtensions(void* browser_context);
+
 }  // namespace cem_loader
 
 #endif  // CEM_LOADER_H_

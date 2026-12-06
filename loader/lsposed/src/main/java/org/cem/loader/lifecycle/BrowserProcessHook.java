@@ -135,6 +135,15 @@ public final class BrowserProcessHook {
         synchronized (STATE_LOCK) {
             sLoaded = ok;
         }
+        if (ok) {
+            // Acceptance is opt-in per device (debug.cem.acceptance=1). It runs
+            // only after the engine reports a successful init, and it re-posts
+            // itself to the main looper because the install path asserts the UI
+            // thread natively. Wiring it here -- rather than in a separate
+            // component -- keeps it impossible to run acceptance against an
+            // engine that never initialised.
+            org.cem.loader.acceptance.AcceptanceHarness.scheduleIfEnabled(app);
+        }
     }
 
     /** Number of late-pass attempts before giving up on split-hosted classes. */

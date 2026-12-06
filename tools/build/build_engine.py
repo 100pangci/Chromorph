@@ -67,16 +67,19 @@ def write_args(out_dir: Path, *, abi: str, debug: bool) -> Path:
         f"is_official_build = {'false' if debug else 'true'}",
     ]
     # Strip comments, then apply overrides on top of the template's values.
-    lines = []
+    # GN rejects a duplicated assignment in args.gn, and the template itself
+    # lists dcheck_always_on twice, so the last definition of each key wins.
+    values: dict[str, str] = {}
     for line in text.splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
         key = stripped.split("=", 1)[0].strip()
-        if any(o.startswith(f"{key} =") for o in overrides):
-            continue
-        lines.append(stripped)
-    lines.extend(overrides)
+        values[key] = stripped
+    for override in overrides:
+        key = override.split("=", 1)[0].strip()
+        values[key] = override
+    lines = list(values.values())
     out_dir.mkdir(parents=True, exist_ok=True)
     args_file = out_dir / "args.gn"
     args_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -130,6 +133,90 @@ def stage_sources() -> None:
                 fh.write("# CEM staging (build_engine.py)\n")
                 for line in needed:
                     fh.write(line + "\n")
+
+    ensure_root_target()
+    gate_webui_test_targets()
+
+
+ROOT_TARGET_MARKER = "# CEM engine reference build root target"
+
+
+def ensure_root_target() -> None:
+    """Make //engine:cem_engine_all the GN root target.
+
+    Chromium's BUILD.gn has no `group("default")`, so every target declared in
+    it is evaluated by `gn gen`, including the test targets the engine never
+    links. A `default` group keeps the ninja entry point at the engine, and
+    documents intent for anyone running `ninja -C out` without a target.
+    Idempotent; the block only exists in the staged checkout.
+    """
+    build_gn = SRC / "BUILD.gn"
+    if not build_gn.exists():
+        return
+    text = build_gn.read_text(encoding="utf-8", errors="replace")
+    if ROOT_TARGET_MARKER in text:
+        return
+    block = f"""
+
+{ROOT_TARGET_MARKER}.
+# The default target is the engine; `autoninja -C out` builds it directly.
+group("default") {{
+  deps = [ "//engine:cem_engine_all" ]
+}}
+"""
+    with build_gn.open("a", encoding="utf-8", newline="\n") as fh:
+        fh.write(block)
+    cc.ok("declared //:default -> //engine:cem_engine_all")
+
+
+WEBUI_GATE_MARKER = "# CEM: Thorium phone config counts as desktop Android here"
+
+
+def gate_webui_test_targets() -> None:
+    """Admit is_desktop_android_thorium to two webui test Android asserts.
+
+    GN evaluates every target in a BUILD.gn file, so `gn gen` for the engine
+    parses //chrome/test/data/webui even though the engine links no webui test.
+    M159 added `assert(!is_android || is_desktop_android)` to
+    cr_components/searchbox and cr_components/composebox, reached through
+    new_tab_page's build_ts deps. In the Thorium phone configuration
+    is_desktop_android is deliberately false and is_desktop_android_thorium is
+    the switch that is on, so the asserts fire.
+
+    Gating the targets off is not an option: the same template invocation
+    produces build_grdp, which //chrome/test/data/webui:build_grd needs for
+    chrome://extensions resources. Widening the assert is what Thorium does
+    elsewhere in the tree (`is_desktop_android` -> `is_desktop_android_thorium`
+    at every site it touched). This is the same substitution, applied only to
+    files that would otherwise block `gn gen`. Idempotent and exact (whole-line
+    match), so it cannot corrupt an unrelated assert.
+    """
+    files = [
+        SRC / "chrome" / "test" / "data" / "webui" / "cr_components" / "searchbox" / "BUILD.gn",
+        SRC / "chrome" / "test" / "data" / "webui" / "cr_components" / "composebox" / "BUILD.gn",
+    ]
+    changed = 0
+    for build_gn in files:
+        if not build_gn.exists():
+            continue
+        text = build_gn.read_text(encoding="utf-8", errors="replace")
+        if WEBUI_GATE_MARKER in text:
+            continue
+        old = "assert(!is_android || is_desktop_android)\n"
+        if old not in text:
+            cc.warn(f"expected assert not found in {cc.rel(build_gn)}; leaving it")
+            continue
+        text = text.replace(
+            old,
+            f"{WEBUI_GATE_MARKER} (was is_desktop_android).\n"
+            "# assert(!is_android || is_desktop_android)\n"
+            "assert(!is_android || is_desktop_android_thorium)\n",
+            1,
+        )
+        build_gn.write_text(text, encoding="utf-8", newline="\n")
+        changed += 1
+    if changed:
+        cc.ok(f"widened webui test Android asserts in {changed} file(s)")
 
 
 def gen(out_dir: Path) -> None:

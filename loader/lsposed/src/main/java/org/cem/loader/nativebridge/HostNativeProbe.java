@@ -49,6 +49,8 @@ public final class HostNativeProbe {
 
     /** {@code J/N.ZJ} switch number for {@code WebContentsImpl.isIncognito()}, from the host dex. */
     private static int sIncognitoSwitch = -1;
+    /** Resolves host interfaces from installed bytecode; one per process. */
+    private static org.cem.loader.host.HostInterfaceResolver sInterfaceResolver;
 
     private static boolean sLoaded;
     private static Throwable sLoadError;
@@ -147,13 +149,12 @@ public final class HostNativeProbe {
                     "no live WebContentsImpl instance reached the probe");
             return "native_object_access=ABSENT;no live WebContentsImpl";
         }
-        int switchNum = incognitoSwitchNumber(live.get(0).getClass());
+        int switchNum = incognitoSwitchNumber(context, fingerprint, report);
         if (switchNum <= 0) {
             report.put("native_object_access", HostCapabilityReport.State.ABSENT,
-                    "isIncognito switch number not found");
+                    "isIncognito switch number not resolved from the installed dex");
             return "native_object_access=ABSENT;switch-number-unknown";
         }
-        sIncognitoSwitch = switchNum;
 
         Class<?> jnClass = findJnClass(live.get(0).getClass().getClassLoader());
         if (jnClass == null) {
@@ -422,22 +423,62 @@ public final class HostNativeProbe {
     }
 
     /**
-     * Reads the switch number out of the host's own bytecode.
+     * Reads the switch number out of the host's own installed bytecode.
      *
-     * <p>{@code WebContentsImpl.isIncognito()} compiles to {@code const/16 v2, #int N; invoke-static
-     * {v2, v0, v1}, LJ/N;.ZJ:(IJ)Z}. The constant is a caller-side literal, so a new host build can
-     * change it. The value measured for Chrome 158 (both the official and the Titanium dex) is 133;
-     * the native side re-checks the muxed signature through {@code GetStaticMethodID} and compares
-     * its result with the Java API before reporting success, so a wrong switch number produces a
-     * mismatch, never a crash.
+     * <p>{@code WebContentsImpl.isIncognito()} compiles to {@code const/16 v2, #int N;
+     * invoke-static {v2, v0, v1}, LJ/N;.ZJ:(IJ)Z}. The constant is a caller-side
+     * literal chosen by JNI Zero at build time from alias ordering, so it cannot be
+     * derived from the signature and can change between builds (measured: 133 on
+     * Chrome 158 official and Titanium, Titanium classes2 sees the same value).
+     *
+     * <p>There is intentionally no fallback constant. If the installed dex does not
+     * yield a number, this returns -1 and the probe stops; using a remembered number
+     * would dispatch to whichever native function holds that index in the new build.
      */
-    private static int incognitoSwitchNumber(Class<?> ignored) {
-        return sIncognitoSwitch > 0 ? sIncognitoSwitch : 133;
+    private static int incognitoSwitchNumber(android.content.Context context,
+                                             HostFingerprint fingerprint,
+                                             HostCapabilityReport report) {
+        if (sIncognitoSwitch > 0) {
+            return sIncognitoSwitch;
+        }
+        if (sInterfaceResolver == null) {
+            sInterfaceResolver = new org.cem.loader.host.HostInterfaceResolver(context);
+        }
+        // Resolve once per process. The installed dex cannot change while this
+        // process lives, so a failure is permanent too: re-running the scan on
+        // every probe tick would hash a 230 MiB APK for an answer that cannot
+        // differ. A resolved manifest is cached in sIncognitoSwitch below.
+        org.cem.loader.host.HostInterfaceManifest manifest = sInterfaceResolver.manifest();
+        if (manifest == null) {
+            manifest = sInterfaceResolver.resolve();
+            Log.i(TAG, "CEM " + manifest.describe());
+        }
+        for (org.cem.loader.host.HostInterfaceResolver.Resolved entry : manifest.entries()) {
+            report.put("host_interface/" + entry.id,
+                    entry.resolved ? HostCapabilityReport.State.PRESENT
+                            : HostCapabilityReport.State.ABSENT,
+                    entry.evidence);
+        }
+        String id = "webcontents.isIncognito";
+        if (!manifest.isResolved(id)) {
+            report.addGap("host_interface",
+                    "isIncognito mux switch not present in installed dex");
+            return -1;
+        }
+        sIncognitoSwitch = manifest.switchFor(id);
+        return sIncognitoSwitch;
     }
 
-    /** Records the measured 158 value so later analysis can diverge visibly. */
-    public static void setIncognitoSwitch(int value) {
-        sIncognitoSwitch = value;
+    /**
+     * Exposes the resolved interface manifest for the capability report.
+     *
+     * <p>Returns null before the first probe. The manifest is the auditable
+     * record of every switch number this process used and the APK digests it
+     * was derived from.
+     */
+    @org.cem.loader.annotations.Nullable
+    public static org.cem.loader.host.HostInterfaceManifest currentManifest() {
+        return sInterfaceResolver == null ? null : sInterfaceResolver.manifest();
     }
 
     public static String describeLoad() {

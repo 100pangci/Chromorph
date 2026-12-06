@@ -21,14 +21,18 @@
 #include "cem/cem_engine_build_id.h"
 #endif
 
+#include "base/files/file_path.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/browser_thread.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_action.h"
 #include "extensions/browser/extension_action_manager.h"
@@ -37,6 +41,7 @@
 #include "extensions/browser/extension_system.h"
 #include "extensions/browser/extensions_browser_client.h"
 #include "extensions/browser/uninstall_reason.h"
+#include "extensions/browser/unpacked_installer.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
 
@@ -47,6 +52,7 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace cem {
 namespace {
@@ -75,6 +81,12 @@ struct EngineState {
   // as id strings by callers, so no extension-handle map is kept.
   std::unordered_map<cem_handle, ProfileEntry> profiles;
   cem_handle next_handle = 1;
+
+  // UnpackedInstaller is refcounted and keeps running install checks after
+  // LoadFromCommandLine returns. Holding the last reference here is what keeps
+  // those checks alive; dropping it at function exit would let the installer be
+  // destroyed mid-check.
+  std::vector<scoped_refptr<extensions::UnpackedInstaller>> loaded_installers;
 
   cem_handle AllocateHandle() { return next_handle++; }
 };
@@ -408,8 +420,10 @@ int cem_extension_registry_get_ids(cem_handle profile, const char** out_ids,
   // The effective capacity is also capped at kIdSlots: beyond that the
   // thread-local string pool has no distinct slot, and returning pointers into
   // a shared overflow buffer would silently alias entries.
+  // kIdSlots and ThreadIdBuffer live in namespace cem (anonymous namespace
+  // helpers); extern "C" functions are at global scope and must qualify them.
   const int limit = out_ids
-                        ? std::min(capacity, static_cast<int>(kIdSlots))
+                        ? std::min(capacity, static_cast<int>(cem::kIdSlots))
                         : 0;
   int written = 0;
   int total = 0;
@@ -419,8 +433,8 @@ int cem_extension_registry_get_ids(cem_handle profile, const char** out_ids,
       // strings and may free them on the next registry mutation, so handing out
       // registry c_str() pointers would break the header's "valid until the
       // next call on the same thread" contract.
-      ThreadIdBuffer(written) = extension->id();
-      out_ids[written] = ThreadIdBuffer(written).c_str();
+      cem::ThreadIdBuffer(written) = extension->id();
+      out_ids[written] = cem::ThreadIdBuffer(written).c_str();
       ++written;
     }
     ++total;
@@ -470,16 +484,53 @@ cem_status cem_extension_registry_install_unpacked(cem_handle profile,
     }
     return CEM_ERR_UNSUPPORTED;
   }
-  // Upstream install is asynchronous and needs an UnpackedInstaller::Start()
-  // call with a done-callback on the UI thread. Wiring that belongs in the
-  // bridge layer (bridge/extensions), not in the C ABI, which is synchronous.
-  // See docs/STATUS.md, TODO-E1.
-  cem::LastError() = "install_unpacked requires the upstream UnpackedInstaller "
-                     "callback wiring; see TODO-E1";
-  if (out_error) {
-    *out_error = cem::LastError().c_str();
+  // UnpackedInstaller::LoadFromCommandLine is the only entry point on this
+  // revision that loads and registers an extension *synchronously*. Load()
+  // (the regular unpacked path) is asynchronous and reports through
+  // LoadErrorReporter, so it cannot give this synchronous C ABI an answer.
+  //
+  // The method DCHECKs BrowserThread::UI. Rather than crash the host in a
+  // debug build -- or silently race the extension registry in a release build
+  // -- refuse when called off the UI thread and say why.
+  if (!content::BrowserThread::CurrentlyOn(content::BrowserThread::UI)) {
+    cem::LastError() = "install_unpacked must be called on the UI thread";
+    if (out_error) {
+      *out_error = cem::LastError().c_str();
+    }
+    return CEM_ERR_INVALID_ARGUMENT;
   }
-  return CEM_ERR_UNSUPPORTED;
+
+  // The installer is refcounted and UI-thread-only. Keep it alive in engine
+  // state until the load completes, because the permission-update checks it
+  // starts run after LoadFromCommandLine returns.
+  scoped_refptr<extensions::UnpackedInstaller> installer =
+      extensions::UnpackedInstaller::Create(profile_ptr);
+  std::string extension_id;
+  const base::FilePath path_utf8 = base::FilePath::FromUTF8Unsafe(path);
+  if (!installer->LoadFromCommandLine(path_utf8, &extension_id,
+                                      /*only_allow_apps=*/false)) {
+    // Upstream reports the reason through LoadErrorReporter (a host-side log
+    // sink); the C ABI cannot see it. Say what we know instead of inventing a
+    // specific cause.
+    cem::LastError() =
+        "UnpackedInstaller refused the path (see host log for the upstream "
+        "reason)";
+    if (out_error) {
+      *out_error = cem::LastError().c_str();
+    }
+    return CEM_ERR_INTERNAL;
+  }
+  if (extension_id.empty()) {
+    cem::LastError() = "unpacked install produced no extension id";
+    if (out_error) {
+      *out_error = cem::LastError().c_str();
+    }
+    return CEM_ERR_INTERNAL;
+  }
+  LOG(INFO) << "CEM installed unpacked extension " << extension_id;
+  state.loaded_installers.push_back(std::move(installer));
+  cem::LastError().clear();
+  return CEM_OK;
 }
 
 cem_status cem_extension_registry_uninstall(cem_handle profile,

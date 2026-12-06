@@ -298,9 +298,15 @@ def classify(root: Path) -> dict:
             continue
         for build_file in sorted(scan_dir.rglob("BUILD.gn")):
             rel_dir = build_file.parent.relative_to(root).as_posix()
-            clean = strip_strings_and_comments(
-                build_file.read_text(encoding="utf-8", errors="replace"))
-            dep_counter.update(re.findall(r"\"(//[^\"]+)\"", clean))
+            text = build_file.read_text(encoding="utf-8", errors="replace")
+            # Collect dependency edges from the raw text. The stripped copy
+            # exists so that `extension` in a comment or a string cannot make
+            # a target look gated; it is useless for finding quoted paths
+            # because it blanks their contents too. The previous order ran
+            # this regex over the stripped text and therefore always produced
+            # an empty top_external_deps list.
+            dep_counter.update(re.findall(r"\"(//[^\"]+)\"", text))
+            clean = strip_strings_and_comments(text)
 
             declared = targets_with_gating(build_file)
             # A C++ target cannot be located in the host by itself: JNI Zero

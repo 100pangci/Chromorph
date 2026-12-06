@@ -52,6 +52,9 @@
 | 按符号名 `dlsym` 未导出的 C++ 名 | 实测为 0；强行按偏移解析是方案 D |
 | 跨版本混用 C++ 对象 | 布局与内联状态随版本变化，属于未定义行为 |
 | 重复初始化宿主全局单例（`BrowserProcess`、`FeatureList`、Mojo 注册表） | 会让宿主进入不一致状态 |
+| 全局关闭 CFI / 沙箱 / CSP / SOP 以"让注入成功" | 这是把宿主的进程内安全边界整体拆掉来换取一个未验证的调用点；既不是本项目的目标，也不能证明扩展系统可用。如果某个调用需要先禁用这些机制，该调用按 §1 就是不合格的 |
+| 加载**其它浏览器**的 `libchrome.so`（Titanium/Chromium 桌面构建等） | 它来自不同的签名、不同的 build-id、不同的 J/N 表（实测同一版本号的 switch 号都不同，见 STATUS §3.6），属于"跨构建混用 C++ 对象"；制品等级门禁只放行 `exact`（`docs/ARTIFACTS.md` §4） |
+| 在解析失败时使用"上次已知可用"的 switch 号/偏移/方法索引 | 这些值随构建变化；猜错的号会派发到另一个原生函数且不抛错。解析失败必须停止 |
 
 ---
 
@@ -83,10 +86,10 @@
 
 每个新宿主版本，在启用 A2 调用前必须重新确认：
 
-1. `J/N`（JNI Zero 代理类）的类名与包名；
-2. 目标方法的 mux 名与描述符（由 Java 签名机械推导，工具 `tools/analysis/host_interface_identify.py`）；
-3. 若方法带 switch 号，从**该版本自己的 dex** 读出调用点常量，不沿用旧值；
-4. 该方法的 Java 侧是否有等价公开 API，可作为地面真值比对；
-5. 函数指针仍落在宿主可执行映射内。
+1. `J/N`（JNI Zero 代理类）的类名与包名 —— **运行时自动**（`HostInterfaceResolver` 跨 split 查找声明）；
+2. 目标方法的 mux 名与描述符（由 Java 签名机械推导，工具 `tools/analysis/host_interface_identify.py`）—— **运行时自动**（描述符不匹配即拒绝）；
+3. 若方法带 switch 号，从**该版本自己的 dex** 读出调用点常量，不沿用旧值 —— **运行时自动**（`HostDex.findMuxSwitch`，无固定回退值；解析失败返回 -1 并停止调用）；
+4. 该方法的 Java 侧是否有等价公开 API，可作为地面真值比对 —— **首次接入时需要人工确认一次**；
+5. 函数指针仍落在宿主可执行映射内 —— **运行时自动**（`HostNativeProbe` 映射区间校验）。
 
-第 3 条是本轮实际踩到的坑：`ZJ` 形态的方法在 158 里有 16 个，switch 号从 122 到 138，只有 `isIncognito` 是 133。沿用旧号或按顺序猜号会调用到别的方法。
+第 3 条是本轮实际踩到的坑：`ZJ` 形态的方法在 158 里有 16 个，switch 号从 122 到 138，只有 `isIncognito` 是 133。沿用旧号或按顺序猜号会调用到别的方法。因而 `HostNativeProbe` 里旧的 `sIncognitoSwitch > 0 ? sIncognitoSwitch : 133` 回退已被**删除**，`tools/analysis/host_interface_identify.py --check` 现在断言它不再出现（见 STATUS §3.6）。

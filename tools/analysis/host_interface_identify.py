@@ -539,22 +539,38 @@ def check_defaults() -> int:
     if rc != 0:
         return rc
 
-    # The probe hardcodes WebContentsImpl.isIncognito's switch number. That
-    # number is a caller-side literal, so it is only correct for the build it
-    # was read from. Compare the dex against the constant actually in the probe
-    # source -- comparing the dex to another hardcoded copy in this file would
-    # pass even after the probe was edited.
+    # The switch number must be resolved from the installed dex at runtime
+    # (HostInterfaceResolver), never hardcoded in the probe. The earlier check
+    # asserted a hardcoded fallback; that fallback is exactly what
+    # Phase 2.1-3.0 §6 requires to be removed, so the assertions are inverted:
+    # the evidence proves the number exists in caller bytecode, and the probe
+    # source must contain no constant assignment for it.
     java = cc.REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java" / "org" \
         / "cem" / "loader" / "nativebridge" / "HostNativeProbe.java"
     if not java.exists():
         cc.error(f"missing {cc.rel(java)}")
         return 1
     java_text = java.read_text(encoding="utf-8", errors="replace")
-    m = re.search(r"sIncognitoSwitch\s*:\s*(\d+)\s*;", java_text)
-    if not m:
-        cc.error(f"cannot find the isIncognito switch fallback in {cc.rel(java)}")
+    if re.search(r"sIncognitoSwitch\s*:\s*\d+\s*;", java_text):
+        cc.error(f"{cc.rel(java)} still initialises a fixed switch number; the "
+                 "runtime resolver must be the only source (spec §6)")
         return 1
-    probe_switch = int(m.group(1))
+    if re.search(r"return\s+133\s*;", java_text):
+        cc.error(f"{cc.rel(java)} still returns 133 as a fallback")
+        return 1
+    if "HostInterfaceResolver" not in java_text:
+        cc.error(f"{cc.rel(java)} does not use HostInterfaceResolver")
+        return 1
+
+    resolver = (cc.REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java"
+                / "org" / "cem" / "loader" / "host" / "HostInterfaceResolver.java")
+    dex_parser = (cc.REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java"
+                  / "org" / "cem" / "loader" / "host" / "HostDex.java")
+    for required in (resolver, dex_parser):
+        if not required.exists():
+            cc.error(f"missing {cc.rel(required)}")
+            return 1
+    cc.ok("probe has no fixed switch fallback; resolution is runtime-backed")
 
     hits = is_incognito_switch(impl_dex)["call_sites"]
     incognito = [h for h in hits if h["method"] == "isIncognito"]
@@ -565,16 +581,13 @@ def check_defaults() -> int:
                  "trusting any switch number)")
         return 1
     switch = incognito[0]["switch"]
-    if switch != probe_switch:
-        cc.error(f"WebContentsImpl.isIncognito() switch is {switch} in "
-                 f"{cc.rel(impl_dex)}, but HostNativeProbe.java falls back to "
-                 f"{probe_switch}")
-        return 1
-    cc.ok(f"WebContentsImpl.isIncognito() switch verified: {switch} == probe "
-          f"constant ({len(hits)} ZJ call sites in this class)")
+    cc.ok(f"WebContentsImpl.isIncognito() call site still measurable: switch "
+          f"{switch} ({len(hits)} ZJ call sites in this class)")
 
-    # Cross-version: the same constant has to hold for every checked-in host
-    # build, or the probe silently reads the wrong native method on one of them.
+    # Cross-version: every checked-in host build must still expose the method
+    # under its own name and still carry the mux call, because both the Java
+    # ground truth and the resolver pattern depend on it. The numbers may
+    # differ between builds -- that is the point of resolving at runtime.
     extras = sorted((cc.REPO_ROOT / "artifacts").glob("chrome-*/split_classes.disasm.txt"))
     checked = 0
     for extra in extras:
@@ -586,15 +599,12 @@ def check_defaults() -> int:
                      "in HostNativeProbe will not work there")
             return 1
         extra_switch = extra_incognito[0]["switch"]
-        if extra_switch != probe_switch:
-            cc.error(f"{cc.rel(extra)}: isIncognito() switch is {extra_switch}, "
-                     f"not {probe_switch}")
-            return 1
         cc.ok(f"{cc.rel(extra.parent)}: isIncognito() switch {extra_switch} "
               f"({len(extra_hits)} ZJ sites)")
         checked += 1
     if checked:
-        cc.ok(f"cross-version switch check: {checked} additional host build(s) agree")
+        cc.ok(f"cross-version check: {checked} additional host build(s) carry "
+              "the mux call site")
     return 0
 
 

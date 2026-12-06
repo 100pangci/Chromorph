@@ -1,0 +1,159 @@
+{
+  "lock_version": 1,
+  "generated_by": "tools/sync/artifacts_lock.py",
+  "generated_for": "Chromorph Phase 2.1 artifact management",
+  "policy": {
+    "notes": [
+      "Only artifacts whose chromium_version equals upstream.lock host_target.chrome_version grade 'exact' may serve as a binary-compatible engine input.",
+      "All other grades are analysis samples: they establish what an extension-enabled build adds, never that the official host can load it.",
+      "No APK/SO/DEX/PAK is committed; this lock pins identities and digests only. Fetch with tools/sync/sync_artifacts.py."
+    ],
+    "storage_root": "artifacts/prebuilt",
+    "verify_with": "tools/sync/verify_artifacts.py"
+  },
+  "artifacts": {
+    "chrome-public-159.0.8154.58": {
+      "project": "Chromium Android Desktop (spotdemo4 build)",
+      "upstream": "https://github.com/spotdemo4/chromium-android-desktop",
+      "release_url": "https://github.com/spotdemo4/chromium-android-desktop/releases/tag/v159.0.8154.58",
+      "chromium_version": "159.0.8154.58",
+      "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "role": "engine-reference-build",
+      "abi": "arm64-v8a",
+      "apk_package": "org.chromium.chrome",
+      "apk_version_name": "159.0.8154.58",
+      "build_config_notes": "Chromium Android desktop configuration; not the official phone build. Contains the extension namespace classes and the extension native strings, measured 2026-12-06.",
+      "files": [
+        {
+          "path": "ChromePublic_arm64.apk",
+          "kind": "apk",
+          "url": "https://github.com/spotdemo4/chromium-android-desktop/releases/download/v159.0.8154.58/ChromePublic_arm64.apk",
+          "size": 375022365,
+          "sha256": "36235ab02a5777cf9f8dbf9fe17e7d58f9dcd54602441985330530008fea6531",
+          "measured": {
+            "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+            "libchrome_build_id": "49099085ba0ec110f5a054935f3041af944befe4",
+            "dynamic_symbols": 361,
+            "java_symbols": 358,
+            "cxx_symbols": 0,
+            "extension_namespace_classes": 33,
+            "jn_methods": 337
+          }
+        }
+      ]
+    },
+    "titanium-158.0.8127.107": {
+      "project": "Titanium browser (jqssun)",
+      "upstream": "https://github.com/jqssun/android-titanium-browser",
+      "release_url": "https://github.com/jqssun/android-titanium-browser/releases/tag/v158.0.8127.107",
+      "chromium_version": "158.0.8127.107",
+      "chromium_commit": null,
+      "chromium_commit_note": "Titanium release notes do not publish the source revision for this release; the version string matches upstream.lock's 158 evidence tree (upstream/chromium-158).",
+      "role": "same-version-extension-reference",
+      "abi": "arm64-v8a",
+      "apk_package": "io.github.jqssun.helium",
+      "apk_version_name": "158.0.8127.107",
+      "build_config_notes": "Same Chromium version as the official Chrome measured on the test device. Fork adds the Android extension stack (Thorium-derived patches). Used as the same-version binary differential reference.",
+      "files": [
+        {
+          "path": "158.0.8127.107-1796203080-arm64-v8a.apk",
+          "kind": "apk",
+          "url": "https://github.com/jqssun/android-titanium-browser/releases/download/v158.0.8127.107/158.0.8127.107-1796203080-arm64-v8a.apk",
+          "size": 338255408,
+          "sha256": "af36c61289a1a44967c5c0c4d3f5a881a815b887d05f5a31905f1c016912ec58",
+          "measured": {
+            "signer_sha256": "095540494d53f48ca051bc86c392c46edb29725da5592bd8af3c3d027b3166bb",
+            "libchrome_build_id": "7c3eb608d7d8f93644f3b6cd1d1d18c402b7d10b",
+            "dynamic_symbols": 355,
+            "java_symbols": 352,
+            "cxx_symbols": 0,
+            "extension_namespace_classes": 33,
+            "jn_methods": 333
+          }
+        }
+      ]
+    },
+    "official-chrome-158.0.8127.107": {
+      "project": "Official Google Chrome for Android (device pull)",
+      "upstream": "https://play.google.com/store/apps/details?id=com.android.chrome",
+      "release_url": "device: com.android.chrome 158.0.8127.107",
+      "chromium_version": "158.0.8127.107",
+      "chromium_commit": null,
+      "role": "host-baseline",
+      "abi": "arm64-v8a",
+      "apk_package": "com.android.chrome",
+      "apk_version_name": "158.0.8127.107",
+      "build_config_notes": "Pulled from the test device (Android 17/SDK 37). Split APK set: base + split_chrome + split_on_demand. This is the host baseline every other artifact is compared against.",
+      "files": [
+        {
+          "path": "base.apk",
+          "kind": "apk",
+          "url": "device-pull:com.android.chrome/base.apk",
+          "size": 230592792,
+          "sha256": "a94edd7f86369b498f37adcd90d73f53e0b56d4e9aec33793b167f8f582afab3",
+          "local_copy": "artifacts/chrome-apks/base.apk",
+          "measured": {
+            "libchrome_build_id": "12bc2fc5eb8176410e9dff1799a0dc9304705c30",
+            "dynamic_symbols": 353,
+            "java_symbols": 350,
+            "cxx_symbols": 0,
+            "extension_namespace_classes": 1,
+            "jn_methods": 340
+          }
+        },
+        {
+          "path": "split_chrome.apk",
+          "kind": "apk",
+          "url": "device-pull:com.android.chrome/split_chrome.apk",
+          "size": 8409295,
+          "sha256": "ecc72a82c4e1516ed77325e77432d23c1ac9dea368bb31e3bff6e69c16b336a7",
+          "local_copy": "artifacts/chrome-apks/split_chrome.apk"
+        },
+        {
+          "path": "split_on_demand.apk",
+          "kind": "apk",
+          "url": "device-pull:com.android.chrome/split_on_demand.apk",
+          "size": 7008743,
+          "sha256": "28415b35a2da7cdcdca9a9b62fe09ed73e00dbcbe82593afad8da18cb5d2d5d4",
+          "local_copy": "artifacts/chrome-apks/split_on_demand.apk"
+        }
+      ]
+    }
+  },
+  "comparisons": [
+    {
+      "id": "titanium158-vs-official158",
+      "kind": "same-version",
+      "left": "official-chrome-158.0.8127.107",
+      "right": "titanium-158.0.8127.107",
+      "report": "artifacts/binary-diff-titanium158-vs-official158.json",
+      "findings": {
+        "extension_namespace_classes_left": 1,
+        "extension_namespace_classes_right": 33,
+        "extension_native_strings_left": 15,
+        "extension_native_strings_right": 62,
+        "cxx_exports_left": 0,
+        "cxx_exports_right": 0,
+        "jn_only_right": ["OFIIIJO", "OFIIJOO", "OJJO", "VIIJJOO", "VOOZZ"],
+        "jn_only_left": ["IIOO", "IOO", "OIIJ", "VDJO", "VFFIJZZ", "VIIIIIIIIIIJJOOOO", "VIIIIIIJJOO", "VIIIIIJ", "VIIIIJOOOOO", "VIIOOOOO", "VOOOOOOZ", "ZJOOOOOOOOOOO"],
+        "isincognito_switch_left": 133,
+        "isincognito_switch_right": 133,
+        "conclusion": "The extension build ships extension Java classes and extension native code in libchrome.so, but exposes zero new C++ dynamic symbols. The extension capability is reachable only through (a) JNI mux entries the extension build declares and the official build does not, and (b) process-internal C++ that no symbol table exposes."
+      }
+    },
+    {
+      "id": "chromepublic159-vs-official158",
+      "kind": "adjacent-milestone",
+      "left": "official-chrome-158.0.8127.107",
+      "right": "chrome-public-159.0.8154.58",
+      "report": "artifacts/binary-diff-chromepublic159-vs-official158.json",
+      "findings": {
+        "extension_namespace_classes_right": 33,
+        "extension_native_strings_right": 62,
+        "cxx_exports_right": 0,
+        "isincognito_switch_right": 133,
+        "conclusion": "The same extension stack is present in the 159 desktop-Android Chromium build, which is the source-matched reference for the pinned 159 host target."
+      }
+    }
+  ]
+}

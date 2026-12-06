@@ -111,7 +111,7 @@
 | `ExtensionUi` 接口"始终编译" | 源码注释 | **158 实测中被 R8 剥离，该 seam 不可用** |
 | stub 工厂目标存在 | `*/stub/BUILD.gn` | 上游预留替换点，但 158 产物中不存在 |
 | Thorium 用独立开关实现手机+扩展 | `android-extensions-support.patch` | 唯一已知的可行构建形态 |
-| 引擎构建产物 | **未构建**（需 Linux 主机） | 待构建 |
+| 引擎构建产物 | **已构建**（Fedora 45 主机，2026-12-07；见 STATUS §7） | `libcem_engine.so`，25 个导出，build-id `faaf06e5233755167e0d4b540a7ffadaf39f2735` |
 
 **任务 5 的分类结果（实测，`python tools/analysis/extensions_closure.py --check` 锁定）**：
 
@@ -125,6 +125,25 @@
 | ABI 或生命周期冲突 | **5 项设施** | PartitionAlloc、`base::FeatureList`、Mojo 注册表、V8 snapshot、`BrowserProcess`/`Profile` 生命周期 |
 
 这五项冲突是"设施"而不是"目标"：即使把 175 个目标编进引擎，只要引擎与宿主在同一进程内各自持有一套上述设施，二者就必然互相破坏。这正是路线 B（独立进程 + IPC）存在的原因，也是路线 A2 无法替代路线 B 的原因——A2 只能调用宿主已有的 JNI 方法，而宿主根本没有扩展方法可调。
+
+**GN 依赖细化（2026-12-06 修正）**：上述 183 目标之外的依赖边统计此前一直为空，原因是 `extensions_closure.py` 在剥离字符串**之后**才用正则找 `"//…"`，而剥离会把引号内容换成空格。修正后从真实 BUILD.gn 收集到的外部依赖边（前 12 名）：
+
+| 依赖 | 引用次数 |
+|---|---|
+| `//base` | 189 |
+| `//extensions/buildflags/buildflags.gni` | 141 |
+| `//extensions/common` | 114 |
+| `//content/public/browser` | 104 |
+| `//extensions/browser` | 85 |
+| `//extensions/common/api` | 79 |
+| `//extensions/browser:browser_sources` | 67 |
+| `//chrome/common/extensions/api` | 58 |
+| `//chrome/browser/extensions` | 56 |
+| `//chrome/browser/profiles:profile` | 48 |
+| `//url` | 42 |
+| `//build:chromeos_buildflags` | 39 |
+
+依赖面的含义很直接：扩展闭包的第一大依赖是 `//base`、`//content/public/browser` 与 `//extensions/*` 本身——即各家都持有一份的基础设施与扩展实现，而不是某个可以单独复用的插件式组件。这与"5 项进程级冲突"是同一结论的两种写法。完整列表见 `artifacts/extensions-closure.json` 的 `top_external_deps`。
 
 ---
 
@@ -154,6 +173,8 @@ python tools/build/verify_exports.py --check-so builds/engine/arm64-release/libc
 ```
 
 这一步产出的是**参考引擎**——一个完整的、带扩展系统的 Android Chromium。它证明"引擎本身是完整的"，但不证明"能塞进官方 Chrome"。
+
+**已执行（2026-12-07）**：完整 Chromium 159 源码树（43 GiB）+ 10 个最小扩展补丁 + `gn gen` 成功 + `libcem_engine.so` 链接成功。产物：120,719,944 B，arm64，GNU build-id `faaf06e5233755167e0d4b540a7ffadaf39f2735`，`readelf --dyn-syms` 显示 25 个 `FUNC GLOBAL DEFAULT` 的 `cem_*` 导出，与 `cem_engine.map` 完全一致。构建过程与六类 GN 修复、两个链接缺陷见 `docs/STATUS.md` §7。阶段 3 仍未进行：独立 .so 路线已被阶段 1 否决。
 
 ### 阶段 3：进程内加载实验
 

@@ -1,0 +1,388 @@
+name: native engine build
+
+# Heavy, manual-only. The default CI (ci.yml) never triggers this workflow:
+# a normal push or PR runs the fast test matrix and nothing else. These jobs
+# need a Linux builder with depot_tools, tens of GiB of disk, and hours of
+# wall clock, so they are opt-in by a human, and paid runners stay off unless
+# the requester explicitly turns them on.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: >-
+          prebuilt-first checks the locked prebuilt artifacts and stops;
+          engine builds the minimal native engine from the pinned checkout;
+          reference additionally builds the reference Chromium target.
+        type: choice
+        default: prebuilt-first
+        options:
+          - prebuilt-first
+          - engine
+          - reference
+      abi:
+        description: Target ABI (ARM64 first; the other ABIs are secondary)
+        type: choice
+        default: arm64
+        options:
+          - arm64
+          - arm
+          - x64
+      debug:
+        description: Debug build (keeps assertion paths; release keeps symbols too)
+        type: boolean
+        default: false
+      paid_runners:
+        description: >-
+          Allow GitHub-hosted larger runners. Off by default so a dispatch
+          never spends money without an explicit choice.
+        type: boolean
+        default: false
+      runner_group:
+        description: >-
+          Runner label for self-hosted builds. Leave empty to use the
+          GitHub-hosted ubuntu-latest standard runner (2-core, not viable for
+          a real Chromium build; prebuilt-first still works there).
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  # Keep git and the tools deterministic across runners.
+  GIT_TERMINAL_PROMPT: "0"
+  CHROME_HEADLESS: "1"
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  # ---------------------------------------------------------------------
+  # Preflight: decide, before downloading anything heavy, whether this
+  # runner can actually do the requested build. Fails clearly and early when
+  # resources are insufficient instead of dying three hours in.
+  # ---------------------------------------------------------------------
+  preflight:
+    name: preflight (${{ inputs.mode }}, ${{ inputs.abi }})
+    runs-on: ${{ inputs.runner_group != '' && inputs.runner_group || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    outputs:
+      can_build_engine: ${{ steps.decide.outputs.can_build_engine }}
+      checkout_commit: ${{ steps.pins.outputs.commit }}
+      checkout_tag: ${{ steps.pins.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Record pinned upstreams
+        id: pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'EOF'
+          import json, os, pathlib
+          lock = json.loads(pathlib.Path("upstream.lock").read_text(encoding="utf-8"))
+          ch = lock["upstreams"]["chromium"]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"commit={ch['commit']}\n")
+              fh.write(f"tag={ch['tag']}\n")
+          print("chromium", ch["tag"], ch["commit"])
+          EOF
+          echo "::notice::engine source is pinned to ${{ steps.pins.outputs.tag }} (${{ steps.pins.outputs.commit }})"
+
+      - name: Check runner resources
+        id: decide
+        shell: bash
+        run: |
+          set -euo pipefail
+          mode='${{ inputs.mode }}'
+          paid='${{ inputs.paid_runners }}'
+          self_hosted='${{ inputs.runner_group != '' }}'
+          echo "can_build_engine=false" >> "$GITHUB_OUTPUT"
+
+          if [ "$mode" = "prebuilt-first" ]; then
+            echo "::notice::prebuilt-first: no compiler needed; verifying locked artifacts only."
+            exit 0
+          fi
+
+          # Engine/reference builds need a real skeleton. A standard
+          # ubuntu-latest has ~14 GiB free and 2 cores; a Chromium Android
+          # target does not fit. Refuse rather than pretend.
+          if [ "$self_hosted" = "false" ] && [ "$paid" = "false" ]; then
+            echo "::error::mode=$mode needs a Linux builder with depot_tools,"
+            echo "::error::>=100 GiB free disk, and >=16 cores. A standard"
+            echo "::error::GitHub runner cannot build Chromium."
+            echo "::error::Set runner_group to a self-hosted label, or set"
+            echo "::error::paid_runners=true to use a larger hosted runner."
+            exit 1
+          fi
+
+          if ! command -v gclient >/dev/null 2>&1; then
+            echo "::error::depot_tools (gclient/gn/autoninja) not on PATH on this runner."
+            exit 1
+          fi
+
+          disk_kb=$(df -Pk . | awk 'NR==2 {print $4}')
+          cores=$(nproc)
+          mem_kb=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
+          echo "runner: ${cores} cores, $((disk_kb/1024/1024)) GiB free, $((mem_kb/1024/1024)) GiB RAM"
+          if [ "$disk_kb" -lt $((100*1024*1024)) ]; then
+            echo "::error::less than 100 GiB free disk; Chromium needs more."
+            exit 1
+          fi
+          if [ "$cores" -lt 8 ]; then
+            echo "::error::fewer than 8 cores; the build would time out."
+            exit 1
+          fi
+          echo "can_build_engine=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verify the lock and the patch stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tests/run_tests.py
+          python chromorph.py apply-patches -- --probe
+
+  # ---------------------------------------------------------------------
+  # Prebuilt-first: verify the locked artifacts (digests, signer, build-id,
+  # version grade) and stop. This is the only job a standard hosted runner
+  # can do, and it is the one that tells a human whether a real build is
+  # even the right next step.
+  # ---------------------------------------------------------------------
+  prebuilt:
+    name: prebuilt artifacts (${{ inputs.mode }})
+    needs: preflight
+    runs-on: ${{ inputs.runner_group != '' && inputs.runner_group || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Restore artifact cache
+        uses: actions/cache@v4
+        with:
+          path: artifacts/prebuilt
+          key: prebuilt-${{ hashFiles('artifacts.lock') }}
+          restore-keys: prebuilt-
+
+      - name: Sync locked artifacts
+        env:
+          # Downloads are GitHub release assets; the default token is enough
+          # for public repos. No other credentials are used.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Already-present, digest-matching files are skipped, so this both
+          # resumes an interrupted run and avoids re-downloading on a cache hit.
+          python chromorph.py sync-artifacts || true
+          python chromorph.py sync-artifacts -- --status
+          # A missing artifact is not a failure here: prebuilt-first reports
+          # what is present and what would be needed, and the engine jobs
+          # gate on a complete, exact-grade artifact.
+
+      - name: Verify artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python chromorph.py verify-artifacts
+
+      - name: Upload artifact report
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact-report
+          path: |
+            artifacts/artifact-report.json
+            artifacts.lock
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------
+  # Engine build. ARM64 first. Patches are applied, verified, and then the
+  # minimal target is built; nothing else is built by default.
+  # ---------------------------------------------------------------------
+  engine:
+    name: engine build (${{ inputs.abi }}, ${{ inputs.debug && 'debug' || 'release' }})
+    needs: [preflight, prebuilt]
+    if: inputs.mode != 'prebuilt-first' && needs.preflight.outputs.can_build_engine == 'true'
+    runs-on: ${{ inputs.runner_group != '' && inputs.runner_group || 'ubuntu-latest' }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Restore artifact cache
+        uses: actions/cache@v4
+        with:
+          path: artifacts/prebuilt
+          key: prebuilt-${{ hashFiles('artifacts.lock') }}
+          restore-keys: prebuilt-
+
+      - name: Install depot_tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v gclient >/dev/null 2>&1; then
+            git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$RUNNER_TEMP/depot_tools"
+            echo "$RUNNER_TEMP/depot_tools" >> "$GITHUB_PATH"
+            echo "DEPOT_TOOLS_UPDATE=0" >> "$GITHUB_ENV"
+          fi
+
+      - name: Fetch the pinned Chromium tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          python chromorph.py sync-upstream -- --chromium-full
+          # Prove the checkout is the pinned commit before spending hours on it.
+          python tools/sync/verify_upstream.py
+
+      - name: Apply the extension patch stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          python chromorph.py apply-patches -- --apply --stack cem-minimal-extensions
+          python chromorph.py apply-patches -- --check --stack cem-minimal-extensions
+
+      - name: Enforce the engine-input policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A source build still records what it will be diffed against, and
+          # the gate refuses any artifact that is not exact-grade
+          # (artifacts.lock policy note 1). Fetch first: this job runs on a
+          # fresh runner and does not inherit the prebuilt job's cache. The
+          # check is cheap and runs before the hours of compilation.
+          python chromorph.py sync-artifacts
+          for id in chrome-public-159.0.8154.58; do
+            python tools/sync/verify_artifacts.py --require-engine-input "$id"
+          done
+
+      - name: Restore build cache
+        uses: actions/cache@v4
+        with:
+          path: builds/engine
+          key: engine-${{ inputs.abi }}-${{ inputs.debug }}-${{ needs.preflight.outputs.checkout_commit }}-${{ hashFiles('engine/**', 'patches/**') }}
+          restore-keys: |
+            engine-${{ inputs.abi }}-${{ inputs.debug }}-${{ needs.preflight.outputs.checkout_commit }}-
+
+      - name: Build the engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=("--build" "--abi" "${{ inputs.abi }}")
+          if [ "${{ inputs.debug }}" = "true" ]; then args+=("--debug"); fi
+          python chromorph.py build-engine -- "${args[@]}"
+
+      - name: Collect engine products
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="builds/engine/${{ inputs.abi }}-${{ inputs.debug && 'debug' || 'release' }}"
+          python - "$out" <<'EOF'
+          # Record every produced library and map: sha256, size, build-id,
+          # and whether debug symbols survived (the artifact policy forbids
+          # shipping stripped-only products as "debug").
+          import hashlib, json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          rows = []
+          for path in sorted(root.rglob("*")):
+              if not path.is_file():
+                  continue
+              if path.suffix not in (".so", ".a", ".map", ".txt", ".json"):
+                  continue
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              rows.append({
+                  "path": str(path.relative_to(root)),
+                  "size": path.stat().st_size,
+                  "sha256": digest,
+              })
+          report = root / "engine-products.json"
+          report.write_text(json.dumps({"products": rows}, indent=2) + "\n",
+                            encoding="utf-8")
+          print(f"{len(rows)} product file(s) hashed")
+          for row in rows:
+              print(f"  {row['sha256'][:16]}  {row['size']:>12}  {row['path']}")
+          EOF
+
+      - name: Upload engine products
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-${{ inputs.abi }}-${{ inputs.debug && 'debug' || 'release' }}
+          path: |
+            builds/engine/${{ inputs.abi }}-${{ inputs.debug && 'debug' || 'release' }}/engine-products.json
+            builds/engine/${{ inputs.abi }}-${{ inputs.debug && 'debug' || 'release' }}/**/*.so
+            builds/engine/${{ inputs.abi }}-${{ inputs.debug && 'debug' || 'release' }}/**/*.map
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------
+  # Reference build. Unlike `engine`, this builds the reference Chromium
+  # target to give a binary to diff against. It exists so the "same version
+  # number is not the same binary" claim can be re-checked from source, not
+  # by trusting a downloaded APK.
+  # ---------------------------------------------------------------------
+  reference:
+    name: reference build (${{ inputs.abi }})
+    needs: [preflight, engine]
+    if: inputs.mode == 'reference'
+    runs-on: ${{ inputs.runner_group != '' && inputs.runner_group || 'ubuntu-latest' }}
+    timeout-minutes: 480
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Restore artifact cache
+        uses: actions/cache@v4
+        with:
+          path: artifacts/prebuilt
+          key: prebuilt-${{ hashFiles('artifacts.lock') }}
+          restore-keys: prebuilt-
+
+      - name: Install depot_tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v gclient >/dev/null 2>&1; then
+            git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$RUNNER_TEMP/depot_tools"
+            echo "$RUNNER_TEMP/depot_tools" >> "$GITHUB_PATH"
+            echo "DEPOT_TOOLS_UPDATE=0" >> "$GITHUB_ENV"
+          fi
+
+      - name: Fetch the pinned Chromium tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          python chromorph.py sync-upstream -- --chromium-full
+          python tools/sync/verify_upstream.py
+
+      - name: Build the reference target
+        shell: bash
+        run: |
+          set -euo pipefail
+          python chromorph.py build-engine -- --build --abi "${{ inputs.abi }}" \
+            --target chrome_public_apk
+
+      - name: Record provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p builds/provenance
+          {
+            echo "workflow=reference"
+            echo "run_id=${{ github.run_id }}"
+            echo "run_attempt=${{ github.run_attempt }}"
+            echo "actor=${{ github.actor }}"
+            echo "chromium_tag=${{ needs.preflight.outputs.checkout_tag }}"
+            echo "chromium_commit=${{ needs.preflight.outputs.checkout_commit }}"
+            echo "abi=${{ inputs.abi }}"
+            echo "runner=${{ inputs.runner_group }}"
+            echo "paid_runners=${{ inputs.paid_runners }}"
+          } > builds/provenance/reference.txt

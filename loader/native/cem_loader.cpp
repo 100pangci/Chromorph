@@ -10,6 +10,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <vector>
 
 // Engine C ABI. The loader includes only the header; it must never link
 // against the engine.
@@ -35,6 +36,7 @@ struct EngineApi {
   cem_status (*profile_destroy)(cem_handle) = nullptr;
   cem_status (*registry_get)(cem_handle, const char*, cem_handle*) = nullptr;
   int (*registry_get_ids)(cem_handle, const char**, int) = nullptr;
+  cem_status (*install_unpacked)(cem_handle, const char*, const char**) = nullptr;
   cem_status (*set_enabled)(cem_handle, const char*, int) = nullptr;
   cem_status (*uninstall)(cem_handle, const char*) = nullptr;
 };
@@ -106,6 +108,8 @@ bool BindEngineApi(void* handle, LoadReport* report) {
   ok &= Bind(handle, "cem_profile_destroy", &api.profile_destroy);
   ok &= Bind(handle, "cem_extension_registry_get", &api.registry_get);
   ok &= Bind(handle, "cem_extension_registry_get_ids", &api.registry_get_ids);
+  ok &= Bind(handle, "cem_extension_registry_install_unpacked",
+              &api.install_unpacked);
   ok &= Bind(handle, "cem_extension_registry_set_enabled", &api.set_enabled);
   ok &= Bind(handle, "cem_extension_registry_uninstall", &api.uninstall);
   if (!ok) {
@@ -368,6 +372,82 @@ LoadReport LastReport() {
   // escape the lock and dangle as soon as the strings were reassigned.
   std::lock_guard<std::mutex> lock(g_mutex);
   return g_report;
+}
+
+std::string InstallUnpackedExtension(void* browser_context,
+                                     const std::string& extension_path) {
+  if (browser_context == nullptr) {
+    return "browser context pointer is null";
+  }
+  if (extension_path.empty()) {
+    return "extension path is empty";
+  }
+  // Hold the loader mutex for the whole call: it is what guards g_api's
+  // lifetime against Shutdown() dlclosing the engine underneath us. The engine
+  // call can be slow (it parses a manifest and runs install checks), but a
+  // concurrent Shutdown during an install is not a case worth optimising for.
+  std::lock_guard<std::mutex> lock(g_mutex);
+  if (!g_initialized || !g_api.install_unpacked || !g_api.profile_create) {
+    return "engine is not initialized";
+  }
+  cem_handle profile = 0;
+  cem_status status = g_api.profile_create(browser_context, /*is_off_the_record=*/0,
+                                           &profile);
+  if (status != CEM_OK || profile == 0) {
+    return "engine refused the browser context (status " +
+           std::to_string(static_cast<int>(status)) + ")";
+  }
+  const char* error = nullptr;
+  status = g_api.install_unpacked(profile, extension_path.c_str(), &error);
+  std::string message;
+  if (status != CEM_OK) {
+    message = error && *error ? error
+                              : "engine install_unpacked failed with status " +
+                                    std::to_string(static_cast<int>(status));
+  }
+  // The profile binding is per-call: the engine tracks it by handle only for
+  // the duration of the operation. Destroy it whether or not the install
+  // succeeded so repeated calls do not accumulate bindings.
+  g_api.profile_destroy(profile);
+  return message;
+}
+
+std::string ListExtensions(void* browser_context) {
+  if (browser_context == nullptr) {
+    return "error:browser context pointer is null";
+  }
+  std::lock_guard<std::mutex> lock(g_mutex);
+  if (!g_initialized || !g_api.profile_create || !g_api.registry_get_ids) {
+    return "error:engine is not initialized";
+  }
+  cem_handle profile = 0;
+  cem_status status = g_api.profile_create(browser_context, /*is_off_the_record=*/0,
+                                           &profile);
+  if (status != CEM_OK || profile == 0) {
+    return "error:engine refused the browser context (status " +
+           std::to_string(static_cast<int>(status)) + ")";
+  }
+  // Two-call protocol: the engine reports the count when out_ids is null, then
+  // writes up to `capacity` pointers. Those pointers are engine-owned and lie
+  // inside its own coalesced key strings; copy each into std::string before the
+  // next engine call so the result does not depend on their lifetime.
+  int count = g_api.registry_get_ids(profile, nullptr, 0);
+  std::string out;
+  if (count > 0) {
+    std::vector<const char*> ids(static_cast<size_t>(count), nullptr);
+    int written = g_api.registry_get_ids(profile, ids.data(), count);
+    for (int i = 0; i < written; ++i) {
+      if (!ids[static_cast<size_t>(i)]) {
+        continue;
+      }
+      if (!out.empty()) {
+        out += ",";
+      }
+      out += ids[static_cast<size_t>(i)];
+    }
+  }
+  g_api.profile_destroy(profile);
+  return out;
 }
 
 }  // namespace cem_loader

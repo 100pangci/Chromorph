@@ -3,7 +3,8 @@ Device image: test device; input: artifacts/chrome-apks/base.apk -> lib/arm64-v8
 
 === Exact commands ===
 # 1. Extract (Python zipfile; no /tmp)
-python -c "import os, zipfile, hashlib; root=r'E:\Project\Code\CEM-New'; src=os.path.join(root,'artifacts','chrome-apks','base.apk'); outdir=os.path.join(root,'artifacts','elf'); os.makedirs(outdir, exist_ok=True); out=os.path.join(outdir,'libchrome.so'); z=zipfile.ZipFile(src); info=[i for i in z.infolist() if i.filename=='lib/arm64-v8a/libchrome.so']; assert len(info)==1; h=hashlib.sha256(); n=0
+# Run from the repository root; root is the current directory.
+python -c "import os, zipfile, hashlib; root=os.getcwd(); src=os.path.join(root,'artifacts','chrome-apks','base.apk'); outdir=os.path.join(root,'artifacts','elf'); os.makedirs(outdir, exist_ok=True); out=os.path.join(outdir,'libchrome.so'); z=zipfile.ZipFile(src); info=[i for i in z.infolist() if i.filename=='lib/arm64-v8a/libchrome.so']; assert len(info)==1; h=hashlib.sha256(); n=0
 with z.open(info[0]) as f, open(out,'wb') as g:
     while True:
         b=f.read(1024*1024)
@@ -15,8 +16,8 @@ Result: matches: [('lib/arm64-v8a/libchrome.so', 207227464, 207227464)]
 
 # 2. Locate NDK reader
 python -c "import sys; sys.path.insert(0,'.'); from tools.lib import cem_common as cc; print(cc.android_ndk_root())"
-Result: D:\SDK\AndroidSdk\ndk\28.2.13676358
-Reader used: D:\SDK\AndroidSdk\ndk\28.2.13676358\toolchains\llvm\prebuilt\windows-x86_64\bin\llvm-readelf.exe (present; PATH fallback not needed)
+Result: <ANDROID_SDK_ROOT>/ndk/28.2.13676358
+Reader used: <ANDROID_NDK_ROOT>/toolchains/llvm/prebuilt/<host>/bin/llvm-readelf(.exe) (present; PATH fallback not needed)
 
 # 3-5. ELF inspection (reader path abbreviated as $RE, library as $LIB, output dir as $OUT)
 $RE --dyn-syms -W $LIB > $OUT/dynsyms.txt     # exit 0, 1062 lines

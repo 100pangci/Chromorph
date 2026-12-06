@@ -3,7 +3,7 @@
 Target: `com.android.chrome` 158.0.8127.107 (versionCode 812710704), arm64-v8a.
 Scope: read-only analysis. This is the only file written.
 
-Toolchain: `aapt2.exe` and `dexdump.exe` from `D:\SDK\AndroidSdk\build-tools\36.0.0`
+Toolchain: `aapt2.exe` and `dexdump.exe` from `$ANDROID_SDK_ROOT/build-tools/36.0.0`
 (resolved via `tools.lib.cem_common.android_build_tools()`); ELF data from
 `artifacts/elf/` (produced with NDK llvm-readelf; see `artifacts/elf-evidence.txt`).
 All Python parsing was run with `-I`; dex files were extracted with `zipfile`, never `/tmp`.

@@ -132,4 +132,26 @@ Java_org_cem_loader_nativebridge_NativeLoader_nativeLastReport(JNIEnv* env, jcla
   return ToJavaString(env, SerializeReport(cem_loader::LastReport()));
 }
 
+JNIEXPORT jstring JNICALL
+Java_org_cem_loader_nativebridge_NativeLoader_nativeInstallUnpacked(
+    JNIEnv* env,
+    jclass,
+    jlong browser_context_ptr,
+    jstring extension_path) {
+  // jlong -> void*: the pointer is the host's Profile.getNativeBrowserContextPointer(),
+  // an opaque value to this library. 0 means the Java side could not resolve a
+  // profile, and InstallUnpackedExtension reports it as such.
+  void* context = reinterpret_cast<void*>(static_cast<intptr_t>(browser_context_ptr));
+  std::string error = cem_loader::InstallUnpackedExtension(
+      context, ToUtf8(env, extension_path));
+  return ToJavaString(env, error);
+}
+
+JNIEXPORT jstring JNICALL
+Java_org_cem_loader_nativebridge_NativeLoader_nativeListExtensions(
+    JNIEnv* env, jclass, jlong browser_context_ptr) {
+  void* context = reinterpret_cast<void*>(static_cast<intptr_t>(browser_context_ptr));
+  return ToJavaString(env, cem_loader::ListExtensions(context));
+}
+
 }  // extern "C"

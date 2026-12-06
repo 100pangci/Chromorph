@@ -43,7 +43,11 @@ enable_hosted_apps = false           # hosted apps are desktop-only here
 
 # WebUI required by chrome://extensions and the extension install dialog.
 enable_webui = true
-enable_webui_ntp = true              # UI resources expect it in this config
+# Must stay true: //chrome/browser/extensions:browser_tests depends on
+# //chrome/browser/new_tab_page, whose BUILD.gn asserts enable_webui_ntp.
+# The webui *test* target that conflicts with the Android phone config is gated
+# off separately by build_engine.py (gate_webui_test_targets).
+enable_webui_ntp = true
 
 # --- Android product identity ----------------------------------------------
 android_channel = "stable"
@@ -53,7 +57,11 @@ trichrome_library_package = "org.cem.trichromelibrary"
 use_stable_package_name = false
 
 # --- Android platform -------------------------------------------------------
-android_sdk_release = "28"           # runtime minimum; compile uses the SDK
+# Chromium 159 removed the numbered SDK releases: the only accepted value is
+# "public", which maps to the SDK CIPD package synced into
+# third_party/android_sdk/public (platform 37.2). android_ndk_api_level still
+# controls the runtime minimum.
+android_sdk_release = "public"
 is_high_end_android = true
 optimize_for_size = false
 enable_resource_allowlist_generation = false
@@ -65,7 +73,11 @@ thin_lto_enable_optimizations = true
 enable_stripping = true
 exclude_unwind_tables = true
 use_lld = true
-use_siso = true
+# Siso needs build/config/siso/.sisoenv, which only the Google-internal RBE
+# backends generate (configure_siso.py writes it from gclient runhooks on
+# corpora that have one). A local builder has no RBE instance and runs ninja
+# directly; autoninja falls back to ninja when use_siso is false.
+use_siso = false
 enable_rust = true
 enable_precompiled_headers = false
 clang_use_chrome_plugins = true

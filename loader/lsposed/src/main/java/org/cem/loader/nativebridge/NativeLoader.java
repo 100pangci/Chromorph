@@ -373,6 +373,39 @@ public final class NativeLoader {
         return map;
     }
 
+    /**
+     * Installs an unpacked extension through the engine.
+     *
+     * <p>Must run on the host UI thread: the engine's UnpackedInstaller path checks
+     * {@code BrowserThread::UI} and refuses otherwise. Callers should already be on the main
+     * looper (the lifecycle hooks are), but this method does not re-post.
+     *
+     * @param browserContextPtr the host {@code Profile.getNativeBrowserContextPointer()} value
+     * @param extensionPath absolute path to a directory containing {@code manifest.json}
+     * @return an empty string on success, otherwise a human-readable error
+     */
+    @NonNull
+    public static String installUnpackedExtension(long browserContextPtr,
+                                                  @NonNull String extensionPath) {
+        if (browserContextPtr == 0L) {
+            return "browser context pointer is null (no profile resolved)";
+        }
+        return nativeInstallUnpacked(browserContextPtr, extensionPath);
+    }
+
+    /**
+     * Lists installed extension ids for the profile, comma-separated.
+     *
+     * @return ids on success, or a string starting with {@code "error:"}
+     */
+    @NonNull
+    public static String listExtensions(long browserContextPtr) {
+        if (browserContextPtr == 0L) {
+            return "error:browser context pointer is null (no profile resolved)";
+        }
+        return nativeListExtensions(browserContextPtr);
+    }
+
     // Native entry points (loader/native/cem_loader_jni.cpp).
     private static native String nativeProbeHost(
             String packageName, String versionName, long versionCode);
@@ -391,4 +424,9 @@ public final class NativeLoader {
     private static native void nativeShutdown();
 
     private static native String nativeLastReport();
+
+    private static native String nativeInstallUnpacked(
+            long browserContextPtr, String extensionPath);
+
+    private static native String nativeListExtensions(long browserContextPtr);
 }

@@ -14,6 +14,15 @@ The entry points named in the project plan:
     build-module       build the LSPosed module APK (works on Windows)
     test-integration   run the host-independent test suite
 
+Prebuilt artifact management (docs/ARTIFACTS.md):
+
+    sync-artifacts     download the files pinned in artifacts.lock
+    verify-artifacts   verify digests/signer/build-id/version grade
+    extract-artifacts  extract so/dex/disasm from a pinned APK
+    compare-artifacts  run pinned binary comparisons
+    update-artifacts   discover releases and propose lock updates
+    binary-diff        diff two Android Chrome builds (J/N table, ELF)
+
 Every subcommand reaps Java processes before returning.
 """
 
@@ -65,6 +74,30 @@ def cmd_test_integration(args) -> int:
     return _run_tool("tests/run_tests.py", *args.extra)
 
 
+def cmd_sync_artifacts(args) -> int:
+    return _run_tool("tools/sync/sync_artifacts.py", *args.extra)
+
+
+def cmd_verify_artifacts(args) -> int:
+    return _run_tool("tools/sync/verify_artifacts.py", *args.extra)
+
+
+def cmd_extract_artifacts(args) -> int:
+    return _run_tool("tools/sync/extract_artifacts.py", *args.extra)
+
+
+def cmd_compare_artifacts(args) -> int:
+    return _run_tool("tools/sync/compare_artifacts.py", *args.extra)
+
+
+def cmd_update_artifacts(args) -> int:
+    return _run_tool("tools/sync/update_artifacts.py", *args.extra)
+
+
+def cmd_binary_diff(args) -> int:
+    return _run_tool("tools/analysis/binary_diff.py", *args.extra)
+
+
 def cmd_status(args) -> int:
     rc = _run_tool("tools/sync/verify_upstream.py")
     print()
@@ -80,6 +113,12 @@ COMMANDS = {
     "build-engine": (cmd_build_engine, "build the native engine (Linux host)"),
     "build-module": (cmd_build_module, "build the LSPosed module APK"),
     "test-integration": (cmd_test_integration, "run tests"),
+    "sync-artifacts": (cmd_sync_artifacts, "download pinned prebuilt artifacts"),
+    "verify-artifacts": (cmd_verify_artifacts, "verify artifact digests and measure facts"),
+    "extract-artifacts": (cmd_extract_artifacts, "extract so/dex/disasm from a pinned APK"),
+    "compare-artifacts": (cmd_compare_artifacts, "run pinned binary comparisons"),
+    "update-artifacts": (cmd_update_artifacts, "discover/receive new upstream artifacts"),
+    "binary-diff": (cmd_binary_diff, "diff two Android Chrome builds"),
     "status": (cmd_status, "show lock + pin status"),
 }
 

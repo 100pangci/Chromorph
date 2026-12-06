@@ -59,12 +59,16 @@
 
 **维护成本**（每版本必须重做）：
 
-1. 重新确认 `J/N` 的类名；
-2. 重新确认目标方法的 mux 名与描述符；
-3. **从该版本自己的 dex 重读 switch 号**——158 的 `ZJ` 形态有 16 个方法，switch 号从 122 到 138，只有 `isIncognito` 是 133。这一条已在 `host_interface_identify.py --check` 中做成断言；
-4. 确认指针仍落在宿主可执行映射内。
+| 项 | 实现方式 | 自动化程度 |
+|---|---|---|
+| 1. 重新确认 `J/N` 的类名 | `HostInterfaceResolver` 声明侧在任意 split 中查找 | **运行时自动** |
+| 2. 重新确认目标方法的 mux 名与描述符 | 同上，描述符不匹配即拒绝 | **运行时自动** |
+| 3. 从该版本自己的 dex 重读 switch 号 | `HostDex.findMuxSwitch(caller, method, mux)` 扫 `class_data`/`code_item` 的 const→invoke-static | **运行时自动**（§6 要求，无固定回退值） |
+| 4. 确认指针仍落在宿主可执行映射内 | `HostNativeProbe` 的 `inside [lo,hi)` 校验 | 运行时自动 |
 
-第 3 条是本轮实际踩到的坑，不是假设。
+第 3 条是本轮实际踩到的坑，不是假设：158 的 `ZJ` 形态有 16 个方法，switch 号从 122 到 138，只有 `isIncognito` 是 133；而 159 上 `isIncognito` 方法已被删除、`isDestroyed` 从 158 的 130 变成 128，Titanium 158 又是 132。曾经人工核对；现在由 `loader/.../host/HostDex.java` 在运行时读出，`tests/HostDexTest.java` 对真实 APK 断言（见 STATUS §3.6）。人工只剩工作的最后一环：一个接口首次接入时写 `InterfaceSpec`（类名、方法名、mux、描述符）。
+
+**禁止项**（与 `docs/NATIVE_GRAFT.md` 一致，此处重申）：不允许沿用旧版本的 switch 号、不允许按顺序猜号、不允许在解析失败时使用"上次已知可用值"。猜错的号会派发到**另一个原生函数**，且不会抛错。
 
 ---
 

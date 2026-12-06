@@ -39,6 +39,10 @@ from tools.lib import cem_common as cc  # noqa: E402
 
 INTEGRATION_TESTS = [
     ("tests/test_patch_application.py", []),
+    # Phase 2.1-3.0 §12: a real version-switch experiment. Moves the host
+    # version and requires the live release feed to change the selected
+    # release/grade. Skips offline.
+    ("tests/test_artifact_update.py", []),
 ]
 
 STRICT = False
@@ -184,6 +188,115 @@ def test_vendor_manifest() -> tuple[bool, str]:
         f"{len(actual)}")
 
 
+def test_host_dex_parser() -> tuple[bool, str]:
+    """The runtime DEX parser, run against a real pulled APK.
+
+    This is the one place the "resolve the switch number from installed
+    bytecode" claim is executable without a device. It compiles the shipped
+    HostDex.java plus tests/HostDexTest.java and asserts the measured facts
+    (ZJ descriptor, isIncognito=133, isDestroyed=130) on the Chrome 158 pull,
+    which were first confirmed with dexdump. A parser regression that silently
+    shifts strings or reads the wrong header offset fails here instead of
+    surfacing as an unexplained UNRESOLVED in logcat.
+    """
+    apks = [p for p in (REPO_ROOT / "artifacts" / "chrome-apks").glob("*.apk")
+            if p.name in ("base.apk", "split_chrome.apk")]
+    if not apks:
+        return False, "pulled Chrome APKs missing (artifacts/chrome-apks)"
+    # A second real build with a different switch map. The same version
+    # number must not imply the same numbers: official 158 has
+    # isIncognito=133/isDestroyed=130, ChromePublic 159 has no isIncognito and
+    # isDestroyed=128. Including it here makes that measured difference a
+    # locked test, not a paragraph in a doc.
+    for extra in sorted((REPO_ROOT / "artifacts" / "prebuilt").glob(
+            "chrome-public-*/ChromePublic_arm64.apk")):
+        apks.append(extra)
+        break
+    try:
+        javac = cc.java_tool("javac")
+        java = cc.java_tool("java")
+    except cc.CemError as exc:
+        return False, str(exc)
+    src_root = REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java"
+    annotations = sorted((src_root / "org" / "cem" / "loader" / "annotations").glob("*.java"))
+    test_classes = REPO_ROOT / "builds" / "tests" / "hostdex"
+    out = test_classes / "classes"
+    out.mkdir(parents=True, exist_ok=True)
+    cmd = [str(javac), "-d", str(out)]
+    cmd += [str(p) for p in annotations]
+    cmd.append(str(src_root / "org" / "cem" / "loader" / "host" / "HostDex.java"))
+    cmd.append(str(REPO_ROOT / "tests" / "HostDexTest.java"))
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        return False, "javac failed:\n" + proc.stdout + proc.stderr
+    run = subprocess.run([str(java), "-cp", str(out), "HostDexTest",
+                          *[str(p) for p in apks]],
+                         capture_output=True, text=True)
+    detail = (run.stdout + run.stderr).strip()
+    return run.returncode == 0, detail
+
+
+def test_engine_input_gate() -> tuple[bool, str]:
+    """Only an exact-grade artifact may be an engine input (policy, executable).
+
+    The gate is what turns "analysis samples are not engines" from a doc line
+    into a check. Both directions are asserted: the exact-grade prebuilt must
+    pass, and a same-family-but-different-version artifact must be refused.
+    """
+    gate = REPO_ROOT / "tools" / "sync" / "verify_artifacts.py"
+    exact = "chrome-public-159.0.8154.58"
+    sample = "titanium-158.0.8127.107"
+    lock = cc.load_json(REPO_ROOT / "artifacts.lock")
+    if exact not in lock["artifacts"] or sample not in lock["artifacts"]:
+        return False, "artifacts.lock is missing the ids this test expects"
+    if not (REPO_ROOT / "artifacts" / "prebuilt").exists():
+        return False, "prebuilt cache absent (run sync-artifacts)"
+
+    ok = subprocess.run([sys.executable, str(gate), "--require-engine-input", exact],
+                        capture_output=True, text=True)
+    if ok.returncode != 0:
+        return False, f"exact artifact was refused:\n{ok.stdout}{ok.stderr}"
+    bad = subprocess.run([sys.executable, str(gate), "--require-engine-input", sample],
+                         capture_output=True, text=True)
+    if bad.returncode == 0:
+        return False, "non-exact artifact was allowed as an engine input"
+    refusal = bad.stdout + bad.stderr
+    if "only 'exact' may be an engine input" not in refusal:
+        return False, "refusal did not state the policy reason"
+    return True, f"{exact} allowed; {sample} refused with the policy reason"
+
+
+def test_native_engine_workflow() -> tuple[bool, str]:
+    """The heavy build workflow must stay manual-only and opt-in for cost.
+
+    A push or PR must never start a multi-hour Chromium build, and a dispatch
+    must never spend money without an explicit input. Both are one edit away
+    from being silently undone, so they are asserted here.
+    """
+    import yaml
+
+    path = REPO_ROOT / ".github" / "workflows" / "native-engine-build.yml"
+    if not path.exists():
+        return False, "native-engine-build.yml missing"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    triggers = data.get("on", data.get(True, {}))
+    problems = []
+    if list(triggers) != ["workflow_dispatch"]:
+        problems.append(f"triggers are {list(triggers)}; must be manual-only")
+    dispatch = (triggers.get("workflow_dispatch") or {}).get("inputs") or {}
+    if dispatch.get("paid_runners", {}).get("default") is not False:
+        problems.append("paid_runners defaults to true; a dispatch would spend money")
+    if "prebuilt-first" not in (dispatch.get("mode", {}).get("options") or []):
+        problems.append("prebuilt-first is not a mode option")
+    jobs = data.get("jobs") or {}
+    engine = jobs.get("engine") or {}
+    if "needs.preflight.outputs.can_build_engine == 'true'" not in (engine.get("if") or ""):
+        problems.append("engine job is not gated on the resource preflight")
+    return not problems, "\n".join(problems) or (
+        f"manual-only, paid_runners default off, "
+        f"{len(jobs)} jobs: {', '.join(jobs)}")
+
+
 def test_host_adapters_present() -> tuple[bool, str]:
     adapters = list((REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java"
                      ).rglob("*Adapter.java"))
@@ -229,6 +342,9 @@ def main(argv=None) -> int:
         ("stack generation", test_stack_generation),
         ("vendor manifest", test_vendor_manifest),
         ("host adapters", test_host_adapters_present),
+        ("host dex parser", test_host_dex_parser),
+        ("engine input gate", test_engine_input_gate),
+        ("native engine workflow", test_native_engine_workflow),
     ]
     failures = 0
     skips = 0

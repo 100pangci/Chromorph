@@ -13,7 +13,8 @@ Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩�
 | 官方 Chrome 手机版**不含**扩展系统 | GN 闭包 183 个目标中 175 个 `engine_only`；可复用的只有 URL-override shim，扩展 API 与 `ExtensionRegistry` 均不存在，0 个扩展 JNI 入口 |
 | `libchrome.so` 提供 **0 个** C++ 导出 | 动态符号表实测，因此"dlopen 宿主"方案被数据否决 |
 | 经 JNI 面**可以**从原生代码拿到真实宿主对象 | `WebContentsImpl.isIncognito` 普通页 `false`、无痕页 `true`，VM 调用与直接指针调用一致 |
-| 该 JNI 面**跨版本稳定** | Chrome 157.0.8103.78 与 158.0.8127.107 方法名、mux switch(133)、ArtMethod 字索引完全一致 |
+| switch 号**必须运行时解析，不能写死** | 官方 158：`isIncognito=ZJ#133`、`isDestroyed=ZJ#130`；ChromePublic 159 已无 `isIncognito`、`isDestroyed=ZJ#128`；Titanium 158 `isDestroyed=ZJ#132`。`HostDex` 从安装包字节码读出，测试按构建断言 |
+| 同版本号**不等于**同一二进制 | 官方 158 与 Titanium 158 版本相同，签名、build-id、J/N 表均不同；三者 C++ 动态导出都是 0 |
 
 这些结论都有工具在测试里锁住，改坏会直接失败。
 
@@ -63,11 +64,13 @@ python chromorph.py build-module
 - [`docs/NATIVE_GRAFT.md`](docs/NATIVE_GRAFT.md) — 原生嫁接的规范性规则（允许的调用机制、禁止项）
 - [`docs/ROUTE_COMPARISON.md`](docs/ROUTE_COMPARISON.md) — 各路线成本与取舍
 - [`docs/HOST_MATRIX.md`](docs/HOST_MATRIX.md) — 宿主能力矩阵
+- [`docs/ARTIFACTS.md`](docs/ARTIFACTS.md) — 预构建制品管理、版本等级规则、同版本二进制差实测
 
 ## 已知限制
 
 - 扩展系统在官方手机 Chrome 中不存在，引擎无法在未打补丁的宿主上初始化；
-- 引擎需要在 Linux 主机上针对打了补丁的 Chromium 构建，Windows 上只能构建模块与原生 loader；
+- 参考引擎已针对打了补丁的 Chromium 159 在 Linux 主机上构建成功（`libcem_engine.so`，25 个 C ABI 导出，见 `docs/STATUS.md` §7），但它**尚未在宿主进程中加载过**——官方 Chrome 不导出引擎所需的 C++ 符号，独立 .so 接入已被实测否决，需要方案 B 的架构决策；
+- Windows 上只能构建 LSPosed 模块与原生 loader；
 - 按 GPL-3.0-or-later 分发，**不提供任何担保**。
 
 ## 参与贡献

@@ -1,13 +1,30 @@
 # CEM 2.0 状态报告
 
-**日期**：2026-12-06
+**日期**：2026-12-07
 **目标宿主**：`com.android.chrome` 159.0.8154.58（锁定）
 **实测宿主**：**`com.android.chrome` 158.0.8127.107**（实测设备，Android 17/SDK 37）
 **Chromium**：`159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`
+**引擎参考构建**：`libcem_engine.so`，Fedora 45 构建主机，GNU build-id `faaf06e5233755167e0d4b540a7ffadaf39f2735`
 
 > 设备上的 Chrome 是 158，锁定的检查树是 159。两者在扩展编译开关上结论一致；具体类名/方法名保留情况以 158 实测为准。这是已记录的不一致。
 
 本报告只记录**已经发生并被验证**的事实。未完成项明确标注，不以推测代替。
+
+**进度等级**（Phase 2.1–3.0 §13 要求的区分；每项只标它**真正到达**的等级）：
+
+| 能力 | 源码获得 | 预构建获得 | 已构建 | 已加载 | 已初始化 | 运行中 | 扩展验收 |
+|---|---|---|---|---|---|---|---|
+| 上游 Chromium 159 扩展源码 | ✅ | — | — | — | — | — | — |
+| 扩展补丁栈（165 / 最小 10） | ✅ | — | — | — | — | — | — |
+| 宿主 JNI 面（读 WebContents 状态） | 宿主自带 | — | ✅ | ✅ | ✅ | **✅ 真机** | — |
+| CEM LSPosed 模块 | ✅ | — | ✅ | ✅ | ✅ | **✅ 真机** | — |
+| 原生 loader / 宿主探针 | ✅ | — | ✅ | ✅ | ✅ | **✅ 真机** | — |
+| 扩展引擎（CEM 引擎） | ✅ | ✅ 159 参考制品 | **✅ Linux 主机（§7）** | ❌ | ❌ | ❌ | ❌ |
+| `install_unpacked` 闭环 | ✅ | — | **✅（编译进引擎）** | ❌ | ❌ | ❌ | ❌ |
+| `chrome://extensions` 集成 | ✅ | — | ❌（依赖引擎 UI 闭环） | — | — | — | — |
+| 第三方扩展验收 | **✅ 驱动就绪（§8）** | — | — | — | — | — | ❌ |
+
+引擎已构建、`install_unpacked` 已编译进产物；但引擎**尚未在宿主进程中加载过**——独立 .so 路线被实测否决（§4），加载需要方案 B 的架构决策。扩展验收驱动（`AcceptanceHarness` + 夹具 + 结构化 Profile 解析）已完成静态实现，等待引擎可加载后即可运行。表中 ✅ 的每一格都有下文对应实测输出。
 
 ---
 
@@ -16,11 +33,11 @@
 | 阶段 | 内容 | 状态 | 证据 |
 |---|---|---|---|
 | Phase 1 | Upstream Import | **完成** | `upstream.lock`、四个 checkout 全部 pin 到真实 commit、`verify_upstream` 15/15 |
-| Phase 2 | Native Engine Baseline | **阻塞** | 需要 Linux 构建主机（见 §5）。独立 .so 形态另被实测否决（§4） |
+| Phase 2 | Native Engine Baseline | **完成（2026-12-07）** | 完整 Chromium 159 源码树（43 GiB）+ 10 个最小扩展补丁 + `gn gen` 成功 + `libcem_engine.so` 链接成功（25 个导出，§7）。独立 .so 接入宿主仍被否决（§4） |
 | Phase 3 | Host Integration | **真机验证通过** | loader 真实 dlopen、真实 JNI 探测、12 个 hook 真实安装并触发 |
 | Phase 4 | Native Runtime Bootstrap | **部分成立（2026-12-06 修正）** | C++ 面仍否决：0 个 C++ 导出。**JNI 面成立**：经 `J/N` mux 入口读到了真实 `WebContentsImpl` 的 `isIncognito`，普通页 `false`、隐身页 `true`，VM 调用与直接指针调用一致。见 §3.5 |
 | Phase 5 | Chrome Integration | **不可能以独立 .so 形态** | 需架构决策（见 `docs/NATIVE_FEASIBILITY.md` §4 方案 B） |
-| Phase 6 | Upstream Update Verification | **工具就绪** | `gen_lock.py` 可执行一次版本迁移 |
+| Phase 6 | Upstream Update Verification | **完成（制品侧）+ 工具就绪（源码侧）** | 真实版本切换实验通过（§3.7）；`gen_lock.py` 可执行一次版本迁移 |
 
 ---
 
@@ -163,16 +180,18 @@ META-INF/CEM.SF, CEM.RSA, MANIFEST.MF
 
 ---
 
-## 4. Phase 2 阻塞项
+## 4. Phase 2 阻塞项（已解除，记录历史）
 
-| 要求 | 当前 | 说明 |
+| 要求 | 当时 | 结果 |
 |---|---|---|
-| Linux x86_64 主机 | 无（Windows） | Chromium Android 构建不支持 Windows 宿主 |
-| depot_tools / gclient / GN / Ninja | 未安装 | Windows 上可装但无法构建 Android target |
-| 磁盘 | ~120 GiB 可用 | 满足 |
-| 内存 | 建议 ≥64 GiB | 本机 31.7 GiB，偏低但可尝试增量构建 |
+| Linux x86_64 主机 | 无（Windows） | **已提供**：Fedora 45，16 核，30 GiB RAM，磁盘余量 247 GiB（2026-12-06） |
+| depot_tools / gclient / GN / Ninja | 未安装 | **已安装**：CIPD 引导 `bootstrap-2@3.11.8.chromium.35_bin`；GN 2616；autoninja 走普通 ninja（`use_siso=false`） |
+| 磁盘 | ~120 GiB 可用 | 满足；完整 Chromium 159 Android 树 43 GiB |
+| 内存 | 建议 ≥64 GiB | 30 GiB，偏低但增量构建可用（完整构建约 75 分钟，51285 个目标） |
 
 `build_engine.py --check-host` 不满足时报错并打印 Linux 侧命令，不伪造构建产物。
+
+详细的构建过程与六类 GN 修复见 §7。
 
 ---
 
@@ -276,18 +295,199 @@ ok=1;stage=ok;value=1;vm=1;fn=0x77453f6be4;... vm/direct agree
 
 **没有证明的事**：不证明能接入纯 C++ 组件（仍 0 导出），不证明引擎可初始化。跨版本可用性现在**只覆盖 JNI 面**（方法名、switch 号、ArtMethod 字索引、调用约定），不覆盖扩展系统——宿主根本没有扩展系统的 JNI 入口。
 
+### 3.6 HostAdapter 2.0：运行时解析 JNI Zero switch 号（2026-12-06，Phase 2.1–3.0 §6）
+
+**本节取代 §3.5 中所有"switch=133"的硬编码描述。** Phase 2.1–3.0 要求"彻底移除生产路径中的固定回退值"，`HostNativeProbe` 里旧的 `return sIncognitoSwitch > 0 ? sIncognitoSwitch : 133;` 已删除。现在的路径是：
+
+```
+HostNativeProbe.runObjectProbe
+  → HostInterfaceResolver.resolve()               （每进程一次，失败也缓存）
+      → PackageManager 取 sourceDir + splitSourceDirs
+      → HostDex.openAll(每个 APK)                  （读 classes*.dex）
+      → 任一处声明 J/N.<mux>(<desc>)              （声明与调用点可跨 split）
+      → HostDex.findMuxSwitch(caller, method, mux) （const → invoke-static）
+      → HostInterfaceManifest(package, version, versionCode, ABI,
+                              APK sha256, ELF build-id, 每个接口的 switch)
+  → switchFor("webcontents.isIncognito") 未解析时抛异常，调用方得到 -1 并停止
+```
+
+实现（全部新增）：
+
+| 文件 | 作用 |
+| --- | --- |
+| `loader/.../host/HostDex.java` | 只读 DEX 解析：字符串/类型/方法/类表、MUTF-8、`class_data`、`code_item`、完整 Dalvik 指令宽度表；`findMuxSwitch` 返回调用点字面量 |
+| `loader/.../host/HostInterfaceResolver.java` | 把规格映射为实测值；声明与调用点可以位于不同 split；fail-closed |
+| `loader/.../host/HostInterfaceManifest.java` | 实测清单；`matches()` 绑定包名/版本/ABI/每个 APK 摘要；`switchFor()` 对未解析项抛异常 |
+| `loader/.../host/ElfNotes.java` | 从 APK 内 `libchrome.so` 头部读 GNU build-id |
+
+**真机实测（官方 Chrome 158.0.8127.107，同一份模块 APK）**：
+
+```
+CEM host-iface com.android.chrome 158.0.8127.107 (812710704) arm64-v8a \
+  build=12bc2fc5eb8176410e9dff1799a0dc9304705c30; \
+  webcontents.isIncognito=ZJ#133; webcontents.isDestroyed=ZJ#130
+CEM object probe (...WebContentsImpl, handle=…, switch=133, java=false): \
+  ok=1;stage=ok;value=0;vm=0;fn=0x74e9c83be4;… vm/direct agree
+```
+
+`switch=133` 现在**来自安装包字节码**，不是常量；`isDestroyed=ZJ#130` 是解析器新解出的第二个接口。§3.5 的两次跨版本实测与 T2 hook 结果保持一致。
+
+**开发中暴露并修掉的四个解析器缺陷**（每个都会导致静默错误，因此都以真实 APK 回归测试锁定）：
+
+| 缺陷 | 后果 | 修复 |
+| --- | --- | --- |
+| `HostDex.open()` 把 APK 当裸 dex 打开 | 全部 UNRESOLVED（文件头是 `PK` 不是 `dex`） | `openAll()` 读 zip 内 `classes*.dex` |
+| MUTF-8 解码多消费一个字节 | `LJ/N;` 变成 `J/N;`，`WebContentsImpl` 类名永远匹配不上 | 只读 uleb128 量，再读字符串体 |
+| `class_defs_off` 取自 0x60（实为 `class_defs_size`，偏移在 0x64） | `class_data` 全部读错位 | 分离 size/off 两个常量 |
+| 只匹配 `invoke-static/range`（0x74–0x78），且 `type_list` 按 uleb128 解析 | 真实调用是 35c `invoke-static`（0x71）；参数表错位使 `ZJ` 显示成 `(BB)Z` | 覆盖 0x71/0x77；`type_list` 按 uint32 size + ushort 表解析 |
+
+**跨构建 switch 号实测**（`tests/HostDexTest.java` 对每个真实 APK 断言，与 dexdump 独立核对）：
+
+| 构建 | `isIncognito` | `isDestroyed` |
+| --- | --- | --- |
+| 官方 Chrome 158 | `ZJ#133` | `ZJ#130` |
+| ChromePublic 159 | 方法不存在 → 拒绝调用 | `ZJ#128` |
+| Titanium 158 | 方法不存在 → 拒绝调用 | `ZJ#132` |
+
+同一接口在三份制品上是三个不同的数、并且 159 已删除 `isIncognito`。固定回退值在任何一份制品上都会把调用派发到另一个原生函数；这就是删除它的工程原因，而不是风格偏好。
+
+**规则与边界**：
+
+- 解析失败 → `switchFor()` 抛 `IllegalStateException`，probe 记录 `host_interface` gap 并返回 -1，**不再有"上次已知可用值"**；
+- manifest 只在进程内有效，绑定本次安装的 APK 摘要与 build-id；换安装后必须重新解析；
+- 解析一次即缓存（含失败结果）；DEX 在进程生命周期内不会改变；
+- 解析器只读打开，不写回、不重定位、不加载二进制。
+
+### 3.7 真实版本切换实验（2026-12-06，Phase 2.1–3.0 §12）
+
+规范要求"至少一次真实的版本切换实验"。`tests/test_artifact_update.py` 对**实时 GitHub 发布源**运行真实的 `match_release()`，并把宿主版本移一位再做一次，要求结果随之改变：
+
+```
+[chrome-public] host 159.0.8154.58: 159.0.8154.58 (exact, 1 asset)
+[chrome-public] host 158.0.8154.58: 158.0.8127.42 (same-milestone)
+[titanium]      host 159.0.8154.58: 158.0.8127.107 (adjacent-milestone, 1 asset)
+[titanium]      host 158.0.8154.58: 158.0.8127.107 (same-milestone)
+```
+
+这同时验证了两件事：
+
+1. 匹配逻辑不是"永远返回最新版"：把宿主版本从 159 移到 158，chrome-public 选出的发布从 159.0.8154.58 变成 158.0.8127.42，等级从 exact 变成 same-milestone；
+2. 版本等级与可用性判断一致：Titanium 的最新发布对 159 宿主只是 adjacent-milestone，按 §3 的引擎输入门禁不可作为引擎输入（`verify-artifacts --require-engine-input titanium-158.0.8127.107` 实测退出 1）。
+
+离线时测试输出 SKIP 并以 0 退出（与 `tests/test_patch_application.py` 一致）；`--strict` 时离线算失败。
+
+**没有证明的事**：这是制品侧的版本迁移。源码侧（Chromium checkout 从 159 迁到更新 tag）仍需要 Linux 构建主机与完整检出才能实测。
+
 ---
 
-## 6. 未做的事（明确列出）
+## 6. 未做的事（明确列出，2026-12-07 更新）
 
-- **未构建原生引擎**（需要 Linux 构建主机）；
+- ~~**未构建原生引擎**~~ —— **已构建**（§7）。但引擎**尚未在宿主进程中加载**：独立 .so 接入被实测否决（`libchrome.so` 0 个 C++ 导出），需要方案 B 的架构决策；
+- **`install_unpacked` 已实现并编译进引擎，但未在宿主上跑过**：它调用的是上游 M159 真实的 `UnpackedInstaller::LoadFromCommandLine`（同步路径），22/22 在线契约检查通过。运行时依赖宿主/引擎内存在 `ExtensionsBrowserClient`，`cem_profile_create` 会先判空并返回 HOST_MISMATCH（引擎已按此设计）；引擎作为独立构建**不会自动拥有**该全局，因此首次加载必须附带一个 `ExtensionsBrowserClient` 绑定或替换 stub 工厂——这是方案 B 的一部分，本轮未实施。`AcceptanceHarness`（§8）已完成静态实现，能跑时会给出 PASSED/FAILED 与证据链；
+- **switch 号解析只覆盖 `webcontents.isIncognito` / `webcontents.isDestroyed` 两个接口**：解析机制是通用的（任意 `J/N` mux + 调用方类/方法），但每接一个新接口都要写一条 `InterfaceSpec` 并在至少一份真实制品上实测；159 上 `isIncognito` 已被删除，说明接口集合本身也会变化；
+- **`HostAdapter 2.0` 的 manifest 尚未用于引擎门禁**：manifest 已记录 APK 摘要与 build-id，但引擎加载路径（`install_unpacked`）还没有消费它；`exact` 等级制品的门禁逻辑见 `docs/ARTIFACTS.md`；
 - **引擎无法以独立 .so 接入**：实测 `libchrome.so` 0 个 C++ 导出，条件 A 不成立。这不是"待做"，是"已被数据否决"，需要架构决策（`docs/NATIVE_FEASIBILITY.md` §4 方案 B）；
 - **跨版本验证只完成 JNI 面**：官方 Chrome 157.0.8103.78 与 158.0.8127.107 已双双在真机上测完 `isIncognito` 的两种极性（见 §5）。这只是 JNI 面；扩展系统本身在两个构建里都不存在，所以"扩展系统跨版本可用"这一条**仍未验证**；
-- 未验证任何扩展的实际加载（因为引擎无法加载）；
-- `install_unpacked` 的异步回调链未接（`TODO-E1`）；
+- ~~`install_unpacked` 的异步回调链未接（`TODO-E1`）~~ —— 已用同步的 `LoadFromCommandLine` 实现并编译进引擎（§7.3）；引擎仍需能在宿主内加载才能实证；
 - 资源 `.pak` 的加载与 id 映射未实现（`TODO-R1`）；
 - WebUI/Mojo/messages 注册未实现（现明确返回 UNSUPPORTED）；
 - `cem_extension_registry_get` 的 handle 只是一个递增整数，尚无对应的 release API（当前没有调用方消费它）；
 - T2 hook 错过了启动期的 `finishNativeInitialization` 调用（安装时机晚于调用）；它对后续新建的 activity 有效。
 
 这些都不会被报告为已完成。
+
+---
+
+## 7. 原生引擎构建实录（2026-12-06 → 2026-12-07）
+
+### 7.1 构建主机
+
+| 项 | 值 |
+|---|---|
+| 主机 | 外借 Linux 构建主机，Fedora 45，16 核，30 GiB RAM，磁盘余量 247 GiB（地址与账号不入库） |
+| 代码位置 | 该主机上的单一仓库副本（未在文件系统其它位置散落文件） |
+| depot_tools | CIPD 引导，`bootstrap-2@3.11.8.chromium.35_bin`；`DEPOT_TOOLS_UPDATE=0` |
+| GN | `buildtools/linux64/gn` 2616（4df39f484f1f） |
+| 构建模式 | `use_siso = false`，普通 ninja/autoninja（本地无 RBE，`.sisoenv` 只由 Google 内部后端生成） |
+| 产物 | `builds/engine/arm64-release/libcem_engine.so`，120,719,944 B，sha256 `0bc0e2030b4e65cf730b642d7e898b6cc3e3c3c963b27387c4065968cff52643` |
+| ELF build-id | `faaf06e5233755167e0d4b540a7ffadaf39f2735` |
+| 编译期 build id | `CEM_ENGINE_BUILD_ID = "fa13198b7e63e04f"`（gen_build_id.py 生成） |
+| 完整构建耗时 | 约 75 分钟，51285 个目标，0 个编译失败直到链接 |
+
+### 7.2 `gn gen` 的六类修复（每一类都是实测踩出来的）
+
+| # | 现象/断言 | 根因 | 修复 |
+|---|---|---|---|
+| 1 | `SDK release 28 not recognized` | M159 移除了编号 SDK，只接受 `public`（映射 SDK 37.2） | `android_sdk_release = "public"` |
+| 2 | `assert(!is_android \|\| is_desktop_android)`（searchbox，经 new_tab_page 引入） | M159 把 webui 测试目标锁定在台面/平板形态；Thorium 用 `is_desktop_android_thorium` 表示"手机形态 + 桌面级扩展" | `build_engine.py` 幂等地把 searchbox/composebox 的断言放宽为 `is_desktop_android_thorium` |
+| 3 | 试过 `enable_webui_ntp=false` → `assert(enable_webui_ntp)`（browser_tests→new_tab_page） | NTP 不能关；`chrome/browser/extensions:browser_tests` 依赖它 | 保持 `enable_webui_ntp = true`，改走 #2 |
+| 4 | `Could not find .sisoenv` | siso 需要 Google RBE 的配置文件 | `use_siso = false` |
+| 5 | GN 三元运算符语法错误 | GN 没有 `?:` | 预计算 `_cem_is_official` |
+| 6 | `args.gn` 中 `dcheck_always_on` 重复 | 模板与覆盖列表重复 | `write_args()` 用 dict 去重 |
+
+另有一处根目标：Chromium 的根 `BUILD.gn` 没有 `group("default")`，`gn gen` 会评估其中每个目标，包括引擎不链接的测试目标。`build_engine.py` 幂等追加 `group("default") { deps = [ "//engine:cem_engine_all" ] }`，让 ninja 入口明确指向引擎。
+
+### 7.3 链接阶段的两个真实缺陷
+
+| 缺陷 | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| JNI Zero 多路复用常量缺失 | `ld.lld: error: undefined symbol: jni_zero::internal::kCbnIdx_*`（数百条） | `enable_jni_multiplexing` 默认 true，`kCbnIdx_*` / class-index 表定义在 app 的 **final JNI 注册单元**里；普通 `shared_library` 不会链入它 | 引擎 `deps` 增加 `//chrome/android:libchrome__jni_registration_source_set`（复用 libchrome 的同一注册表，避免生成第二份可能不一致的常量） |
+| 导出符号全为 hidden | 链接成功后 `.dynsym` 只有 427 条且全部 `UND`，0 个 `cem_*`——`dlsym` 会全部失败 | Chromium 默认 `-fvisibility=hidden`，`extern "C"` 也继承；version script 只能过滤、**不能提升** hidden 符号 | `cem_engine_api.h` 增加 `CEM_EXPORT`（`__attribute__((visibility("default")))`），声明带默认可见性，定义继承 |
+| 命名空间未限定 | `error: use of undeclared identifier 'kIdSlots'` / `'ThreadIdBuffer'` | `extern "C"` 函数在全局作用域，`kIdSlots`/`ThreadIdBuffer` 在 `namespace cem` | 加 `cem::` 限定 |
+
+修复后实测：`readelf --dyn-syms` 输出 **25 个 `FUNC GLOBAL DEFAULT` 的 `cem_*` 符号**，与 `cem_engine.map` 完全一致（`verify_exports.py` 25 符号三方一致）。包括：
+
+```
+cem_engine_abi_version / cem_engine_build_id / cem_host_bind_at_runtime / cem_host_probe
+cem_engine_init / cem_engine_shutdown / cem_host_last_error
+cem_profile_create / cem_profile_destroy / cem_profile_get_pref_service
+cem_extension_registry_get / _get_ids / _install_unpacked / _uninstall / _set_enabled
+cem_extension_action_get / _click / _popup_show / _popup_close
+cem_webui_register_bindings / cem_webui_get_extension_page_url
+cem_mojom_register_interfaces / cem_messages_init
+cem_resource_load_pak / cem_resource_get_by_id
+```
+
+### 7.4 构建流程脚本（本地辅助，不入库）
+
+`builds/remote/` 下的五个脚本只做编排，不改变任何源码或判定：
+
+| 脚本 | 作用 |
+|---|---|
+| `bootstrap_depot_tools.sh` | 绝对路径 CIPD 引导；`DEPOT_TOOLS_UPDATE=0` |
+| `sync_chromium_full.sh` | 走代理全量同步 Chromium 159（43 GiB） |
+| `build_engine_remote.sh` | 探测 → 应用最小扩展补丁 → `--gen` → `--build` |
+| `stage_and_rebuild2.sh` | 重推工作树后 `--gen` + `--build`（增量） |
+| `push_tree.py` | 把工作树（非 git 历史）打包上传，跳过 .git/upstream/artifacts/builds |
+
+---
+
+## 8. 扩展验收驱动（静态完成，§13 第三方扩展验收的准备）
+
+`loader/lsposed/src/main/java/org/cem/loader/acceptance/AcceptanceHarness.java` 实现了"安装一个真实 unpacked 扩展并验证它在 registry 中"的完整静态链路：
+
+1. 从模块 APK 的 `assets/acceptance/fixture/` 解出夹具（manifest v3 + 一个无副作用 content script）；
+2. 取 `getCanonicalPath()`（`/data/user/0/...` 是 `/data/data/...` 的符号链接，引擎按规范路径哈希），用 `ExtensionIds.idForPath` **先算出 Chromium 会分配的 id**；
+3. `ProfileResolver.resolveRegularProfile` 结构化解析：`ProfileManager` 的静态无参 `Profile` 工厂（158/159 实测都为 `b()Profile`，R8 后名字可变，因此按形状解析）→ 确认 `Profile` 实现 `BrowserContextHandle` → 调接口的 `()J` 访问器拿 host `BrowserContext*`；
+4. `NativeLoader.installUnpackedExtension(ptr, path)` → `NativeLoader.listExtensions(ptr)`，要求预算出的 id 出现在列表里；
+5. 输出一行 `CEM ACCEPTANCE PASSED/FAILED: stage=... evidence=...`。
+
+默认不运行：只有 `setprop debug.cem.acceptance 1` 才启用，且必须在引擎 `load()` 成功之后由 `BrowserProcessHook` 触发。这样验收永远不会在用户设备上自行写扩展，也不可能对着一个从未初始化的引擎报告结果。
+
+**本轮同时修复的解析器缺陷**（静态验收的前提）：
+
+| 缺陷 | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| `HostDex.methodsOf` 丢弃所有零参方法 | `Profile` 只列出 3 个方法（缺 `a()J`、`isOffTheRecord()` 等），`ProfileManager.b()` 也不可见 | `proto_id.params_off == 0` 表示"无参数"，旧代码把它当偏移读 `data[0]`（dex 魔数），解出非法 count 返回 null | 显式判断 `paramsOff == 0` 返回 `"()" + ret`；`tests/HostDexTest.java` 增加跨 dex 聚合断言（158 与 ChromePublic 159 两份真实 APK 上） |
+| `HostDex` 无接口/访问标志信息 | 验收驱动无法在结构上区分静态工厂与实例访问器 | 只解析了 method_ids | 新增 `interfacesOf()`（`class_def.interfaces_off`）与 `declaredMethods()`（`class_data` + access flags）；实测 158 与 ChromePublic 159 都能解析出 `Profile implements BrowserContextHandle` 和 `ProfileManager.b()Profile`（`access=0x9`，static） |
+
+静态验证命令（无需设备）：
+
+```
+javac -d out .../HostDex.java tests/HostDexTest.java
+java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/split_chrome.apk \
+     artifacts/prebuilt/chrome-public-159.0.8154.58/ChromePublic_arm64.apk
+# 输出: [split_chrome.apk] isIncognito=ZJ#133 isDestroyed=ZJ#130 (313 J/N methods)
+#       [ChromePublic_arm64.apk] isIncognito=ZJ#-1 isDestroyed=ZJ#128 (187 J/N methods)
+#       OK
+```

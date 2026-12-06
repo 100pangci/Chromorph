@@ -113,7 +113,8 @@ T1 触发时 split 类仍不可解析；`finishNativeInitialization` 是启动�
 |---|---|
 | 可机械推导的 `J/N` mux 方法 | 340（190 direct + 150 switch，0 unresolved） |
 | 用 `GetStaticMethodID` 取 `J/N.ZJ(IJ)Z` | 成功，VM 校验描述符 |
-| `WebContentsImpl.isIncognito()` 的 switch 号 | **133**（该版本 dex 中 16 个 `ZJ` 调用点之一） |
+| `WebContentsImpl.isIncognito()` 的 switch 号 | **133**（该版本 dex 中 16 个 `ZJ` 调用点之一）。模块不写死这个数：`HostDex` 在运行时从安装包 `classes*.dex` 读出（见 STATUS §3.6） |
+| 解析器在 159 / Titanium 上的结果 | 159 无 `isIncognito`（拒绝调用）、`isDestroyed=128`；Titanium 158 `isDestroyed=132`。三个构建三个数 |
 | 原生直接调用 vs VM 中介调用 | 普通页与隐身页各一次，全部一致 |
 | 与 Java API 地面真值 | 一致（`false` / `true`） |
 | 宿主导出扩展相关的 JNI 入口 | **0** |

@@ -57,6 +57,12 @@ group("cem_engine_exports") {
 # 2. Build stamp
 # ---------------------------------------------------------------------------
 
+# GN has no ternary operator; compute the string before the action's args.
+_cem_is_official = "false"
+if (is_official_build) {
+  _cem_is_official = "true"
+}
+
 action("cem_engine_stamp") {
   script = "//engine/gen_stamp.py"
   outputs = [ "$root_gen_dir/cem/engine_stamp.json" ]
@@ -72,7 +78,7 @@ action("cem_engine_stamp") {
     # is_official must reflect the actual build, not a hardcoded true: a debug
     # engine that claims official makes the stamp useless for diagnostics.
     "--is-official",
-    is_official_build ? "true" : "false",
+    _cem_is_official,
     "--extensions-core",
     "true",
     "--desktop-android-thorium",
@@ -116,6 +122,21 @@ shared_library("cem_engine") {
   deps = [
     ":cem_engine_build_id",
     ":cem_engine_exports",
+
+    # JNI Zero multiplexing (enable_jni_multiplexing defaults to true for
+    # non-component Android builds) puts the generated method switch
+    # constants (jni_zero::internal::kCbnIdx_*) and class-index tables into a
+    # single "final JNI registration" translation unit for the app's Java
+    # surface. Every generated *_jni.h references those constants as extern.
+    # An ordinary shared_library that links upstream components containing
+    # such headers must therefore link the same registration TU; libchrome
+    # does exactly this through shared_library_with_jni(). Without it the
+    # engine fails to link with:
+    #   ld.lld: error: undefined symbol: jni_zero::internal::kCbnIdx_...
+    # Reusing libchrome's registration target keeps the engine's constants
+    # identical to the app's Java side instead of generating a second,
+    # possibly divergent table.
+    "//chrome/android:libchrome__jni_registration_source_set",
   ]
 
   # The generated header lives under $root_gen_dir; expose it on the include
