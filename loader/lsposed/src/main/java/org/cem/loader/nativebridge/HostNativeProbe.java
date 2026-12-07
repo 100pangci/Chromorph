@@ -202,10 +202,11 @@ public final class HostNativeProbe {
                     "no probed WebContents had a native handle");
             return "native_object_access=ABSENT;no-handle";
         }
-        // Lifetime boundary. The host's own liveness registry
-        // (GetAllocatedWebContentsAndroids in web_contents_android.cc) is a file-static
-        // unordered_set, so it has no exported symbol and native code cannot consult it
-        // without inference. The Java side can: while a WebContentsImpl is alive the host
+        // Lifetime boundary. Chrome 158's liveness registry
+        // (GetAllocatedWebContentsAndroids in web_contents_android.cc) is a
+        // function-local static unordered_set (base::NoDestructor), and the 159
+        // tree deletes it outright. Either way it has no exported symbol, so native
+        // code cannot consult it without inference. The Java side can: while a WebContentsImpl is alive the host
         // keeps it reachable, and clearNativePtr() drops the handle at destruction. A weak
         // reference is therefore the *only* safe ownership primitive here, and this records
         // whether it would actually report death.

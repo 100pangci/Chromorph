@@ -129,16 +129,28 @@ def main(argv=None) -> int:
         print(f"  J/N {fresh['jn_methods_left']} vs {fresh['jn_methods_right']}; "
               f"only-right={fresh['jn_only_right']}")
         if args.check:
-            recorded = comparison.get("recorded", {})
-            for key in ("jn_methods_left", "jn_methods_right",
-                        "jn_only_right", "jn_only_left",
-                        "cxx_exports_left", "cxx_exports_right"):
-                if key in recorded and recorded[key] != fresh.get(key):
+            # `measured` is the machine-written baseline. `findings` is the
+            # human conclusion and deliberately not compared field by field:
+            # it holds counts from a different counting pass (extension
+            # namespace classes, native strings), so comparing the two shapes
+            # would either always fail or silently verify nothing.
+            baseline = comparison.get("measured")
+            if not baseline:
+                failures.append(
+                    f"{comparison['id']}: no `measured` baseline in the lock; "
+                    "run without --check once to record it")
+                continue
+            for key, measured in fresh.items():
+                if baseline.get(key) != measured:
                     failures.append(
-                        f"{comparison['id']}: {key} recorded={recorded[key]!r} "
-                        f"measured={fresh.get(key)!r}")
-        comparison["recorded"] = fresh
-    al.save_lock(lock)
+                        f"{comparison['id']}: {key} recorded={baseline.get(key)!r} "
+                        f"measured={measured!r}")
+        else:
+            comparison["measured"] = fresh
+    # Check mode must not mutate the lock: a verification pass that rewrites
+    # the baseline it verifies can never fail twice.
+    if not args.check:
+        al.save_lock(lock)
     if failures:
         for failure in failures:
             cc.error(failure)

@@ -365,7 +365,9 @@ def main(argv=None) -> int:
         # leaves an older artifact at the same path and the next `adb install`
         # silently ships stale code -- which once produced a "the fix changed
         # nothing" debugging session against a binary that never contained it.
-        _remove_stale_apk(not args.release)
+        # Remove the APK of the *kind that was being built*: a failed debug
+        # build must not delete the release artifact (and vice versa).
+        _remove_stale_apk(args.release)
         return 1
     finally:
         # Belt and braces: never leave a JVM behind.

@@ -31,7 +31,7 @@
 
 ### 1.3 生命周期只能由 Java 对象决定
 
-宿主的存活登记表 `GetAllocatedWebContentsAndroids()`（`content/browser/web_contents/web_contents_android.cc`）是文件级 `static std::unordered_set`，**没有导出符号**，原生侧无法查询。
+宿主 158 的存活登记表 `GetAllocatedWebContentsAndroids()`（`content/browser/web_contents/web_contents_android.cc`）是**函数内 `static base::NoDestructor<std::unordered_set<...>>`**，没有导出符号，原生侧无法查询；159 的源码树里连这个登记表也已删除，句柄失效只能靠 Java 弱引用判断（见 `docs/NATIVE_FEASIBILITY.md` §3.3）。
 
 因此：
 

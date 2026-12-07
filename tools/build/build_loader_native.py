@@ -143,6 +143,8 @@ def build_abi(abi: str) -> Path | None:
         "Java_org_cem_loader_nativebridge_NativeLoader_nativeIsInitialized",
         "Java_org_cem_loader_nativebridge_NativeLoader_nativeShutdown",
         "Java_org_cem_loader_nativebridge_NativeLoader_nativeLastReport",
+        "Java_org_cem_loader_nativebridge_NativeLoader_nativeInstallUnpacked",
+        "Java_org_cem_loader_nativebridge_NativeLoader_nativeListExtensions",
     }
     missing = required - exported
     if missing:

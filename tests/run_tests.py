@@ -26,6 +26,7 @@ on a machine that has the inputs they always run.
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 import traceback
@@ -46,6 +47,13 @@ INTEGRATION_TESTS = [
 ]
 
 STRICT = False
+
+
+class _Skip:
+    """Sentinel returned by a test whose optional input is absent."""
+
+
+SKIP = _Skip()
 
 
 # ---------------------------------------------------------------------------
@@ -202,7 +210,7 @@ def test_host_dex_parser() -> tuple[bool, str]:
     apks = [p for p in (REPO_ROOT / "artifacts" / "chrome-apks").glob("*.apk")
             if p.name in ("base.apk", "split_chrome.apk")]
     if not apks:
-        return False, "pulled Chrome APKs missing (artifacts/chrome-apks)"
+        return SKIP, "pulled Chrome APKs missing (artifacts/chrome-apks)"
     # A second real build with a different switch map. The same version
     # number must not imply the same numbers: official 158 has
     # isIncognito=133/isDestroyed=130, ChromePublic 159 has no isIncognito and
@@ -226,12 +234,17 @@ def test_host_dex_parser() -> tuple[bool, str]:
     cmd += [str(p) for p in annotations]
     cmd.append(str(src_root / "org" / "cem" / "loader" / "host" / "HostDex.java"))
     cmd.append(str(REPO_ROOT / "tests" / "HostDexTest.java"))
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if proc.returncode != 0:
         return False, "javac failed:\n" + proc.stdout + proc.stderr
-    run = subprocess.run([str(java), "-cp", str(out), "HostDexTest",
-                          *[str(p) for p in apks]],
-                         capture_output=True, text=True)
+    try:
+        run = subprocess.run([str(java), "-cp", str(out), "HostDexTest",
+                              *[str(p) for p in apks]],
+                             capture_output=True, text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        return False, "HostDexTest exceeded 300 s (parser loop or huge APK)"
+    finally:
+        jrun.sweep_orphans(quiet=True)
     detail = (run.stdout + run.stderr).strip()
     return run.returncode == 0, detail
 
@@ -250,7 +263,7 @@ def test_engine_input_gate() -> tuple[bool, str]:
     if exact not in lock["artifacts"] or sample not in lock["artifacts"]:
         return False, "artifacts.lock is missing the ids this test expects"
     if not (REPO_ROOT / "artifacts" / "prebuilt").exists():
-        return False, "prebuilt cache absent (run sync-artifacts)"
+        return SKIP, "prebuilt cache absent (run sync-artifacts)"
 
     ok = subprocess.run([sys.executable, str(gate), "--require-engine-input", exact],
                         capture_output=True, text=True)
@@ -272,29 +285,34 @@ def test_native_engine_workflow() -> tuple[bool, str]:
     A push or PR must never start a multi-hour Chromium build, and a dispatch
     must never spend money without an explicit input. Both are one edit away
     from being silently undone, so they are asserted here.
-    """
-    import yaml
 
+    Parsed with text checks instead of PyYAML: cem_common promises JSON as the
+    only serialization dependency, and the workflow file is ours to keep in
+    the shape asserted below.
+    """
     path = REPO_ROOT / ".github" / "workflows" / "native-engine-build.yml"
     if not path.exists():
         return False, "native-engine-build.yml missing"
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    triggers = data.get("on", data.get(True, {}))
+    text = path.read_text(encoding="utf-8")
     problems = []
-    if list(triggers) != ["workflow_dispatch"]:
-        problems.append(f"triggers are {list(triggers)}; must be manual-only")
-    dispatch = (triggers.get("workflow_dispatch") or {}).get("inputs") or {}
-    if dispatch.get("paid_runners", {}).get("default") is not False:
-        problems.append("paid_runners defaults to true; a dispatch would spend money")
-    if "prebuilt-first" not in (dispatch.get("mode", {}).get("options") or []):
+    # The `on:` block must contain workflow_dispatch and no other trigger.
+    on_match = re.search(r"(?m)^on:\s*$(.*?)(?=^\S)", text, re.S)
+    on_block = on_match.group(1) if on_match else ""
+    top_triggers = [m.group(1) for m in
+                    re.finditer(r"(?m)^  ([A-Za-z_][\w-]*):\s*$", on_block)]
+    if top_triggers != ["workflow_dispatch"]:
+        problems.append(f"triggers are {top_triggers}; must be manual-only")
+    # paid_runners must default to false wherever it is declared.
+    paid = re.search(r"(?m)^(\s*)paid_runners:[^\n]*\n((?:\1\s+[^\n]*\n)*)", text)
+    if not paid or not re.search(r"(?m)^\s+default:\s*false\s*$", paid.group(2)):
+        problems.append("paid_runners default false not found; a dispatch would spend money")
+    if not re.search(r"(?m)^\s*-\s*prebuilt-first\s*$", text):
         problems.append("prebuilt-first is not a mode option")
-    jobs = data.get("jobs") or {}
-    engine = jobs.get("engine") or {}
-    if "needs.preflight.outputs.can_build_engine == 'true'" not in (engine.get("if") or ""):
+    gate = re.search(r"(?m)^\s*if:\s*(.*can_build_engine.*)$", text)
+    if not gate or "needs.preflight.outputs.can_build_engine == 'true'" not in gate.group(1):
         problems.append("engine job is not gated on the resource preflight")
     return not problems, "\n".join(problems) or (
-        f"manual-only, paid_runners default off, "
-        f"{len(jobs)} jobs: {', '.join(jobs)}")
+        "manual-only, paid_runners default off, preflight-gated engine job")
 
 
 def test_host_adapters_present() -> tuple[bool, str]:
@@ -353,6 +371,13 @@ def main(argv=None) -> int:
             ok, detail = fn()
         except Exception:
             ok, detail = False, traceback.format_exc()
+        if ok is SKIP:
+            if STRICT:
+                ok, detail = False, "missing optional input (--strict): " + detail
+            else:
+                print(f"[SKIP] {name}: {detail}")
+                skips += 1
+                continue
         status = "PASS" if ok else "FAIL"
         print(f"[{status}] {name}: {detail}")
         if not ok:

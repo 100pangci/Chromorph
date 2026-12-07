@@ -278,6 +278,10 @@ public final class NativeLoader {
      * <p>{@code enginePath} is interpreted relative to the module APK root, e.g.
      * {@code lib/arm64-v8a/libcem_engine.so}. If the path is already absolute
      * and exists (useful for local testing), it is returned unchanged.
+     *
+     * <p>The copy is written to {@code <name>.tmp} and renamed into place, so a
+     * process death mid-copy cannot leave a truncated library at the path the
+     * next dlopen will use. A same-size existing copy is reused.
      */
     @NonNull
     private static String extractEngine(@NonNull Context context,
@@ -318,18 +322,36 @@ public final class NativeLoader {
             //noinspection ResultOfMethodCallIgnored
             outDir.mkdirs();
             File out = new File(outDir, new File(enginePath).getName());
+            // A verified-size copy from the same module APK version needs no
+            // rewrite. Without this check every browser-process start copies
+            // the engine (~120 MiB) for nothing.
+            if (out.exists() && out.length() == entry.getSize()) {
+                return out.getAbsolutePath();
+            }
+            // Write to a temporary file and rename into place. An interrupted
+            // copy (process death during a module update) must never leave a
+            // truncated libcem_engine.so at the path dlopen will use: a
+            // partial .so fails to map or, worse, maps with a missing segment.
+            File tmp = new File(outDir, out.getName() + ".tmp");
             try (java.io.InputStream in = apk.getInputStream(entry);
-                 java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
+                 java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp)) {
                 byte[] buf = new byte[64 * 1024];
                 int n;
                 while ((n = in.read(buf)) > 0) {
                     fos.write(buf, 0, n);
                 }
+                fos.getFD().sync();
             }
             //noinspection ResultOfMethodCallIgnored
-            out.setReadable(true, true);
+            tmp.setReadable(true, true);
             //noinspection ResultOfMethodCallIgnored
-            out.setExecutable(true, true);
+            tmp.setExecutable(true, true);
+            if (out.exists() && !out.delete()) {
+                throw new java.io.IOException("cannot replace stale " + out);
+            }
+            if (!tmp.renameTo(out)) {
+                throw new java.io.IOException("cannot rename " + tmp + " to " + out);
+            }
             return out.getAbsolutePath();
         } finally {
             apk.close();

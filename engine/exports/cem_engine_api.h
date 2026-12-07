@@ -134,8 +134,11 @@ CEM_EXPORT cem_status cem_engine_shutdown(void);
 /* ------------------------------------------------------------------------- */
 
 /* `browser_context` is a host-owned content::BrowserContext* passed as void*
- * only because its layout never crosses the boundary: the engine casts it back
- * and immediately validates it against its own registry. */
+ * because its layout never crosses the boundary. The pointer itself cannot be
+ * validated here: Profile::FromBrowserContext is a static_cast outside DCHECK
+ * builds. The engine verifies that the host has the extension system
+ * (ExtensionsBrowserClient) and refuses with CEM_ERR_HOST_MISMATCH otherwise;
+ * supplying a real Profile* from the host process is the caller's contract. */
 CEM_EXPORT cem_status cem_profile_create(void* browser_context, int is_off_the_record,
                               cem_handle* out_profile);
 CEM_EXPORT cem_status cem_profile_destroy(cem_handle profile);

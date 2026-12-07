@@ -52,6 +52,9 @@ import java.util.zip.ZipFile;
  */
 public final class HostDex {
 
+    /** JNI Zero's single multiplexing class, by dex type descriptor. */
+    private static final String MUX_CLASS_DESCRIPTOR = "LJ/N;";
+
     private static final int MAX_DEX_SIZE = 512 * 1024 * 1024;
     private static final int MAX_STRINGS = 4_000_000;
     private static final int MAX_TYPES = 4_000_000;
@@ -576,6 +579,7 @@ public final class HostDex {
             readUleb128(cursor);
             readUleb128(cursor);
         }
+        int muxTypeIdx = findTypeIdx(MUX_CLASS_DESCRIPTOR);
         for (int group = 0; group < 2; group++) {
             int count = group == 0 ? directMethods : virtualMethods;
             int methodIdx = 0;
@@ -592,7 +596,7 @@ public final class HostDex {
                 if (codeOff <= 0) {
                     continue;
                 }
-                int found = scanCode(codeOff, muxName);
+                int found = scanCode(codeOff, muxName, muxTypeIdx);
                 if (found >= 0) {
                     return found;
                 }
@@ -601,8 +605,25 @@ public final class HostDex {
         return -1;
     }
 
-    /** Decodes one code_item looking for const-then-invoke-static J/N.mux. */
-    private int scanCode(int codeOff, String muxName) {
+    private int findTypeIdx(String descriptor) {
+        for (int i = 0; i < typeIdsStringIdx.length; i++) {
+            if (descriptor.equals(typeName(i))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Decodes one code_item looking for the JNI Zero call shape
+     * {@code const vX, #switch; invoke-static {vX, ...}, J/N.mux}.
+     *
+     * <p>Both the callee's declaring class and the register identity matter:
+     * a method that merely shares the mux name in another class, or a nearby
+     * constant that is not the switch argument, would otherwise be accepted
+     * and would dispatch to the wrong native function.
+     */
+    private int scanCode(int codeOff, String muxName, int muxTypeIdx) {
         if (codeOff < 0 || codeOff + 16 > data.capacity()) {
             return -1;
         }
@@ -615,6 +636,9 @@ public final class HostDex {
             return -1;
         }
         int lastConst = Integer.MIN_VALUE;
+        int lastConstReg = -1;
+        int lastConstPc = -1;
+        int lastConstWidth = 0;
         int pc = 0;
         while (pc < insnsSize) {
             int unit = readUnsignedShort(data, insnsOff + pc * 2);
@@ -628,17 +652,23 @@ public final class HostDex {
             }
             if (opcode >= 0x12 && opcode <= 0x15) {
                 if (opcode == 0x12) {
-                    // const/4: the literal is the high nibble, signed 4-bit.
+                    // const/4: A = destination register, B = signed 4-bit literal.
+                    lastConstReg = (unit >> 8) & 0xF;
                     int nibble = (unit >> 12) & 0xF;
                     lastConst = nibble >= 8 ? nibble - 16 : nibble;
                 } else if (opcode == 0x13) {
+                    lastConstReg = (unit >> 8) & 0xFF;
                     lastConst = (short) readUnsignedShort(data, insnsOff + (pc + 1) * 2);
                 } else if (opcode == 0x14) {
+                    lastConstReg = (unit >> 8) & 0xFF;
                     int hi = (short) readUnsignedShort(data, insnsOff + (pc + 1) * 2);
                     lastConst = hi << 16;
                 } else {
+                    lastConstReg = (unit >> 8) & 0xFF;
                     lastConst = readInt(data, insnsOff + (pc + 1) * 2);
                 }
+                lastConstPc = pc;
+                lastConstWidth = width;
             } else if (opcode == 0x71 || opcode == 0x77) {
                 // invoke-static (35c) / invoke-static/range (3rc). The mux
                 // proxy methods are static; the shipped shape for
@@ -647,7 +677,17 @@ public final class HostDex {
                 //   invoke-static {v2, v0, v1}, LJ/N;.ZJ:(IJ)Z
                 int methodIdx = readUnsignedShort(data, insnsOff + (pc + 1) * 2);
                 String name = methodNameForIdx(methodIdx);
-                if (muxName.equals(name) && lastConst != Integer.MIN_VALUE) {
+                int calleeClass = (methodIdx >= 0 && methodIdx < methodIdsClassIdx.length)
+                        ? methodIdsClassIdx[methodIdx] : -1;
+                int firstArg = opcode == 0x71
+                        ? readUnsignedShort(data, insnsOff + (pc + 2) * 2) & 0xF
+                        : readUnsignedShort(data, insnsOff + (pc + 2) * 2);
+                boolean adjacent = lastConstPc >= 0 && lastConstPc + lastConstWidth == pc;
+                if (muxName.equals(name)
+                        && calleeClass >= 0 && calleeClass == muxTypeIdx
+                        && lastConst != Integer.MIN_VALUE
+                        && lastConstReg == firstArg
+                        && adjacent) {
                     return lastConst;
                 }
             }

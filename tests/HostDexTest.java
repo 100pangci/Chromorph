@@ -28,9 +28,19 @@ public final class HostDexTest {
      */
     private static final java.util.Map<String, String> KNOWN = new java.util.HashMap<>();
 
+    /**
+     * Whole-APK J/N method counts, matching artifacts.lock's measured.jn_methods
+     * (340 for official 158 base.apk, 337 for ChromePublic 159). The per-dex
+     * count for split_chrome.apk is 313; the lock's 340 is over base.apk, so the
+     * two numbers are only comparable per APK.
+     */
+    private static final java.util.Map<String, Integer> KNOWN_JN = new java.util.HashMap<>();
+
     static {
         KNOWN.put("split_chrome.apk", "incognito=133,destroyed=130");      // official 158
         KNOWN.put("ChromePublic_arm64.apk", "incognito=-1,destroyed=128");  // ChromePublic 159
+        KNOWN_JN.put("base.apk", 340);              // official 158, per artifacts.lock
+        KNOWN_JN.put("ChromePublic_arm64.apk", 337); // ChromePublic 159, per artifacts.lock
     }
 
     private static int failures;
@@ -55,8 +65,16 @@ public final class HostDexTest {
                 continue;
             }
             boolean apkHasProfile = false;
+            // J/N methods are counted per APK, deduplicated across its dex
+            // entries (ChromePublic 159 splits them over two). Counting per
+            // dex would print 313 where the whole APK has 340 and read as a
+            // contradiction of artifacts.lock.
+            java.util.Set<String> apkJn = new java.util.HashSet<>();
             for (HostDex dex : dexes) {
                 List<String[]> jn = dex.methodsOf("LJ/N;");
+                for (String[] method : jn) {
+                    apkJn.add(method[0] + " " + method[1]);
+                }
                 if (jn.isEmpty()) {
                     continue;
                 }
@@ -131,8 +149,13 @@ public final class HostDexTest {
                     }
                     println("[" + tag(arg) + "] isIncognito=ZJ#" + incognito
                             + " isDestroyed=ZJ#" + destroyed
-                            + " (" + jn.size() + " J/N methods)");
+                            + " (" + apkJn.size() + " J/N methods)");
                 }
+            }
+            Integer knownJn = KNOWN_JN.get(tag(arg));
+            if (knownJn != null && !apkJn.isEmpty()) {
+                expect(tag(arg), "J/N method count (artifacts.lock)",
+                        String.valueOf(knownJn), String.valueOf(apkJn.size()));
             }
             if (apkHasProfile) {
                 // Per-APK verdict, after every dex of this APK has been read.

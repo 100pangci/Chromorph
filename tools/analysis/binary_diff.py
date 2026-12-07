@@ -222,6 +222,16 @@ def package_histogram(classes: set[str]) -> Counter:
                    for name in classes)
 
 
+def top_n(hist: Counter, limit: int) -> list[tuple[str, int]]:
+    """Deterministic top-N: count desc, then package name asc.
+
+    Counter.most_common breaks ties by insertion order, and insertion order
+    depends on set iteration, which varies per process. Two runs over the same
+    dumps then produce different JSON and a checked-in report looks modified.
+    """
+    return sorted(hist.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]
+
+
 def diff(left_name: str, left_apks: list[Path], left_dumps: list[Path],
          right_name: str, right_apks: list[Path], right_dumps: list[Path],
          top_packages: int = 25) -> dict:
@@ -274,8 +284,8 @@ def diff(left_name: str, left_apks: list[Path], left_dumps: list[Path],
         "class_diff": {
             "only_left_count": len(only_left),
             "only_right_count": len(only_right),
-            "only_left_by_package": dict(left_hist.most_common(top_packages)),
-            "only_right_by_package": dict(right_hist.most_common(top_packages)),
+            "only_left_by_package": dict(top_n(left_hist, top_packages)),
+            "only_right_by_package": dict(top_n(right_hist, top_packages)),
             "only_left": only_left,
             "only_right": only_right,
         },

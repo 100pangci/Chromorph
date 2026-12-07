@@ -96,7 +96,7 @@
 
 - **对象访问**：成立。原生代码可以用宿主自己产出的 `long` 句柄读到真实对象的状态。
 - **ABI**：成立。mux 名 + 描述符由 VM 按本次构建校验；函数指针是从 VM 的注册表读出的，不是从 orderfile 或 `.eh_frame_hdr` 推断的。
-- **生命周期**：**部分成立，且这是目前最硬的边界**。宿主的存活登记表 `GetAllocatedWebContentsAndroids()` 是文件级 static，无导出符号；`~WebContentsAndroid()` 会从表中移除并调用 `clearNativePtr`。因此原生侧无法独立判断句柄是否仍有效，安全规则只能是"弱引用持有 Java 对象，弱引用清空后停止使用句柄"。
+- **生命周期**：**部分成立，且这是目前最硬的边界**。158 宿主的存活登记表 `GetAllocatedWebContentsAndroids()` 是函数内 `static base::NoDestructor<std::unordered_set<...>>`（不是文件级），无导出符号；`~WebContentsAndroid()` 会从表中移除。159 源码树中该登记表已被删除，因此原生侧无论用哪个版本都无法独立判断句柄是否仍有效，安全规则只能是"弱引用持有 Java 对象，弱引用清空后停止使用句柄"。
 - **仍不成立**：任何**非 JNI**（纯 C++）宿主组件仍无导出。扩展系统若要通过 C++ 直接接入 `Profile`/`ExtensionRegistry`，条件 A 依旧否决，1.1-1.3 的推理不受影响。
 
 这就是"路线 A2（版本化原生接口移植）"与"路线 A（直接复用宿主 C++ 组件）"的分界：**JNI 面可复用，C++ 面不可复用**。
@@ -214,9 +214,9 @@ python tools/build/verify_exports.py --check-so builds/engine/arm64-release/libc
 
 | 状态 | 判定方式 | 当前 |
 |---|---|---|
-| 已构建 | 产物存在且 hash 记录 | 模块 APK：**是**；宿主原生探针 `.so`：**是**；引擎：否 |
-| 已加载 | `dlopen` 返回非空 | 探针 `.so`：**是**（`System.load` 成功，进程内调用）；引擎：否 |
-| 已初始化 | `cem_engine_init` 返回 `CEM_OK` 且宿主对象绑定成功 | 引擎：否；**宿主对象访问**：**是**（`J/N.ZJ` 对存活 `WebContentsImpl` 双极性读，与 Java API 一致） |
+| 已构建 | 产物存在且 hash 记录 | 模块 APK：**是**；宿主原生探针 `.so`：**是**；引擎：**是**（`libcem_engine.so`，120,719,944 B，sha256 `0bc0e203…2643`，见 STATUS §7） |
+| 已加载 | `dlopen` 返回非空 | 探针 `.so`：**是**（`System.load` 成功，进程内调用）；引擎：**是，但仅在独立的冒烟宿主进程中**——`dev.cem.smoke` 通过 `System.loadLibrary` 加载并把引擎放入同一 nativeLibraryDir，`dlopen` 成功、25/25 导出可解析；**官方 Chrome 进程内仍为否**（独立 .so 路线被否决，方案 B 未实施） |
+| 已初始化 | `cem_engine_init` 返回 `CEM_OK` 且宿主对象绑定成功 | 引擎：**冒烟宿主中为是**（`cem_engine_init=0`，二次调用=3，`shutdown=0`，见 `artifacts/engine-smoke-logcat.txt`）；**扩展宿主中为否**（无 `ExtensionsBrowserClient`，`cem_profile_create` fail-closed）；**宿主对象访问**：**是**（`J/N.ZJ` 对存活 `WebContentsImpl` 双极性读，与 Java API 一致） |
 | 已运行 | 至少一个扩展在宿主中执行 content script 并回传消息 | 否 |
 | 已验收 | Web Store 安装、popup、SW、DNR 全链路 | 否 |
 

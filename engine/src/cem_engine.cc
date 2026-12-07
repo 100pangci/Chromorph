@@ -316,11 +316,13 @@ cem_status cem_profile_create(void* browser_context, int is_off_the_record,
     cem::LastError() = "browser_context and out_profile are required";
     return CEM_ERR_INVALID_ARGUMENT;
   }
+  // Profile::FromBrowserContext is only a checked cast in DCHECK builds; in
+  // release it is a static_cast that never returns null for a non-null input.
+  // It therefore cannot validate an arbitrary pointer, and dereferencing one
+  // here would be reading untrusted host memory. The engine validates that the
+  // host is a Chrome build with the extension system below; the pointer's
+  // provenance is the loader's contract, not something this call can probe.
   auto* context = static_cast<content::BrowserContext*>(browser_context);
-  if (!Profile::FromBrowserContext(context)) {
-    cem::LastError() = "browser_context is not a Chrome Profile; refusing to bind";
-    return CEM_ERR_HOST_MISMATCH;
-  }
   // Every extension keyed-service factory (registry, action manager, ...)
   // routes through ExtensionsBrowserClient::Get() in GetBrowserContextToUse(),
   // which DCHECKs the pointer. On a host built without the extension system

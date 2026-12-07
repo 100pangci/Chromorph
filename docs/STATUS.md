@@ -10,21 +10,23 @@
 
 本报告只记录**已经发生并被验证**的事实。未完成项明确标注，不以推测代替。
 
+**当前结论（2026-12-07 运行时链路复核 + 冒烟）**：`CemModule.handleLoadPackage` → `BrowserProcessHook.onBrowserProcessReady` → `NativeLoader.load` 的链路已经接通到第一道门禁，但门禁之后仍是断路：`Chrome159StableAdapter.engineLibraryPath()` 与 `GenericChromeAdapter.engineLibraryPath()` 均返回 `null`（各自文件 71/81 行），`NativeLoader.load()` 因此在 `NativeLoader.java:218-224` 直接返回 `false`。模块 APK 也不打包 `libcem_engine.so`（`tools/build/build_module.py:step_package`）。所以引擎在**任何 Chrome 宿主**中都从未走到 dlopen，扩展验收（§8）也从未被调度；唯一的加载记录来自一个不入库的独立冒烟宿主（§7.5），它证明产物本身可加载、可初始化。缺的是宿主侧的 engine 路径与打包决策，不是已被否决的架构路线本身。
+
 **进度等级**（Phase 2.1–3.0 §13 要求的区分；每项只标它**真正到达**的等级）：
 
 | 能力 | 源码获得 | 预构建获得 | 已构建 | 已加载 | 已初始化 | 运行中 | 扩展验收 |
 |---|---|---|---|---|---|---|---|
 | 上游 Chromium 159 扩展源码 | ✅ | — | — | — | — | — | — |
-| 扩展补丁栈（165 / 最小 10） | ✅ | — | — | — | — | — | — |
+| 扩展补丁栈（165 项 Thorium 全量 / 最小 10） | ✅ | — | — | — | — | — | — |
 | 宿主 JNI 面（读 WebContents 状态） | 宿主自带 | — | ✅ | ✅ | ✅ | **✅ 真机** | — |
 | CEM LSPosed 模块 | ✅ | — | ✅ | ✅ | ✅ | **✅ 真机** | — |
 | 原生 loader / 宿主探针 | ✅ | — | ✅ | ✅ | ✅ | **✅ 真机** | — |
-| 扩展引擎（CEM 引擎） | ✅ | ✅ 159 参考制品 | **✅ Linux 主机（§7）** | ❌ | ❌ | ❌ | ❌ |
+| 扩展引擎（CEM 引擎） | ✅ | ✅ 159 参考制品 | **✅ Linux 主机（§7）** | **✅ 冒烟宿主（§7.5）** | **✅ 冒烟宿主（§7.5）** | ❌ | ❌ |
 | `install_unpacked` 闭环 | ✅ | — | **✅（编译进引擎）** | ❌ | ❌ | ❌ | ❌ |
 | `chrome://extensions` 集成 | ✅ | — | ❌（依赖引擎 UI 闭环） | — | — | — | — |
 | 第三方扩展验收 | **✅ 驱动就绪（§8）** | — | — | — | — | — | ❌ |
 
-引擎已构建、`install_unpacked` 已编译进产物；但引擎**尚未在宿主进程中加载过**——独立 .so 路线被实测否决（§4），加载需要方案 B 的架构决策。扩展验收驱动（`AcceptanceHarness` + 夹具 + 结构化 Profile 解析）已完成静态实现，等待引擎可加载后即可运行。表中 ✅ 的每一格都有下文对应实测输出。
+引擎已构建、`install_unpacked` 已编译进产物；引擎**已在一个独立的 Android 冒烟宿主进程中完成 dlopen 与初始化**（§7.5，`artifacts/engine-smoke-logcat.txt`），但**从未进入官方 Chrome 进程**——独立 .so 路线被实测否决（§4），加载需要方案 B 的架构决策。扩展验收驱动（`AcceptanceHarness` + 夹具 + 结构化 Profile 解析）已完成静态实现，等待引擎接入宿主后即可运行。表中 ✅ 的每一格都有下文对应实测输出。
 
 ---
 
@@ -60,7 +62,7 @@ vanadium  158.0.8127.107.0 5e0db4233662  （titanium 子模块，同 commit）
 
 | 文件 | 内容 |
 |---|---|
-| `patches/vendor/thorium/*.patch` | 165 个 Thorium 补丁（含扩展相关 11 个），逐个 sha256 见 MANIFEST |
+| `patches/vendor/thorium/*.patch` | 165 个 Thorium 补丁（文件名含 "extension" 的 8 个；`thorium-android-full.stack.json` 中扩展相关条目同为 8），逐个 sha256 见 MANIFEST |
 | `patches/vendor/thorium/series.txt` | Thorium 官方 165 条序列 |
 | `patches/android-extensions/thorium-android-full.stack.json` | 165 条 |
 | `patches/android-extensions/cem-minimal-extensions.stack.json` | 10 条，引擎所需最小集 |
@@ -74,12 +76,12 @@ vanadium  158.0.8127.107.0 5e0db4233662  （titanium 子模块，同 commit）
 
 | 工具 | 结果 |
 |---|---|
-| `build_loader_native.py` | **真实编译**（`llvm-strip --strip-unneeded`）：`libcem_loader.so` 350,080 B（arm64-v8a）、207,312 B（armeabi-v7a），各导出 5 个 JNI 符号 |
+| `build_loader_native.py` | **真实编译**（`llvm-strip --strip-unneeded`）：`libcem_loader.so` 350,080 B（arm64-v8a）、207,312 B（armeabi-v7a），各导出 **7** 个 JNI 符号（原记 5 个，见 `verify_jni.py` 一行） |
 | `build_module.py` | **构建成功**：APK 348,851 B（2026-12-06 构建），含两个 ABI 的 `libcem_loader.so` 与 arm64 诊断用 `libcem_host_probe.so`，apksigner 验签通过 |
 | `verify_exports.py` | 25 个符号三方一致（map / header / JSON） |
-| `verify_jni.py` | 5 个 JNI 入口，按 Java 路径推导完整前缀比对 |
+| `verify_jni.py` | **7** 个 JNI 入口（原记 5 个，漏计后加的 `nativeInstallUnpacked` / `nativeListExtensions`），按 Java 路径推导完整前缀比对 |
 | `verify_mangling.py` | 18 个 mangled 名字经 `llvm-cxxfilt` 逐条验证 |
-| `api_contract.py` | **在线 18/18** 引擎调用的上游 API 在 Chromium 159 头文件中确认 |
+| `api_contract.py` | **在线 22/22** 引擎调用的上游 API 声明在 Chromium 159 头文件中确认（`contract covers 22 declarations; all includes present`） |
 | `syntax_check_native.py` | 3 个源文件 × 2 个 ABI 用真实 NDK 头编译通过 |
 | `gen_host_symbols.py --check` | 探测表由 `HostSymbols.json` 生成，防漂移 |
 
@@ -94,6 +96,8 @@ lib/arm64-v8a/libcem_loader.so
 lib/armeabi-v7a/libcem_loader.so
 META-INF/CEM.SF, CEM.RSA, MANIFEST.MF
 ```
+
+其中**没有** `libcem_engine.so`：模块构建脚本只打包 `builds/native/jni` 与 `builds/native/probe` 下的两个诊断/桥接库（`tools/build/build_module.py` 的 `step_package`），引擎产物留在 Linux 构建主机上，未进入 APK。
 
 ### 2.4 Java 进程治理
 
@@ -287,7 +291,7 @@ ok=1;stage=ok;value=1;vm=1;fn=0x77453f6be4;... vm/direct agree
 
 **为什么不用 `dlsym`**：模块 .so 在 LSPosed 的独立 linker namespace（`clns-10`），看不到宿主对象；`/proc/<pid>/maps` 里也没有名为 `libchrome.so` 的条目——宿主的 193 MiB 可执行段直接来自 `base.apk`。`dl_open` 第二份 libchrome 会造成两套 static 全局，属于禁止项。
 
-**生命周期边界（这是最硬的限制）**：宿主的存活登记表 `GetAllocatedWebContentsAndroids()` 是文件级 `static`，无导出符号，原生侧无法查询。规则只能是"弱引用持有 Java 对象；弱引用清空后停止使用 `long` 句柄"。测得 `lifetime=wired(strong-ref-kept)`，死亡转换未被强制触发（探针不拥有标签页）。
+**生命周期边界（这是最硬的限制）**：158 宿主的存活登记表 `GetAllocatedWebContentsAndroids()` 是函数内 `static base::NoDestructor<std::unordered_set<...>>`，无导出符号；159 源码树中该登记表已被删除。两代宿主都无法让原生侧查询句柄有效性。规则只能是"弱引用持有 Java 对象；弱引用清空后停止使用 `long` 句柄"。测得 `lifetime=wired(strong-ref-kept)`，死亡转换未被强制触发（探针不拥有标签页）。
 
 **跨版本实测（2026-12-06 补完）**：官方 Chrome 157.0.8103.78 与 158.0.8127.107 两个 arm64 构建都在同一台真机上测到同一结论——方法名 `isIncognito` 未被混淆，`J/N.ZJ` switch 号为 133，ArtMethod 第 2 个字即 VM 注册的函数指针，且该指针落在 `base.apk` 支撑的可执行映射内。157 上同一次探测同时观察到两种极性（普通标签页 `java=0/value=0`、无痕标签页 `java=1/value=1`），两条记录的函数指针同为 `0x74e9b24e74`，VM 调用与直接调用结果一致。因此 JNI 面在两个官方构建之间没有任何需要改代码的变化。
 
@@ -382,7 +386,7 @@ CEM object probe (...WebContentsImpl, handle=…, switch=133, java=false): \
 
 ## 6. 未做的事（明确列出，2026-12-07 更新）
 
-- ~~**未构建原生引擎**~~ —— **已构建**（§7）。但引擎**尚未在宿主进程中加载**：独立 .so 接入被实测否决（`libchrome.so` 0 个 C++ 导出），需要方案 B 的架构决策；
+- ~~**未构建原生引擎**~~ —— **已构建**（§7），并已在独立冒烟宿主中完成加载与初始化（§7.5）。但引擎**尚未进入官方 Chrome 进程**：独立 .so 接入被实测否决（`libchrome.so` 0 个 C++ 导出），需要方案 B 的架构决策；且现有 adapter 均不提供引擎路径、APK 不打包引擎，运行时链路在第一道门禁就停止（见本报告开头的运行时链路复核）；
 - **`install_unpacked` 已实现并编译进引擎，但未在宿主上跑过**：它调用的是上游 M159 真实的 `UnpackedInstaller::LoadFromCommandLine`（同步路径），22/22 在线契约检查通过。运行时依赖宿主/引擎内存在 `ExtensionsBrowserClient`，`cem_profile_create` 会先判空并返回 HOST_MISMATCH（引擎已按此设计）；引擎作为独立构建**不会自动拥有**该全局，因此首次加载必须附带一个 `ExtensionsBrowserClient` 绑定或替换 stub 工厂——这是方案 B 的一部分，本轮未实施。`AcceptanceHarness`（§8）已完成静态实现，能跑时会给出 PASSED/FAILED 与证据链；
 - **switch 号解析只覆盖 `webcontents.isIncognito` / `webcontents.isDestroyed` 两个接口**：解析机制是通用的（任意 `J/N` mux + 调用方类/方法），但每接一个新接口都要写一条 `InterfaceSpec` 并在至少一份真实制品上实测；159 上 `isIncognito` 已被删除，说明接口集合本身也会变化；
 - **`HostAdapter 2.0` 的 manifest 尚未用于引擎门禁**：manifest 已记录 APK 摘要与 build-id，但引擎加载路径（`install_unpacked`）还没有消费它；`exact` 等级制品的门禁逻辑见 `docs/ARTIFACTS.md`；
@@ -413,6 +417,7 @@ CEM object probe (...WebContentsImpl, handle=…, switch=133, java=false): \
 | ELF build-id | `faaf06e5233755167e0d4b540a7ffadaf39f2735` |
 | 编译期 build id | `CEM_ENGINE_BUILD_ID = "fa13198b7e63e04f"`（gen_build_id.py 生成） |
 | 完整构建耗时 | 约 75 分钟，51285 个目标，0 个编译失败直到链接 |
+| 机器可读记录 | `artifacts/engine-build-report.json`（源码 pin、主机事实、产物摘要、设备冒烟、限制） |
 
 ### 7.2 `gn gen` 的六类修复（每一类都是实测踩出来的）
 
@@ -460,6 +465,34 @@ cem_resource_load_pak / cem_resource_get_by_id
 | `stage_and_rebuild2.sh` | 重推工作树后 `--gen` + `--build`（增量） |
 | `push_tree.py` | 把工作树（非 git 历史）打包上传，跳过 .git/upstream/artifacts/builds |
 
+### 7.5 真机冒烟：引擎在独立 Android 进程中加载并初始化（2026-12-07）
+
+这是引擎第一次在真实 Android 进程里被 `dlopen`，也是第一次跑通 C ABI 的初始化/参数校验路径。宿主是一个一次性测试 APK（`dev.cem.smoke`，不入库），通过 `System.loadLibrary("engine_smoke")` 加载一个 JNI 探针，探针再 `dlopen("libcem_engine.so")` 并逐项调用。
+
+| 检查 | 结果 |
+|---|---|
+| 设备上的引擎 sha256 | `0bc0e2030b4e65cf730b642d7e898b6cc3e3c3c963b27387c4065968cff52643`，与构建主机产物一致 |
+| `dlopen` | 成功（引擎放在 APK 的 `lib/arm64/`，`apk_data_file` 标签） |
+| 导出解析 | **25/25** |
+| `cem_engine_abi_version()` | `1` |
+| `cem_engine_build_id()` | `fa13198b7e63e04f`（与构建期常量一致） |
+| `cem_host_bind_at_runtime(NULL)` | `0`（空绑定被接受，能力全为 UNSUPPORTED） |
+| `cem_host_probe(alloc/free/post_task/feature_enabled)` | 全部 `5` = `CEM_ERR_UNSUPPORTED`：未绑定能力如实报缺，而不是“看起来可用” |
+| `cem_host_probe("bogus_capability")` | `1`，`cem_host_last_error()` = `unknown capability: bogus_capability` |
+| `cem_engine_init(有效 config)` | `0` = `CEM_OK` |
+| 二次 `cem_engine_init` | `3` = `CEM_ERR_ALREADY_INITIALIZED` |
+| `cem_profile_create(NULL, 0, &h)` | `1` = `CEM_ERR_INVALID_ARGUMENT` |
+| `cem_engine_shutdown()` | `0` = `CEM_OK` |
+
+两条 SELinux 事实（都是实测，不是推测）：
+
+1. `/data/local/tmp` 下的 `.so` **不能**被 `untrusted_app` 执行：`avc: denied { execute } ... tcontext=u:object_r:shell_data_file:s0`，`dlopen` 报 `couldn't map ... Permission denied`。早期探针放在这里时加载失败，这就是为什么最终把库放进 APK 的 `lib/arm64/`。
+2. app 私有数据目录（`/data/user/0/dev.cem.smoke/files/`）下的 `.so` **可以** `dlopen`：同一测试进程对同一引擎文件的 `filesdir_dlopen=ok`。因此 `NativeLoader.extractEngine()` 解压到 `filesDir` 再加载的设计在这台设备上可行——但尚未在官方 Chrome 进程里验证过。
+
+**仍然没有证明的事**：引擎没有在官方 Chrome 进程里加载过；`cem_profile_create` 在真实 Profile 上会 fail-closed（引擎内无 `ExtensionsBrowserClient`）；`install_unpacked` 未在设备上执行过。冒烟宿主只是证明“产物可加载、可初始化、参数校验正确”，不是扩展功能验收。
+
+原始日志：`artifacts/engine-smoke-logcat.txt`。
+
 ---
 
 ## 8. 扩展验收驱动（静态完成，§13 第三方扩展验收的准备）
@@ -488,6 +521,8 @@ javac -d out .../HostDex.java tests/HostDexTest.java
 java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/split_chrome.apk \
      artifacts/prebuilt/chrome-public-159.0.8154.58/ChromePublic_arm64.apk
 # 输出: [split_chrome.apk] isIncognito=ZJ#133 isDestroyed=ZJ#130 (313 J/N methods)
-#       [ChromePublic_arm64.apk] isIncognito=ZJ#-1 isDestroyed=ZJ#128 (187 J/N methods)
+#       [ChromePublic_arm64.apk] isIncognito=ZJ#-1 isDestroyed=ZJ#128 (337 J/N methods)
 #       OK
 ```
+
+括号里的数是**该文件内**的 J/N 方法数，与 `artifacts.lock` 的 `measured.jn_methods` 口径不同：lock 的 340 是整个 `base.apk`（158）的数，337 对应 `ChromePublic_arm64.apk`（159）；`split_chrome.apk` 只是分片，313 不是全量。`HostDexTest` 现在对传入的 `base.apk`/`ChromePublic_arm64.apk` 同时断言 lock 里的计数，所以两个口径都成为可执行事实。

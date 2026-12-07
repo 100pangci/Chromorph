@@ -62,21 +62,6 @@ void HostFree(void* ptr) {
   }
 }
 
-int HostPostTask(int task_runner_id, void (*fn)(void*), void* user_data) {
-  (void)task_runner_id;
-  (void)fn;
-  (void)user_data;
-  // Posting onto host task runners requires the base::SequencedTaskRunner
-  // symbol, which is unavailable in official Chrome. Report failure so the
-  // engine can degrade instead of blocking.
-  return 0;
-}
-
-int HostFeatureEnabled(const char* feature_name) {
-  (void)feature_name;
-  return 0;
-}
-
 std::string Sanitize(const char* value) {
   return value ? std::string(value) : std::string();
 }
@@ -305,8 +290,11 @@ bool Initialize(const HostFingerprint& host,
   if (g_host_free) {
     g_host_bindings.free = &HostFree;
   }
-  g_host_bindings.post_task = &HostPostTask;  // honest: reports failure
-  g_host_bindings.feature_enabled = &HostFeatureEnabled;
+  // post_task and feature_enabled are deliberately left null: the host's
+  // base::SequencedTaskRunner/FeatureList entry points need C++ types that
+  // cannot cross this boundary, and a stub that always returns 0 would make
+  // cem_host_probe report the capability as present. The engine treats a null
+  // binding as CEM_ERR_UNSUPPORTED and degrades accordingly.
   g_api.bind_host(&g_host_bindings);
 
   cem_engine_config config{};
@@ -433,9 +421,21 @@ std::string ListExtensions(void* browser_context) {
   // next engine call so the result does not depend on their lifetime.
   int count = g_api.registry_get_ids(profile, nullptr, 0);
   std::string out;
+  if (count < 0) {
+    // The two-call protocol returns a negative cem_status on failure. Empty
+    // string means "no extensions", so a failure must be distinguishable.
+    g_api.profile_destroy(profile);
+    return "error:extension registry get_ids failed with status " +
+           std::to_string(count);
+  }
   if (count > 0) {
     std::vector<const char*> ids(static_cast<size_t>(count), nullptr);
     int written = g_api.registry_get_ids(profile, ids.data(), count);
+    if (written < 0) {
+      g_api.profile_destroy(profile);
+      return "error:extension registry get_ids failed with status " +
+             std::to_string(written);
+    }
     for (int i = 0; i < written; ++i) {
       if (!ids[static_cast<size_t>(i)]) {
         continue;

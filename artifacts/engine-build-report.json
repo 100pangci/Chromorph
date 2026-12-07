@@ -75,8 +75,17 @@
     "All exports are hidden by -fvisibility=hidden; cem_engine_api.h declares them with CEM_EXPORT (visibility default)",
     "extern C functions must qualify cem::kIdSlots / cem::ThreadIdBuffer"
   ],
+  "device_smoke": {
+    "date": "2026-12-07",
+    "host_package": "dev.cem.smoke (throwaway harness, not part of the repo)",
+    "device_engine_sha256": "0bc0e2030b4e65cf730b642d7e898b6cc3e3c3c963b27387c4065968cff52643",
+    "result": "dlopen ok; 25/25 exports resolved; abi=1; build_id=fa13198b7e63e04f; host_bind_at_runtime(NULL)=0; host_probe alloc/free/post_task/feature_enabled=5 (unsupported); host_probe(bogus)=1 unknown capability; engine_init=0; engine_init(second)=3; profile_create(NULL)=1; shutdown=0",
+    "filesdir_dlopen": "ok (app-private /data/user/0 data dir is executable on the test device, Android 17/SDK 37); /data/local/tmp is refused by SELinux for untrusted_app",
+    "raw_log": "artifacts/engine-smoke-logcat.txt"
+  },
   "limitations": [
-    "The engine has never been loaded into a host process; loading a separate .so into official Chrome is rejected by the measured symbol surface (0 C++ exports in libchrome.so).",
+    "The engine has never been loaded into a Chrome host process; loading a separate .so into official Chrome is rejected by the measured symbol surface (0 C++ exports in libchrome.so). It has been loaded and initialised in a standalone Android app process only (device_smoke above).",
+    "host_probe reports post_task and feature_enabled as UNSUPPORTED by design: the loader does not install the always-failing stubs any more (they would read as capability present).",
     "install_unpacked is compiled in and uses the synchronous UnpackedInstaller::LoadFromCommandLine path, but has not executed on a device.",
     "The engine build does not install an ExtensionsBrowserClient; cem_profile_create fails closed without one, so grafting that global is a prerequisite of any in-host run."
   ]

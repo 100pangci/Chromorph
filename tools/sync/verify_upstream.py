@@ -110,7 +110,8 @@ def verify_licenses(v: Verifier) -> None:
         v.check(f"license/{name}", spec.get("license") == expected,
                 f"{spec.get('license')} (expected {expected})")
     if not LICENSE_DIR.exists():
-        v.warn(f"licenses directory missing at {cc.rel(LICENSE_DIR)}")
+        v.skip("license/index",
+               f"licenses directory missing at {cc.rel(LICENSE_DIR)}")
         return
     index = LICENSE_DIR / "SOURCES.json"
     v.check("license/index", index.exists(), cc.rel(index))

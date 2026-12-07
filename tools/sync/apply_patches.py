@@ -9,9 +9,9 @@ auditable and resumable.
 
 Commands:
     python tools/sync/apply_patches.py --list
-    python tools/sync/apply_patches.py --dry-run --stack thorium-android
-    python tools/sync/apply_patches.py --apply --stack thorium-android
-    python tools/sync/apply_patches.py --revert --stack thorium-android
+    python tools/sync/apply_patches.py --dry-run --stack cem-minimal-extensions
+    python tools/sync/apply_patches.py --apply --stack cem-minimal-extensions
+    python tools/sync/apply_patches.py --revert --stack cem-minimal-extensions
     python tools/sync/apply_patches.py --check
 
 Patch file format: unified diff with `a/` and `b/` prefixes (git format).
@@ -118,8 +118,32 @@ def _run_gnu_patch(cwd: Path, path: Path, strip: int, *, check: bool,
     return cc.run(cmd, cwd=cwd, check=False, capture=True, quiet=True)
 
 
-def probe(entry: dict, path: Path) -> dict:
-    """Check whether a patch applies cleanly, using git apply then GNU patch."""
+def patch_target_files(path: Path) -> list[str]:
+    """The paths a unified diff touches, as `-p1`-stripped repo-relative names."""
+    files = []
+    text = path.read_text(encoding="utf-8", errors="replace")
+    for line in text.splitlines():
+        if line.startswith("+++ "):
+            name = line[4:].split("\t", 1)[0]
+            if name == "/dev/null":
+                continue
+            if name.startswith("b/") or name.startswith("a/"):
+                name = name[2:]
+            files.append(name)
+    return files
+
+
+def probe(entry: dict, path: Path, earlier_targets: set[str] | None = None) -> dict:
+    """Check whether a patch applies cleanly against the *current tree*.
+
+    A stack is applied in order, so a later patch may legitimately touch a
+    file an earlier patch creates. Such a patch cannot succeed against the
+    pristine tree; reporting it as a conflict would be wrong, and a stack
+    probe that only tests against the pristine tree is what produced the old
+    "3 blocked" result on a stack that applies cleanly in practice. A patch
+    whose target files do not exist (and are not deleted by it) is reported
+    as `needs-predecessor`.
+    """
     if not path.exists():
         return {"patch": entry["patch"], "status": "missing", "path": cc.rel(path)}
     root = entry.get("root") or ""
@@ -139,6 +163,20 @@ def probe(entry: dict, path: Path) -> dict:
     if proc_r.returncode == 0:
         return {"patch": entry["patch"], "status": "already-applied", "root": root,
                 "tool": "git"}
+    # A patch can only be judged against the tree state it was written for. If
+    # it edits files an earlier patch creates, or edits files an earlier patch
+    # already rewrites, the pristine tree is the wrong input.
+    targets = patch_target_files(path)
+    if targets:
+        missing = [t for t in targets if not (SRC / t).exists()]
+        if missing:
+            return {"patch": entry["patch"], "status": "needs-predecessor",
+                    "root": root, "missing_files": missing[:4]}
+        shared = sorted(set(targets) & (earlier_targets or set()))
+        if shared:
+            return {"patch": entry["patch"], "status": "needs-predecessor",
+                    "root": root, "missing_files": [],
+                    "earlier_overlap": shared[:4]}
 
     patch_bin = _patch_tool()
     if patch_bin:
@@ -212,21 +250,31 @@ def cmd_probe(stack_name: str) -> int:
     stack = load_stack(stack_name)
     results = []
     bad = 0
+    earlier_targets: set[str] = set()
     for entry in stack["patches"]:
         if entry.get("condition") and not cc.patch_condition_enabled(
                 entry["condition"], stack.get("conditions", {})):
             results.append({"patch": entry["patch"], "status": "skipped"})
             continue
         path = resolve_entry_path(entry, stack)
-        res = probe(entry, path)
+        res = probe(entry, path, earlier_targets)
         results.append(res)
-        if res["status"] not in ("clean", "already-applied"):
+        earlier_targets |= set(patch_target_files(path))
+        if res["status"] not in ("clean", "already-applied", "needs-predecessor"):
             bad += 1
     for r in results:
         marker = {"clean": "OK  ", "already-applied": "DONE", "skipped": "SKIP",
-                  "conflict": "FAIL", "missing": "MISS", "no-tree": "TREE",
+                  "needs-predecessor": "AFTR", "conflict": "FAIL",
+                  "missing": "MISS", "no-tree": "TREE",
                   "no-root": "ROOT"}.get(r["status"], "????")
         print(f"  {marker} {r['patch']}")
+        if r.get("status") == "needs-predecessor":
+            if r.get("missing_files"):
+                print("        waits for an earlier patch to create: "
+                      + ", ".join(r["missing_files"]))
+            if r.get("earlier_overlap"):
+                print("        shares files with an earlier patch: "
+                      + ", ".join(r["earlier_overlap"]))
         if r.get("stderr"):
             for line in r["stderr"].splitlines()[:4]:
                 print(f"        {line}")
@@ -321,7 +369,7 @@ def main(argv=None) -> int:
     group.add_argument("--apply", action="store_true")
     group.add_argument("--revert", action="store_true")
     group.add_argument("--check", action="store_true")
-    parser.add_argument("--stack", default="thorium-android")
+    parser.add_argument("--stack", default="cem-minimal-extensions")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 

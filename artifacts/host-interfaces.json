@@ -2258,7 +2258,7 @@
       "command": "python tests/run_tests.py",
       "entries_locked": [
         "host_interface_identify --check (340/340 mux, switch 133 == probe source)",
-        "extensions_closure --check (204 engine-only, 0 reusable, 0 adapter)",
+        "extensions_closure --check (175 engine-only, 2 reusable, 0 adapter; see extensions_closure below)",
         "build_host_probe --check (Java/C++ JNI surface agree)"
       ],
       "negative_test": "changed the probe fallback to 132 -> check exits 1; restored -> exits 0"

@@ -26,8 +26,8 @@ $RE -n          $LIB > $OUT/notes.txt        # exit 0
 $RE -d          $LIB > $OUT/dynamic.txt      # exit 0
 $RE -h          $LIB > $OUT/header.txt       # exit 0
 $RE -l -W       $LIB > $OUT/segments.txt     # exit 0 (extra verification)
-where: $LIB = E:/Project/Code/CEM-New/artifacts/elf/libchrome.so
-       $OUT = E:/Project/Code/CEM-New/artifacts/elf
+where: $LIB = <REPO_ROOT>/artifacts/elf/libchrome.so
+       $OUT = <REPO_ROOT>/artifacts/elf
 
 === Relevant output excerpts ===
 [header.txt]

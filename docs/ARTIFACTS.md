@@ -144,7 +144,7 @@ JNI Zero 的 mux 方案把 JNI 面压缩成 `J/N` 一个类：
 - mux 方法名 = 返回值字符 + 参数类型字符排序，例如 `(IJ)Z` → `ZJ`；
 - 多出来的前导 `int` switch 号**不是签名的一部分**，由构建期 `populate_muxed_switch_num` 按注册顺序赋值为 `len(aliases)`。
 
-因此 switch 号**无法从签名推导**，唯一可信来源是调用方字节码里 `const → invoke-static J/N.X` 的字面量。模块内的 `HostDex` 在运行时读取宿主 APK 的 `classes*.dex` 得到它（`docs/STATUS.md` §5.7 有实现与实测）。
+因此 switch 号**无法从签名推导**，唯一可信来源是调用方字节码里 `const → invoke-static J/N.X` 的字面量。模块内的 `HostDex` 在运行时读取宿主 APK 的 `classes*.dex` 得到它（实现与实测见 `docs/STATUS.md` §3.6）。
 
 ## 6.1 构建产物（与预构建制品区分）
 

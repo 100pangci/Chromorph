@@ -69,7 +69,8 @@ python chromorph.py build-module
 ## 已知限制
 
 - 扩展系统在官方手机 Chrome 中不存在，引擎无法在未打补丁的宿主上初始化；
-- 参考引擎已针对打了补丁的 Chromium 159 在 Linux 主机上构建成功（`libcem_engine.so`，25 个 C ABI 导出，见 `docs/STATUS.md` §7），但它**尚未在宿主进程中加载过**——官方 Chrome 不导出引擎所需的 C++ 符号，独立 .so 接入已被实测否决，需要方案 B 的架构决策；
+- 参考引擎已针对打了补丁的 Chromium 159 在 Linux 主机上构建成功（`libcem_engine.so`，25 个 C ABI 导出，见 `docs/STATUS.md` §7），并在一个独立的 Android 冒烟宿主中完成过 `dlopen` 与初始化（§7.5）；但它**从未进入官方 Chrome 进程**——官方 Chrome 不导出引擎所需的 C++ 符号，独立 .so 接入已被实测否决，需要方案 B 的架构决策；
+- 即使完成该架构决策，当前两个 `HostAdapter`（`Chrome159StableAdapter`、`GenericChromeAdapter`）的 `engineLibraryPath()` 都硬编码返回 `null`，模块 APK 也不打包 `libcem_engine.so`；因此按现有代码，任何宿主上 `NativeLoader.load()` 都会在第一道门禁返回 `false`，引擎永远不会被加载，扩展验收也永远不会被调度。这是尚未接通的嫁接链路，不是一次开关配置；
 - Windows 上只能构建 LSPosed 模块与原生 loader；
 - 按 GPL-3.0-or-later 分发，**不提供任何担保**。
 
