@@ -180,13 +180,26 @@ def ordering_checks() -> list[str]:
             problems.append("android_assets target sets `sources` alongside "
                             "renaming_sources; android_assets flattens both and "
                             "asserts renaming lengths")
-    # GN has `file_exists()`, not `exists()`: `exists(...)` fails `gn gen`
-    # with "Unknown function. exists". Caught by a real build-host run, not by
-    # this check -- so this check now remembers it.
+    # GN has no file-existence function at all: `gn help exists` and
+    # `gn help file_exists` both answer "No help" on GN 2616 (the build host's
+    # binary). An earlier version of this checker asserted `file_exists` was
+    # the right builtin; that was wrong and cost two failed `gn gen` runs.
+    # The only sound form is an unconditional import of a file the staging
+    # script always writes.
     injected = gn[gn.find(MARKER):] if MARKER in gn else ""
-    if "exists(" in injected.replace("file_exists(", ""):
-        problems.append("injected GN calls exists(); the builtin is "
-                        "file_exists(), and exists() fails gn gen")
+    # Comments explain why those functions are not used and must not be read
+    # as calls; only executable lines matter.
+    code_lines = [ln for ln in injected.splitlines()
+                  if not ln.strip().startswith("#")]
+    code = "\n".join(code_lines)
+    if "exists(" in code.replace("file_exists(", ""):
+        problems.append("injected GN calls exists(); GN 2616 has no such "
+                        "builtin and gn gen fails with 'Unknown function'")
+    if "file_exists(" in code:
+        problems.append("injected GN calls file_exists(); GN 2616 has no such "
+                        "builtin and gn gen fails with 'Unknown function'")
+    if "cem_reference_assets.gni" in code and "import(" not in code:
+        problems.append("injected GN names the .gni without importing it")
     return problems
 
 

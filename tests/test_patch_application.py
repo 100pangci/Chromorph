@@ -178,8 +178,114 @@ def main(argv=None) -> int:
         summary += f", {skips} skipped (offline)"
     if failures:
         summary += f", {failures} failed"
+
+    # The idempotence case is deliberately network-free: it builds its own
+    # two-file tree and exercises the exact failure that damaged a real
+    # checkout -- a second apply of an already-applied patch, when a later
+    # patch had rewritten the surrounding context.
+    if check_idempotent_apply():
+        passed += 1
+        print("[PASS] idempotent apply leaves an applied tree untouched")
+    else:
+        failures += 1
+        print("[FAIL] idempotent apply changed an applied tree")
+    total += 1
+    summary = f"\n{passed}/{total} patch cases passed"
+    if skips:
+        summary += f", {skips} skipped (offline)"
+    if failures:
+        summary += f", {failures} failed"
     print(summary)
     return 0 if failures == 0 else 1
+
+
+def check_idempotent_apply() -> bool:
+    """A second apply of an applied patch must not touch the tree.
+
+    Reproduces the 2026-12-08 incident in miniature: the patch is applied,
+    a later patch rewrites the same file so the reverse check no longer
+    matches the whole hunk, and `--apply` is run again. The correct outcome
+    is status "already-applied" with byte-identical files. The old code fell
+    through to GNU patch, which re-inserted the hunk (and here would double
+    the function body).
+    """
+    original = (
+        "int start() {\n"
+        "  return 0;\n"
+        "}\n"
+    )
+    patched = (
+        "int start() {\n"
+        "  return 0;\n"
+        "}\n"
+        "\n"
+        "int added() {\n"
+        "  return 1;\n"
+        "}\n"
+    )
+    # The later patch rewrites the context line the first patch was anchored
+    # on, which is what makes `git apply -R --check` fail on the whole file.
+    later = (
+        "int start() {\n"
+        "  return 7;\n"
+        "}\n"
+        "\n"
+        "int added() {\n"
+        "  return 1;\n"
+        "}\n"
+    )
+    hunk = (
+        "diff --git a/f.cc b/f.cc\n"
+        "--- a/f.cc\n"
+        "+++ b/f.cc\n"
+        "@@ -1,3 +1,7 @@\n"
+        " int start() {\n"
+        "   return 0;\n"
+        " }\n"
+        "+\n"
+        "+int added() {\n"
+        "+  return 1;\n"
+        "+}\n"
+    )
+    with tempfile.TemporaryDirectory(prefix="cem-idem-test-") as tmp:
+        src = Path(tmp) / "src"
+        (src / "f.cc").parent.mkdir(parents=True)
+        (src / "f.cc").write_text(original, encoding="utf-8", newline="\n")
+        patch_file = Path(tmp) / "one.patch"
+        patch_file.write_text(hunk, encoding="utf-8", newline="\n")
+
+        saved_src = ap.SRC
+        ap.SRC = src
+        try:
+            first = ap.apply_one({"patch": "one.patch"}, patch_file)
+            if first["status"] != "applied":
+                cc.error(f"idempotence: first apply={first['status']}")
+                return False
+            if (src / "f.cc").read_text(encoding="utf-8") != patched:
+                cc.error("idempotence: first apply produced unexpected content")
+                return False
+            # Simulate the later stack patch rewriting the anchor context.
+            (src / "f.cc").write_text(later, encoding="utf-8", newline="\n")
+            before = (src / "f.cc").read_bytes()
+            second = ap.apply_one({"patch": "one.patch"}, patch_file)
+            after = (src / "f.cc").read_bytes()
+            if second["status"] != "already-applied":
+                cc.error(f"idempotence: second apply={second['status']} "
+                         f"(expected already-applied)")
+                return False
+            if before != after:
+                cc.error("idempotence: second apply rewrote the file")
+                return False
+            # A genuine unapplied patch must still be applied, not waved
+            # through by the content fallback.
+            (src / "f.cc").write_text(original, encoding="utf-8", newline="\n")
+            third = ap.apply_one({"patch": "one.patch"}, patch_file)
+            if third["status"] != "applied":
+                cc.error(f"idempotence: pristine apply={third['status']}")
+                return False
+            return True
+        finally:
+            ap.SRC = saved_src
 
 
 if __name__ == "__main__":

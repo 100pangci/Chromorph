@@ -1,18 +1,26 @@
 --------- beginning of main
-12-07 22:02:41.596 30914 30914 I CEM-SMOKE: dlopen ok
-12-07 22:02:41.596 30914 30914 I CEM-SMOKE: exports 25/25
-12-07 22:02:41.596 30914 30914 I CEM-SMOKE: abi=1
-12-07 22:02:41.596 30914 30914 I CEM-SMOKE: build_id=fa13198b7e63e04f
-12-07 22:02:41.596 30914 30914 I CEM-SMOKE: host_bind_at_runtime(NULL)=0
-12-07 22:02:41.596 30914 30914 I CEM-SMOKE: host_probe(alloc)=5
-12-07 22:02:41.596 30914 30914 I CEM-SMOKE: host_probe(free)=5
-12-07 22:02:41.596 30914 30914 I CEM-SMOKE: host_probe(post_task)=5
-12-07 22:02:41.596 30914 30914 I CEM-SMOKE: host_probe(feature_enabled)=5
-12-07 22:02:41.596 30914 30914 I CEM-SMOKE: host_probe(bogus)=1 err=unknown capability: bogus_capability
-12-07 22:02:41.597 30914 30914 I CEM-SMOKE: engine_init=0
-12-07 22:02:41.597 30914 30914 I CEM-SMOKE: engine_init(second)=3 (expect 3 already_initialized)
-12-07 22:02:41.597 30914 30914 I CEM-SMOKE: profile_create(NULL)=1 (expect 1 invalid_argument)
-12-07 22:02:41.597 30914 30914 I CEM-SMOKE: engine_shutdown=0
-12-07 22:02:41.600 30914 30914 I CEM-SMOKE: filesdir_dlopen=ok
-12-07 22:02:41.600 30914 30914 I CEM-SMOKE: report: exports=25/25;abi=1;build_id=fa13198b7e63e04f;bind_null=0;probe_alloc=5;probe_free=5;probe_post_task=5;probe_feature_enabled=5;probe_bogus=1;init=0;init2=3;profile_null=1;shutdown=0
-12-07 22:02:41.600 30914 30914 I CEM-SMOKE: probe=exports=25/25;abi=1;build_id=fa13198b7e63e04f;bind_null=0;probe_alloc=5;probe_free=5;probe_post_task=5;probe_feature_enabled=5;probe_bogus=1;init=0;init2=3;profile_null=1;shutdown=0
+12-08 20:14:07.043 18716 18716 I CEM-SMOKE: dlopen ok
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   exports 27/27 present (map-generated list)
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   every symbol this harness calls resolved
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   state_before_init=0/library_loaded (expect 0)
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   get_state(NULL)=1 (expect 1)
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   abi=1 (header says 1)
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   build_id present: fa13198b7e63e04f
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   bind(non-null)=0
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   probe after bind: alloc=0 free=0 (expect 0)
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   probe(post_task)=5 after bind (expect 5: still null)
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   bind(NULL)=0
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   probe(alloc)=5 after bind(NULL) (expect 5: cleared)
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   probe(bogus)=1 (expect 1: unknown, not silently ok)
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   last_error names the unknown capability: unknown capability: bogus_capability
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   engine_init=0 (CEM wrapper only; no Chromium runtime)
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   state_after_init=2/cem_initialized (expect 2: exactly cem_initialized)
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   engine_init(second)=3 (expect 3)
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   profile_create(NULL)=1 (expect 1)
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   engine_shutdown=0
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   state_after_shutdown=0/library_loaded (expect 0: reset)
+12-08 20:14:07.044 18716 18716 I CEM-SMOKE: ok   engine_shutdown(second)=0 (expect 0)
+12-08 20:14:07.103 18716 18716 I CEM-SMOKE: ok   filesdir_dlopen=ok (targetSdk 36 W^X: filesDir is executable)
+12-08 20:14:07.104 18716 18716 I CEM-SMOKE: smoke summary: failures=0 checks=21
+12-08 20:14:07.104 18716 18716 I CEM-SMOKE: probe=PASS
+12-08 20:14:07.104 18716 18716 I CEM-SMOKE: CEM-SMOKE RESULT: PASS (PASS)

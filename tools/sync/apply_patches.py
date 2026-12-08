@@ -109,7 +109,13 @@ def _run_git_apply(cwd: Path, path: Path, strip: int, *, check: bool,
 
 def _run_gnu_patch(cwd: Path, path: Path, strip: int, *, check: bool,
                    reverse: bool) -> subprocess.CompletedProcess:
-    cmd = ["patch", f"-p{strip}", "--forward", "--batch"]
+    # --no-backup-if-mismatch: a refused hunk must not leave .orig copies of
+    # every touched file, and -r /dev/null keeps .rej from piling up. Both
+    # only matter when a hunk is refused; callers already treat refusal as a
+    # failed step. The 277 .rej files from the 2026-12-08 run came from
+    # missing these flags, not from the patch being genuinely incompatible.
+    cmd = ["patch", f"-p{strip}", "--forward", "--batch",
+           "--no-backup-if-mismatch", "-r", "-"]
     if check:
         cmd.append("--dry-run")
     if reverse:
@@ -133,7 +139,113 @@ def patch_target_files(path: Path) -> list[str]:
     return files
 
 
-def probe(entry: dict, path: Path, earlier_targets: set[str] | None = None) -> dict:
+def patch_added_lines(path: Path, strip: int = 1) -> dict[str, list[str]]:
+    """The `+` lines of a unified diff, grouped by target path.
+
+    Used to answer "is this patch already in the tree?" when neither
+    `git apply` direction works. That happens when a *later* patch in the
+    stack rewrites the same file the earlier patch touched: the earlier
+    patch's context no longer matches (forward fails) and its additions are
+    no longer the tail of a clean reverse (reverse fails), yet every line it
+    adds is still present. Treating that as a conflict is what blocked the
+    build host on a fully applied stack.
+    """
+    text = path.read_text(encoding="utf-8", errors="replace")
+    added: dict[str, list[str]] = {}
+    current = None
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            current = None
+            continue
+        if line.startswith("+++ "):
+            name = line[4:].split("\t", 1)[0]
+            if name == "/dev/null":
+                current = None
+                continue
+            if name.startswith("b/") or name.startswith("a/"):
+                name = name[2:]
+            current = name
+            continue
+        if line.startswith("+") and not line.startswith("+++"):
+            if current is not None:
+                added.setdefault(current, []).append(line[1:])
+    return added
+
+
+def patch_removed_lines(path: Path) -> dict[str, set[str]]:
+    """The `-` lines of a unified diff, grouped by target path.
+
+    Used to excuse an addition that a later patch in the same stack removed
+    or replaced on purpose. Without this, a patch that installs
+    `return DeviceInfo.isDesktopFalse()` and a later patch that replaces it
+    with `return true;` make the first patch look unapplied, because its
+    added line is no longer in the file.
+    """
+    text = path.read_text(encoding="utf-8", errors="replace")
+    removed: dict[str, set[str]] = {}
+    current = None
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            current = None
+            continue
+        if line.startswith("+++ "):
+            name = line[4:].split("\t", 1)[0]
+            if name == "/dev/null":
+                current = None
+                continue
+            if name.startswith("b/") or name.startswith("a/"):
+                name = name[2:]
+            current = name
+            continue
+        if line.startswith("-") and not line.startswith("---"):
+            if current is not None:
+                removed.setdefault(current, set()).add(line[1:])
+    return removed
+
+
+def patch_present(root: Path, path: Path,
+                  later_removed: dict[str, set[str]] | None = None) -> bool:
+    """True when every line a patch adds is present, or later removed.
+
+    A file may be absent because the patch deletes it; those entries were
+    filtered out at parse time. A patch that only removes lines (no additions
+    anywhere) cannot be verified this way and is reported absent, so it keeps
+    the conflict path instead of being waved through.
+
+    `later_removed` maps target path to lines that *later patches in the same
+    stack* delete. An addition missing from the tree is excused only when one
+    of those later removals names it: that is the stack's own author saying
+    "this content was replaced on purpose", not a mismatch we are guessing
+    away. A genuinely unapplied patch has additions that no later patch
+    removes, so they still fail the check.
+    """
+    added = patch_added_lines(path)
+    if not added:
+        return False
+    checked = 0
+    excused = 0
+    later_removed = later_removed or {}
+    for name, lines in added.items():
+        target = root / name
+        if not target.exists():
+            return False
+        body = target.read_text(encoding="utf-8", errors="replace")
+        gone = later_removed.get(name, set())
+        for line in lines:
+            if not line.strip():
+                continue
+            checked += 1
+            if line in body:
+                continue
+            if line in gone:
+                excused += 1
+                continue
+            return False
+    return checked > 0
+
+
+def probe(entry: dict, path: Path, earlier_targets: set[str] | None = None,
+          later_removed: dict[str, set[str]] | None = None) -> dict:
     """Check whether a patch applies cleanly against the *current tree*.
 
     A stack is applied in order, so a later patch may legitimately touch a
@@ -189,6 +301,16 @@ def probe(entry: dict, path: Path, earlier_targets: set[str] | None = None) -> d
             return {"patch": entry["patch"], "status": "already-applied",
                     "root": root, "tool": "gnu-patch"}
 
+    # Neither direction of either tool applied. Before calling it a conflict,
+    # ask the weaker but sufficient question: is every line this patch adds
+    # already in the tree? If so the patch's effect is present, and the usual
+    # reason both directions fail is a later patch in the same stack having
+    # rewritten the surrounding context. Still report the tool stderr so a
+    # genuine conflict (some additions missing) remains visible.
+    if patch_present(cwd, path, later_removed):
+        return {"patch": entry["patch"], "status": "already-applied", "root": root,
+                "tool": "content", "verified_by": "added-lines-present"}
+
     return {
         "patch": entry["patch"],
         "status": "conflict",
@@ -199,16 +321,62 @@ def probe(entry: dict, path: Path, earlier_targets: set[str] | None = None) -> d
     }
 
 
-def apply_one(entry: dict, path: Path, *, reverse: bool = False) -> dict:
+def apply_one(entry: dict, path: Path, *, reverse: bool = False,
+              later_removed: dict[str, set[str]] | None = None) -> dict:
+    """Apply or revert one patch, with an idempotence guard.
+
+    The guard is not a convenience: GNU patch fallback is *not atomic*. On a
+    tree where the patch is already applied but git cannot prove it (a later
+    patch in the stack rewrote the context), `patch` happily applies the
+    hunks a second time -- this actually happened, doubling
+    ExtensionActionsBridge::ClearExtensionData and leaving 277 .rej files.
+    So before any mutating run, both directions and the content question are
+    answered non-destructively; only a patch that is neither present nor
+    cleanly applicable is touched at all.
+    """
     root = entry.get("root") or ""
     cwd = SRC / root if root else SRC
     strip = entry.get("strip", 1)
 
-    proc = _run_git_apply(cwd, path, strip, check=False, reverse=reverse)
-    tool = "git"
-    if proc.returncode != 0 and _patch_tool():
-        proc = _run_gnu_patch(cwd, path, strip, check=False, reverse=reverse)
-        tool = "gnu-patch"
+    if not reverse:
+        # Already applied? Ask non-destructively, in order of strength:
+        #   1. reverse --check succeeds: the patch is exactly in the tree.
+        #   2. every line it adds is present (modulo later in-stack removals):
+        #      a later patch rewrote the context, but the effect is there.
+        # `git apply --check` never writes; GNU patch --dry-run never writes.
+        back = _run_git_apply(cwd, path, strip, check=True, reverse=True)
+        if back.returncode == 0:
+            return {"patch": entry["patch"], "status": "already-applied",
+                    "root": root, "tool": "git"}
+        if patch_present(cwd, path, later_removed):
+            return {"patch": entry["patch"], "status": "already-applied",
+                    "root": root, "tool": "content",
+                    "verified_by": "added-lines-present"}
+        # Not present, so a real apply is needed. Use `git apply` first; it is
+        # atomic. Reach for GNU patch only after a successful dry run.
+        proc = _run_git_apply(cwd, path, strip, check=False, reverse=False)
+        tool = "git"
+        if proc.returncode != 0 and _patch_tool():
+            dry = _run_gnu_patch(cwd, path, strip, check=True, reverse=False)
+            if dry.returncode != 0:
+                return {"patch": entry["patch"], "status": "failed",
+                        "root": root, "tool": "gnu-patch",
+                        "exit_code": dry.returncode,
+                        "stderr": (proc.stderr or dry.stderr or "")[-1200:]}
+            proc = _run_gnu_patch(cwd, path, strip, check=False, reverse=False)
+            tool = "gnu-patch"
+    else:
+        proc = _run_git_apply(cwd, path, strip, check=False, reverse=True)
+        tool = "git"
+        if proc.returncode != 0 and _patch_tool():
+            dry = _run_gnu_patch(cwd, path, strip, check=True, reverse=True)
+            if dry.returncode != 0:
+                return {"patch": entry["patch"], "status": "failed",
+                        "root": root, "tool": "gnu-patch",
+                        "exit_code": dry.returncode,
+                        "stderr": (proc.stderr or dry.stderr or "")[-1200:]}
+            proc = _run_gnu_patch(cwd, path, strip, check=False, reverse=True)
+            tool = "gnu-patch"
 
     if proc.returncode != 0:
         status = "failed"
@@ -246,18 +414,35 @@ def cmd_list(stack_name: str) -> int:
     return 0
 
 
+def _later_removed_for(stack: dict, index: int) -> dict[str, set[str]]:
+    """Lines that patches after `index` delete, per target file.
+
+    Passed to the content fallback so an addition a later patch deliberately
+    replaced does not make this patch look unapplied.
+    """
+    merged: dict[str, set[str]] = {}
+    for entry in stack["patches"][index + 1:]:
+        path = resolve_entry_path(entry, stack)
+        if not path.exists():
+            continue
+        for name, lines in patch_removed_lines(path).items():
+            merged.setdefault(name, set()).update(lines)
+    return merged
+
+
 def cmd_probe(stack_name: str) -> int:
     stack = load_stack(stack_name)
     results = []
     bad = 0
     earlier_targets: set[str] = set()
-    for entry in stack["patches"]:
+    for i, entry in enumerate(stack["patches"]):
         if entry.get("condition") and not cc.patch_condition_enabled(
                 entry["condition"], stack.get("conditions", {})):
             results.append({"patch": entry["patch"], "status": "skipped"})
             continue
         path = resolve_entry_path(entry, stack)
-        res = probe(entry, path, earlier_targets)
+        res = probe(entry, path, earlier_targets,
+                    _later_removed_for(stack, i))
         results.append(res)
         earlier_targets |= set(patch_target_files(path))
         if res["status"] not in ("clean", "already-applied", "needs-predecessor"):
@@ -291,8 +476,10 @@ def cmd_apply(stack_name: str, *, dry_run: bool, reverse: bool) -> int:
     # top of earlier ones, so reverting the earlier one first destroys the
     # context the later one needs. Dry-run follows the same order so the
     # prediction matches the real run.
-    entries = list(reversed(stack["patches"])) if reverse else stack["patches"]
-    for entry in entries:
+    indices = (list(range(len(stack["patches"]) - 1, -1, -1)) if reverse
+               else list(range(len(stack["patches"]))))
+    for i in indices:
+        entry = stack["patches"][i]
         if entry.get("condition") and not cc.patch_condition_enabled(
                 entry["condition"], stack.get("conditions", {})):
             results.append({"patch": entry["patch"], "status": "skipped"})
@@ -301,7 +488,10 @@ def cmd_apply(stack_name: str, *, dry_run: bool, reverse: bool) -> int:
         if dry_run:
             results.append(probe(entry, path))
             continue
-        res = apply_one(entry, path, reverse=reverse)
+        # Later-removal context only matters forward: reverting must fail
+        # loudly rather than reason about other patches' content.
+        later = None if reverse else _later_removed_for(stack, i)
+        res = apply_one(entry, path, reverse=reverse, later_removed=later)
         results.append(res)
         journal["history"].append({**res, "stack": stack_name,
                                    "time": cc.timestamp(), "reverse": reverse})

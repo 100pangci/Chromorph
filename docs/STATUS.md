@@ -430,6 +430,7 @@ CEM object probe (...WebContentsImpl, handle=…, switch=133, java=false): \
 | 4 | `Could not find .sisoenv` | siso 需要 Google RBE 的配置文件 | `use_siso = false` |
 | 5 | GN 三元运算符语法错误 | GN 没有 `?:` | 预计算 `_cem_is_official` |
 | 6 | `args.gn` 中 `dcheck_always_on` 重复 | 模板与覆盖列表重复 | `write_args()` 用 dict 去重 |
+| 7 | 参考运行时资产块报 `Unknown function`（`exists()` 与 `file_exists()` 各踩一次） | **GN 2616 没有任何文件存在性函数**：`gn help exists` / `gn help file_exists` 都答 "No help" | `stage_reference_extension.py` 无条件写出 `.gni`（无夹具时写空列表），GN 无条件 `import`；`android_assets` 对空 `renaming_sources` 生成空 `group`，dep 始终有效 |
 
 另有一处根目标：Chromium 的根 `BUILD.gn` 没有 `group("default")`，`gn gen` 会评估其中每个目标，包括引擎不链接的测试目标。`build_engine.py` 幂等追加 `group("default") { deps = [ "//engine:cem_engine_all" ] }`，让 ninja 入口明确指向引擎。
 

@@ -258,26 +258,24 @@ NON_PAK_NEW = f"""  java_group("chrome_public_non_pak_assets") {{
   }}
 
   # {MARKER}: test-extension assets for the reference runtime only.
-  # The generated .gni is imported here, inside the scope that uses it. GN
-  # allows a conditional import as long as the same file would be imported
-  # for a given build whenever the condition holds; the condition is file
-  # existence, which is fixed before gn gen. A group with no sources keeps
-  # the dep valid for trees that have not staged the fixture.
-  if (file_exists("cem_reference_assets/cem_reference_assets.gni")) {{
-    import("//chrome/android/cem_reference_assets/cem_reference_assets.gni")
+  #
+  # The import is unconditional because GN has no file-existence function.
+  # `exists()` and `file_exists()` are both unbuilt-in in GN 2616 (checked
+  # against the build host's gn: `gn help exists` and `gn help file_exists`
+  # both say "No help"), so a guard around this import fails `gn gen` with
+  # "Unknown function". stage_reference_extension.py therefore always writes
+  # the .gni, falling back to empty lists when no fixture is staged, and
+  # android_assets accepts empty renaming lists (no sources -> no action).
+  import("//chrome/android/cem_reference_assets/cem_reference_assets.gni")
 
-    android_assets("cem_reference_assets") {{
-      # Only renaming_sources, not sources + renaming_sources:
-      # android_assets flattens both into one list and emits one output entry
-      # per source, so naming a file in both doubles it and trips
-      # renaming_sources.length != renaming_destinations.length.
-      renaming_sources = cem_reference_asset_sources
-      renaming_destinations = cem_reference_asset_outputs
-      disable_compression = true
-    }}
-  }} else {{
-    group("cem_reference_assets") {{
-    }}
+  android_assets("cem_reference_assets") {{
+    # Only renaming_sources, not sources + renaming_sources:
+    # android_assets flattens both into one list and emits one output entry
+    # per source, so naming a file in both doubles it and trips
+    # renaming_sources.length != renaming_destinations.length.
+    renaming_sources = cem_reference_asset_sources
+    renaming_destinations = cem_reference_asset_outputs
+    disable_compression = true
   }}
 """
 
