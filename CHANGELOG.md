@@ -30,13 +30,17 @@ software at present.
   failures on a machine that can run them.
 - Native engine built from pinned Chromium 159.0.8154.58 plus the
   `cem-minimal-extensions` stack (10 patches): `libcem_engine.so`,
-  120,719,944 B, sha256 `0bc0e203…2643`, 25 C ABI exports, build-id
+  120,719,944 B, 25 C ABI exports, build-id
   `faaf06e5233755167e0d4b540a7ffadaf39f2735`. See `docs/STATUS.md` §7.
-- Engine smoke result on a real Android process: `dlopen` succeeds, all 25
-  exports resolve, `cem_engine_abi_version()=1`, `cem_engine_init()` returns
-  `CEM_OK`, a second init returns `ALREADY_INITIALIZED` (3), `cem_profile_create(NULL)`
-  returns `INVALID_ARGUMENT` (1), `cem_engine_shutdown()` returns `CEM_OK`.
-  Raw log in `artifacts/engine-smoke-logcat.txt`.
+- Engine rebuilt 2026-12-08 with the initialisation ladder: 27 C ABI exports,
+  sha256 `dd0177ca…577ba`, manifest `engine/manifest.properties`. The module
+  APK is packaged with it and the bundled bytes match the manifest exactly.
+- Engine smoke result on a real Android process (2026-12-08, assertion-based
+  harness, 21 checks, 0 failures): all 27 exports resolve; the state ladder
+  reads `library_loaded` before init, exactly `cem_initialized` after it, and
+  back to `library_loaded` after shutdown; `bind(NULL)` really clears a prior
+  binding; `filesDir` `dlopen` succeeds at targetSdk 36. Raw log in
+  `artifacts/engine-smoke-logcat.txt`.
 - Prebuilt-artifact management: `artifacts.lock` records identity and
   measured facts, `verify-artifacts` is an executable `exact`-grade gate for
   engine inputs, and `binary-diff` reproduces the cross-build comparisons
@@ -73,6 +77,23 @@ software at present.
   through `android_assets` and `renaming_sources`. It refuses to run unless
   Thorium's `android-extensions-support.patch` (which defines
   `kEnableExtensionsAndroid`) is already applied.
+
+### Fixed
+
+- Patch-stack application is now idempotent. GNU patch as a fallback is not
+  atomic: re-running `--apply` on a tree where a patch is already present but
+  a later patch rewrote its context re-inserted the hunks, duplicating a
+  function definition and leaving 277 `.rej` files on a real checkout. Every
+  write is now preceded by a non-destructive reverse check and an added-line
+  content check (allowing lines a later patch deliberately removed), and the
+  GNU patch fallback runs only after a successful `--dry-run`, with `.rej` /
+  `.orig` suppressed. Covered by a network-free regression test.
+- Reference-runtime GN asset target no longer guards its import with a
+  nonexistent function. GN 2616 has neither `exists()` nor `file_exists()`
+  (`gn help` says "No help" for both), so `gn gen` failed with
+  "Unknown function". The staging tool now always writes the `.gni` (empty
+  lists when nothing is staged) and the import is unconditional; empty
+  `renaming_sources` yields an empty group, so the dependency stays valid.
 
 ### Known limitations
 

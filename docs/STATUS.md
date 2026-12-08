@@ -4,7 +4,7 @@
 **目标宿主**：`com.android.chrome` 159.0.8154.58（锁定）
 **实测宿主**：**`com.android.chrome` 158.0.8127.107**（实测设备，Android 17/SDK 37）
 **Chromium**：`159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`
-**引擎参考构建**：`libcem_engine.so`，Fedora 45 构建主机，GNU build-id `faaf06e5233755167e0d4b540a7ffadaf39f2735`
+**引擎参考构建**：`libcem_engine.so`，Fedora 45 构建主机，2026-12-08 重编，27 个 C ABI 导出，sha256 `dd0177ca7f28b109353d61d48f7fd6ce3b0e77d246a6696e8c32a8270af577ba`
 
 > 设备上的 Chrome 是 158，锁定的检查树是 159。两者在扩展编译开关上结论一致；具体类名/方法名保留情况以 158 实测为准。这是已记录的不一致。
 
@@ -22,12 +22,12 @@
 | CEM LSPosed 模块 | ✅ | — | ✅ | ✅ | ✅ | **✅ 真机** | — |
 | 原生 loader / 宿主探针 | ✅ | — | ✅ | ✅ | ✅ | **✅ 真机** | — |
 | 扩展引擎（CEM 引擎） | ✅ | ✅ 159 参考制品 | **✅ Linux 主机（§7）** | **✅ 冒烟宿主（§7.5）** | **✅ 冒烟宿主（§7.5）** | ❌ | ❌ |
-| 引擎初始化状态阶梯 | ✅ | — | ✅（§7.6，Linux 主机重编后生效） | ❌ | ❌ | ❌ | — |
+| 引擎初始化状态阶梯 | ✅ | — | **✅（§7.6，2026-12-08 重编生效）** | **✅ 冒烟宿主（§7.5）** | — | ❌ | — |
 | `install_unpacked` 闭环 | ✅ | — | **✅（编译进引擎）** | ❌ | ❌ | ❌ | ❌ |
 | `chrome://extensions` 集成 | ✅ | — | ❌（依赖引擎 UI 闭环） | — | — | — | — |
 | 第三方扩展验收 | **✅ 驱动就绪（§8）** | — | — | — | — | — | ❌ |
 
-引擎已构建、`install_unpacked` 已编译进产物；引擎**已在一个独立的 Android 冒烟宿主进程中完成 dlopen 与初始化**（§7.5，`artifacts/engine-smoke-logcat.txt`），但**从未进入官方 Chrome 进程**——独立 .so 路线被实测否决（§4），加载需要方案 B 的架构决策。扩展验收驱动（`AcceptanceHarness` + 夹具 + 结构化 Profile 解析）已完成静态实现，等待引擎接入宿主后即可运行。表中 ✅ 的每一格都有下文对应实测输出。
+引擎已构建（2026-12-08 重编，27 符号含状态阶梯）、`install_unpacked` 已编译进产物；引擎**已在独立的 Android 冒烟宿主进程中完成 dlopen、初始化与状态阶梯 0→2→0 的全部断言**（§7.5，`artifacts/engine-smoke-logcat.txt`），但**从未进入官方 Chrome 进程**——独立 .so 路线被实测否决（§4），加载需要方案 B 的架构决策。扩展验收驱动（`AcceptanceHarness` + 夹具 + 结构化 Profile 解析）已完成静态实现，等待引擎接入宿主后即可运行。表中 ✅ 的每一格都有下文对应实测输出。
 
 ---
 
@@ -414,10 +414,10 @@ CEM object probe (...WebContentsImpl, handle=…, switch=133, java=false): \
 | depot_tools | CIPD 引导，`bootstrap-2@3.11.8.chromium.35_bin`；`DEPOT_TOOLS_UPDATE=0` |
 | GN | `buildtools/linux64/gn` 2616（4df39f484f1f） |
 | 构建模式 | `use_siso = false`，普通 ninja/autoninja（本地无 RBE，`.sisoenv` 只由 Google 内部后端生成） |
-| 产物 | `builds/engine/arm64-release/libcem_engine.so`，120,719,944 B，sha256 `0bc0e2030b4e65cf730b642d7e898b6cc3e3c3c963b27387c4065968cff52643` |
-| ELF build-id | `faaf06e5233755167e0d4b540a7ffadaf39f2735` |
+| 产物 | `builds/engine/arm64-release/libcem_engine.so`，120,719,944 B，sha256 `dd0177ca7f28b109353d61d48f7fd6ce3b0e77d246a6696e8c32a8270af577ba`（2026-12-08 重编，含状态阶梯 27 符号）。旧 25 符号产物 sha256 `0bc0e2030b4e65cf730b642d7e898b6cc3e3c3c963b27387c4065968cff52643` |
+| ELF build-id | 旧产物 `faaf06e5233755167e0d4b540a7ffadaf39f2735`；2026-12-08 重编后见本机 `readelf -n` 输出 |
 | 编译期 build id | `CEM_ENGINE_BUILD_ID = "fa13198b7e63e04f"`（gen_build_id.py 生成） |
-| 完整构建耗时 | 约 75 分钟，51285 个目标，0 个编译失败直到链接 |
+| 完整构建耗时 | 约 75 分钟，51285 个目标，0 个编译失败直到链接（2026-12-07 首构）；2026-12-08 增量重编 `BUILD_RC=0` |
 | 机器可读记录 | `artifacts/engine-build-report.json`（源码 pin、主机事实、产物摘要、设备冒烟、限制） |
 
 ### 7.2 `gn gen` 的六类修复（每一类都是实测踩出来的）
@@ -467,11 +467,33 @@ cem_resource_load_pak / cem_resource_get_by_id
 | `stage_and_rebuild2.sh` | 重推工作树后 `--gen` + `--build`（增量） |
 | `push_tree.py` | 把工作树（非 git 历史）打包上传，跳过 .git/upstream/artifacts/builds |
 
-### 7.5 真机冒烟：引擎在独立 Android 进程中加载并初始化（2026-12-07）
+### 7.5 真机冒烟：引擎在独立 Android 进程中加载并初始化（2026-12-08 复跑）
 
 这是引擎第一次在真实 Android 进程里被 `dlopen`，也是第一次跑通 C ABI 的初始化/参数校验路径。宿主是 `dev.cem.smoke`，其源码与可复现构建脚本已入库（`tests/engine-smoke/`，`build_smoke_apk.py`），不再是“不入库的一次性 APK”。通过 `System.loadLibrary("engine_smoke")` 加载一个 JNI 探针，探针再 `dlopen("libcem_engine.so")` 并逐项调用。
 
-下表的输出由 2026-12-07 的旧版探针产生（只会打印、不会断言，导出列表还是手写的 25 项）。当前探针已改为断言式、导出列表改由 `cem_engine.map` 生成，并新增了初始化状态阶梯与真实文件目录 `dlopen` 检查；**这些新断言尚未在真机上重跑**，需在重编引擎后由真机验证补齐。旧输出仍如实保留为已发生的证据：
+**2026-12-08 复跑结果：断言式探针全部通过（21 项检查，0 失败）**，引擎为 Linux 主机重编的 27 符号新产物（`sha256 dd0177ca…577ba`，`build_id fa13198b7e63e04f`），日志来自真实 logcat。表后保留 2026-12-07 旧版探针的输出（只会打印、导出列表手写 25 项）作为历史证据。
+
+2026-12-08 逐项结果（`artifacts/engine-smoke-logcat.txt`）：
+
+| 检查 | 结果 |
+|---|---|
+| 设备上的引擎 sha256 | `dd0177ca7f28b109353d61d48f7fd6ce3b0e77d246a6696e8c32a8270af577ba`，与构建主机产物一致 |
+| 导出解析 | **27/27**（列表由 `cem_engine.map` 生成） |
+| `cem_engine_get_state()` 初始化前 | `0` = `library_loaded`（未 init 前不得声称更高） |
+| `cem_engine_get_state(NULL)` | `1` = `CEM_ERR_INVALID_ARGUMENT` |
+| `cem_engine_init(有效 config)` | `0` = `CEM_OK` |
+| `cem_engine_get_state()` init 后 | **`2` = `cem_initialized`**（没有 Profile，故不得前进到扩展系统就绪） |
+| 二次 `cem_engine_init` | `3` = `CEM_ERR_ALREADY_INITIALIZED` |
+| `cem_profile_create(NULL, 0, &h)` | `1` = `CEM_ERR_INVALID_ARGUMENT` |
+| `cem_engine_shutdown()` ×2 | 两次均 `0`（幂等） |
+| `cem_engine_get_state()` shutdown 后 | **`0` = `library_loaded`**（不残留过期状态） |
+| `bind(非空)` → `probe(alloc/free)` | `0` / `0`：已安装能力报可用 |
+| `probe(post_task)` 绑定后 | `5`：仍未绑定的能力如实报缺 |
+| `bind(NULL)` → `probe(alloc)` | `5`：清空确实发生（旧探针无法区分“清空”与“从未有”） |
+| `probe("bogus_capability")` | `1`，`last_error` = `unknown capability: bogus_capability` |
+| `filesdir_dlopen` | `ok`：`filesDir` 下的 `.so` 可执行，`extractEngine()` 设计在 targetSdk 36 成立 |
+
+旧版探针（2026-12-07）的输出，作为历史证据保留：
 
 | 检查 | 结果 |
 |---|---|
@@ -498,7 +520,7 @@ cem_resource_load_pak / cem_resource_get_by_id
 
 原始日志：`artifacts/engine-smoke-logcat.txt`。
 
-### 7.6 引擎初始化状态阶梯（源码完成，待 Linux 重编）
+### 7.6 引擎初始化状态阶梯（已重编并在真机验证）
 
 一个布尔量 `initialized` 无法区分“已加载但未初始化”“Chromium 运行时起了但扩展系统没起”“扩展注册了但没运行”。把 `cem_engine_init` 返回 `0` 当成“扩展在跑”正是这条阶梯要杜绝的错误。
 
@@ -516,7 +538,7 @@ cem_resource_load_pak / cem_resource_get_by_id
 
 `cem_engine_init` 只推进到 `cem_initialized`；试图让它在 init 内宣称扩展系统就绪会被 `verify_engine_ladder.py` 判为错误（这正是阶梯存在的理由）。`shutdown` 把阶梯重置回 `library_loaded`，避免调用方漏看 shutdown 后读到过期的“扩展已就绪”。
 
-验证：`tools/build/verify_engine_ladder.py` 把这两个新函数**用 NDK 真实编译**（最小桩替代三个 Chromium 符号），并静态断言阶梯只在可观测处推进。该检查已入 `run_tests.py`。**但 `cem_engine.cc` 本身仍需在 Linux 主机上整编才能生效**：本地没有 Chromium 树，无法整编引擎；`builds/engine/libcem_engine.so` 仍是 25 符号的旧制品，冒烟 APK 打包的也是它。因此当前 `verify_exports.py --check-so` 会如实报缺 `cem_engine_get_state`/`cem_engine_state_name`。
+验证：`tools/build/verify_engine_ladder.py` 把这两个新函数**用 NDK 真实编译**（最小桩替代三个 Chromium 符号），并静态断言阶梯只在可观测处推进。该检查已入 `run_tests.py`。**2026-12-08 已在 Linux 主机整编生效**：新引擎（27 符号，`sha256 dd0177ca…`）在真机上验证了 `0 → 2 → 0` 的阶梯，见 §7.5；`verify_exports.py --check-so` 对新产物报 27 符号一致。
 
 ---
 
@@ -572,17 +594,19 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 
 `python tests/run_tests.py`：**0 failure**；`python tools/build/build_module.py --debug` 构建并验签成功。
 
-### 9.2 必须上 Linux 主机（明日）
+### 9.2 Linux 主机（2026-12-08 已完成 1–3）
 
-1. 在构建主机上运行 `builds/remote/build_engine_remote.sh`（已补入 fixture staging 与 reference-runtime 补丁步骤）。它会依次 probe/apply 补丁、stage 夹具、应用引导补丁、`gn gen`、`autoninja cem_engine_all`。
+1. `builds/remote/build_engine_remote.sh` 在构建主机跑通：probe 10/10 → apply 10/10 → stage 夹具 → 引导补丁 → `gn gen` 成功 → `autoninja cem_engine_all` 成功（`BUILD_RC=0`）。产物 `libcem_engine.so` 120,719,944 B，`sha256 dd0177ca…577ba`。
    注意：该脚本只构建**引擎 .so**（`//engine:cem_engine_all`），不构建完整 Chrome APK。参考运行时 APK（`chrome_public_apk`，带扩展系统与引导补丁）需另行 `autoninja -C out/arm64 chrome_public_apk`，与引擎产物同源但目标不同。
-2. 产物导出后 `python tools/build/gen_engine_manifest.py --engine <so> --abi arm64` 生成清单，再 `python tools/build/build_module.py --debug` 打包带引擎的模块。
-3. `python tools/build/verify_exports.py --check-so <新so>` 应报 27 符号（当前旧制品只有 25，会如实报缺 2 项）。
+2. `gen_engine_manifest.py` 生成 `engine/manifest.properties`（`build_id fa13198b7e63e04f`），`build_module.py --debug` 打包带引擎的模块 APK 115.5 MiB，APK 内引擎哈希与清单逐字节一致。
+3. `verify_exports.py --check-so` 对新产物报 27 符号一致。
 
-### 9.3 必须上真机（明晚）
+本轮 `gn gen` 暴露并修复了两处：补丁栈幂等（见 §7.2 #7）与 GN 无文件存在性函数（同条）。
 
-1. 安装新 smoke APK，`adb logcat -s CEM-SMOKE` 应看到全部 `ok` 且 `CEM-SMOKE RESULT: PASS`，含：27/27 导出、`state_before_init=0` / `state_after_init=2` / `state_after_shutdown=0`、先绑非空再绑 NULL 的 `probe(alloc)=5`、`filesdir_dlopen=ok`。
-2. 用新日志替换 `artifacts/engine-smoke-logcat.txt`（**只能来自真实 logcat，不得手写**）。
-3. 参考运行时 APK 装到设备后，`filesDir/cem-reference-flags.txt` 写 `--enable-features=EnableExtensionsAndroid`，启动浏览器，在 `filesDir/cem/extensions/hello/` 存在的前提下观察 `--load-extension` 是否把夹具装入 registry（`get_ids` 出现预算的扩展 id），随后才是内容脚本在页面写 `cem-acceptance-marker` 的运行级证据。
+### 9.3 真机（2026-12-08 已完成 1–2；3 待做）
+
+1. **已完成**：新 smoke APK 安装运行，21 项断言全 `ok`，`CEM-SMOKE RESULT: PASS`，含 27/27 导出、`state_before_init=0` / `state_after_init=2` / `state_after_shutdown=0`、先绑非空再绑 NULL 的 `probe(alloc)=5`、`filesdir_dlopen=ok`（逐项见 §7.5）。
+2. **已完成**：`artifacts/engine-smoke-logcat.txt` 已替换为本次真实 logcat（26 行，未手写）。
+3. **待做**：参考运行时 APK 装到设备后，`filesDir/cem-reference-flags.txt` 写 `--enable-features=EnableExtensionsAndroid`，启动浏览器，在 `filesDir/cem/extensions/hello/` 存在的前提下观察 `--load-extension` 是否把夹具装入 registry（`get_ids` 出现预算的扩展 id），随后才是内容脚本在页面写 `cem-acceptance-marker` 的运行级证据。
 
 **边界不变**：上述任何一步失败都按失败记录，不使用"代码已写好"代替设备实测；`extension_running` 在拿到宿主信号前不会被任何一方声称。
