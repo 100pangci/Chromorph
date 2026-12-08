@@ -293,11 +293,33 @@ def gen(out_dir: Path) -> None:
     cc.ok(f"generated {cc.rel(out_dir)}")
 
 
-def build(out_dir: Path, targets: list[str]) -> None:
+def build(out_dir: Path, targets: list[str], *, jobs: int | None = None,
+          load_average: float | None = None) -> None:
+    """Run autoninja with an optional concurrency cap.
+
+    A full chrome_public_apk build on a 16-core / 30 GB host multiplies into
+    hundreds of concurrent clang processes, and the link steps (lld on
+    chrome_public_apk, several GB resident) run beside them. That combination
+    drove the build host into swap thrashing: the machine stayed powered on
+    but stopped answering SSH, which reads exactly like a network outage from
+    the outside. The caps below exist so that cannot silently happen again.
+    autoninja's own heuristic only sees core count; it has no idea how much
+    RAM each concurrent link will take.
+
+    -j limits compile jobs. -l makes ninja wait until the load average drops
+    below the given value before starting another job, which is what actually
+    keeps link peaks from stacking on top of a full compile wave.
+    """
     autoninja = cc.which("autoninja")
     if autoninja is None:
         raise cc.CemError("autoninja not found; install depot_tools")
-    cc.run([str(autoninja), "-C", str(out_dir), *targets], cwd=SRC, timeout=8 * 3600)
+    cmd = [str(autoninja), "-C", str(out_dir)]
+    if jobs is not None:
+        cmd.append(f"-j{jobs}")
+    if load_average is not None:
+        cmd.append(f"-l{load_average}")
+    cmd.extend(targets)
+    cc.run(cmd, cwd=SRC, timeout=8 * 3600)
     cc.ok("engine build complete")
 
 
@@ -321,6 +343,16 @@ def main(argv=None) -> int:
                              "Separates the reference APK build from the "
                              "engine build so one does not invalidate the "
                              "other's ninja files.")
+    parser.add_argument("-j", "--jobs", type=int, default=None,
+                        help="cap concurrent compile jobs (autoninja -jN). "
+                             "A full chrome_public_apk build on 16 cores "
+                             "drove the 30 GB builder into swap thrashing; "
+                             "use this to keep memory bounded.")
+    parser.add_argument("-l", "--load-average", type=float, default=None,
+                        help="tell ninja to hold new jobs while the load "
+                             "average is above this value (autoninja -lN). "
+                             "This is the cap that keeps a multi-GB link "
+                             "from stacking on a full compile wave.")
     args = parser.parse_args(argv)
 
     try:
@@ -335,7 +367,8 @@ def main(argv=None) -> int:
         if args.gen or args.build:
             gen(out_dir)
         if args.build:
-            build(out_dir, args.target or ["cem_engine_all"])
+            build(out_dir, args.target or ["cem_engine_all"],
+                  jobs=args.jobs, load_average=args.load_average)
         if not (args.gen or args.build or args.check_host):
             parser.print_help()
             return 2
