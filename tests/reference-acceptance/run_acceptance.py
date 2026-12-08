@@ -95,9 +95,40 @@ def package_files_dir(serial: str, package: str) -> str:
     return f"/data/user/0/{package}/files"
 
 
+def check_debuggable(apk: Path) -> None:
+    """Refuses to continue unless the APK is marked android:debuggable.
+
+    The non-root route needs run-as, and run-as refuses a non-debuggable
+    package. That is a property of the *built APK*, not of the GN args we
+    believe we passed: android_custom_env -> enable_wrap_sh -> debuggable_apks
+    is a derivation inside Chromium's config.gni, and this repo has been
+    wrong before about which GN builtins exist. Reading the manifest of the
+    actual artifact is the only claim worth making.
+    """
+    aapt2 = cc.android_build_tools() / ("aapt2.exe" if cc.host_is_windows()
+                                        else "aapt2")
+    if not aapt2.exists():
+        cc.warn(f"aapt2 missing at {aapt2}; cannot pre-check debuggable, "
+                "continuing to install")
+        return
+    proc = subprocess.run(
+        [str(aapt2), "dump", "xmltree", "--file", "AndroidManifest.xml",
+         str(apk)], capture_output=True, text=True, errors="replace")
+    text = proc.stdout + proc.stderr
+    if "debuggable" not in text:
+        raise cc.CemError(
+            f"{cc.rel(apk)} is not android:debuggable; run-as will refuse it. "
+            "Check that android_custom_env is set in the args template and "
+            "that gn gen regenerated (the flag only takes effect on a fresh "
+            "gen), then rebuild. Pass --use-root only if the device genuinely "
+            "cannot run a debuggable build.")
+    cc.ok("APK manifest marks android:debuggable")
+
+
 def install(serial: str, apk: Path) -> None:
     if not apk.is_file():
         raise cc.CemError(f"APK not found: {apk}")
+    check_debuggable(apk)
     cc.info(f"installing {cc.rel(apk)} ({cc.human_size(apk.stat().st_size)})")
     proc = adb("-s", serial, "install", "-r", str(apk), timeout=600, check=False)
     if proc.returncode != 0 or "Success" not in proc.stdout:
