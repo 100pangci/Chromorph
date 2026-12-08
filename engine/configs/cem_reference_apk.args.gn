@@ -77,6 +77,19 @@ android_custom_env = "CEM_REFERENCE_ACCEPTANCE=1"
 enable_stripping = false
 exclude_unwind_tables = true
 use_lld = true
+# mold is Chromium's default linker for non-official Linux Android builds
+# (compiler.gni: !is_official_build && host linux && android && arm64). This
+# tree's mold 2.41.0 does not know lld's -z force-bti -- it warns -- and every
+# link carries -Wl,--fatal-warnings, so linking libchromium_android_linker.so
+# dies with "unknown command line option: -z force-bti". The flag comes from
+# the lld_branch_target_hardening config, which arms on `use_lld` alone and
+# does not know the actual linker was swapped. Disabling mold restores lld
+# (arm64 BTI hardening intact) and changes no compile flags: every
+# `use_lld || use_mold` condition stays true via use_lld, so only link command
+# lines change and the ~51k already-compiled objects are reused. The
+# alternative -- arm_control_flow_integrity = "none" -- would also link, by
+# turning off BTI, which is not a reason to weaken the artifact.
+use_mold = false
 use_siso = false
 enable_rust = true
 enable_precompiled_headers = false

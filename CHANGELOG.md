@@ -122,6 +122,15 @@ software at present.
   "Unknown function". The staging tool now always writes the `.gni` (empty
   lists when nothing is staged) and the import is unconditional; empty
   `renaming_sources` yields an empty group, so the dependency stays valid.
+- Reference-runtime linking no longer fails with `mold: error: unknown command
+  line option: -z force-bti`. Chromium defaults `use_mold = true` for
+  non-official Linux Android arm64 builds, while the `lld_branch_target_hardening`
+  config emits lld's `-z force-bti` based on `use_lld` alone; mold 2.41.0 warns
+  about the flag, and `-Wl,--fatal-warnings` turns that warning into a link
+  failure. The args set `use_mold = false`, which restores lld and keeps BTI
+  hardening; no compile flag changes, so already-built objects are reused.
+  Turning BTI off with `arm_control_flow_integrity = "none"` would have hidden
+  the problem by weakening the artifact, and was rejected.
 - Non-official Android builds no longer fail `gn gen` with "Unresolved
   dependencies". `chrome/android/expectations/expectations.gni` computes
   `enable_manifest_verification` without the `is_official_build` term its

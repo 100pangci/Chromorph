@@ -420,7 +420,7 @@ CEM object probe (...WebContentsImpl, handle=…, switch=133, java=false): \
 | 完整构建耗时 | 约 75 分钟，51285 个目标，0 个编译失败直到链接（2026-12-07 首构）；2026-12-08 增量重编 `BUILD_RC=0` |
 | 机器可读记录 | `artifacts/engine-build-report.json`（源码 pin、主机事实、产物摘要、设备冒烟、限制） |
 
-### 7.2 `gn gen` 的八类修复（每一类都是实测踩出来的）
+### 7.2 `gn gen` / 链接的九类修复（每一类都是实测踩出来的）
 
 | # | 现象/断言 | 根因 | 修复 |
 |---|---|---|---|
@@ -432,6 +432,7 @@ CEM object probe (...WebContentsImpl, handle=…, switch=133, java=false): \
 | 6 | `args.gn` 中 `dcheck_always_on` 重复 | 模板与覆盖列表重复 | `write_args()` 用 dict 去重 |
 | 7 | 参考运行时资产块报 `Unknown function`（`exists()` 与 `file_exists()` 各踩一次） | **GN 2616 没有任何文件存在性函数**：`gn help exists` / `gn help file_exists` 都答 "No help" | `stage_reference_extension.py` 无条件写出 `.gni`（无夹具时写空列表），GN 无条件 `import`；`android_assets` 对空 `renaming_sources` 生成空 `group`，dep 始终有效 |
 | 8 | 参考 APK 的 `gn gen` 报 `Unresolved dependencies`：`//chrome/android:validate_expectations` 需要一批 `*_validate_android_manifest` / `*_validate_proguard_config` 目标 | `chrome/android/expectations/expectations.gni` 里 `enable_manifest_verification` **漏了 `is_official_build`**（同文件上一行的 `enable_libs_and_assets_verification` 有这个条件）。非 official + arm64 + stable 时它仍为 true，而 `expected_android_manifest` 只在 official bundle 目标里传入，验证目标因此不存在 | `build_engine.py` 幂等地给该公式补上 `is_official_build &&`（`gate_manifest_verification()`，带标记、精确匹配、公式变了则只警告不猜）。参考 APK 的包名与 `android:debuggable` 本就不可能匹配官方期望清单，跳过不丢信号；对 `is_official_build=true` 的引擎构建是 no-op |
+| 9 | 链接报 `mold: error: unknown command line option: -z force-bti`（`libchromium_android_linker.so`） | 上游两个开关的组合缺陷：`use_mold` 在 `!is_official_build && host linux && android && arm64` 时**默认开启**（`compiler.gni`），把链接器从 lld 换成 mold；而 `lld_branch_target_hardening`（`build/config/android/BUILD.gn`）只看 `use_lld` 就发出 `-Wl,-z,force-bti`。本树 mold 2.41.0 对该选项只报 warning，但每次链接都带 `-Wl,--fatal-warnings`，警告因而致命。Google CI 不构建这个组合 | args 层 `use_mold = false`（它是 `declare_args`，可覆盖）。`use_lld = true` 已设，三处 `use_lld \|\| use_mold` 的编译条件结果不变，只有链接命令行变化，已编译目标全部复用；BTI 加固保留。**不用** `arm_control_flow_integrity = "none"` 绕开——那会关掉 BTI |
 
 另有一处根目标：Chromium 的根 `BUILD.gn` 没有 `group("default")`，`gn gen` 会评估其中每个目标，包括引擎不链接的测试目标。`build_engine.py` 幂等追加 `group("default") { deps = [ "//engine:cem_engine_all" ] }`，让 ninja 入口明确指向引擎。
 
