@@ -113,6 +113,11 @@ TESTS = [
     # It is compiled here against stand-ins, and its call site is asserted to
     # be after initCommandLine. No-op when the upstream tree is not synced.
     ("tools/build/verify_reference_bootstrap.py", [], None),
+    # The acceptance run rests on four upstream facts (--load-extension is
+    # consumed, the branding gate cannot fire, kEnableExtensionsAndroid
+    # defaults off, the fixture is MV3). If upstream changes one, acceptance
+    # would silently measure nothing; this keeps that from going unnoticed.
+    ("tools/build/verify_reference_runtime_chain.py", [], None),
     ("tools/build/gen_host_symbols.py", ["--check"], None),
     ("tools/build/verify_mangling.py", [], need_ndk),
     ("tools/build/verify_jni.py", [], None),
