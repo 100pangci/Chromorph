@@ -190,18 +190,42 @@ def write_flags(serial: str, package: str, *, use_root: bool = False) -> None:
     cc.ok(f"flags written via {route}")
 
 
-def start_browser(serial: str, package: str) -> None:
+def process_running(serial: str, package: str) -> bool:
+    proc = adb("-s", serial, "shell", "pidof", package, check=False)
+    return proc.returncode == 0 and proc.stdout.strip() != ""
+
+
+def start_browser(serial: str, package: str, *, timeout: int = 30) -> None:
+    """Starts the reference browser and waits until its process exists.
+
+    `am start` reporting success only means the intent was delivered; a build
+    that crashes in native init still "starts". Waiting for the pid turns
+    "started" into an observation, and an early crash shows up here as a
+    failure with the app's own log tail attached, instead of as a silent
+    absence of bootstrap lines a minute later.
+    """
     adb("-s", serial, "logcat", "-c")
-    proc = adb("-s", serial, "shell", "am", "start", "-n",
+    proc = adb("-s", serial, "shell", "am", "start", "-W", "-n",
                f"{package}/org.chromium.chrome.browser.ChromeTabbedActivity",
                "-a", "android.intent.action.VIEW", "-d", "about:blank",
                check=False)
-    if proc.returncode != 0:
+    if proc.returncode != 0 or "Error" in proc.stdout:
         # Some builds expose a different launcher activity; fall back to the
         # package launch intent so a naming difference does not read as a
         # failure to start.
         adb("-s", serial, "shell", "monkey", "-p", package, "-c",
             "android.intent.category.LAUNCHER", "1", check=False)
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if process_running(serial, package):
+            cc.ok(f"{package} process is up")
+            return
+        time.sleep(2)
+    crash = adb("-s", serial, "logcat", "-d", "-t", "40", check=False)
+    raise cc.CemError(
+        f"{package} did not reach a running process within {timeout}s; "
+        f"the build likely crashed at startup. Last log lines:\n"
+        f"{crash.stdout[-2000:]}")
 
 
 def read_evidence(serial: str, timeout: int) -> str:
