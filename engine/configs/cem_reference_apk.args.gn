@@ -55,6 +55,15 @@ optimize_for_size = false
 enable_resource_allowlist_generation = false
 disable_android_lint = true
 
+# Make the APK debuggable, which `adb shell run-as` requires on a non-rooted
+# device -- and the acceptance script needs run-as to write the flags file into
+# the app's private directory before launch. Chromium has no direct
+# debuggable_apks arg: it is derived as `enable_wrap_sh && !is_official_build`,
+# and enable_wrap_sh is true whenever android_custom_env is non-empty. A
+# no-op environment entry turns the derivation on without changing behaviour.
+# The build is already !is_official_build, so this is the only missing half.
+android_custom_env = "CEM_REFERENCE_ACCEPTANCE=1"
+
 # --- toolchain --------------------------------------------------------------
 enable_stripping = false
 exclude_unwind_tables = true
