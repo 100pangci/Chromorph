@@ -1,0 +1,81 @@
+# CEM 2.0 — reference runtime APK build configuration
+#
+# Target: Chromium 159.0.8154.58 + cem-minimal-extensions stack +
+# tools/build/apply_reference_runtime_patch.py.
+#
+# This produces the *test host*, not the product. It is a phone-form-factor
+# Chromium with the native extension system compiled in, a distinct package
+# name, and the bootstrap that seeds --load-extension from the app's private
+# directory. Installing it lets the acceptance fixture prove the extension
+# actually reaches the registry and runs -- something the engine .so alone
+# cannot show.
+#
+# Deliberately NOT an official build: this APK exists to be measured, not
+# shipped. Turning off thin LTO and stripping cuts hours off the build and
+# changes nothing about whether extensions load.
+
+target_os = "android"
+target_cpu = "arm64"
+v8_target_cpu = "arm64"
+
+is_debug = false
+is_official_build = false
+is_component_build = false
+symbol_level = 1
+strip_debug_info = false
+dcheck_always_on = false
+treat_warnings_as_errors = false
+use_thin_lto = false
+
+# --- CEM extension enablement ----------------------------------------------
+# Same switch as the engine reference build. Defines
+# kEnableExtensionsAndroid from Thorium's android-extensions-support.patch.
+is_desktop_android_thorium = true
+enable_extensions_core = true
+enable_platform_apps = false
+enable_hosted_apps = false
+
+enable_webui = true
+enable_webui_ntp = true
+
+# --- Android product identity ----------------------------------------------
+# Distinct from com.android.chrome on purpose: the reference host must be
+# installable beside the user's real browser, and must never be confused with
+# it (different signing key, different package).
+android_channel = "stable"
+chrome_public_manifest_package = "org.cem.reference"
+system_webview_package_name = "org.cem.webview"
+trichrome_library_package = "org.cem.trichromelibrary"
+use_stable_package_name = false
+
+# --- Android platform -------------------------------------------------------
+android_sdk_release = "public"
+is_high_end_android = true
+optimize_for_size = false
+enable_resource_allowlist_generation = false
+disable_android_lint = true
+
+# --- toolchain --------------------------------------------------------------
+enable_stripping = false
+exclude_unwind_tables = true
+use_lld = true
+use_siso = false
+enable_rust = true
+enable_precompiled_headers = false
+clang_use_chrome_plugins = true
+
+# --- media ------------------------------------------------------------------
+media_use_ffmpeg = true
+media_use_libvpx = true
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+
+# --- deliberately off -------------------------------------------------------
+enable_reporting = false
+enable_remoting = false
+enable_vr = false
+enable_arcore = false
+enable_openxr = false
+enable_cardboard = false
+include_both_v8_snapshots = false
+disable_fieldtrial_testing_config = true

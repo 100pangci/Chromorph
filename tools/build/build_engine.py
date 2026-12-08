@@ -58,8 +58,9 @@ def check_host(*, strict: bool = True) -> bool:
     return True
 
 
-def write_args(out_dir: Path, *, abi: str, debug: bool) -> Path:
-    text = ARGS_TEMPLATE.read_text(encoding="utf-8")
+def write_args(out_dir: Path, *, abi: str, debug: bool,
+               template: Path | None = None) -> Path:
+    text = (template or ARGS_TEMPLATE).read_text(encoding="utf-8")
     overrides = [
         f'target_cpu = "{abi}"',
         f'v8_target_cpu = "{abi}"',
@@ -245,6 +246,17 @@ def main(argv=None) -> int:
     parser.add_argument("--debug", action="store_true")
     parser.add_argument("--target", action="append", default=[],
                         help="GN target (default: cem_engine_all)")
+    parser.add_argument("--args-template", type=Path, default=None,
+                        help="GN args template (default: engine/configs/"
+                             "cem_engine.args.gn). Use "
+                             "engine/configs/cem_reference_apk.args.gn with "
+                             "--target chrome_public_apk for the reference "
+                             "runtime APK.")
+    parser.add_argument("--out-name", default=None,
+                        help="output directory name (default: <abi>-<mode>). "
+                             "Separates the reference APK build from the "
+                             "engine build so one does not invalidate the "
+                             "other's ninja files.")
     args = parser.parse_args(argv)
 
     try:
@@ -252,8 +264,10 @@ def main(argv=None) -> int:
             return 0 if check_host(strict=True) else 1
         if not check_host(strict=True):
             return 1
-        out_dir = OUT_ROOT / f"{args.abi}-{'debug' if args.debug else 'release'}"
-        write_args(out_dir, abi=args.abi, debug=args.debug)
+        out_name = args.out_name or f"{args.abi}-{'debug' if args.debug else 'release'}"
+        out_dir = OUT_ROOT / out_name
+        write_args(out_dir, abi=args.abi, debug=args.debug,
+                   template=args.args_template)
         if args.gen or args.build:
             gen(out_dir)
         if args.build:
