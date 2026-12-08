@@ -607,6 +607,14 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 
 1. **已完成**：新 smoke APK 安装运行，21 项断言全 `ok`，`CEM-SMOKE RESULT: PASS`，含 27/27 导出、`state_before_init=0` / `state_after_init=2` / `state_after_shutdown=0`、先绑非空再绑 NULL 的 `probe(alloc)=5`、`filesdir_dlopen=ok`（逐项见 §7.5）。
 2. **已完成**：`artifacts/engine-smoke-logcat.txt` 已替换为本次真实 logcat（26 行，未手写）。
-3. **待做**：参考运行时 APK 装到设备后，`filesDir/cem-reference-flags.txt` 写 `--enable-features=EnableExtensionsAndroid`，启动浏览器，在 `filesDir/cem/extensions/hello/` 存在的前提下观察 `--load-extension` 是否把夹具装入 registry（`get_ids` 出现预算的扩展 id），随后才是内容脚本在页面写 `cem-acceptance-marker` 的运行级证据。
+3. **进行中（2026-12-08）**：参考运行时 APK 正在构建主机上编译
+   （`build_engine.py --target chrome_public_apk --args-template
+   engine/configs/cem_reference_apk.args.gn --out-name reference-apk-arm64`，
+   包名 `org.cem.reference`，可与官方 Chrome 并存）。构建完成后由
+   `tests/reference-acceptance/run_acceptance.py` 驱动上机：安装 →
+   写入 `filesDir/cem-reference-flags.txt`（`--enable-features=EnableExtensionsAndroid`）→
+   启动 → 读取 `CEM` 日志中的 bootstrap 行。该脚本只声称两件事：
+   `--load-extension` 是否被追加、扩展 id 是否出现在日志；**内容脚本
+   执行属于另一级证据**，需活动页面，不会由这一步冒充。
 
 **边界不变**：上述任何一步失败都按失败记录，不使用"代码已写好"代替设备实测；`extension_running` 在拿到宿主信号前不会被任何一方声称。
