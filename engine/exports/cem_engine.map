@@ -14,6 +14,8 @@
     cem_engine_shutdown;
     cem_engine_abi_version;
     cem_engine_build_id;
+    cem_engine_get_state;
+    cem_engine_state_name;
 
     cem_profile_create;
     cem_profile_destroy;

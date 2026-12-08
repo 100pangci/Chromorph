@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The smoke host's only job is to run engine_smoke.c's assertions on a real
+     device. extractNativeLibs is explicit: with it unset, AGP/install defaults
+     vary by targetSdk and installer, and when the loader does not extract the
+     .so, nativeLibraryDir still reports a path but is not populated, so the
+     filesdir copy check would fail for an environmental reason rather than an
+     engine reason. The test asserts the .so is really on disk there. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.cem.smoke">
+    <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="36"/>
+    <application android:label="CEM smoke"
+                 android:extractNativeLibs="true">
+        <activity android:name=".EngineSmoke"
+                  android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

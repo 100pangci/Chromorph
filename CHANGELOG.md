@@ -44,6 +44,35 @@ software at present.
 - Runtime JNI Zero switch resolution in the module: `HostDex` reads the
   installed `classes*.dex`, matching the callee's declaring class and the
   register passed to `invoke-static`, so no switch number is hard-coded.
+  Correct decoding of `const/4` (11n) vs `const/high16` (21h) and of the 35c
+  and 3rc invoke argument-count fields, covered by a synthetic-dex regression
+  suite plus four real APKs.
+- Engine manifest (`EngineManifest`): the module pins the bundled engine's
+  SHA-256, size, ABI, build id and Chromium tag, verifies the extracted bytes
+  before any `dlopen`, and replaces a stale staged copy atomically. Tamper,
+  truncation and path-traversal cases are exercised on the JVM by
+  `tests/EngineManifestTest.java`.
+- Engine initialisation ladder (`cem_engine_state`, `cem_engine_get_state`,
+  `cem_engine_state_name`): a rung is advanced only where the condition is
+  observed — init stops at `cem_initialized`, profile binding observes
+  `extension_system_ready`, a non-empty registry observes
+  `extension_registered`, and `extension_running` is never claimed without a
+  host signal. Compiled and asserted by `tools/build/verify_engine_ladder.py`.
+- Reproducible engine smoke host in `tests/engine-smoke/`: the C harness now
+  asserts (and the Java activity exits non-zero on failure) instead of only
+  printing, its export list is generated from `engine/exports/cem_engine.map`,
+  it proves `bind(NULL)` clears a prior binding, and it copies the engine into
+  `filesDir` and `dlopen`s it to test the staging design at `targetSdk 36`.
+  The build signs with the same debug key as the module and aligns for 16 KB
+  pages.
+- Reference-runtime bootstrap patch (`tools/build/apply_reference_runtime_patch.py`
+  + `tools/build/stage_reference_extension.py`): seeds the command line from
+  the app's private directory after `initCommandLine` (via
+  `appendSwitchesAndArguments`), extracts the acceptance fixture from APK
+  assets, and adds `--load-extension` per extension, with the fixture packaged
+  through `android_assets` and `renaming_sources`. It refuses to run unless
+  Thorium's `android-extensions-support.patch` (which defines
+  `kEnableExtensionsAndroid`) is already applied.
 
 ### Known limitations
 

@@ -1,0 +1,18 @@
+--------- beginning of main
+12-07 22:02:41.596 30914 30914 I CEM-SMOKE: dlopen ok
+12-07 22:02:41.596 30914 30914 I CEM-SMOKE: exports 25/25
+12-07 22:02:41.596 30914 30914 I CEM-SMOKE: abi=1
+12-07 22:02:41.596 30914 30914 I CEM-SMOKE: build_id=fa13198b7e63e04f
+12-07 22:02:41.596 30914 30914 I CEM-SMOKE: host_bind_at_runtime(NULL)=0
+12-07 22:02:41.596 30914 30914 I CEM-SMOKE: host_probe(alloc)=5
+12-07 22:02:41.596 30914 30914 I CEM-SMOKE: host_probe(free)=5
+12-07 22:02:41.596 30914 30914 I CEM-SMOKE: host_probe(post_task)=5
+12-07 22:02:41.596 30914 30914 I CEM-SMOKE: host_probe(feature_enabled)=5
+12-07 22:02:41.596 30914 30914 I CEM-SMOKE: host_probe(bogus)=1 err=unknown capability: bogus_capability
+12-07 22:02:41.597 30914 30914 I CEM-SMOKE: engine_init=0
+12-07 22:02:41.597 30914 30914 I CEM-SMOKE: engine_init(second)=3 (expect 3 already_initialized)
+12-07 22:02:41.597 30914 30914 I CEM-SMOKE: profile_create(NULL)=1 (expect 1 invalid_argument)
+12-07 22:02:41.597 30914 30914 I CEM-SMOKE: engine_shutdown=0
+12-07 22:02:41.600 30914 30914 I CEM-SMOKE: filesdir_dlopen=ok
+12-07 22:02:41.600 30914 30914 I CEM-SMOKE: report: exports=25/25;abi=1;build_id=fa13198b7e63e04f;bind_null=0;probe_alloc=5;probe_free=5;probe_post_task=5;probe_feature_enabled=5;probe_bogus=1;init=0;init2=3;profile_null=1;shutdown=0
+12-07 22:02:41.600 30914 30914 I CEM-SMOKE: probe=exports=25/25;abi=1;build_id=fa13198b7e63e04f;bind_null=0;probe_alloc=5;probe_free=5;probe_post_task=5;probe_feature_enabled=5;probe_bogus=1;init=0;init2=3;profile_null=1;shutdown=0

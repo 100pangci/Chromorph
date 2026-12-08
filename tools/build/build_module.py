@@ -184,8 +184,50 @@ def step_dex(tc: Toolchain, out: Path, classes: Path) -> Path:
     return dex_dir
 
 
+def engine_asset_root() -> Path:
+    """Where the module build looks for a staged engine artifact.
+
+    The engine is 120 MiB and is built on the Linux host, so it is not in the
+    repository. ``builds/engine/<abi>-release/libcem_engine.so`` is the
+    conventional location the build host copies it to before these tools
+    package it; ``--engine-asset-dir`` overrides it.
+    """
+    return cc.BUILDS_DIR / "engine" / "asset"
+
+
+def collect_engine_assets(override: str | None) -> list[tuple[Path, str]]:
+    """Returns (local file, APK entry) pairs for a bundled engine, or []."""
+
+    root = Path(override) if override else engine_asset_root()
+    if not root.exists():
+        return []
+    manifest = root / "manifest.properties"
+    if not manifest.exists():
+        raise cc.CemError(
+            f"{cc.rel(root)} exists but has no manifest.properties. A bundled "
+            "engine without a trusted digest is refused by the loader; run "
+            "tools/build/gen_engine_manifest.py first.")
+    entries = [manifest]
+    for f in sorted(root.rglob("*.so")):
+        entries.append(f)
+    if len(entries) < 2:
+        raise cc.CemError(
+            f"{cc.rel(root)} has a manifest but no engine .so; the manifest "
+            "would describe nothing.")
+    pairs = []
+    for f in entries:
+        rel = f.relative_to(root).as_posix()
+        if rel == "manifest.properties":
+            pairs.append((f, "assets/engine/manifest.properties"))
+        else:
+            # The entry name must match the manifest's `path=` field, which
+            # gen_engine_manifest.py defaults to lib/<abi>/libcem_engine.so.
+            pairs.append((f, rel))
+    return pairs
+
+
 def step_package(out: Path, resources_apk: Path, dex_dir: Path, classes: Path,
-                 *, debug: bool) -> Path:
+                 *, debug: bool, engine_dir: str | None = None) -> Path:
     """Assemble the APK: resources + dex + java resources + assets + jni libs."""
     unsigned = out / "unsigned.apk"
     if unsigned.exists():
@@ -211,6 +253,17 @@ def step_package(out: Path, resources_apk: Path, dex_dir: Path, classes: Path,
                     # as_posix(): a Windows relative path would otherwise write
                     # backslashes into the zip entry and Android would not find it.
                     zf.write(f, "assets/" + f.relative_to(assets).as_posix())
+
+        # Engine bundle. Written by the Linux build host after
+        # gen_engine_manifest.py pinned its SHA-256. Packaged uncompressed
+        # because the loader streams it straight into its staging file; a
+        # compressed entry would need a full inflate pass for no benefit at
+        # 120 MiB. The native-library loop below must not pick it up (it lives
+        # under assets/engine, not builds/native), so its ABI directory name is
+        # preserved exactly as the manifest wrote it.
+        for local, entry in collect_engine_assets(engine_dir):
+            zf.write(local, entry, compress_type=zipfile.ZIP_STORED)
+            cc.info(f"bundled {entry} ({cc.human_size(local.stat().st_size)})")
 
         # Native libraries. build_loader_native.py writes the engine bridge to
         # builds/native/jni/<abi>/libcem_loader.so and build_host_probe.py writes the
@@ -312,7 +365,7 @@ def step_sign(tc: Toolchain, aligned: Path, final: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
-def build(debug: bool) -> Path:
+def build(debug: bool, engine_dir: str | None = None) -> Path:
     if not XPOSED_JAR.exists():
         raise cc.CemError(
             f"Xposed API jar missing at {XPOSED_JAR}. Download it with:\n"
@@ -328,7 +381,8 @@ def build(debug: bool) -> Path:
     resources = step_compile_resources(tc, out)
     classes = step_compile_java(tc, out, release=not debug)
     dexes = step_dex(tc, out, classes)
-    unsigned = step_package(out, resources, dexes, classes, debug=debug)
+    unsigned = step_package(out, resources, dexes, classes, debug=debug,
+                            engine_dir=engine_dir)
     aligned = step_align(tc, out, unsigned)
     final = BUILD_ROOT / f"cem-loader-{VERSION}-{'debug' if debug else 'release'}.apk"
     step_sign(tc, aligned, final)
@@ -351,6 +405,10 @@ def main(argv=None) -> int:
     parser.add_argument("--debug", action="store_true", help="debug build (default)")
     parser.add_argument("--release", action="store_true", help="release build")
     parser.add_argument("--clean", action="store_true")
+    parser.add_argument("--engine-dir", default=None,
+                        help="directory holding manifest.properties and the "
+                             "engine .so to bundle (default: builds/engine/asset; "
+                             "no engine is bundled when it is absent)")
     args = parser.parse_args(argv)
 
     try:
@@ -358,7 +416,7 @@ def main(argv=None) -> int:
             clean()
             return 0
         debug = not args.release
-        build(debug=debug)
+        build(debug=debug, engine_dir=args.engine_dir)
     except cc.CemError as exc:
         cc.error(str(exc))
         # Delete any APK left from a previous run. Without this, a failed build

@@ -58,6 +58,9 @@ public final class HostDex {
     private static final int MAX_DEX_SIZE = 512 * 1024 * 1024;
     private static final int MAX_STRINGS = 4_000_000;
     private static final int MAX_TYPES = 4_000_000;
+    private static final int MAX_PROTOS = 4_000_000;
+    private static final int MAX_METHODS = 8_000_000;
+    private static final int MAX_CLASSES = 4_000_000;
     private static final int HEADER_STRING_IDS_OFF = 0x3C;
     private static final int HEADER_TYPE_IDS_OFF = 0x44;
     private static final int HEADER_PROTO_IDS_OFF = 0x4C;
@@ -81,18 +84,35 @@ public final class HostDex {
 
     private HostDex(ByteBuffer data) {
         this.data = data;
-        this.stringIdsOffsets = new int[readInt(data, 0x38)];
+        // Every count is validated before the array is allocated. A corrupt
+        // header can claim a count of 2^31-1, and `new int[huge]` raises
+        // OutOfMemoryError -- an Error, not a RuntimeException, so the
+        // fromBuffer catch block would not stop it and the host process would
+        // die. The caps are far above any real dex (Chrome 159's largest
+        // classes.dex declares ~180k methods).
+        int stringCount = readInt(data, 0x38);
+        if (stringCount < 0 || stringCount > MAX_STRINGS) {
+            throw new IllegalArgumentException("implausible string count " + stringCount);
+        }
+        this.stringIdsOffsets = new int[stringCount];
         this.stringCache = new String[stringIdsOffsets.length];
         int stringIdsOff = readInt(data, HEADER_STRING_IDS_OFF);
         for (int i = 0; i < stringIdsOffsets.length; i++) {
             stringIdsOffsets[i] = readInt(data, stringIdsOff + i * 4);
         }
-        this.typeIdsStringIdx = new int[readInt(data, 0x40)];
+        int typeCount = readInt(data, 0x40);
+        if (typeCount < 0 || typeCount > MAX_TYPES) {
+            throw new IllegalArgumentException("implausible type count " + typeCount);
+        }
+        this.typeIdsStringIdx = new int[typeCount];
         int typeIdsOff = readInt(data, HEADER_TYPE_IDS_OFF);
         for (int i = 0; i < typeIdsStringIdx.length; i++) {
             typeIdsStringIdx[i] = readInt(data, typeIdsOff + i * 4);
         }
         int protoCount = readInt(data, 0x48);
+        if (protoCount < 0 || protoCount > MAX_PROTOS) {
+            throw new IllegalArgumentException("implausible proto count " + protoCount);
+        }
         this.protoIdsReturnType = new int[protoCount];
         this.protoIdsParamsOff = new int[protoCount];
         this.protoIdsShorty = new int[protoCount];
@@ -104,6 +124,9 @@ public final class HostDex {
             protoIdsParamsOff[i] = readInt(data, base + 8);
         }
         int methodCount = readInt(data, 0x58);
+        if (methodCount < 0 || methodCount > MAX_METHODS) {
+            throw new IllegalArgumentException("implausible method count " + methodCount);
+        }
         this.methodIdsClassIdx = new int[methodCount];
         this.methodIdsProto = new int[methodCount];
         this.methodIdsNameIdx = new int[methodCount];
@@ -115,6 +138,9 @@ public final class HostDex {
             methodIdsNameIdx[i] = readInt(data, base + 4);
         }
         int classCount = readInt(data, HEADER_CLASS_DEFS_SIZE);
+        if (classCount < 0 || classCount > MAX_CLASSES) {
+            throw new IllegalArgumentException("implausible class count " + classCount);
+        }
         this.classDefsClassIdx = new int[classCount];
         this.classDefsClassDataOff = new int[classCount];
         this.classDefsInterfacesOff = new int[classCount];
@@ -234,20 +260,24 @@ public final class HostDex {
         }
     }
 
+    /**
+     * Package-visible so the regression test can drive the real header
+     * validation and bytecode scan against a hand-built dex image. Production
+     * callers go through {@link #open} / {@link #openAll}, which use it too.
+     */
     @Nullable
-    private static HostDex fromBuffer(ByteBuffer buffer) {
+    static HostDex fromBuffer(ByteBuffer buffer) {
         buffer.order(ByteOrder.LITTLE_ENDIAN);
         if (buffer.capacity() < 112
                 || buffer.get(0) != 'd' || buffer.get(1) != 'e' || buffer.get(2) != 'x') {
             return null;
         }
+        // The counts are checked inside the constructor, before it allocates.
+        // OutOfMemoryError is deliberately not caught here: it means the
+        // process is already out of memory, and swallowing it would make the
+        // resolver silently report "no dex" instead of surfacing the failure.
         try {
-            HostDex dex = new HostDex(buffer);
-            if (dex.stringIdsOffsets.length > MAX_STRINGS
-                    || dex.typeIdsStringIdx.length > MAX_TYPES) {
-                return null;
-            }
-            return dex;
+            return new HostDex(buffer);
         } catch (RuntimeException e) {
             return null;
         }
@@ -623,7 +653,7 @@ public final class HostDex {
      * constant that is not the switch argument, would otherwise be accepted
      * and would dispatch to the wrong native function.
      */
-    private int scanCode(int codeOff, String muxName, int muxTypeIdx) {
+    int scanCode(int codeOff, String muxName, int muxTypeIdx) {
         if (codeOff < 0 || codeOff + 16 > data.capacity()) {
             return -1;
         }
@@ -635,20 +665,38 @@ public final class HostDex {
         if ((long) insnsOff + (long) insnsSize * 2 > data.capacity()) {
             return -1;
         }
-        int lastConst = Integer.MIN_VALUE;
+        // The "has a constant" flag is separate from the constant's value.
+        // Using a value sentinel (the previous draft used Integer.MIN_VALUE)
+        // silently rejected a real const vX, #0x80000000, which a 31i encoding
+        // can produce for a shift/flag constant. The flag makes the test
+        // unambiguous for every int.
+        boolean haveConst = false;
+        int lastConst = 0;
         int lastConstReg = -1;
         int lastConstPc = -1;
         int lastConstWidth = 0;
+        // Every successful match inside one method. JNI Zero's shape is
+        // normally unique, but two call sites with the same constant (or the
+        // same register reused for two different constants) must not be
+        // resolved by "whichever comes first": that is a coin flip that a
+        // build could flip. Only a single distinct value is accepted.
+        int matchCount = 0;
+        int matchedValue = 0;
+        boolean conflicting = false;
         int pc = 0;
         while (pc < insnsSize) {
             int unit = readUnsignedShort(data, insnsOff + pc * 2);
             int opcode = unit & 0xFF;
             int width = instructionWidth(opcode);
-            if (width < 0) {
-                return -1;  // unknown opcode: stop rather than desync
-            }
-            if (pc + width > insnsSize) {
-                return -1;  // truncated instruction: do not read past the method
+            if (width < 0 || pc + width > insnsSize) {
+                // Unknown opcode or a truncated final instruction. Decoding is
+                // sequential and every earlier width was exact, so anything
+                // already matched is still trustworthy; only the remainder of
+                // the method must not be read. Stop scanning and let the
+                // uniqueness rules below decide. The previous draft discarded
+                // an unambiguous match whenever a later byte was unassigned,
+                // which turned a resolvable switch into UNRESOLVED.
+                break;
             }
             if (opcode >= 0x12 && opcode <= 0x15) {
                 if (opcode == 0x12) {
@@ -660,15 +708,26 @@ public final class HostDex {
                     lastConstReg = (unit >> 8) & 0xFF;
                     lastConst = (short) readUnsignedShort(data, insnsOff + (pc + 1) * 2);
                 } else if (opcode == 0x14) {
+                    // const (31i): A = destination register, the next two code
+                    // units are the full signed 32-bit literal, little-endian.
+                    // Reading it as high16<<16 was wrong in both directions:
+                    // it truncated every literal above 0x7FFF and, worse,
+                    // turned literals like 0x12345 into 0x20000.
+                    lastConstReg = (unit >> 8) & 0xFF;
+                    lastConst = readInt(data, insnsOff + (pc + 1) * 2);
+                } else {
+                    // const/high16 (21h): A = destination register, the next
+                    // one code unit is the signed high 16 bits; the low 16 bits
+                    // are zero. Reading 32 bits here consumed the following
+                    // instruction's first code unit and desynchronised the
+                    // scan (which is why the width table says 2, not 3).
                     lastConstReg = (unit >> 8) & 0xFF;
                     int hi = (short) readUnsignedShort(data, insnsOff + (pc + 1) * 2);
                     lastConst = hi << 16;
-                } else {
-                    lastConstReg = (unit >> 8) & 0xFF;
-                    lastConst = readInt(data, insnsOff + (pc + 1) * 2);
                 }
                 lastConstPc = pc;
                 lastConstWidth = width;
+                haveConst = true;
             } else if (opcode == 0x71 || opcode == 0x77) {
                 // invoke-static (35c) / invoke-static/range (3rc). The mux
                 // proxy methods are static; the shipped shape for
@@ -679,21 +738,45 @@ public final class HostDex {
                 String name = methodNameForIdx(methodIdx);
                 int calleeClass = (methodIdx >= 0 && methodIdx < methodIdsClassIdx.length)
                         ? methodIdsClassIdx[methodIdx] : -1;
+                // 35c is "A|G|op BBBB F|E|D|C": the argument word count A and
+                // the fifth register G live in bits 12-15 and 8-11 of the
+                // *first* code unit, the method index in the second, and the
+                // four low registers in the third. 3rc is "AA|op BBBB CCCC":
+                // the count is the high byte of the first unit and the first
+                // register the whole third unit.
+                int unit0 = readUnsignedShort(data, insnsOff + pc * 2);
+                int argCount = opcode == 0x71
+                        ? (unit0 >> 12) & 0xF
+                        : (unit0 >> 8) & 0xFF;
                 int firstArg = opcode == 0x71
                         ? readUnsignedShort(data, insnsOff + (pc + 2) * 2) & 0xF
                         : readUnsignedShort(data, insnsOff + (pc + 2) * 2);
                 boolean adjacent = lastConstPc >= 0 && lastConstPc + lastConstWidth == pc;
                 if (muxName.equals(name)
                         && calleeClass >= 0 && calleeClass == muxTypeIdx
-                        && lastConst != Integer.MIN_VALUE
+                        && haveConst
+                        && argCount > 0
                         && lastConstReg == firstArg
                         && adjacent) {
-                    return lastConst;
+                    if (matchCount == 0) {
+                        matchedValue = lastConst;
+                    } else if (matchedValue != lastConst) {
+                        conflicting = true;
+                    }
+                    matchCount++;
                 }
             }
             pc += width;
         }
-        return -1;
+        if (conflicting) {
+            // Two call sites in one method disagree about the switch number.
+            // Returning either would be a guess that a build could invalidate;
+            // report "not found" so the caller falls through to the next
+            // resolution strategy instead of dispatching to the wrong native
+            // function.
+            return -1;
+        }
+        return matchCount > 0 ? matchedValue : -1;
     }
 
     private String methodNameForIdx(int methodIdx) {

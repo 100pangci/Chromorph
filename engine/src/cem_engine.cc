@@ -66,9 +66,26 @@ struct ProfileEntry {
   bool off_the_record = false;
 };
 
+// One entry per (profile, extension id) handed out by registry_get.
+//
+// Earlier this function returned a fresh integer without recording anything:
+// the value could not be resolved, could not be invalidated, and could collide
+// with a later profile handle. Keyed reuse keeps the map bounded by the number
+// of installed extensions instead of by the number of calls, and makes
+// cem_profile_destroy able to invalidate the entries that belong to it.
+struct ExtensionHandleEntry {
+  cem_handle profile = 0;
+  std::string extension_id;
+};
+
 struct EngineState {
   std::mutex mutex;
   bool initialized = false;
+  // Highest rung of cem_engine_state this engine can currently prove. Starts
+  // at LIBRARY_LOADED because reaching this code at all means the symbol is
+  // reachable. Advanced only where the condition is observed, never because a
+  // call returned CEM_OK.
+  cem_engine_state state = CEM_STATE_LIBRARY_LOADED;
   cem_engine_config config{};
   std::string host_package;
   std::string host_version;
@@ -80,6 +97,7 @@ struct EngineState {
   // must be resolvable across calls. Extension identities are always supplied
   // as id strings by callers, so no extension-handle map is kept.
   std::unordered_map<cem_handle, ProfileEntry> profiles;
+  std::unordered_map<cem_handle, ExtensionHandleEntry> extension_handles;
   cem_handle next_handle = 1;
 
   // UnpackedInstaller is refcounted and keeps running install checks after
@@ -88,7 +106,26 @@ struct EngineState {
   // destroyed mid-check.
   std::vector<scoped_refptr<extensions::UnpackedInstaller>> loaded_installers;
 
+  // The id produced by the most recent accepted install_unpacked call.
+  //
+  // The synchronous C ABI cannot report the outcome of the asynchronous
+  // preload/requirements checks that start after LoadFromCommandLine returns,
+  // so returning CEM_OK means "the load started", not "the extension is
+  // installed". Recording the id gives the loader something to watch for in
+  // the registry instead of re-deriving it, and makes that distinction
+  // inspectable rather than hidden.
+  std::string last_install_extension_id;
+
   cem_handle AllocateHandle() { return next_handle++; }
+
+  // The ladder never moves backwards except on shutdown. Callers pass the rung
+  // they actually observed; a lower rung is ignored rather than regressing the
+  // reported state.
+  void AdvanceState(cem_engine_state observed) {
+    if (observed > state) {
+      state = observed;
+    }
+  }
 };
 
 // Last error for the calling thread. The header promises
@@ -134,6 +171,20 @@ Profile* GetProfileLocked(cem_handle handle, std::string* error) {
     return nullptr;
   }
   return profile;
+}
+
+// Refuses an upstream call that is only legal on the UI thread.
+//
+// Every mutating extension API in this revision has a UI-thread DCHECK or, in
+// ExtensionRegistrar::UninstallExtension's case, a CHECK. The header promises
+// these entry points are thread-safe, so the contract is enforced here instead
+// of by aborting the host. Returns true when the caller may proceed.
+bool RequireUiThread(std::string* error) {
+  if (content::BrowserThread::CurrentlyOn(content::BrowserThread::UI)) {
+    return true;
+  }
+  *error = "this call must be made on the browser UI thread";
+  return false;
 }
 
 // Looks up an extension by id. Caller must hold State().mutex.
@@ -216,6 +267,7 @@ cem_status cem_host_bind_at_runtime(const cem_host_bindings* bindings) {
 
 cem_status cem_host_probe(const char* capability) {
   if (!capability) {
+    cem::LastError() = "capability name is required";
     return CEM_ERR_INVALID_ARGUMENT;
   }
   auto& state = cem::State();
@@ -281,9 +333,17 @@ cem_status cem_engine_init(const cem_engine_config* config) {
   state.data_dir = config->data_dir ? config->data_dir : "";
   state.resource_dir = config->resource_dir ? config->resource_dir : "";
   state.initialized = true;
+  // The ABI check above passed and the wrapper's singletons now exist. These
+  // are the only two rungs init itself can prove: no Chromium thread is
+  // touched here, and no extension system is queried, so the ladder stops at
+  // CEM_INITIALIZED. A caller wanting "extensions are ready" must look at the
+  // rung after binding a profile.
+  state.AdvanceState(CEM_STATE_ABI_VERIFIED);
+  state.AdvanceState(CEM_STATE_CEM_INITIALIZED);
   cem::LastError().clear();
   LOG(INFO) << "CEM engine " << cem::kBuildId << " initialized for "
-            << state.host_package << " " << state.host_version;
+            << state.host_package << " " << state.host_version
+            << " (state=" << cem_engine_state_name(state.state) << ")";
   return CEM_OK;
 }
 
@@ -293,11 +353,64 @@ cem_status cem_engine_shutdown(void) {
   if (!state.initialized) {
     return CEM_OK;
   }
+  // UnpackedInstaller holds a raw_ptr to the host BrowserContext and observes
+  // its shutdown notifier. Keeping the refcounts alive past cem_engine_shutdown
+  // -- and across a later init -- would leave installers attached to a context
+  // the engine no longer tracks. Each one DCHECKs the UI thread in its
+  // destructor, so this is only done where that holds.
+  if (content::BrowserThread::CurrentlyOn(content::BrowserThread::UI)) {
+    state.loaded_installers.clear();
+  }
   state.profiles.clear();
+  state.extension_handles.clear();
+  state.last_install_extension_id.clear();
+  state.bindings = cem_host_bindings{};
+  state.config = cem_engine_config{};
+  state.host_package.clear();
+  state.host_version.clear();
+  state.data_dir.clear();
+  state.resource_dir.clear();
   state.initialized = false;
+  // Back to the only rung that is still true after shutdown: the library is
+  // still loaded. Leaving a higher rung set would let a caller that missed the
+  // shutdown read a stale "extensions ready".
+  state.state = CEM_STATE_LIBRARY_LOADED;
   cem::LastError().clear();
-  LOG(INFO) << "CEM engine shut down";
+  LOG(INFO) << "CEM engine shut down (state reset to library_loaded)";
   return CEM_OK;
+}
+
+cem_status cem_engine_get_state(cem_engine_state* out_state) {
+  if (!out_state) {
+    cem::LastError() = "out_state is required";
+    return CEM_ERR_INVALID_ARGUMENT;
+  }
+  auto& state = cem::State();
+  std::lock_guard<std::mutex> lock(state.mutex);
+  *out_state = state.state;
+  return CEM_OK;
+}
+
+const char* cem_engine_state_name(cem_engine_state state) {
+  switch (state) {
+    case CEM_STATE_LIBRARY_LOADED:
+      return "library_loaded";
+    case CEM_STATE_ABI_VERIFIED:
+      return "abi_verified";
+    case CEM_STATE_CEM_INITIALIZED:
+      return "cem_initialized";
+    case CEM_STATE_CHROMIUM_RUNTIME_INITIALIZED:
+      return "chromium_runtime_initialized";
+    case CEM_STATE_EXTENSION_SYSTEM_READY:
+      return "extension_system_ready";
+    case CEM_STATE_EXTENSION_REGISTERED:
+      return "extension_registered";
+    case CEM_STATE_EXTENSION_RUNNING:
+      return "extension_running";
+  }
+  // A state outside the enum is a caller bug or a newer ABI; naming it is
+  // better than returning NULL, which every caller would have to special-case.
+  return "unknown_state";
 }
 
 // ---------------------------------------------------------------------------
@@ -334,10 +447,20 @@ cem_status cem_profile_create(void* browser_context, int is_off_the_record,
         "compiled into this Chrome build";
     return CEM_ERR_HOST_MISMATCH;
   }
+  // Reaching here means the host handed us a context and
+  // ExtensionsBrowserClient::Get() returned non-null. That is an observation,
+  // not an inference: the extension system is present in this build, and the
+  // engine is running on the host's browser thread with its services live.
+  if (content::BrowserThread::CurrentlyOn(content::BrowserThread::UI)) {
+    state.AdvanceState(CEM_STATE_CHROMIUM_RUNTIME_INITIALIZED);
+  }
+  state.AdvanceState(CEM_STATE_EXTENSION_SYSTEM_READY);
   cem_handle handle = state.AllocateHandle();
   state.profiles[handle] = cem::ProfileEntry{context, is_off_the_record != 0};
   cem::LastError().clear();
   *out_profile = handle;
+  LOG(INFO) << "CEM profile bound (state="
+            << cem_engine_state_name(state.state) << ")";
   return CEM_OK;
 }
 
@@ -345,6 +468,16 @@ cem_status cem_profile_destroy(cem_handle profile) {
   auto& state = cem::State();
   std::lock_guard<std::mutex> lock(state.mutex);
   state.profiles.erase(profile);
+  // Extension handles are scoped to their profile; leaving them behind would
+  // let a later call resolve an id through a profile that no longer exists.
+  for (auto it = state.extension_handles.begin();
+       it != state.extension_handles.end();) {
+    if (it->second.profile == profile) {
+      it = state.extension_handles.erase(it);
+    } else {
+      ++it;
+    }
+  }
   return CEM_OK;
 }
 
@@ -352,6 +485,7 @@ cem_status cem_profile_get_pref_service(cem_handle profile, cem_handle* out_pref
   auto& state = cem::State();
   std::lock_guard<std::mutex> lock(state.mutex);
   if (!out_prefs) {
+    cem::LastError() = "out_prefs is required";
     return CEM_ERR_INVALID_ARGUMENT;
   }
   std::string error;
@@ -375,9 +509,11 @@ cem_status cem_extension_registry_get(cem_handle profile, const char* extension_
   auto& state = cem::State();
   std::lock_guard<std::mutex> lock(state.mutex);
   if (!state.initialized) {
+    cem::LastError() = "engine not initialized";
     return CEM_ERR_NOT_INITIALIZED;
   }
   if (!extension_id || !out_extension) {
+    cem::LastError() = "extension_id and out_extension are required";
     return CEM_ERR_INVALID_ARGUMENT;
   }
   std::string error;
@@ -386,12 +522,21 @@ cem_status cem_extension_registry_get(cem_handle profile, const char* extension_
     cem::LastError() = error;
     return CEM_ERR_NOT_FOUND;
   }
-  // Handles are referenced by later calls (uninstall/set_enabled/action_get)
-  // as (profile, extension_id) pairs, and every one of those call sites takes
-  // the id string, not this handle. Storing a map entry here would grow
-  // without bound and never be read. Return a value handle and record only the
-  // identity, so a future API can release it explicitly.
-  *out_extension = state.AllocateHandle();
+  // Later calls take (profile, extension_id) pairs, not this handle, but a
+  // handle that cannot be resolved or invalidated is still wrong to hand out:
+  // it could alias a future profile handle. Keyed reuse makes it stable and
+  // bounded, cem_profile_destroy removes it, and a later API can resolve it.
+  for (const auto& entry : state.extension_handles) {
+    if (entry.second.profile == profile
+        && entry.second.extension_id == extension_id) {
+      *out_extension = entry.first;
+      cem::LastError().clear();
+      return CEM_OK;
+    }
+  }
+  cem_handle handle = state.AllocateHandle();
+  state.extension_handles[handle] = cem::ExtensionHandleEntry{profile, extension_id};
+  *out_extension = handle;
   cem::LastError().clear();
   return CEM_OK;
 }
@@ -400,6 +545,17 @@ int cem_extension_registry_get_ids(cem_handle profile, const char** out_ids,
                                    int capacity) {
   auto& state = cem::State();
   std::lock_guard<std::mutex> lock(state.mutex);
+  if (!state.initialized) {
+    cem::LastError() = "engine not initialized";
+    return -static_cast<int>(CEM_ERR_NOT_INITIALIZED);
+  }
+  // A negative capacity is not a count query: only a NULL out_ids is. Without
+  // this check a caller passing -1 with a non-null buffer would get a positive
+  // "total" back while nothing was written.
+  if (out_ids && capacity < 0) {
+    cem::LastError() = "capacity must not be negative";
+    return -static_cast<int>(CEM_ERR_INVALID_ARGUMENT);
+  }
   std::string error;
   Profile* profile_ptr = cem::GetProfileLocked(profile, &error);
   if (!profile_ptr) {
@@ -414,6 +570,12 @@ int cem_extension_registry_get_ids(cem_handle profile, const char** out_ids,
     return -static_cast<int>(CEM_ERR_UNSUPPORTED);
   }
   const auto& enabled = registry->enabled_extensions();
+  // A non-empty registry is the only observation the engine has that an
+  // extension really got registered. It is not "running": that needs a host
+  // signal, so the ladder stops at REGISTERED.
+  if (!enabled.empty()) {
+    state.AdvanceState(CEM_STATE_EXTENSION_REGISTERED);
+  }
   // The return value is the number of ids actually written, not the number
   // visited: a caller with capacity 3 must be able to trust "3" means "3
   // valid entries in out_ids", not "3 written of 40 existing". When out_ids is
@@ -529,7 +691,12 @@ cem_status cem_extension_registry_install_unpacked(cem_handle profile,
     }
     return CEM_ERR_INTERNAL;
   }
-  LOG(INFO) << "CEM installed unpacked extension " << extension_id;
+  // CEM_OK here means the synchronous load and registration completed. The
+  // preload/requirements checks that UnpackedInstaller starts afterwards run
+  // asynchronously and can still reject the extension; the loader must confirm
+  // membership in the registry rather than treat this as final acceptance.
+  LOG(INFO) << "CEM started unpacked extension " << extension_id;
+  state.last_install_extension_id = extension_id;
   state.loaded_installers.push_back(std::move(installer));
   cem::LastError().clear();
   return CEM_OK;
@@ -539,10 +706,19 @@ cem_status cem_extension_registry_uninstall(cem_handle profile,
                                             const char* extension_id) {
   auto& state = cem::State();
   std::lock_guard<std::mutex> lock(state.mutex);
-  if (!state.initialized || !extension_id) {
-    return !state.initialized ? CEM_ERR_NOT_INITIALIZED : CEM_ERR_INVALID_ARGUMENT;
+  if (!state.initialized) {
+    cem::LastError() = "engine not initialized";
+    return CEM_ERR_NOT_INITIALIZED;
+  }
+  if (!extension_id) {
+    cem::LastError() = "extension id is required";
+    return CEM_ERR_INVALID_ARGUMENT;
   }
   std::string error;
+  if (!cem::RequireUiThread(&error)) {
+    cem::LastError() = error;
+    return CEM_ERR_INVALID_ARGUMENT;
+  }
   Profile* profile_ptr = cem::GetProfileLocked(profile, &error);
   if (!profile_ptr) {
     cem::LastError() = error;
@@ -553,15 +729,30 @@ cem_status cem_extension_registry_uninstall(cem_handle profile,
     cem::LastError() = "ExtensionRegistrar unavailable";
     return CEM_ERR_UNSUPPORTED;
   }
+  // ExtensionRegistrar::UninstallExtension does
+  //   CHECK(registry_->GetInstalledExtension(id))
+  // so an unknown or stale id aborts the host process. The public C ABI takes
+  // ids from its caller and must fail closed instead: resolve first, and
+  // report NOT_FOUND the way every other lookup in this file does.
+  auto* registry = extensions::ExtensionRegistry::Get(profile_ptr);
+  if (!registry
+      || !registry->GetInstalledExtension(extension_id)) {
+    cem::LastError() = "extension not installed: " + std::string(extension_id);
+    return CEM_ERR_NOT_FOUND;
+  }
   // Chromium 159: uninstall lives on ExtensionRegistrar, not ExtensionService.
   // The signature is (id, UninstallReason, std::u16string*, OnceClosure).
   std::u16string uninstall_error;
   if (!registrar->UninstallExtension(
           extension_id, extensions::UNINSTALL_REASON_USER_INITIATED,
           &uninstall_error, base::NullCallback())) {
-    cem::LastError() = "uninstall refused by upstream";
+    // Policy can refuse (UserMayModifySettings / MustRemainInstalled). The
+    // reason is a localized string; the engine reports the refusal rather than
+    // claiming success.
+    cem::LastError() = "uninstall refused by policy";
     return CEM_ERR_INTERNAL;
   }
+  cem::LastError().clear();
   return CEM_OK;
 }
 
@@ -570,10 +761,21 @@ cem_status cem_extension_registry_set_enabled(cem_handle profile,
                                               int enabled) {
   auto& state = cem::State();
   std::lock_guard<std::mutex> lock(state.mutex);
-  if (!state.initialized || !extension_id) {
-    return !state.initialized ? CEM_ERR_NOT_INITIALIZED : CEM_ERR_INVALID_ARGUMENT;
+  if (!state.initialized) {
+    cem::LastError() = "engine not initialized";
+    return CEM_ERR_NOT_INITIALIZED;
+  }
+  if (!extension_id) {
+    cem::LastError() = "extension id is required";
+    return CEM_ERR_INVALID_ARGUMENT;
   }
   std::string error;
+  // EnableExtension / DisableExtension both DCHECK the UI thread. Here the
+  // report is a wrong-argument diagnosis rather than a crash.
+  if (!cem::RequireUiThread(&error)) {
+    cem::LastError() = error;
+    return CEM_ERR_INVALID_ARGUMENT;
+  }
   Profile* profile_ptr = cem::GetProfileLocked(profile, &error);
   if (!profile_ptr) {
     cem::LastError() = error;
@@ -583,6 +785,17 @@ cem_status cem_extension_registry_set_enabled(cem_handle profile,
   if (!registrar) {
     cem::LastError() = "ExtensionRegistrar unavailable";
     return CEM_ERR_UNSUPPORTED;
+  }
+  // Both paths are no-ops for an id the profile does not know, which would be
+  // reported as success. Resolve first so the caller gets a real answer.
+  auto* registry = extensions::ExtensionRegistry::Get(profile_ptr);
+  const extensions::Extension* extension =
+      registry ? registry->GetExtensionById(
+                     extension_id, extensions::ExtensionRegistry::EVERYTHING)
+               : nullptr;
+  if (!extension) {
+    cem::LastError() = "extension not found: " + std::string(extension_id);
+    return CEM_ERR_NOT_FOUND;
   }
   if (enabled) {
     registrar->EnableExtension(extension_id);
@@ -593,6 +806,7 @@ cem_status cem_extension_registry_set_enabled(cem_handle profile,
         extensions::disable_reason::DISABLE_USER_ACTION};
     registrar->DisableExtension(extension_id, reasons);
   }
+  cem::LastError().clear();
   return CEM_OK;
 }
 
@@ -604,10 +818,16 @@ cem_status cem_extension_action_get(cem_handle profile, const char* extension_id
                                     cem_action_state* out_state) {
   auto& state = cem::State();
   std::lock_guard<std::mutex> lock(state.mutex);
-  if (!state.initialized || !extension_id || !out_state) {
+  if (!state.initialized) {
+    cem::LastError() = "engine not initialized";
+    return CEM_ERR_NOT_INITIALIZED;
+  }
+  if (!extension_id || !out_state) {
+    cem::LastError() = "extension id and out_state are required";
     return CEM_ERR_INVALID_ARGUMENT;
   }
   if (out_state->struct_size != sizeof(cem_action_state)) {
+    cem::LastError() = "struct_size does not match cem_action_state";
     return CEM_ERR_INVALID_ARGUMENT;
   }
   std::string error;
@@ -703,6 +923,7 @@ cem_status cem_webui_register_bindings(void) {
 cem_status cem_webui_get_extension_page_url(char* buf, size_t buf_len) {
   constexpr char kUrl[] = "chrome://extensions/";
   if (!buf || buf_len < sizeof(kUrl)) {
+    cem::LastError() = "buffer is null or smaller than chrome://extensions/";
     return CEM_ERR_INVALID_ARGUMENT;
   }
   // The URL is only meaningful once the WebUI handler is registered; until
@@ -740,6 +961,7 @@ int cem_resource_get_by_id(uint32_t resource_id, void* buf, size_t buf_len) {
   if (!buf || buf_len == 0) {
     // The header says: bytes written, or a negative cem_status. Returning the
     // positive enum here would read as "1 byte written".
+    cem::LastError() = "buffer is null or zero length";
     return -static_cast<int>(CEM_ERR_INVALID_ARGUMENT);
   }
   // Upstream ResourceBundle lookup; not yet wired (TODO-R1).

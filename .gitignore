@@ -17,9 +17,16 @@ artifacts/*
 !artifacts/*.json
 !artifacts/*.md
 !artifacts/elf-evidence.txt
+# The real-device smoke run for the reference engine. Small, human-readable,
+# and the only evidence in the tree that the engine binary loads on Android.
+# Regenerate from a real `adb logcat`; never hand-edit or synthesize it.
+!artifacts/engine-smoke-logcat.txt
 # Large evidence stays out even when it matches the extensions above.
 artifacts/cft-versions.json
 artifacts/elf/fde_starts.json
+# Local patch-stack state written by tools/sync/apply_patches.py. It describes
+# which patches this checkout has applied, which is machine state, not source.
+artifacts/patch-journal.json
 
 # ---------------------------------------------------------------------------
 # Upstream checkouts. Fetched by `python cem.py sync-upstream` from the

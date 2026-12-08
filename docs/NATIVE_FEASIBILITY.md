@@ -111,7 +111,7 @@
 | `ExtensionUi` 接口"始终编译" | 源码注释 | **158 实测中被 R8 剥离，该 seam 不可用** |
 | stub 工厂目标存在 | `*/stub/BUILD.gn` | 上游预留替换点，但 158 产物中不存在 |
 | Thorium 用独立开关实现手机+扩展 | `android-extensions-support.patch` | 唯一已知的可行构建形态 |
-| 引擎构建产物 | **已构建**（Fedora 45 主机，2026-12-07；见 STATUS §7） | `libcem_engine.so`，25 个导出，build-id `faaf06e5233755167e0d4b540a7ffadaf39f2735` |
+| 引擎构建产物 | **已构建**（Fedora 45 主机，2026-12-07；见 STATUS §7） | `libcem_engine.so`，构建时 25 个导出，build-id `faaf06e5233755167e0d4b540a7ffadaf39f2735`；源码后加状态阶梯 2 个导出（共 27），待 Linux 重编（STATUS §7.6） |
 
 **任务 5 的分类结果（实测，`python tools/analysis/extensions_closure.py --check` 锁定）**：
 

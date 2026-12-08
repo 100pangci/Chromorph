@@ -35,6 +35,10 @@ public final class NativeLoader {
     private static boolean sLoaded;
     private static String sLastReport = "not attempted";
     private static volatile String sModuleApkPath;
+    // The manifest the staged engine was verified against, kept so the running
+    // library's reported build id can be checked after dlopen. Null when the
+    // module bundles no engine.
+    private static volatile EngineManifest sManifest;
 
     private NativeLoader() {}
 
@@ -256,12 +260,29 @@ public final class NativeLoader {
                     absoluteEnginePath,
                     dataDir.getAbsolutePath(),
                     resourceDir.getAbsolutePath());
-            sLastReport = result;
             Log.i(TAG, "CEM engine init: " + result);
             Map<String, String> parsed = parseReport(result);
             if ("0".equals(parsed.get("status"))) {
+                // Only a successful init becomes the last report. The previous
+                // draft assigned it before parsing, so a failed init left
+                // sLastReport holding failure text that lastReport() would keep
+                // returning as if it were the current state.
+                sLastReport = result;
+                String problem = verifyEngineIdentity(parsed);
+                if (problem != null) {
+                    // The manifest pins the build id the engine was compiled
+                    // with. A loaded engine that reports a different one is not
+                    // the artifact the module ships, whatever its digest was at
+                    // staging time (an in-place overwrite after verification,
+                    // or a manifest that no longer matches the .so it names).
+                    report.addGap("engine_identity", problem);
+                    Log.e(TAG, "CEM engine identity mismatch: " + problem);
+                    nativeShutdown();
+                    return false;
+                }
                 return true;
             }
+            Log.w(TAG, "CEM engine init failed: " + result);
             report.addGap("engine_init", result);
             return false;
         } catch (Throwable t) {
@@ -279,16 +300,41 @@ public final class NativeLoader {
      * {@code lib/arm64-v8a/libcem_engine.so}. If the path is already absolute
      * and exists (useful for local testing), it is returned unchanged.
      *
-     * <p>The copy is written to {@code <name>.tmp} and renamed into place, so a
-     * process death mid-copy cannot leave a truncated library at the path the
-     * next dlopen will use. A same-size existing copy is reused.
+     * <p>Integrity: when the module APK carries {@code assets/engine/manifest.properties},
+     * the extracted bytes are verified against its SHA-256, size, ABI and build
+     * id before the path is handed to {@code dlopen}. A staged file that already
+     * matches is reused; anything else is replaced via a temp file and an atomic
+     * rename, so a process death mid-copy cannot leave a truncated library at
+     * the path the next {@code dlopen} will use.
+     *
+     * <p>Without a manifest the engine is still extracted (older module builds
+     * predate it), but a size-only match is no longer trusted: the file is
+     * always rewritten from the APK, so the bytes are at least known to come
+     * from the signed module rather than from a mutable data directory.
      */
     @NonNull
     private static String extractEngine(@NonNull Context context,
                                         @NonNull String enginePath,
                                         @NonNull File dataDir) throws Exception {
+        // An absolute path used to be returned unchanged, which bypassed every
+        // integrity check and handed an arbitrary file to dlopen. That escape
+        // hatch is now limited to debuggable builds: on a release module a
+        // caller-supplied absolute path is refused, so the only engine that
+        // loads is the one the signed APK carries and the manifest pins.
         File directly = new File(enginePath);
-        if (directly.isAbsolute() && directly.exists()) {
+        if (directly.isAbsolute()) {
+            boolean debuggable = (context.getApplicationInfo().flags
+                    & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+            if (!debuggable) {
+                throw new java.io.IOException("absolute engine path is refused on "
+                        + "a non-debuggable build: " + enginePath);
+            }
+            if (!directly.isFile()) {
+                throw new java.io.FileNotFoundException(
+                        "absolute engine path does not exist: " + enginePath);
+            }
+            Log.w(TAG, "CEM: loading an unverified absolute engine path because "
+                    + "the build is debuggable: " + enginePath);
             return directly.getAbsolutePath();
         }
 
@@ -313,49 +359,190 @@ public final class NativeLoader {
         }
         java.util.zip.ZipFile apk = new java.util.zip.ZipFile(apkPath);
         try {
-            java.util.zip.ZipEntry entry = apk.getEntry(enginePath);
+            EngineManifest manifest = readManifest(apk);
+            sManifest = manifest;
+            String entryName = manifest != null ? manifest.path : enginePath;
+            java.util.zip.ZipEntry entry = apk.getEntry(entryName);
             if (entry == null) {
                 throw new java.io.FileNotFoundException(
-                        enginePath + " is not packaged in " + apkPath);
+                        entryName + " is not packaged in " + apkPath);
+            }
+            if (manifest != null) {
+                // The manifest names one concrete ABI. A device running a
+                // different ABI must not load it: the ELF header will not match
+                // the process and the failure would surface as a linker error
+                // deep in dlopen rather than as a clean refusal here.
+                String abi;
+                try {
+                    abi = preferredAbi();
+                } catch (Throwable t) {
+                    abi = "";
+                }
+                if (!abi.equals(manifest.abi)) {
+                    throw new java.io.IOException("module bundles an engine for "
+                            + manifest.abi + " but this process is " + abi);
+                }
             }
             File outDir = new File(dataDir, "native");
             //noinspection ResultOfMethodCallIgnored
             outDir.mkdirs();
-            File out = new File(outDir, new File(enginePath).getName());
-            // A verified-size copy from the same module APK version needs no
-            // rewrite. Without this check every browser-process start copies
-            // the engine (~120 MiB) for nothing.
-            if (out.exists() && out.length() == entry.getSize()) {
+            File out = new File(outDir, new File(entryName).getName());
+
+            // Reuse a staged copy only when it is provably the artifact this
+            // module pins. Length equality is not identity: a corrupted or
+            // swapped file of the same length would be dlopen'd. With a
+            // manifest the check is the full SHA-256; without one there is no
+            // trusted digest, so the file is rewritten every time.
+            if (manifest != null && out.exists() && manifest.matches(out)) {
+                Log.i(TAG, "CEM engine verified against manifest (sha256 "
+                        + manifest.sha256.substring(0, 12) + "...), reusing "
+                        + out);
                 return out.getAbsolutePath();
             }
-            // Write to a temporary file and rename into place. An interrupted
-            // copy (process death during a module update) must never leave a
-            // truncated libcem_engine.so at the path dlopen will use: a
-            // partial .so fails to map or, worse, maps with a missing segment.
+
+            // Write to a temporary file, fsync, verify, and rename into place.
+            // An interrupted copy (process death during a module update) must
+            // never leave a truncated libcem_engine.so at the path dlopen will
+            // use: a partial .so fails to map or, worse, maps with a missing
+            // segment.
             File tmp = new File(outDir, out.getName() + ".tmp");
+            long expected = manifest != null ? manifest.size : entry.getSize();
+            boolean existed = out.exists();
+            // Any failure between here and the rename must not leave a partial
+            // .tmp behind: the next process would see a stale file at a fixed
+            // name and, without this, nothing would ever remove it.
             try (java.io.InputStream in = apk.getInputStream(entry);
                  java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp)) {
                 byte[] buf = new byte[64 * 1024];
+                long total = 0;
                 int n;
                 while ((n = in.read(buf)) > 0) {
+                    total += n;
+                    if (expected > 0 && total > expected) {
+                        throw new java.io.IOException("engine entry is larger than "
+                                + "the manifest size " + expected);
+                    }
                     fos.write(buf, 0, n);
                 }
                 fos.getFD().sync();
+                if (expected > 0 && total != expected) {
+                    throw new java.io.IOException("engine entry is " + total
+                            + " bytes, manifest says " + expected);
+                }
+            } catch (Exception e) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                throw e;
+            }
+            // Verify *before* replacing the live file so a failed check leaves
+            // the previous (possibly still valid) copy in place.
+            if (manifest != null) {
+                String got = EngineManifest.sha256Of(tmp);
+                if (!got.equals(manifest.sha256)) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmp.delete();
+                    throw new java.io.IOException("engine digest mismatch: manifest "
+                            + manifest.sha256 + ", extracted " + got
+                            + "; refusing to load it");
+                }
             }
             //noinspection ResultOfMethodCallIgnored
             tmp.setReadable(true, true);
             //noinspection ResultOfMethodCallIgnored
             tmp.setExecutable(true, true);
-            if (out.exists() && !out.delete()) {
-                throw new java.io.IOException("cannot replace stale " + out);
+            if (existed) {
+                // renameTo replaces atomically on POSIX; on the rare filesystem
+                // where it does not, delete first (the verified tmp is already
+                // on disk, so this window cannot lose the new bytes).
+                if (!tmp.renameTo(out)) {
+                    //noinspection ResultOfMethodCallIgnored
+                    out.delete();
+                    if (!tmp.renameTo(out)) {
+                        //noinspection ResultOfMethodCallIgnored
+                        tmp.delete();
+                        throw new java.io.IOException(
+                                "cannot move verified engine into place: " + out);
+                    }
+                }
+            } else if (!tmp.renameTo(out)) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                throw new java.io.IOException("cannot install engine at " + out);
             }
-            if (!tmp.renameTo(out)) {
-                throw new java.io.IOException("cannot rename " + tmp + " to " + out);
+            if (manifest != null) {
+                Log.i(TAG, "CEM engine staged and verified (sha256 "
+                        + manifest.sha256.substring(0, 12) + "..., build "
+                        + manifest.buildId + ") at " + out);
+            } else {
+                Log.w(TAG, "CEM engine staged without an integrity manifest: "
+                        + "module APK predates assets/engine/manifest.properties");
             }
             return out.getAbsolutePath();
         } finally {
             apk.close();
         }
+    }
+
+    /**
+     * Reads the engine manifest from the module APK, if it has one.
+     *
+     * <p>A malformed manifest is a hard error: silently treating it as absent
+     * would downgrade a tampered or broken package to the weaker no-manifest
+     * path, which is exactly the failure mode the manifest exists to prevent.
+     */
+    @Nullable
+    private static EngineManifest readManifest(@NonNull java.util.zip.ZipFile apk) {
+        try {
+            return EngineManifest.loadFromApk(apk);
+        } catch (IllegalArgumentException e) {
+            Log.e(TAG, "CEM engine manifest is malformed; refusing to load "
+                    + "an unverifiable engine: " + e.getMessage());
+            throw new EngineManifestException(e.getMessage());
+        } catch (java.io.IOException e) {
+            Log.e(TAG, "CEM engine manifest unreadable: " + e.getMessage());
+            throw new EngineManifestException(e.toString());
+        }
+    }
+
+    /** Unchecked wrapper so the manifest failure is distinguishable in logs. */
+    static final class EngineManifestException extends RuntimeException {
+        EngineManifestException(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * Compares the running engine against the manifest this module ships.
+     *
+     * <p>The manifest's build_id is the authority: it is generated from the
+     * actual artifact at packaging time, and the load report carries the value
+     * the loaded library compiled in. Comparing them after {@code dlopen} is
+     * the only place a mismatch between "the bytes we verified" and "the code
+     * we are now executing" can still be caught.
+     *
+     * <p>Returns null when they agree or when the module bundles no engine
+     * (an absolute-path debug engine has no manifest to check against).
+     */
+    @Nullable
+    private static String verifyEngineIdentity(@NonNull Map<String, String> report) {
+        EngineManifest manifest = sManifest;
+        if (manifest == null) {
+            return null;
+        }
+        // The native loader serialises this key as `engine_build` (see
+        // SerializeReport in loader/native/cem_loader_jni.cpp). Reading
+        // `build_id` here found nothing on every load and would have failed
+        // every engine as "no build id" -- a false negative that shuts the
+        // engine down rather than a missing check.
+        String running = report.get("engine_build");
+        if (running == null || running.isEmpty()) {
+            return "load report carries no engine build id";
+        }
+        if (!running.equals(manifest.buildId)) {
+            return "engine reports build " + running + ", manifest pins "
+                    + manifest.buildId;
+        }
+        return null;
     }
 
     public static boolean isInitialized(@NonNull Context context) {
@@ -411,6 +598,19 @@ public final class NativeLoader {
                                                   @NonNull String extensionPath) {
         if (browserContextPtr == 0L) {
             return "browser context pointer is null (no profile resolved)";
+        }
+        // Validate here as well as in native code: the native layer rejects an
+        // empty path, but a caller reading only this method's Javadoc would not
+        // know that an empty string is refused rather than treated as ".".
+        if (extensionPath == null || extensionPath.isEmpty()) {
+            return "extension path is empty";
+        }
+        File dir = new File(extensionPath);
+        if (!dir.isAbsolute()) {
+            return "extension path is not absolute: " + extensionPath;
+        }
+        if (!new File(dir, "manifest.json").isFile()) {
+            return "extension path has no manifest.json: " + extensionPath;
         }
         return nativeInstallUnpacked(browserContextPtr, extensionPath);
     }

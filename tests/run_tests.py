@@ -101,6 +101,18 @@ def need_closure_inputs() -> str | None:
 TESTS = [
     ("tools/sync/gen_stack.py", ["--check"], None),
     ("tools/build/verify_exports.py", [], None),
+    # The engine cannot be compiled here, so the host-facing lifetime rules
+    # (uninstall's upstream CHECK, UI-thread requirements, handle validity) are
+    # asserted on the source text. See tools/build/verify_engine_lifetime.py.
+    ("tools/build/verify_engine_lifetime.py", [], None),
+    # The init state ladder is compiled for real against minimal stubs and
+    # asserted to advance only where its rung is observable. Both halves guard
+    # against the "init succeeded, so extensions are running" overclaim.
+    ("tools/build/verify_engine_ladder.py", [], need_ndk),
+    # The reference bootstrap is injected into SplitCompatApplication.java.
+    # It is compiled here against stand-ins, and its call site is asserted to
+    # be after initCommandLine. No-op when the upstream tree is not synced.
+    ("tools/build/verify_reference_bootstrap.py", [], None),
     ("tools/build/gen_host_symbols.py", ["--check"], None),
     ("tools/build/verify_mangling.py", [], need_ndk),
     ("tools/build/verify_jni.py", [], None),
@@ -206,6 +218,12 @@ def test_host_dex_parser() -> tuple[bool, str]:
     which were first confirmed with dexdump. A parser regression that silently
     shifts strings or reads the wrong header offset fails here instead of
     surfacing as an unexplained UNRESOLVED in logcat.
+
+    The test also carries a synthetic-dex suite that needs no pulled APK: it
+    exercises every const form, both invoke-static encodings, bad registers,
+    duplicate/conflicting candidates, truncated instructions and implausible
+    header counts. That part always runs, so a fresh clone still tests the
+    parser.
     """
     apks = [p for p in (REPO_ROOT / "artifacts" / "chrome-apks").glob("*.apk")
             if p.name in ("base.apk", "split_chrome.apk")]
@@ -218,6 +236,13 @@ def test_host_dex_parser() -> tuple[bool, str]:
     # locked test, not a paragraph in a doc.
     for extra in sorted((REPO_ROOT / "artifacts" / "prebuilt").glob(
             "chrome-public-*/ChromePublic_arm64.apk")):
+        apks.append(extra)
+        break
+    # Titanium 158 is the third build the host matrix documents
+    # (isDestroyed=ZJ#132). Its file name carries a build timestamp, so it is
+    # matched by the directory, which is pinned in artifacts.lock.
+    for extra in sorted((REPO_ROOT / "artifacts" / "prebuilt").glob(
+            "titanium-158.*/*.apk")):
         apks.append(extra)
         break
     try:
@@ -238,15 +263,79 @@ def test_host_dex_parser() -> tuple[bool, str]:
     if proc.returncode != 0:
         return False, "javac failed:\n" + proc.stdout + proc.stderr
     try:
-        run = subprocess.run([str(java), "-cp", str(out), "HostDexTest",
+        run = subprocess.run([str(java), "-Xmx2g", "-cp", str(out),
+                              "org.cem.loader.host.HostDexTest",
                               *[str(p) for p in apks]],
-                             capture_output=True, text=True, timeout=300)
+                             capture_output=True, text=True, timeout=600)
     except subprocess.TimeoutExpired:
         return False, "HostDexTest exceeded 300 s (parser loop or huge APK)"
     finally:
         jrun.sweep_orphans(quiet=True)
     detail = (run.stdout + run.stderr).strip()
     return run.returncode == 0, detail
+
+
+def test_engine_manifest() -> tuple[bool, str]:
+    """The engine manifest, exercised on the JVM against a real temp file.
+
+    EngineManifest has no Android dependencies on purpose, so the tamper path
+    (same length, one bit changed; truncation) and every field/path rejection
+    can be asserted without a device. run_tests.py compiles it the same way the
+    module does and fails if any branch stops refusing.
+    """
+    try:
+        javac = cc.java_tool("javac")
+        java = cc.java_tool("java")
+    except cc.CemError as exc:
+        return False, str(exc)
+    src_root = REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java"
+    out = REPO_ROOT / "builds" / "tests" / "manifest" / "classes"
+    out.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.run(
+        [str(javac), "-encoding", "UTF-8", "-d", str(out),
+         str(src_root / "org" / "cem" / "loader" / "nativebridge" / "EngineManifest.java"),
+         str(REPO_ROOT / "tests" / "EngineManifestTest.java")],
+        capture_output=True, text=True, timeout=300)
+    if proc.returncode != 0:
+        return False, "javac failed:\n" + proc.stdout + proc.stderr
+    try:
+        run = subprocess.run(
+            [str(java), "-cp", str(out), "org.cem.loader.nativebridge.EngineManifestTest"],
+            capture_output=True, text=True, timeout=300)
+    finally:
+        jrun.sweep_orphans(quiet=True)
+    detail = (run.stdout + run.stderr).strip()
+    return run.returncode == 0, detail
+
+
+def test_report_key_contract() -> tuple[bool, str]:
+    """The load-report key the Java side reads exists in the C++ serializer.
+
+    `NativeLoader.verifyEngineIdentity` compared the running engine's build id
+    against the manifest by reading a report key. The first draft read
+    `build_id`, but the C++ serializer emits `engine_build` -- so the check
+    found nothing on every load and failed every engine with "no build id", a
+    false negative that shut the engine down. This asserts the two ends agree
+    without needing a device.
+    """
+    jni = REPO_ROOT / "loader" / "native" / "cem_loader_jni.cpp"
+    java = (REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java" / "org"
+            / "cem" / "loader" / "nativebridge" / "NativeLoader.java")
+    cpp_text = jni.read_text(encoding="utf-8")
+    java_text = java.read_text(encoding="utf-8")
+    emitted = set(re.findall(r'out \+= "([a-z_]+)="', cpp_text))
+    if not emitted:
+        return False, f"no report keys found in {cc.rel(jni)}"
+    # Keys the Java side reads out of the parsed report.
+    read = set(re.findall(r'report\.get\("([a-z_]+)"\)', java_text))
+    missing = sorted(k for k in read if k not in emitted)
+    if missing:
+        return False, (f"NativeLoader reads report key(s) the serializer never "
+                       f"emits: {missing}; emitted={sorted(emitted)}")
+    if "engine_build" not in read:
+        return False, ("NativeLoader.verifyEngineIdentity no longer reads "
+                       "`engine_build`; the identity check would be a no-op")
+    return True, f"report keys agree ({len(read)} read, all emitted)"
 
 
 def test_engine_input_gate() -> tuple[bool, str]:
@@ -361,6 +450,8 @@ def main(argv=None) -> int:
         ("vendor manifest", test_vendor_manifest),
         ("host adapters", test_host_adapters_present),
         ("host dex parser", test_host_dex_parser),
+        ("engine manifest", test_engine_manifest),
+        ("report key contract", test_report_key_contract),
         ("engine input gate", test_engine_input_gate),
         ("native engine workflow", test_native_engine_workflow),
     ]

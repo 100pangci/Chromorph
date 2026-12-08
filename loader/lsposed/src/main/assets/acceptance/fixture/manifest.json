@@ -1,12 +1,19 @@
 {
   "manifest_version": 3,
   "name": "CEM Acceptance Fixture",
-  "version": "1.0.0",
-  "description": "Minimal unpacked extension used to prove that the CEM engine can install and register an extension on the host. It declares one content script that does nothing; the acceptance result is the extension id appearing in the host registry, not any page behaviour.",
+  "version": "1.1.0",
+  "description": "Deterministic MV3 extension used to prove that a Chromium extension runtime really executes it: it runs a content script in the page's isolated world, reports through chrome.runtime messaging to a service worker, and round-trips chrome.storage. Every step leaves a uniquely-named, machine-checkable trace so a run can be told apart from a stale one.",
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://example.com/*"],
-      "js": ["content.js"]
+      "matches": ["http://127.0.0.1/*", "https://example.com/*", "https://example.org/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
     }
-  ]
+  ],
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1/*", "https://example.com/*", "https://example.org/*"]
 }

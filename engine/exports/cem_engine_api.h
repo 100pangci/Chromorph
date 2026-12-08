@@ -129,6 +129,59 @@ CEM_EXPORT cem_status cem_engine_init(const cem_engine_config* config);
 /* Shuts the engine down and releases every handle. Idempotent. */
 CEM_EXPORT cem_status cem_engine_shutdown(void);
 
+/*
+ * Initialisation ladder.
+ *
+ * One boolean cannot describe an engine that has loaded but not initialised,
+ * or whose Chromium runtime is up but whose extension system is not. Callers
+ * that treated "cem_engine_init returned 0" as "extensions are running" made
+ * exactly that mistake. Each rung below is a state this binary can *observe*;
+ * none is inferred from the success of a previous call alone:
+ *
+ *   CEM_STATE_LIBRARY_LOADED
+ *       A dlopen()-visible symbol is reachable. True from the first call.
+ *   CEM_STATE_ABI_VERIFIED
+ *       The caller supplied an ABI that matches this binary, and host bindings
+ *       passed the probe. cem_engine_init() rejects a mismatch before this
+ *       rung is reached.
+ *   CEM_STATE_CEM_INITIALIZED
+ *       The CEM wrapper's own singletons exist. This is all cem_engine_init()
+ *       guarantees; it says nothing about Chromium.
+ *   CEM_STATE_CHROMIUM_RUNTIME_INITIALIZED
+ *       content::BrowserThread and the task runner services the engine uses
+ *       are live. The engine observes this when a profile is actually bound.
+ *   CEM_STATE_EXTENSION_SYSTEM_READY
+ *       ExtensionsBrowserClient::Get() is non-null, i.e. the host really has
+ *       the extension system compiled in. Observed at profile binding.
+ *   CEM_STATE_EXTENSION_REGISTERED
+ *       At least one extension id is present in a bound profile's registry.
+ *   CEM_STATE_EXTENSION_RUNNING
+ *       Not yet observable through this ABI: proving a service worker or
+ *       content script executed needs a host-side signal (a rendered page, a
+ *       runtime message). The engine reports this rung only when the host
+ *       bridge reports it; it is never advanced by install success.
+ *
+ * The ladder only moves forward while initialised. A profile bind advances to
+ * EXTENSION_SYSTEM_READY; shutdown resets it to LIBRARY_LOADED so the next
+ * run starts honest again.
+ */
+typedef enum cem_engine_state {
+  CEM_STATE_LIBRARY_LOADED = 0,
+  CEM_STATE_ABI_VERIFIED = 1,
+  CEM_STATE_CEM_INITIALIZED = 2,
+  CEM_STATE_CHROMIUM_RUNTIME_INITIALIZED = 3,
+  CEM_STATE_EXTENSION_SYSTEM_READY = 4,
+  CEM_STATE_EXTENSION_REGISTERED = 5,
+  CEM_STATE_EXTENSION_RUNNING = 6,
+} cem_engine_state;
+
+/* Returns the highest rung this engine can currently prove. Safe before init.
+ * `out_state` is never advanced by a merely successful previous call. */
+CEM_EXPORT cem_status cem_engine_get_state(cem_engine_state* out_state);
+
+/* Returns a static, human-readable name for a state. Never NULL. */
+CEM_EXPORT const char* cem_engine_state_name(cem_engine_state state);
+
 /* ------------------------------------------------------------------------- */
 /* Profile / BrowserContext binding                                           */
 /* ------------------------------------------------------------------------- */

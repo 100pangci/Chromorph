@@ -51,6 +51,13 @@ import java.util.zip.ZipFile;
  * writes an extension into the profile, and the acceptance result would be
  * meaningless without a human reading the log.
  *
+ * <p>What "PASSED" means here is deliberately narrow: the extension was
+ * installed through the engine and the registry lists its id. It does NOT mean
+ * the content script executed -- that is {@link #runExecutionContextCheck},
+ * which needs a live tab whose WebContents the host exposes, and which is
+ * reported as a separate line so a registry pass is never mistaken for a
+ * runtime pass. The report wording says "registered", not "running".
+ *
  * <p>Known preconditions (measured statically, see docs/STATUS.md):
  * <ul>
  *   <li>the engine must be built for the exact host milestone (the loader
@@ -146,11 +153,22 @@ public final class AcceptanceHarness {
                     break;
                 }
             }
+            // The registry check is the whole verdict of this stage. Say
+            // "registered", not "running": the content-script check is a
+            // separate observation with its own line.
             verdict = present ? "PASSED" : "FAILED";
-            detail = "stage=list; expected=" + expectedId
+            detail = "stage=registry; expected=" + expectedId
                     + "; present=" + present
                     + "; registry=" + ids
                     + "; " + profile.describe();
+            if (present) {
+                // A registered extension is not a running one. Record what the
+                // runtime would have to show next so a later run can be
+                // compared against this one rather than against a vague hope.
+                Log.i(TAG, "CEM acceptance: registry check passed; content-script "
+                        + "execution is a separate observation (see the "
+                        + "cem-acceptance-marker in a loaded page)");
+            }
         } catch (Throwable t) {
             logVerdict("FAILED", "stage=exception; " + t);
             return;
