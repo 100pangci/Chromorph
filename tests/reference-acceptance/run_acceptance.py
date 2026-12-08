@@ -243,11 +243,24 @@ def start_browser(serial: str, package: str, *, timeout: int = 90) -> None:
     never got a window -- and attaches the app's own log tail.
     """
     adb("-s", serial, "logcat", "-c")
-    proc = adb("-s", serial, "shell", "am", "start", "-W", "-n",
-               f"{package}/org.chromium.chrome.browser.ChromeTabbedActivity",
-               "-a", "android.intent.action.VIEW", "-d", "about:blank",
-               check=False, timeout=timeout)
-    if proc.returncode != 0 or "Error" in proc.stdout:
+    # `am start -W` blocks until the activity is reported started, and a
+    # process that has not loaded its native library yet can sit there far
+    # longer than the polling window. Give it a bounded slice of the window
+    # and treat a timeout as "it did not start" -- the loop below is the real
+    # judge, and an uncaught TimeoutExpired would exit with a traceback
+    # instead of the diagnostic this run needs.
+    start_timeout = max(20, timeout // 3)
+    try:
+        proc = adb("-s", serial, "shell", "am", "start", "-W", "-n",
+                   f"{package}/org.chromium.chrome.browser.ChromeTabbedActivity",
+                   "-a", "android.intent.action.VIEW", "-d", "about:blank",
+                   check=False, timeout=start_timeout)
+        start_failed = proc.returncode != 0 or "Error" in proc.stdout
+    except subprocess.TimeoutExpired as exc:
+        cc.warn(f"`am start -W` did not return within {start_timeout}s "
+                f"({exc}); falling back to the package launch intent")
+        start_failed = True
+    if start_failed:
         # Some builds expose a different launcher activity; fall back to the
         # package launch intent so a naming difference does not read as a
         # failure to start.
@@ -380,9 +393,17 @@ def main(argv=None) -> int:
             print(f"adb -s {serial} install -r {args.apk}")
             print(f"adb -s {serial} shell {route} -c "
                   f"'printf ... > {package_files_dir(serial, args.package)}/{FLAGS_FILE}'")
-            print(f"adb -s {serial} shell am start -n "
+            print("  flags file content:")
+            for line in FLAGS_CONTENT.splitlines():
+                if line.strip():
+                    print(f"    {line.strip()}")
+            print(f"adb -s {serial} shell am start -W -n "
                   f"{args.package}/org.chromium.chrome.browser.ChromeTabbedActivity")
+            print(f"adb -s {serial} shell dumpsys activity activities  # wait for "
+                  "ChromeTabbedActivity resumed")
             print(f"adb -s {serial} logcat -d -s {BOOTSTRAP_TAG}")
+            print(f"adb -s {serial} logcat -d -s chromium  # reject "
+                  "'Extensions are disabled'")
             return 0
         if args.use_root:
             if not is_root(serial):
