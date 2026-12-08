@@ -109,52 +109,54 @@ def is_root(serial: str) -> bool:
     return "uid=0(root)" in proc.stdout
 
 
-def write_flags(serial: str, package: str) -> None:
+def write_flags(serial: str, package: str, *, use_root: bool = False) -> None:
     """Writes the flags file into the app's private storage and reads it back.
 
-    Two routes, in order:
+    The default route is `run-as`, which needs no root and no device
+    modification. It requires the app to be debuggable; the reference args
+    set android_custom_env so debuggable_apks derives true, and the failure
+    message below names exactly which half is missing if that regresses.
 
-      * adbd is root (eng/userdebug device after `adb root`): write directly.
-        The CEM test device is userdebug, so this is the normal path.
-      * otherwise `run-as`, which requires the app to be debuggable. The
-        reference args set android_custom_env so debuggable_apks derives true;
-        if that ever regresses, the failure below says exactly which half is
-        missing instead of leaving the acceptance run to fail blankly.
+    `--use-root` is opt-in only, for a device where the reference build
+    cannot be made debuggable. It is never selected automatically: the point
+    of the acceptance run is to show the design works on a normal device.
 
     The write is verified by reading the file back: a shell that "succeeds"
     without the content (wrong quoting, missing parent) would otherwise show
-    up as an unexplained absence of the bootstrap line a minute later. Note
-    the file is written before first launch, so the bootstrap sees it on its
+    up as an unexplained absence of the bootstrap line a minute later. The
+    file is written before first launch, so the bootstrap sees it on its
     very first run.
     """
     files_dir = package_files_dir(serial, package)
     payload = FLAGS_CONTENT.strip()
-    if is_root(serial):
+    if use_root:
         proc = adb("-s", serial, "shell", "sh", "-c",
                    f"mkdir -p {files_dir} && printf '%s' '{payload}' "
                    f"> {files_dir}/{FLAGS_FILE}", check=False)
         route = "root"
+        verify_cmd = ("shell", "cat", f"{files_dir}/{FLAGS_FILE}")
     else:
         proc = adb("-s", serial, "shell", "run-as", package, "sh", "-c",
                    f"mkdir -p {files_dir} && printf '%s' '{payload}' "
                    f"> {files_dir}/{FLAGS_FILE}", check=False)
         route = "run-as"
+        verify_cmd = ("shell", "run-as", package, "cat",
+                      f"{files_dir}/{FLAGS_FILE}")
     if proc.returncode != 0:
         raise cc.CemError(
             f"cannot write {FLAGS_FILE} ({route} route failed for "
-            f"{package}).\nOn a non-rooted device the app must be debuggable: "
-            "the reference args set android_custom_env so debuggable_apks "
-            "derives true -- if that regressed, re-gen with "
-            "engine/configs/cem_reference_apk.args.gn.\n"
+            f"{package}).\nThe non-root route needs a debuggable app: the "
+            "reference args set android_custom_env so debuggable_apks derives "
+            "true -- if that regressed, re-gen with "
+            "engine/configs/cem_reference_apk.args.gn. Do NOT fall back to "
+            "root unless the device cannot run a debuggable build; pass "
+            "--use-root to opt in explicitly.\n"
             f"{proc.stdout}{proc.stderr}")
-    verify = adb("-s", serial, "shell", "cat", f"{files_dir}/{FLAGS_FILE}",
-                 check=False) if is_root(serial) else adb(
-        "-s", serial, "shell", "run-as", package, "cat",
-        f"{files_dir}/{FLAGS_FILE}", check=False)
+    verify = adb("-s", serial, *verify_cmd, check=False)
     if payload not in verify.stdout:
         raise cc.CemError(f"flags file did not round-trip via {route}:"
                           f"\n{verify.stdout}")
-    cc.info(f"flags written via {route}")
+    cc.ok(f"flags written via {route}")
 
 
 def start_browser(serial: str, package: str) -> None:
@@ -225,13 +227,17 @@ def main(argv=None) -> int:
     p.add_argument("--timeout", type=int, default=60)
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--skip-install", action="store_true")
+    p.add_argument("--use-root", action="store_true",
+                   help="write the flags file as adb root instead of run-as. "
+                        "Opt-in only: the default run-as route needs no device "
+                        "modification and is the one the acceptance claim "
+                        "rests on.")
     args = p.parse_args(argv)
     try:
         serial = device_serial()
         cc.info(f"device: {serial}")
         if args.dry_run:
-            root = is_root(serial)
-            route = "sh" if root else f"run-as {args.package} sh"
+            route = "sh" if args.use_root else f"run-as {args.package} sh"
             print(f"adb -s {serial} install -r {args.apk}")
             print(f"adb -s {serial} shell {route} -c "
                   f"'printf ... > {package_files_dir(serial, args.package)}/{FLAGS_FILE}'")
@@ -239,10 +245,15 @@ def main(argv=None) -> int:
                   f"{args.package}/org.chromium.chrome.browser.ChromeTabbedActivity")
             print(f"adb -s {serial} logcat -d -s {BOOTSTRAP_TAG}")
             return 0
+        if args.use_root:
+            if not is_root(serial):
+                raise cc.CemError("--use-root was passed but adbd is not root; "
+                                  "run `adb root` first or drop the flag")
+            cc.warn("--use-root: writing as root; the default run-as route is "
+                    "untested in this run")
         if not args.skip_install:
             install(serial, args.apk)
-        write_flags(serial, args.package)
-        cc.ok(f"flags written: {FLAGS_CONTENT.strip()}")
+        write_flags(serial, args.package, use_root=args.use_root)
         start_browser(serial, args.package)
         cc.ok("browser started")
         cc.info(f"waiting up to {args.timeout}s for the bootstrap line")
