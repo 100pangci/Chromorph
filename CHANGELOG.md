@@ -35,6 +35,19 @@ software at present.
 - Engine rebuilt 2026-12-08 with the initialisation ladder: 27 C ABI exports,
   sha256 `dd0177ca…577ba`, manifest `engine/manifest.properties`. The module
   APK is packaged with it and the bundled bytes match the manifest exactly.
+- Reference-runtime APK configuration and acceptance driver
+  (`engine/configs/cem_reference_apk.args.gn`,
+  `tests/reference-acceptance/`): `chrome_public_apk` under package
+  `org.cem.reference`, non-official, `android_custom_env` so the APK is
+  `android:debuggable` and the flags file can be written with `run-as` rather
+  than root. The driver stops at the Seeded level and states what it does not
+  prove.
+- `tools/build/verify_reference_runtime_chain.py`: asserts the upstream facts
+  the acceptance run rests on (`--load-extension` is still consumed, the
+  Google-branding gate cannot fire for these args, `kEnableExtensionsAndroid`
+  is still the runtime gate, the fixture is MV3 with content scripts, the
+  first-run gate exists and the script disables it), so a future upstream
+  change cannot leave a passing run measuring nothing.
 - Engine smoke result on a real Android process (2026-12-08, assertion-based
   harness, 21 checks, 0 failures): all 27 exports resolve; the state ladder
   reads `library_loaded` before init, exactly `cem_initialized` after it, and
@@ -109,6 +122,28 @@ software at present.
   "Unknown function". The staging tool now always writes the `.gni` (empty
   lists when nothing is staged) and the import is unconditional; empty
   `renaming_sources` yields an empty group, so the dependency stays valid.
+- Non-official Android builds no longer fail `gn gen` with "Unresolved
+  dependencies". `chrome/android/expectations/expectations.gni` computes
+  `enable_manifest_verification` without the `is_official_build` term its
+  neighbouring `enable_libs_and_assets_verification` has, so a non-official
+  arm64 stable build asked `validate_expectations` for manifest targets that
+  only the official bundle path creates. `build_engine.py` adds the missing
+  term idempotently (marker-guarded, exact match, warns instead of guessing
+  if the formula changes); it is a no-op for official builds. The reference
+  APK could not have matched Google's expected manifests anyway -- different
+  package name and `android:debuggable`.
+- The reference acceptance run no longer reports Seeded from a log line that
+  proves nothing. On a fresh install the first-run experience aborts the
+  requested activity, yet the Application bootstrap has already appended its
+  switches: the old script saw the bootstrap line and passed while no browser
+  window ever existed and `--load-extension` was never read. The flags file
+  now also carries `--disable-fre` (the first check in
+  `checkIfFirstRunIsNecessary()`), the launch waits for
+  `ChromeTabbedActivity` to be genuinely resumed instead of for a pid, and
+  the verdict requires the appended switch count to cover at least one
+  `--load-extension` and rejects Chromium's "Extensions are disabled"
+  signal. `verify_reference_runtime_chain.py` now asserts the upstream
+  first-run gate still exists and that the script still defeats it.
 
 ### Known limitations
 

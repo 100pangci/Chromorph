@@ -19,6 +19,10 @@ against the pinned tree:
      make the flags file mandatory rather than decorative.
   4. The bootstrap's assets land where the acceptance script looks, and the
      fixture's manifest is a Manifest V3 extension with a content script.
+  5. A fresh install still needs the first-run-experience switch off, and the
+     acceptance script still passes it. Without it the activity is aborted
+     while the bootstrap line still prints -- a passing run that measured
+     nothing.
 
 None of these are "does the feature work" checks. They are "is the feature
 still the feature we measured" checks, which is what keeps a passing run from
@@ -154,6 +158,50 @@ def check_fixture() -> list[str]:
     return problems
 
 
+def check_first_run_gate() -> list[str]:
+    """The FRE must still intercept a fresh install, and we must disable it.
+
+    AsyncInitializationActivity runs the Application subclass first, then
+    aborts the requested activity when the first-run flow is pending. So the
+    bootstrap's own log line proves nothing about a browser existing unless
+    the FRE is off. Both halves are checked: the upstream switch name (the
+    premise) and the acceptance script passing it (CEM's side).
+    """
+    sequencer = SRIDE / "chrome" / "android" / "java" / "src" / "org"
+    sequencer = (sequencer / "chromium" / "chrome" / "browser" / "firstrun"
+                 / "FirstRunFlowSequencer.java")
+    if not sequencer.exists():
+        return []
+    text = sequencer.read_text(encoding="utf-8", errors="replace")
+    problems = []
+    if "DISABLE_FIRST_RUN_EXPERIENCE" not in text:
+        problems.append(
+            "FirstRunFlowSequencer no longer consults "
+            "DISABLE_FIRST_RUN_EXPERIENCE; the acceptance run's --disable-fre "
+            "may no longer suppress the FRE, and a fresh install would abort "
+            "the activity while still printing the bootstrap line")
+    switches = SRIDE / "chrome" / "browser" / "flags" / "android" / "java_templates"
+    switches = switches / "ChromeSwitches.java.tmpl"
+    if switches.exists():
+        sw_text = switches.read_text(encoding="utf-8", errors="replace")
+        if 'DISABLE_FIRST_RUN_EXPERIENCE = "disable-fre"' not in sw_text:
+            problems.append(
+                "ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE is no longer "
+                '"disable-fre"; the flags file in the acceptance script '
+                "writes the stale spelling")
+    if ACCEPTANCE_SCRIPT.exists():
+        script = ACCEPTANCE_SCRIPT.read_text(encoding="utf-8", errors="replace")
+        if "--disable-fre" not in script:
+            problems.append("acceptance script does not pass --disable-fre; "
+                            "a fresh install would run the FRE and never open "
+                            "a browser window")
+        if "ChromeTabbedActivity" not in script:
+            problems.append("acceptance script does not wait for "
+                            "ChromeTabbedActivity; a pid alone does not prove "
+                            "a browser window opened")
+    return problems
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verbose", action="store_true")
@@ -162,14 +210,16 @@ def main(argv=None) -> int:
         cc.ok("reference runtime chain not verifiable here (no Chromium tree)")
         return 0
     problems = (check_switch_consumed() + check_branding_gate()
-                + check_feature_gate() + check_fixture())
+                + check_feature_gate() + check_fixture()
+                + check_first_run_gate())
     if problems:
         for p in problems:
             cc.error(p)
         return 1
     cc.ok("reference runtime chain holds: --load-extension is consumed, "
           "branding gate cannot fire, feature gate is the flags file's job, "
-          "fixture is MV3 with content_scripts")
+          "fixture is MV3 with content_scripts, first-run gate is disabled "
+          "and the activity wait is real")
     return 0
 
 

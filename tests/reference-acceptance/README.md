@@ -15,12 +15,18 @@ build at all.
 
 | Level | Evidence | Claimed by |
 |---|---|---|
-| Seeded | The bootstrap logged that it appended switches, including one `--load-extension=<dir>` per extracted extension | `run_acceptance.py` (this directory) |
+| Seeded | The bootstrap logged that it appended switches, including one `--load-extension=<dir>` per extracted extension, **into a resumed browser window** | `run_acceptance.py` (this directory) |
 | Registered | The extension's id appears in the registry enumeration | the module's `AcceptanceHarness` on a host that exposes the registry |
 | Running | A content script executed in a live page (writes `cem-acceptance-marker`) | not yet claimed; needs a live tab and a host signal |
 
 `run_acceptance.py` stops at **Seeded** and says so. It never prints a
 "registered" or "running" verdict.
+
+"Into a resumed browser window" is part of the Seeded claim, not decoration:
+the bootstrap runs in the Application class, which executes even when the
+first-run experience immediately aborts the activity it was asked to show.
+Without that qualifier the log line would be evidence of a command line that
+no browser ever read.
 
 ## Prerequisites
 
@@ -49,8 +55,26 @@ python tests/reference-acceptance/run_acceptance.py \
 
 Steps: install → refuse a non-debuggable APK → `run-as` write of
 `filesDir/cem-reference-flags.txt` containing
-`--enable-features=EnableExtensionsAndroid` (read back to verify) → launch →
-wait for the process to actually exist → read the `CEM` logcat lines.
+`--enable-features=EnableExtensionsAndroid` and `--disable-fre` (read back to
+verify) → launch → wait until `ChromeTabbedActivity` is actually resumed →
+read the `CEM` logcat lines and check the appended switch count covers at
+least one `--load-extension`.
+
+Two of those steps exist specifically to keep a false positive out:
+
+* **`--disable-fre`.** On a fresh install the first-run experience aborts the
+  requested activity and takes over. The Application subclass — and with it
+  the bootstrap line — still runs, so a run without this switch would show
+  "bootstrap appended switches" while no browser window ever opened and
+  `--load-extension` was never consulted. `FirstRunFlowSequencer` tests this
+  switch first (`disable-fre`, `ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE`).
+* **Activity resumed, not just a pid.** The wait keys on
+  `dumpsys activity activities` naming `ChromeTabbedActivity`. A pid alone is
+  not evidence that a browser exists.
+
+The run also fails if Chromium logs `Extensions are disabled` (the feature
+gate did not reach the `FeatureList`) or if the switch count is too low to
+include the fixture's `--load-extension`.
 
 `--dry-run` prints the exact adb commands. `--use-root` is opt-in only and
 only for a device where a debuggable build genuinely cannot run; it is never

@@ -420,7 +420,7 @@ CEM object probe (...WebContentsImpl, handle=…, switch=133, java=false): \
 | 完整构建耗时 | 约 75 分钟，51285 个目标，0 个编译失败直到链接（2026-12-07 首构）；2026-12-08 增量重编 `BUILD_RC=0` |
 | 机器可读记录 | `artifacts/engine-build-report.json`（源码 pin、主机事实、产物摘要、设备冒烟、限制） |
 
-### 7.2 `gn gen` 的六类修复（每一类都是实测踩出来的）
+### 7.2 `gn gen` 的八类修复（每一类都是实测踩出来的）
 
 | # | 现象/断言 | 根因 | 修复 |
 |---|---|---|---|
@@ -431,6 +431,7 @@ CEM object probe (...WebContentsImpl, handle=…, switch=133, java=false): \
 | 5 | GN 三元运算符语法错误 | GN 没有 `?:` | 预计算 `_cem_is_official` |
 | 6 | `args.gn` 中 `dcheck_always_on` 重复 | 模板与覆盖列表重复 | `write_args()` 用 dict 去重 |
 | 7 | 参考运行时资产块报 `Unknown function`（`exists()` 与 `file_exists()` 各踩一次） | **GN 2616 没有任何文件存在性函数**：`gn help exists` / `gn help file_exists` 都答 "No help" | `stage_reference_extension.py` 无条件写出 `.gni`（无夹具时写空列表），GN 无条件 `import`；`android_assets` 对空 `renaming_sources` 生成空 `group`，dep 始终有效 |
+| 8 | 参考 APK 的 `gn gen` 报 `Unresolved dependencies`：`//chrome/android:validate_expectations` 需要一批 `*_validate_android_manifest` / `*_validate_proguard_config` 目标 | `chrome/android/expectations/expectations.gni` 里 `enable_manifest_verification` **漏了 `is_official_build`**（同文件上一行的 `enable_libs_and_assets_verification` 有这个条件）。非 official + arm64 + stable 时它仍为 true，而 `expected_android_manifest` 只在 official bundle 目标里传入，验证目标因此不存在 | `build_engine.py` 幂等地给该公式补上 `is_official_build &&`（`gate_manifest_verification()`，带标记、精确匹配、公式变了则只警告不猜）。参考 APK 的包名与 `android:debuggable` 本就不可能匹配官方期望清单，跳过不丢信号；对 `is_official_build=true` 的引擎构建是 no-op |
 
 另有一处根目标：Chromium 的根 `BUILD.gn` 没有 `group("default")`，`gn gen` 会评估其中每个目标，包括引擎不链接的测试目标。`build_engine.py` 幂等追加 `group("default") { deps = [ "//engine:cem_engine_all" ] }`，让 ninja 入口明确指向引擎。
 
@@ -601,7 +602,7 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 2. `gen_engine_manifest.py` 生成 `engine/manifest.properties`（`build_id fa13198b7e63e04f`），`build_module.py --debug` 打包带引擎的模块 APK 115.5 MiB，APK 内引擎哈希与清单逐字节一致。
 3. `verify_exports.py --check-so` 对新产物报 27 符号一致。
 
-本轮 `gn gen` 暴露并修复了两处：补丁栈幂等（见 §7.2 #7）与 GN 无文件存在性函数（同条）。
+本轮 `gn gen` 暴露并修复了三处：补丁栈幂等（见 §7.2 #7）、GN 无文件存在性函数（同条），以及参考 APK 上 `enable_manifest_verification` 缺少 `is_official_build` 条件导致的悬空依赖（§7.2 #8）。
 
 ### 9.3 真机（2026-12-08 已完成 1–2；3 待做）
 
@@ -610,11 +611,20 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 3. **进行中（2026-12-08）**：参考运行时 APK 正在构建主机上编译
    （`build_engine.py --target chrome_public_apk --args-template
    engine/configs/cem_reference_apk.args.gn --out-name reference-apk-arm64`，
-   包名 `org.cem.reference`，可与官方 Chrome 并存）。构建完成后由
-   `tests/reference-acceptance/run_acceptance.py` 驱动上机：安装 →
-   写入 `filesDir/cem-reference-flags.txt`（`--enable-features=EnableExtensionsAndroid`）→
-   启动 → 读取 `CEM` 日志中的 bootstrap 行。该脚本只声称两件事：
-   `--load-extension` 是否被追加、扩展 id 是否出现在日志；**内容脚本
-   执行属于另一级证据**，需活动页面，不会由这一步冒充。
+   包名 `org.cem.reference`，可与官方 Chrome 并存）。`gn gen` 已通过
+   （§7.2 #8 修复后）。构建完成后由 `tests/reference-acceptance/run_acceptance.py`
+   驱动上机：安装 → `run-as` 写入 `filesDir/cem-reference-flags.txt`
+   （`--enable-features=EnableExtensionsAndroid` + `--disable-fre`）→
+   启动并等待 `ChromeTabbedActivity` 真正 resumed → 读取 `CEM` 日志中的
+   bootstrap 行并核对开关数覆盖至少一个 `--load-extension`。该脚本只声称
+   **Seeded** 一级；**注册与内容脚本执行属于更高证据**，不会由这一步冒充。
+
+   **本轮审计（5 个假设逐条对真实树核查，4 成立 1 破）**：
+   - `--load-extension` 仍被 `extension_service.cc` 消费、品牌门对本构建不触发（成立）；
+   - `android_assets` 的 destination 是相对 `assets/` 的 zip 路径，不能再带 `assets/` 前缀（成立）；
+   - bootstrap 在 `attachBaseContext` 中 `initCommandLine` 之后追加，早于 native 库加载与 FeatureList 快照，时序足够（成立）；
+   - `is_desktop_android_thorium=true` 下扩展系统确实被编译并创建，`ENABLE_EXTENSIONS=false` 不等于扩展系统关闭（成立）；
+   - 夹具是合法 MV3，所用 API/权限在 desktop_android 上可用（成立）。
+   - **破**：全新安装首次启动会进入 FRE，`AsyncInitializationActivity` 中止目标 Activity——进程与 bootstrap 行都在，但浏览器窗口从未出现，`--load-extension` 从未被读取。这正是"日志显示了却没测到任何东西"的假阳性。修复：flags 文件增加 `--disable-fre`（`checkIfFirstRunIsNecessary()` 的第一个判定），并把启动判据从"pid 存在"改为"`ChromeTabbedActivity` 已 resumed"；证据评估同时检查开关数与 `Extensions are disabled` 负信号。
 
 **边界不变**：上述任何一步失败都按失败记录，不使用"代码已写好"代替设备实测；`extension_running` 在拿到宿主信号前不会被任何一方声称。

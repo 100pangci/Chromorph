@@ -61,12 +61,27 @@ def check_host(*, strict: bool = True) -> bool:
 def write_args(out_dir: Path, *, abi: str, debug: bool,
                template: Path | None = None) -> Path:
     text = (template or ARGS_TEMPLATE).read_text(encoding="utf-8")
+    # target_cpu follows --abi. is_debug follows --debug. is_official_build is
+    # NOT forced: a template that says `is_official_build = false` must keep
+    # it. Forcing it from --debug silently rewrote the reference-APK template
+    # to official=true, and `debuggable_apks = enable_wrap_sh &&
+    # !is_official_build` then evaluated false -- the APK lost
+    # android:debuggable and the non-root run-as acceptance route could not
+    # work. A template that omits is_official_build still gets the
+    # engine-build default (official in release).
     overrides = [
         f'target_cpu = "{abi}"',
         f'v8_target_cpu = "{abi}"',
         f"is_debug = {'true' if debug else 'false'}",
-        f"is_official_build = {'false' if debug else 'true'}",
     ]
+    # Check non-comment lines: a template that merely *mentions*
+    # is_official_build in a comment has not set it.
+    template_sets_official = any(
+        ln.strip().split("=", 1)[0].strip() == "is_official_build"
+        for ln in text.splitlines()
+        if ln.strip() and not ln.strip().startswith("#"))
+    if not template_sets_official:
+        overrides.append(f"is_official_build = {'false' if debug else 'true'}")
     # Strip comments, then apply overrides on top of the template's values.
     # GN rejects a duplicated assignment in args.gn, and the template itself
     # lists dcheck_always_on twice, so the last definition of each key wins.
@@ -137,6 +152,7 @@ def stage_sources() -> None:
 
     ensure_root_target()
     gate_webui_test_targets()
+    gate_manifest_verification()
 
 
 ROOT_TARGET_MARKER = "# CEM engine reference build root target"
@@ -218,6 +234,54 @@ def gate_webui_test_targets() -> None:
         changed += 1
     if changed:
         cc.ok(f"widened webui test Android asserts in {changed} file(s)")
+
+
+MANIFEST_GATE_MARKER = "# CEM: manifest expectation checks are official-only"
+
+
+def gate_manifest_verification() -> None:
+    """Restore the missing is_official_build gate on manifest verification.
+
+    chrome/android/expectations/expectations.gni computes
+    enable_manifest_verification from channel, CPU and coverage state -- but,
+    unlike enable_libs_and_assets_verification directly above it, not from
+    is_official_build. The checks compare against expected manifests checked
+    in for Google's official artifacts, so every expected_* field is passed
+    only by the official bundle targets; for a non-official arm64 stable build
+    the targets are never generated while //chrome/android:validate_expectations
+    still lists them, and gn gen fails with "Unresolved dependencies"
+    (observed on the reference-APK build: chrome_public_32_bundle and
+    android_webview system_webview *_validate_android_manifest and
+    *_validate_proguard_config). Skipping the checks there loses no signal:
+    the reference host has a different package name and android:debuggable,
+    so its manifest could never match the checked-in expectations anyway.
+    Idempotent, and a no-op for is_official_build=true (the engine build).
+    """
+    gni = SRC / "chrome" / "android" / "expectations" / "expectations.gni"
+    if not gni.exists():
+        return
+    text = gni.read_text(encoding="utf-8", errors="replace")
+    if MANIFEST_GATE_MARKER in text:
+        return
+    old = ('enable_manifest_verification =\n'
+           '    !is_java_debug && !enable_chrome_android_internal && '
+           '!use_jacoco_coverage &&\n')
+    if old not in text:
+        cc.warn(f"expected enable_manifest_verification formula not found in "
+                f"{cc.rel(gni)}; leaving it (a changing upstream may fix it)")
+        return
+    text = text.replace(
+        old,
+        f"{MANIFEST_GATE_MARKER}.\n"
+        "# Matches the gate enable_libs_and_assets_verification already has:\n"
+        "# the expected manifests belong to official artifacts.\n"
+        "enable_manifest_verification =\n"
+        "    is_official_build && !is_java_debug &&\n"
+        "    !enable_chrome_android_internal && !use_jacoco_coverage &&\n",
+        1,
+    )
+    gni.write_text(text, encoding="utf-8", newline="\n")
+    cc.ok("gated enable_manifest_verification on is_official_build")
 
 
 def gen(out_dir: Path) -> None:

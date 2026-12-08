@@ -176,10 +176,12 @@ def ordering_checks() -> list[str]:
     # The bootstrap finds the fixture with
     # AssetManager.list("cem-reference/extensions"), so the destination paths
     # the staging tool writes must be zip paths rooted at that prefix. The
-    # template notes "outputs are zip paths" (internal_rules.gni), and
-    # copy_ex.py joins them onto the assets root -- which is why no "assets/"
-    # prefix belongs in the destination string. Assert the generator's output
-    # shape here so a future edit cannot silently move the fixture.
+    # destination travels renaming_destinations -> assets build config ->
+    # write_build_config.py (zipPath "excluding assets/ prefix") ->
+    # apkbuilder.py, which joins 'assets/' + dest_path. A destination already
+    # starting with "assets/" therefore becomes assets/assets/... and the
+    # bootstrap finds nothing. Assert the generator's output shape here so a
+    # future edit cannot silently move the fixture.
     gni_path = (CHROME_GN.parent / "cem_reference_assets"
                 / "cem_reference_assets.gni")
     if gni_path.exists():

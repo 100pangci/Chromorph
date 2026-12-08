@@ -42,6 +42,15 @@ enable_webui_ntp = true
 # Distinct from com.android.chrome on purpose: the reference host must be
 # installable beside the user's real browser, and must never be confused with
 # it (different signing key, different package).
+#
+# Channel stays "stable" -- same as Chromium's release configuration -- because
+# nothing here is channel-agnostic: "default" flips on
+# enable_trace_event_bytecode_rewriting (config.gni: android_channel !=
+# "stable"), which rewrites every Android View subclass at build time for no
+# benefit to this test host. The one stable-only build failure -- a
+# non-official arm64 stable tree asking validate_expectations for
+# *_validate_android_manifest targets it never generates -- is fixed where the
+# switch is defined, by build_engine.py's gate_manifest_verification().
 android_channel = "stable"
 chrome_public_manifest_package = "org.cem.reference"
 system_webview_package_name = "org.cem.webview"

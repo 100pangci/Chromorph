@@ -17,12 +17,16 @@ next one runs:
 
   1. install the APK (replacing any previous reference build);
   2. write filesDir/cem-reference-flags.txt with
-     --enable-features=EnableExtensionsAndroid. This is how the switch gets
-     onto the command line before extensions are consulted; the bootstrap
-     reads it, not the shell;
-  3. start the browser with an about:blank intent;
-  4. read logcat for the bootstrap line and for the extension id in the
-     registry.
+     --enable-features=EnableExtensionsAndroid and --disable-fre. This is how
+     the switches get onto the command line before extensions are consulted;
+     the bootstrap reads the file, not the shell;
+  3. start the browser with an about:blank intent and wait until
+     ChromeTabbedActivity is actually resumed -- not merely until a pid
+     exists, because the first-run path produces a pid and the bootstrap line
+     with no browser at all;
+  4. read logcat for the bootstrap line, check the appended switch count
+     covers at least one --load-extension, and check Chromium did not log
+     "Extensions are disabled".
 
 Why --load-extension works here: extension_service.cc ignores it only under
 BUILDFLAG(GOOGLE_CHROME_BRANDING). The reference args leave
@@ -38,11 +42,12 @@ extension_util.cc's AreExtensionsDisabled() returns true whenever it is off
 ever runs, whatever the GN args say. So the flags file is the runtime half
 of the switch; the GN args are the compile-time half, and both are needed.
 
-What PASSED means: the bootstrap appended --load-extension AND the extension
-id is present in the registry enumeration. What it does NOT mean: the content
-script executed on a page -- that needs a live tab and is checked separately
-by the harness inside the module. The script prints that distinction rather
-than blurring it.
+What PASSED means: ChromeTabbedActivity is resumed, the bootstrap appended at
+least one --load-extension for the extracted fixture, the feature gate was
+open, and the process survived the read. What it does NOT mean: the extension
+reached the registry or its content script executed on a page -- those need
+host-side signals the reference APK does not expose, and the script says so
+rather than blurring the levels.
 
     --dry-run             print the commands without running them
     --package NAME        override the reference package (default org.cem.reference)
@@ -67,10 +72,24 @@ from tools.lib import cem_common as cc  # noqa: E402
 
 DEFAULT_PACKAGE = "org.cem.reference"
 FLAGS_FILE = "cem-reference-flags.txt"
-FLAGS_CONTENT = "--enable-features=EnableExtensionsAndroid\n"
+# --disable-fre is not cosmetic. On a fresh install FirstRunStatus is false,
+# so AsyncInitializationActivity.onCreateInternal() hands the launch to
+# FirstRunFlowSequencer, which aborts the activity and shows the FRE instead.
+# The Application subclass -- and therefore the bootstrap line -- still runs,
+# so a run without this switch would report Seeded while no browser profile
+# ever existed and --load-extension was never consulted. That is precisely the
+# false positive this acceptance run must not produce. The switch is the first
+# thing checkIfFirstRunIsNecessary() tests, and it reaches the process through
+# the same CommandLine the bootstrap already appends to.
+FLAGS_CONTENT = ("--enable-features=EnableExtensionsAndroid\n"
+                 "--disable-fre\n")
 BOOTSTRAP_TAG = "CEM"
 BOOTSTRAP_SIGNATURE = "reference runtime bootstrap:"
-EXTENSION_ID_RE = r"[a-p]{32}"
+SWITCH_COUNT_RE = r"reference runtime bootstrap: (\d+) switch"
+# Emitted by extension_util.cc when kEnableExtensionsAndroid is off. Seeing it
+# means the flags file did not reach the FeatureList (wrong timing, wrong
+# file, or the switch was dropped), and nothing below --load-extension runs.
+EXTENSIONS_DISABLED_SIGNATURE = "Extensions are disabled"
 
 
 def adb(*args: str, timeout: int = 120, check: bool = True) -> subprocess.CompletedProcess:
@@ -195,20 +214,39 @@ def process_running(serial: str, package: str) -> bool:
     return proc.returncode == 0 and proc.stdout.strip() != ""
 
 
-def start_browser(serial: str, package: str, *, timeout: int = 30) -> None:
-    """Starts the reference browser and waits until its process exists.
+def resumed_activity(serial: str) -> str:
+    """Returns the resumed-activity line(s), or "" when none can be read.
 
-    `am start` reporting success only means the intent was delivered; a build
-    that crashes in native init still "starts". Waiting for the pid turns
-    "started" into an observation, and an early crash shows up here as a
-    failure with the app's own log tail attached, instead of as a silent
-    absence of bootstrap lines a minute later.
+    `am start` reporting success and a live pid both stop short of what this
+    run needs. On a fresh install, with FRE pending, Chromium starts the
+    process, runs the Application bootstrap, then aborts the requested
+    activity and shows the FRE instead -- the bootstrap line would appear
+    while no browser window ever opened and --load-extension was never
+    consulted. The resumed activity names what is actually on screen, so the
+    wait below keys on ChromeTabbedActivity rather than on a pid. The line is
+    readable by the shell user without root.
+    """
+    proc = adb("-s", serial, "shell", "sh", "-c",
+               "dumpsys activity activities | grep -E "
+               "'(top)?ResumedActivity'", check=False)
+    return proc.stdout
+
+
+def start_browser(serial: str, package: str, *, timeout: int = 90) -> None:
+    """Starts the reference browser and waits for its tabbed activity.
+
+    Waiting for the pid alone is not enough: the FRE path produces a live
+    process with the bootstrap line and no browser. Waiting for
+    ChromeTabbedActivity to be resumed is the first observation that means
+    "a browser window exists". If the wait expires, the failure names which
+    of the two situations occurred -- no process at all, or a process that
+    never got a window -- and attaches the app's own log tail.
     """
     adb("-s", serial, "logcat", "-c")
     proc = adb("-s", serial, "shell", "am", "start", "-W", "-n",
                f"{package}/org.chromium.chrome.browser.ChromeTabbedActivity",
                "-a", "android.intent.action.VIEW", "-d", "about:blank",
-               check=False)
+               check=False, timeout=timeout)
     if proc.returncode != 0 or "Error" in proc.stdout:
         # Some builds expose a different launcher activity; fall back to the
         # package launch intent so a naming difference does not read as a
@@ -216,12 +254,25 @@ def start_browser(serial: str, package: str, *, timeout: int = 30) -> None:
         adb("-s", serial, "shell", "monkey", "-p", package, "-c",
             "android.intent.category.LAUNCHER", "1", check=False)
     deadline = time.time() + timeout
+    saw_process = False
+    last = ""
     while time.time() < deadline:
         if process_running(serial, package):
-            cc.ok(f"{package} process is up")
-            return
+            saw_process = True
+            last = resumed_activity(serial)
+            if "ChromeTabbedActivity" in last:
+                cc.ok(f"{package}/ChromeTabbedActivity is resumed")
+                return
         time.sleep(2)
-    crash = adb("-s", serial, "logcat", "-d", "-t", "40", check=False)
+    crash = adb("-s", serial, "logcat", "-d", "-t", "80", check=False)
+    if saw_process:
+        raise cc.CemError(
+            f"{package} process exists but no ChromeTabbedActivity was "
+            f"resumed within {timeout}s; the launch was aborted (first-run "
+            "experience or a startup crash). The bootstrap line alone would "
+            "have looked like success here, so this counts as failure. Last "
+            f"resumed activity: {last.strip()!r}\n"
+            f"Last log lines:\n{crash.stdout[-2000:]}")
     raise cc.CemError(
         f"{package} did not reach a running process within {timeout}s; "
         f"the build likely crashed at startup. Last log lines:\n"
@@ -241,33 +292,66 @@ def read_evidence(serial: str, timeout: int) -> str:
     return last
 
 
+def flag_line_count() -> int:
+    return sum(1 for ln in FLAGS_CONTENT.splitlines()
+               if ln.strip() and not ln.strip().startswith("#"))
+
+
 def evaluate(serial: str, package: str, log: str) -> int:
-    has_bootstrap = BOOTSTRAP_SIGNATURE in log
-    # The fixture is the only extension the bootstrap loads, so any id in the
-    # bootstrap line is it. A registry check would need a native call the
-    # reference APK does not expose; the load-extension switch plus a later
-    # user-visible entry in chrome://extensions is the observable here.
     import re
 
+    has_bootstrap = BOOTSTRAP_SIGNATURE in log
+    counts = [int(m) for m in re.findall(SWITCH_COUNT_RE, log)]
+    appended = max(counts) if counts else 0
+    # One --load-extension per extracted extension, plus every flag line. The
+    # fixture is a single MV3 extension ("hello"), so a line count below this
+    # means the bootstrap ran but the extension directory was not found --
+    # the flags reached the command line while the thing being tested did not.
+    expected_min = flag_line_count() + 1
+    chromium = adb("-s", serial, "logcat", "-d", "-s", "chromium", check=False)
+    extensions_disabled = EXTENSIONS_DISABLED_SIGNATURE in chromium.stdout
     ids = sorted(set(re.findall(EXTENSION_ID_RE, log)))
     print()
     print("evidence:")
     if has_bootstrap:
-        cc.ok("bootstrap appended switches (--load-extension path reached)")
+        cc.ok(f"bootstrap appended {appended} switch(es)")
+        if appended >= expected_min:
+            cc.ok(f"switch count covers the flags file ({flag_line_count()} "
+                  f"line(s)) plus at least one --load-extension")
+        else:
+            cc.error(f"bootstrap appended only {appended} switch(es); "
+                     f"expected at least {expected_min} -- the extension "
+                     "directory was not seen, so no --load-extension was "
+                     "added")
     else:
         cc.error("bootstrap line absent: reference bootstrap did not run")
+    if extensions_disabled:
+        cc.error("chromium logged 'Extensions are disabled': "
+                 "kEnableExtensionsAndroid did not reach the FeatureList, so "
+                 "--load-extension is never consulted. The flags file was "
+                 "not applied at the right time.")
+    else:
+        cc.ok("chromium did not log 'Extensions are disabled'")
     if ids:
         for i in ids:
             cc.ok(f"extension id seen in log: {i}")
     else:
-        cc.warn("no extension id in the bootstrap lines")
+        cc.warn("no extension id in the CEM log lines; the bootstrap does "
+                "not log one, so this is expected at the Seeded level")
+    if process_running(serial, package):
+        cc.ok(f"{package} is still running after the evidence was read")
+    else:
+        cc.error(f"{package} died after the evidence was read; a startup "
+                 "crash after the bootstrap line would otherwise read as a "
+                 "pass")
     print()
-    print("what this proves: the runtime seeded --load-extension from the "
-          "app's private directory.")
-    print("what it does NOT prove: content-script execution on a page; that "
-          "requires a live tab and is checked by the module's acceptance "
-          "harness, not here.")
-    if not has_bootstrap:
+    print("what this proves: the runtime seeded --load-extension for the "
+          "fixture from the app's private directory, into a live browser "
+          "window, with the feature gate open.")
+    print("what it does NOT prove: that the extension reached the registry or "
+          "ran its content script; those need host-side signals the "
+          "reference APK does not expose, and are not claimed here.")
+    if not has_bootstrap or appended < expected_min or extensions_disabled:
         return 1
     return 0
 
