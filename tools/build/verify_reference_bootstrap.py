@@ -173,6 +173,37 @@ def ordering_checks() -> list[str]:
     block = gn[block_start:block_end]
     if "renaming_sources" not in block or "renaming_destinations" not in block:
         problems.append("android_assets target lacks renaming_* fields")
+    # The bootstrap finds the fixture with
+    # AssetManager.list("cem-reference/extensions"), so the destination paths
+    # the staging tool writes must be zip paths rooted at that prefix. The
+    # template notes "outputs are zip paths" (internal_rules.gni), and
+    # copy_ex.py joins them onto the assets root -- which is why no "assets/"
+    # prefix belongs in the destination string. Assert the generator's output
+    # shape here so a future edit cannot silently move the fixture.
+    gni_path = (CHROME_GN.parent / "cem_reference_assets"
+                / "cem_reference_assets.gni")
+    if gni_path.exists():
+        gni = gni_path.read_text(encoding="utf-8", errors="replace")
+        dest_start = gni.find("cem_reference_asset_outputs = [")
+        if dest_start < 0:
+            problems.append("staged .gni has no output list")
+        else:
+            dest_block = gni[dest_start:gni.find("]", dest_start)]
+            for line in dest_block.splitlines():
+                s = line.strip().strip('",')
+                if not s or s.startswith("#") or s.startswith("cem_"):
+                    continue
+                if not s.startswith("cem-reference/extensions/"):
+                    problems.append(
+                        f"staged asset destination {s!r} is not under "
+                        "cem-reference/extensions/; AssetManager.list() in the "
+                        "bootstrap would not find it")
+                if s.startswith("assets/"):
+                    problems.append(
+                        f"staged asset destination {s!r} starts with "
+                        "'assets/'; renaming_destinations are zip paths joined "
+                        "onto the assets root, so that would nest it one level "
+                        "too deep")
     # `sources =` at the top level of this block would double-list the files.
     for line in block.splitlines():
         stripped = line.strip()
