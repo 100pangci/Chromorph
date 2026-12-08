@@ -24,6 +24,13 @@ next one runs:
   4. read logcat for the bootstrap line and for the extension id in the
      registry.
 
+Why --load-extension works here: extension_service.cc ignores it only under
+BUILDFLAG(GOOGLE_CHROME_BRANDING). The reference args leave
+is_chrome_branded at its Chromium default (false), so the switch reaches
+LoadExtensionsFromCommandLineFlag. This is exactly why the acceptance host
+must be this reference build and not official Chrome -- the same code path
+would silently drop every --load-extension there.
+
 What PASSED means: the bootstrap appended --load-extension AND the extension
 id is present in the registry enumeration. What it does NOT mean: the content
 script executed on a page -- that needs a live tab and is checked separately
