@@ -131,9 +131,15 @@ def build_shim(out: Path) -> Path:
     for cmd, what in (
         ([str(clang), *common, "-c", str((HERE / "engine_smoke.c").resolve()),
           "-o", str(obj)], "compile"),
+        # -llog: the shim declares __android_log_print itself (see
+        # engine_smoke.c) instead of including <android/log.h>, but a
+        # declaration alone does not satisfy the linker. Without liblog,
+        # System.loadLibrary() fails at runtime with
+        # `cannot locate symbol "__android_log_print"` -- measured on the
+        # device before this flag was added.
         ([str(clang), *common, "-shared", "-static-libstdc++",
           "-Wl,-soname,libengine_smoke.so", "-Wl,-z,max-page-size=16384",
-          "-o", str(out / "libengine_smoke.so"), str(obj)], "link"),
+          "-o", str(out / "libengine_smoke.so"), str(obj), "-llog"], "link"),
     ):
         proc = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
         if proc.returncode != 0:

@@ -180,6 +180,13 @@ def ordering_checks() -> list[str]:
             problems.append("android_assets target sets `sources` alongside "
                             "renaming_sources; android_assets flattens both and "
                             "asserts renaming lengths")
+    # GN has `file_exists()`, not `exists()`: `exists(...)` fails `gn gen`
+    # with "Unknown function. exists". Caught by a real build-host run, not by
+    # this check -- so this check now remembers it.
+    injected = gn[gn.find(MARKER):] if MARKER in gn else ""
+    if "exists(" in injected.replace("file_exists(", ""):
+        problems.append("injected GN calls exists(); the builtin is "
+                        "file_exists(), and exists() fails gn gen")
     return problems
 
 

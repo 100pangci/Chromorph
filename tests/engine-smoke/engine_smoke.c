@@ -344,7 +344,13 @@ static int run_checks(const char* native_lib_dir, const char* files_dir) {
   return g_failures;
 }
 
-JNIEXPORT jstring JNICALL
+/* extern "C" is load-bearing: this file is compiled as C++, and without it the
+ * JNI entry point is C++-mangled to
+ * _Z38Java_dev_cem_smoke_EngineSmoke_probeP7_JNIEnvP7_jclass...
+ * System.loadLibrary succeeds but the first native call fails with
+ * "No implementation found for ... probe(java.lang.String, java.lang.String)".
+ * Measured on the device before this was added. */
+extern "C" JNIEXPORT jstring JNICALL
 Java_dev_cem_smoke_EngineSmoke_probe(JNIEnv* env, jclass cls,
                                      jstring native_lib_dir,
                                      jstring files_dir) {

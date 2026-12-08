@@ -263,7 +263,7 @@ NON_PAK_NEW = f"""  java_group("chrome_public_non_pak_assets") {{
   # for a given build whenever the condition holds; the condition is file
   # existence, which is fixed before gn gen. A group with no sources keeps
   # the dep valid for trees that have not staged the fixture.
-  if (exists("cem_reference_assets/cem_reference_assets.gni")) {{
+  if (file_exists("cem_reference_assets/cem_reference_assets.gni")) {{
     import("//chrome/android/cem_reference_assets/cem_reference_assets.gni")
 
     android_assets("cem_reference_assets") {{
@@ -375,30 +375,136 @@ def apply(check_only: bool = False) -> int:
     return 0
 
 
+def _gn_block_span(text: str) -> tuple[int, int] | None:
+    """Returns (start, end) of the injected GN `if`-block, or None.
+
+    Marker-based removal, not exact-template matching: when the template
+    changes between versions, an older injected block no longer equals the
+    current template and an exact match silently leaves it behind. That
+    happened on the build host: `revert` reported success while the old
+    `exists(...)` target survived, and `gn gen` kept failing.
+
+    Walks back from the target declaration to the enclosing `if (`, includes
+    the contiguous marker comment lines above it, and brace-matches through
+    `} else { ... }` (an `if` body ending where an `else` follows is not the
+    end of the construct).
+    """
+    target = 'android_assets("cem_reference_assets")'
+    idx = text.find(target)
+    if idx < 0:
+        return None
+    if_idx = text.rfind("if (", 0, idx)
+    if if_idx < 0:
+        return None
+    start = if_idx
+    # Absorb the comment block above the `if`, but only up to (and including)
+    # the marker line -- the block ends there, and any earlier comment belongs
+    # to whatever upstream code precedes it.
+    #
+    # Walk to the *previous* physical line each iteration: `start` sits on the
+    # `if` line, so the newline at rfind("\n", 0, start) ends the line above.
+    # The earlier version used that newline as the start of the previous line,
+    # which handed back this line's own indentation, saw a blank line, and
+    # stopped before absorbing anything.
+    while start > 0:
+        above_nl = text.rfind("\n", 0, start)
+        if above_nl < 0:
+            break  # no line above; this is the first line of the file
+        prev_nl = text.rfind("\n", 0, above_nl)
+        line_start = prev_nl + 1
+        line = text[line_start:above_nl]
+        if line.strip().startswith("#"):
+            start = line_start
+            if MARKER in line:
+                # Absorbed the marker line; the injected header starts here.
+                break
+        else:
+            break
+    depth = 0
+    i = if_idx
+    while i < len(text):
+        c = text[i]
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                rest = text[i + 1:].lstrip()
+                if rest.startswith("else"):
+                    # `}` closed the if-body but the construct continues.
+                    brace = text.index("{", i + 1)
+                    depth = 1
+                    i = brace + 1
+                    continue
+                end = i + 1
+                while end < len(text) and text[end] in "\r\n":
+                    end += 1
+                return start, end
+        i += 1
+    return None
+
+
 def revert() -> int:
     if SPLIT.exists():
         text = _read(SPLIT)
-        if SPLIT_INSERT in text:
-            text = text.replace(SPLIT_INSERT, SPLIT_ANCHOR, 1)
-            if HELPER in text:
-                text = text.replace(HELPER + SPLIT_HELPER_ANCHOR,
-                                    SPLIT_HELPER_ANCHOR, 1)
-            text = text.replace(
-                "import org.chromium.base.CommandLine;\n"
-                "import org.chromium.base.CommandLineInitUtil;",
-                "import org.chromium.base.CommandLineInitUtil;", 1)
-            _write(SPLIT, text)
-            cc.ok(f"reverted {cc.rel(SPLIT)}")
-        elif MARKER in text:
-            cc.error(f"{cc.rel(SPLIT)}: marker present but cannot find an "
-                     "exact block to remove; clean the checkout instead")
-            return 1
+        begin = f"// {MARKER} begin."
+        endm = f"// {MARKER} end."
+        # Two marker-delimited regions exist: the call-site insert and the
+        # helper block. Remove them one at a time from the start, because each
+        # removal shifts the offsets of the later one.
+        while begin in text:
+            b = text.find(begin)
+            e = text.find(endm, b)
+            if e < 0:
+                cc.error(f"{cc.rel(SPLIT)}: marker begin without end; clean "
+                         "the checkout instead")
+                return 1
+            e = text.find("\n", e) + 1
+            text = text[:b] + text[e:]
+        # The import was added in front of CommandLineInitUtil's import; undo
+        # it whether or not markers remained after the block removals.
+        text = text.replace(
+            "import org.chromium.base.CommandLine;\n"
+            "import org.chromium.base.CommandLineInitUtil;",
+            "import org.chromium.base.CommandLineInitUtil;", 1)
+        text = text.replace(
+            "import org.chromium.base.CommandLine;\r\n"
+            "import org.chromium.base.CommandLineInitUtil;",
+            "import org.chromium.base.CommandLineInitUtil;", 1)
+        _write(SPLIT, text)
+        cc.ok(f"reverted {cc.rel(SPLIT)}")
+
     if CHROME_BUILD_GN.exists():
         text = _read(CHROME_BUILD_GN)
-        if NON_PAK_NEW in text:
-            text = text.replace(NON_PAK_NEW, NON_PAK_ANCHOR, 1)
-            _write(CHROME_BUILD_GN, text)
-            cc.ok(f"reverted {cc.rel(CHROME_BUILD_GN)}")
+        # Remove the dep entry added to the non_pak_assets group, together with
+        # every comment line that belongs to it. The marker line is the *first*
+        # of several injected comment lines, so removal starts there and must
+        # extend through the dep line -- anchoring on the marker line alone
+        # leaves the following comment lines (which also contain the string
+        # `cem_reference_assets`) behind, and the "fully removed" assertion
+        # then fails.
+        dep_marker = f"# {MARKER}: the reference runtime preloads a test extension."
+        if dep_marker in text:
+            ms = text.find(dep_marker)
+            line_start = text.rfind("\n", 0, ms) + 1
+            dep_line = '"//chrome/android:cem_reference_assets",'
+            de = text.find(dep_line, ms)
+            if de < 0:
+                cc.error(f"{cc.rel(CHROME_BUILD_GN)}: dep marker without the "
+                         "dep line; clean the checkout instead")
+                return 1
+            de = text.find("\n", de) + 1
+            text = text[:line_start] + text[de:]
+        span = _gn_block_span(text)
+        if span is not None:
+            start, end = span
+            text = text[:start] + text[end:]
+        if MARKER in text or "cem_reference_assets" in text:
+            cc.error(f"{cc.rel(CHROME_BUILD_GN)}: could not fully remove the "
+                     "injected asset target; clean the checkout instead")
+            return 1
+        _write(CHROME_BUILD_GN, text)
+        cc.ok(f"reverted {cc.rel(CHROME_BUILD_GN)}")
     return 0
 
 
