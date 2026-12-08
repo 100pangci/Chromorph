@@ -31,6 +31,13 @@ LoadExtensionsFromCommandLineFlag. This is exactly why the acceptance host
 must be this reference build and not official Chrome -- the same code path
 would silently drop every --load-extension there.
 
+Why the feature flag is mandatory, not optional: `kEnableExtensionsAndroid`
+defaults to FEATURE_DISABLED_BY_DEFAULT, and on Android
+extension_util.cc's AreExtensionsDisabled() returns true whenever it is off
+(logging "Extensions are disabled"). With it off, nothing below --load
+ever runs, whatever the GN args say. So the flags file is the runtime half
+of the switch; the GN args are the compile-time half, and both are needed.
+
 What PASSED means: the bootstrap appended --load-extension AND the extension
 id is present in the registry enumeration. What it does NOT mean: the content
 script executed on a page -- that needs a live tab and is checked separately
