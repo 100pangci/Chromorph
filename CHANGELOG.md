@@ -77,6 +77,21 @@ software at present.
   through `android_assets` and `renaming_sources`. It refuses to run unless
   Thorium's `android-extensions-support.patch` (which defines
   `kEnableExtensionsAndroid`) is already applied.
+- Reference runtime APK configuration (`engine/configs/cem_reference_apk.args.gn`)
+  and device driver (`tests/reference-acceptance/run_acceptance.py`): a
+  separately-packaged (`org.cem.reference`) Chromium that can be installed
+  beside official Chrome. The driver installs it, writes the
+  `--enable-features=EnableExtensionsAndroid` flags file over `run-as` (no
+  root), launches it, and reads the bootstrap line from logcat. It refuses to
+  install an APK whose manifest lacks `android:debuggable`, because the
+  non-root route depends on it and that is a property of the built artifact,
+  not of the args one believes were passed. The driver distinguishes "seeded
+  `--load-extension`" from "content script executed" and never conflates them.
+- `tools/build/verify_reference_runtime_chain.py`: turns the four upstream
+  facts the acceptance run rests on into assertions — `--load-extension` is
+  still consumed, the Google-branding gate cannot fire for this build,
+  `kEnableExtensionsAndroid` still defaults off and is still consulted by
+  `AreExtensionsDisabled`, and the fixture is MV3 with content scripts.
 
 ### Fixed
 
