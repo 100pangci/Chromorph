@@ -618,12 +618,34 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
    `android:debuggable=true`、`assets/cem-reference/extensions/hello/`
    三个文件齐全、`classes.dex` 含 bootstrap 字符串。构建过程见 §7.2 #9
    （mold 修复）与并发上限（`-j6 -l8`，一次内存耗尽后的强制重启）。
-   下一步由 `tests/reference-acceptance/run_acceptance.py` 驱动上机：安装 →
-   `run-as` 写入 `filesDir/cem-reference-flags.txt`
-   （`--enable-features=EnableExtensionsAndroid` + `--disable-fre`）→
-   启动并等待 `ChromeTabbedActivity` 真正 resumed → 读取 `CEM` 日志中的
-   bootstrap 行并核对开关数覆盖至少一个 `--load-extension`。该脚本只声称
-   **Seeded** 一级；**注册与内容脚本执行属于更高证据**，不会由这一步冒充。
+4. **已完成（2026-12-09）**：参考运行时验收在真机跑通 **Seeded** 级
+   （`tests/reference-acceptance/run_acceptance.py`）：
+   ```
+   [OK] flags written via run-as (2 switch line(s))
+   [OK] org.cem.reference/ChromeTabbedActivity is resumed
+   [OK] bootstrap appended 3 switch(es)
+   [OK] switch count covers the flags file (2 line(s)) plus at least one --load-extension
+   [OK] chromium did not log 'Extensions are disabled'
+   [OK] org.cem.reference is still running after the evidence was read
+   ```
+   设备上的旁证：`files/cem/extensions/hello/` 下有从 APK 资产解出的
+   `manifest.json`/`background.js`/`content.js`，flags 文件两行内容正确。
+   原始日志 `artifacts/reference-acceptance-logcat.txt`。
+
+   **三个实测缺陷**（都在验收脚本，不是产品代码）：
+   - logcat tag 是 `cr_CEM` 而非 `CEM`（`org.chromium.base.Log` 加 `cr_`
+     前缀）。按 `CEM` 过滤匹配不到任何东西，把正常工作的 bootstrap 读成
+     "从未运行"。这是本轮最危险的假阴性。
+   - `run-as` 写入必须走 `/data/data/<pkg>` 真实路径；`/data/user/0/<pkg>`
+     是符号链接，`runas_app` 域经符号链接重定向写入返回 EACCES，而失败信息
+     伪装成 debuggable APK 回归。
+   - bootstrap 在 `attachBaseContext` 中每进程只跑一次；进程已存在时
+     `am start` 不会重跑它，`logcat -c` 又刚清空，于是正常构建被读成没跑。
+     启动前必须 `am force-stop` 保证冷启动。
+
+   **边界不变**：以上只证明 `--load-extension` 被追加到一个真实存在的浏览器
+   窗口。**扩展是否进入 registry、内容脚本是否执行，仍未被声称**——那需要
+   宿主侧信号，`run_acceptance.py` 不提供。
 
    **本轮审计（5 个假设逐条对真实树核查，4 成立 1 破）**：
    - `--load-extension` 仍被 `extension_service.cc` 消费、品牌门对本构建不触发（成立）；

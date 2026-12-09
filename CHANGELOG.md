@@ -54,6 +54,20 @@ software at present.
   `assets/cem-reference/extensions/hello/`, and the bootstrap string present
   in `classes.dex`. This is the host the acceptance run needs; install and
   device evidence are recorded separately.
+- The reference acceptance run reaches the **Seeded** level on a real device
+  (2026-12-09): `run-as` writes the two-line flags file, a cold start brings
+  `ChromeTabbedActivity` up, and `cr_CEM` logs
+  "reference runtime bootstrap: 3 switch(es) appended" -- the two flags plus
+  one `--load-extension` for the fixture, which is extracted from the APK
+  assets into `files/cem/extensions/hello/`. Registry membership and content
+  script execution are **not** claimed by this level.
+- Three acceptance-script defects fixed after measuring them on the device,
+  each of which made a working build look broken or a broken one look fine:
+  the logcat tag is `cr_CEM` (`org.chromium.base.Log` prefixes `cr_`), so the
+  old filter matched nothing; `run-as` must write through the real
+  `/data/data/<pkg>` path because the `runas_app` domain gets EACCES through
+  the `/data/user/0` symlink; and the bootstrap only runs once per process, so
+  the launch must `am force-stop` first or a cleared logcat hides it.
 - Engine smoke result on a real Android process (2026-12-08, assertion-based
   harness, 21 checks, 0 failures): all 27 exports resolve; the state ladder
   reads `library_loaded` before init, exactly `cem_initialized` after it, and
