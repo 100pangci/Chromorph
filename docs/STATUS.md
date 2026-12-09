@@ -605,7 +605,7 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 
 本轮 `gn gen` 暴露并修复了三处：补丁栈幂等（见 §7.2 #7）、GN 无文件存在性函数（同条），以及参考 APK 上 `enable_manifest_verification` 缺少 `is_official_build` 条件导致的悬空依赖（§7.2 #8）。
 
-### 9.3 真机（2026-12-08 已完成 1–2；3 待做）
+### 9.3 真机（2026-12-08 已完成 1–2；2026-12-09 已完成 3–4）
 
 1. **已完成**：新 smoke APK 安装运行，21 项断言全 `ok`，`CEM-SMOKE RESULT: PASS`，含 27/27 导出、`state_before_init=0` / `state_after_init=2` / `state_after_shutdown=0`、先绑非空再绑 NULL 的 `probe(alloc)=5`、`filesdir_dlopen=ok`（逐项见 §7.5）。
 2. **已完成**：`artifacts/engine-smoke-logcat.txt` 已替换为本次真实 logcat（26 行，未手写）。
@@ -630,7 +630,8 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
    ```
    设备上的旁证：`files/cem/extensions/hello/` 下有从 APK 资产解出的
    `manifest.json`/`background.js`/`content.js`，flags 文件两行内容正确。
-   原始日志 `artifacts/reference-acceptance-logcat.txt`。
+   原始日志 `artifacts/reference-acceptance-logcat.txt`（2026-12-09 20:39
+   本次重跑直接由 `adb logcat -d -s cr_CEM` 落盘，2 行，未手工整理）。
 
    **三个实测缺陷**（都在验收脚本，不是产品代码）：
    - logcat tag 是 `cr_CEM` 而非 `CEM`（`org.chromium.base.Log` 加 `cr_`

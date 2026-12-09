@@ -60,7 +60,8 @@ software at present.
   "reference runtime bootstrap: 3 switch(es) appended" -- the two flags plus
   one `--load-extension` for the fixture, which is extracted from the APK
   assets into `files/cem/extensions/hello/`. Registry membership and content
-  script execution are **not** claimed by this level.
+  script execution are **not** claimed by this level. Raw log in
+  `artifacts/reference-acceptance-logcat.txt`, written by `adb logcat`.
 - Three acceptance-script defects fixed after measuring them on the device,
   each of which made a working build look broken or a broken one look fine:
   the logcat tag is `cr_CEM` (`org.chromium.base.Log` prefixes `cr_`), so the

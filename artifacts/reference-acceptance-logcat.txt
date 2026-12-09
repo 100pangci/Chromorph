@@ -1,0 +1,2 @@
+--------- beginning of main
+12-09 20:39:20.104 15017 15017 I cr_CEM  : reference runtime bootstrap: 3 switch(es) appended

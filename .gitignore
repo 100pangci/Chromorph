@@ -21,6 +21,10 @@ artifacts/*
 # and the only evidence in the tree that the engine binary loads on Android.
 # Regenerate from a real `adb logcat`; never hand-edit or synthesize it.
 !artifacts/engine-smoke-logcat.txt
+# The real-device acceptance run for the reference runtime APK: the one line
+# proving the bootstrap seeded --load-extension into a live browser window.
+# Same rule as above -- regenerate from `adb logcat`, never hand-edit it.
+!artifacts/reference-acceptance-logcat.txt
 # Large evidence stays out even when it matches the extensions above.
 artifacts/cft-versions.json
 artifacts/elf/fde_starts.json
