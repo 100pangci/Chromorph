@@ -609,12 +609,17 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 
 1. **已完成**：新 smoke APK 安装运行，21 项断言全 `ok`，`CEM-SMOKE RESULT: PASS`，含 27/27 导出、`state_before_init=0` / `state_after_init=2` / `state_after_shutdown=0`、先绑非空再绑 NULL 的 `probe(alloc)=5`、`filesdir_dlopen=ok`（逐项见 §7.5）。
 2. **已完成**：`artifacts/engine-smoke-logcat.txt` 已替换为本次真实 logcat（26 行，未手写）。
-3. **进行中（2026-12-08）**：参考运行时 APK 正在构建主机上编译
+3. **已完成（2026-12-09）**：参考运行时 APK 构建成功
    （`build_engine.py --target chrome_public_apk --args-template
-   engine/configs/cem_reference_apk.args.gn --out-name reference-apk-arm64`，
-   包名 `org.cem.reference`，可与官方 Chrome 并存）。`gn gen` 已通过
-   （§7.2 #8 修复后）。构建完成后由 `tests/reference-acceptance/run_acceptance.py`
-   驱动上机：安装 → `run-as` 写入 `filesDir/cem-reference-flags.txt`
+   engine/configs/cem_reference_apk.args.gn --out-name reference-apk-arm64 -j6 -l8`，
+   `BUILD_RC=0`）。产物 `Thorium_Public_arm64.apk`，373,245,989 B，
+   sha256 `414e30f44f893ce3dc5dfdd5e764dc9ff60f4c91841d2ac4b11220d159b6c3ad`。
+   已验证：包名 `org.cem.reference`、版本 `159.0.8154.58`、
+   `android:debuggable=true`、`assets/cem-reference/extensions/hello/`
+   三个文件齐全、`classes.dex` 含 bootstrap 字符串。构建过程见 §7.2 #9
+   （mold 修复）与并发上限（`-j6 -l8`，一次内存耗尽后的强制重启）。
+   下一步由 `tests/reference-acceptance/run_acceptance.py` 驱动上机：安装 →
+   `run-as` 写入 `filesDir/cem-reference-flags.txt`
    （`--enable-features=EnableExtensionsAndroid` + `--disable-fre`）→
    启动并等待 `ChromeTabbedActivity` 真正 resumed → 读取 `CEM` 日志中的
    bootstrap 行并核对开关数覆盖至少一个 `--load-extension`。该脚本只声称

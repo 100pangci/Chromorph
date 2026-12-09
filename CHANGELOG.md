@@ -48,6 +48,12 @@ software at present.
   is still the runtime gate, the fixture is MV3 with content scripts, the
   first-run gate exists and the script disables it), so a future upstream
   change cannot leave a passing run measuring nothing.
+- The reference runtime APK is built: `Thorium_Public_arm64.apk`,
+  373,245,989 B, sha256 `414e30f4…c3ad`, package `org.cem.reference`, version
+  159.0.8154.58, `android:debuggable=true`, fixture assets present at
+  `assets/cem-reference/extensions/hello/`, and the bootstrap string present
+  in `classes.dex`. This is the host the acceptance run needs; install and
+  device evidence are recorded separately.
 - Engine smoke result on a real Android process (2026-12-08, assertion-based
   harness, 21 checks, 0 failures): all 27 exports resolve; the state ladder
   reads `library_loaded` before init, exactly `cem_initialized` after it, and

@@ -83,9 +83,17 @@ FLAGS_FILE = "cem-reference-flags.txt"
 # the same CommandLine the bootstrap already appends to.
 FLAGS_CONTENT = ("--enable-features=EnableExtensionsAndroid\n"
                  "--disable-fre\n")
-BOOTSTRAP_TAG = "CEM"
+# org.chromium.base.Log prepends "cr_" to every tag, so the injected
+# Log.i("CEM", ...) appears as tag "cr_CEM" in logcat. Filtering on "CEM"
+# matches nothing and made a working bootstrap look like it never ran --
+# measured on the acceptance device: the line was there under cr_CEM while the
+# script saw zero evidence.
+BOOTSTRAP_TAG = "cr_CEM"
 BOOTSTRAP_SIGNATURE = "reference runtime bootstrap:"
 SWITCH_COUNT_RE = r"reference runtime bootstrap: (\d+) switch"
+# Chrome extension ids are 32 chars in [a-p]. The bootstrap does not log one
+# today, so this only fires if a future host-side line includes it.
+EXTENSION_ID_RE = r"[a-p]{32}"
 # Emitted by extension_util.cc when kEnableExtensionsAndroid is off. Seeing it
 # means the flags file did not reach the FeatureList (wrong timing, wrong
 # file, or the switch was dropped), and nothing below --load-extension runs.
@@ -112,6 +120,19 @@ def device_serial() -> str:
 
 def package_files_dir(serial: str, package: str) -> str:
     return f"/data/user/0/{package}/files"
+
+
+def package_data_dir(package: str) -> str:
+    """The real data directory, not the /data/user/0 symlink.
+
+    /data/user/0/<pkg> is a symlink to /data/data/<pkg>. The runas_app
+    SELinux domain can write through the real path but gets EACCES when the
+    symlinked spelling is used with a shell redirection -- measured on the
+    acceptance device. The difference is invisible in `ls` and only shows up
+    as "Permission denied" on the write, which reads like a debuggable-APK
+    problem and sends you down the wrong path.
+    """
+    return f"/data/data/{package}"
 
 
 def check_debuggable(apk: Path) -> None:
@@ -178,20 +199,45 @@ def write_flags(serial: str, package: str, *, use_root: bool = False) -> None:
     very first run.
     """
     files_dir = package_files_dir(serial, package)
-    payload = FLAGS_CONTENT.strip()
+    # The flags file is several plain lines. Writing it with `printf` through
+    # nested shells is where this used to break: adb shell does one round of
+    # word splitting, run-as adds another, and sh -c a third -- the quoting
+    # collapsed and mkdir received no argument. `run-as` also starts in the
+    # app's data directory already, so the path can be relative and the command
+    # needs no `sh -c` at all: `echo` with each line as its own argv entry is
+    # exact, and `>` is interpreted by the single remote shell that adb
+    # spawns. Lines are trimmed and newline-joined so the file content is
+    # byte-identical to what the flag parser expects.
+    lines = [ln.strip() for ln in FLAGS_CONTENT.splitlines() if ln.strip()]
     if use_root:
-        proc = adb("-s", serial, "shell", "sh", "-c",
-                   f"mkdir -p {files_dir} && printf '%s' '{payload}' "
-                   f"> {files_dir}/{FLAGS_FILE}", check=False)
         route = "root"
+        # The root route has no working-directory guarantee; use the absolute
+        # path and let one remote shell handle the redirection.
+        proc = adb("-s", serial, "shell",
+                   f"printf '%s\\n' {' '.join(quote_arg(ln) for ln in lines)} "
+                   f"> {files_dir}/{FLAGS_FILE}", check=False)
         verify_cmd = ("shell", "cat", f"{files_dir}/{FLAGS_FILE}")
     else:
-        proc = adb("-s", serial, "shell", "run-as", package, "sh", "-c",
-                   f"mkdir -p {files_dir} && printf '%s' '{payload}' "
-                   f"> {files_dir}/{FLAGS_FILE}", check=False)
         route = "run-as"
-        verify_cmd = ("shell", "run-as", package, "cat",
-                      f"{files_dir}/{FLAGS_FILE}")
+        # Two measured constraints shape this command:
+        #   1. /data/user/0/<pkg> is a symlink to /data/data/<pkg>, and the
+        #      runas_app SELinux domain cannot create a file through the
+        #      symlinked spelling; cd into the real path first.
+        #   2. `run-as pkg sh -c` keeps the app uid and runas_app domain, so
+        #      one extra shell level is fine as long as the cd happens before
+        #      the redirection. The previous form passed an absolute
+        #      /data/user/0 path and failed with Permission denied; that is
+        #      what made the write look like a debuggable-APK regression.
+        # files/ is created by the app itself in most cases, but not before a
+        # first launch, so mkdir -p runs first through the same domain.
+        real_dir = package_data_dir(package)
+        proc = adb("-s", serial, "shell",
+                   f"run-as {package} sh -c "
+                   f"'cd {real_dir} && mkdir -p files && "
+                   "printf \"%s\\n\" "
+                   + " ".join(quote_arg(ln) for ln in lines)
+                   + f" > files/{FLAGS_FILE}'", check=False)
+        verify_cmd = ("shell", "run-as", package, "cat", f"files/{FLAGS_FILE}")
     if proc.returncode != 0:
         raise cc.CemError(
             f"cannot write {FLAGS_FILE} ({route} route failed for "
@@ -203,10 +249,27 @@ def write_flags(serial: str, package: str, *, use_root: bool = False) -> None:
             "--use-root to opt in explicitly.\n"
             f"{proc.stdout}{proc.stderr}")
     verify = adb("-s", serial, *verify_cmd, check=False)
-    if payload not in verify.stdout:
+    expected_first = lines[0]
+    if expected_first not in verify.stdout:
         raise cc.CemError(f"flags file did not round-trip via {route}:"
                           f"\n{verify.stdout}")
-    cc.ok(f"flags written via {route}")
+    for line in lines[1:]:
+        if line not in verify.stdout:
+            raise cc.CemError(f"flags file is missing {line!r} after the "
+                              f"write via {route}:\n{verify.stdout}")
+    cc.ok(f"flags written via {route} ({len(lines)} switch line(s))")
+
+
+def quote_arg(value: str) -> str:
+    """Single-quotes one argv word for the remote shell.
+
+    The flags file holds `--flag=value` words with no shell metacharacters
+    today, but the quoting must not be the reason a future flag fails. A
+    single quote inside the value is closed, escaped and reopened -- the
+    standard POSIX `'\''` form -- so the remote shell receives exactly the
+    bytes Python intended.
+    """
+    return "'" + value.replace("'", "'\\''") + "'"
 
 
 def process_running(serial: str, package: str) -> bool:
@@ -242,6 +305,13 @@ def start_browser(serial: str, package: str, *, timeout: int = 90) -> None:
     of the two situations occurred -- no process at all, or a process that
     never got a window -- and attaches the app's own log tail.
     """
+    # The bootstrap runs once per process, in attachBaseContext. If the app is
+    # already running (a previous acceptance run, or a manual launch), `am
+    # start` only brings the existing activity forward and the bootstrap never
+    # re-runs -- logcat was just cleared, so the line is gone and a working
+    # build reads as "bootstrap did not run". force-stop guarantees a cold
+    # start, which is the only state in which the line can appear.
+    adb("-s", serial, "shell", "am", "force-stop", package, check=False)
     adb("-s", serial, "logcat", "-c")
     # `am start -W` blocks until the activity is reported started, and a
     # process that has not loaded its native library yet can sit there far
