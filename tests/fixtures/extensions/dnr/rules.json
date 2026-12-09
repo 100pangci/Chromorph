@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {"type": "block"},
+    "condition": {
+      "urlFilter": "txt",
+      "resourceTypes": ["xmlhttprequest"]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 2,
+    "action": {"type": "allow"},
+    "condition": {
+      "urlFilter": "allowed.txt",
+      "resourceTypes": ["xmlhttprequest"]
+    }
+  },
+  {
+    "id": 3,
+    "priority": 3,
+    "action": {
+      "type": "redirect",
+      "redirect": {"url": "http://127.0.0.1:8137/allowed.txt"}
+    },
+    "condition": {
+      "urlFilter": "redirect-me.txt",
+      "resourceTypes": ["xmlhttprequest"]
+    }
+  }
+]

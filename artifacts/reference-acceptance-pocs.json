@@ -1,0 +1,73 @@
+{
+  "schema": "cem.reference-pocs/1",
+  "run_id": "1e58ae8b",
+  "result": "pass",
+  "checks": [
+    {
+      "name": "dnr.registered",
+      "status": "pass",
+      "detail": "registry holds CEM DNR Fixture as UNPACKED ENABLED"
+    },
+    {
+      "name": "dnr.block",
+      "status": "pass",
+      "detail": "blocked.txt request failed as required: TypeError: Failed to fetch"
+    },
+    {
+      "name": "dnr.allow",
+      "status": "pass",
+      "detail": "allowed.txt request succeeded through the priority-2 allow rule: {'ok': True, 'status': 200, 'body': 'ALLOWED_BY_DNR', 'url': 'http://127.0.0.1:8137/allowed.txt?poc=1796830602943'}"
+    },
+    {
+      "name": "dnr.redirect",
+      "status": "pass",
+      "detail": "redirect-me.txt landed on allowed.txt: {'ok': True, 'status': 200, 'body': 'ALLOWED_BY_DNR', 'url': 'http://127.0.0.1:8137/allowed.txt'}"
+    },
+    {
+      "name": "dnr.control",
+      "status": "pass",
+      "detail": "with the extension disabled blocked.txt succeeds, so the block is DNR's: {'ok': True, 'status': 200, 'body': 'BLOCKED_BY_DNR_SHOULD_NOT_BE_READ'}"
+    },
+    {
+      "name": "dnr.control_enable",
+      "status": "pass",
+      "detail": "the extension was re-enabled after the control"
+    },
+    {
+      "name": "restore.messaging",
+      "status": "pass",
+      "detail": "the messaging fixture runs again after the PoCs (stage=done)"
+    },
+    {
+      "name": "tabs.registered",
+      "status": "pass",
+      "detail": "registry holds CEM Tabs Event Fixture as UNPACKED ENABLED"
+    },
+    {
+      "name": "tabs.worker_running",
+      "status": "pass",
+      "detail": "the MV3 service worker target exists before the tab is driven (chrome-extension://dmlidcpfmjaibafcindhmpnhlfocofmc/sw.js)"
+    },
+    {
+      "name": "tabs.clear",
+      "status": "pass",
+      "detail": "removed 18 event key(s) left by earlier runs"
+    },
+    {
+      "name": "tabs.events",
+      "status": "pass",
+      "detail": "service worker saw tab events ['activated', 'created', 'removed', 'updated']"
+    },
+    {
+      "name": "tabs.ids",
+      "status": "pass",
+      "detail": "a tab created and later removed shares the same numeric id (created [780462811], removed [780462811])"
+    },
+    {
+      "name": "restore.messaging",
+      "status": "pass",
+      "detail": "the messaging fixture runs again after the PoCs (stage=done)"
+    }
+  ],
+  "extension_id": "dmlidcpfmjaibafcindhmpnhlfocofmc"
+}

@@ -40,8 +40,9 @@ software at present.
   `tests/reference-acceptance/`): `chrome_public_apk` under package
   `org.cem.reference`, non-official, `android_custom_env` so the APK is
   `android:debuggable` and the flags file can be written with `run-as` rather
-  than root. The driver stops at the Seeded level and states what it does not
-  prove.
+  than root. At that point the driver stopped at the Seeded level and stated
+  what it did not prove; it was later extended to Registered and Running (see
+  the level-gated acceptance entry below).
 - `tools/build/verify_reference_runtime_chain.py`: asserts the upstream facts
   the acceptance run rests on (`--load-extension` is still consumed, the
   Google-branding gate cannot fire for these args, `kEnableExtensionsAndroid`
@@ -126,9 +127,66 @@ software at present.
   still consumed, the Google-branding gate cannot fire for this build,
   `kEnableExtensionsAndroid` still defaults off and is still consulted by
   `AreExtensionsDisabled`, and the fixture is MV3 with content scripts.
+- Level-gated reference acceptance (`tests/reference-acceptance/run_acceptance.py`
+  with `cdp.py`): Seeded, Registered and Running are strict supersets, an
+  unachieved requested level exits non-zero, and an empty level never passes.
+  Observations come from the browser's own DevTools socket (with an
+  `Android-Package` identity check before attaching), not log matching. The
+  run collects registry snapshots, bootstrap logcat, Chromium log and full
+  logcat tail per run; writes a report plus a compact committable summary;
+  and covers repeat navigation, warm start, cold restart, disable/re-enable
+  and uninstall through Chromium's native consent dialog. On 2026-12-09 the
+  run reached **Running** (45/45 required checks plus one informational check)
+  against the reference APK
+  built from this tree — real registry membership, isolated-world content
+  script execution, `chrome.runtime.sendMessage` echo from the MV3 service
+  worker, `chrome.storage.local` round-trip, SW target and listeners.
+- Runtime PoCs for DNR and `chrome.tabs` (`tests/reference-acceptance/run_engine_pocs.py`,
+  fixtures under `tests/fixtures/extensions/`): static DNR block/allow/redirect
+  rules exercised against a real page with a disable control proving the block
+  comes from the extension; tab created/activated/updated/removed events
+  recorded by an MV3 service worker with matching created/removed tab id.
+  Summaries are committed; raw runs stay under the ignored evidence directory.
+- `docs/ENGINE_CAPABILITY_MATRIX.md`: per-capability source classification
+  (engine-only / host-state-sync / host-action / host-network / host-renderer /
+  host-lacks) for storage, messaging, action, menus, notifications, MV3 SW
+  lifecycle, DNR, tabs/windows/scripting/webNavigation, Web Store and
+  `chrome://extensions`, with M159 file:line evidence and a clear split between
+  source-level findings and what actually ran on the device.
+- `docs/architecture/engine-host-graft.md`: Plan B boundary rules — two
+  runtimes, no C++ pointers across them, capability split, the CDP Fetch seam
+  and its session constraints, state-ladder separation, and security
+  invariants. It states explicitly that the production IPC and the official
+  Chrome graft are not implemented.
+- `tests/run_tests.py` now exercises the acceptance contracts: canonical-path
+  extension id derivation, marker parsing, reporter level gating (an empty
+  level cannot pass; a failed registered check stops at seeded), and the
+  fixture messaging contract (`sendMessage` callback, no second `onMessage`).
 
 ### Fixed
 
+- The negative no-marker checks no longer accept a navigation that produced
+  nothing as proof the extension did not run. `run_navigation` now records a
+  positive load signal independent of the extension
+  (`document.readyState === 'complete'` plus the page's own nonce stamped in
+  `#status`), and `negative.disabled_no_marker` /
+  `negative.uninstalled_no_marker` require it, so a dead loopback server, a
+  dropped `adb reverse` or a renderer error page fails the check instead of
+  passing it. `tests/run_tests.py` asserts the contract (`page_loaded`
+  defaults False; both checks reference it). Verified by re-running the full
+  acceptance on the same device (run `20261209T165330Z-412ca5`).
+- `read_command_line()` returned the first line containing either
+  `--load-extension=` or `--enable-features=`, so on a word-wrapped
+  `chrome://version` it answered with the feature switch and its own
+  whole-body fallback never ran; `registered.load_extension_switch` then
+  reported a switch as absent that was present. It now searches the body for
+  `--load-extension=` first, falls back to `--enable-features=` only when the
+  switch is genuinely absent, and records a note when the page did not
+  render. Covered by an offline two-line-body regression.
+- `--summary-json` on an environment failure (no device, missing APK,
+  package not installed) now writes an explicit `result=environment` summary
+  instead of leaving the previous run's file in place, where it would read as
+  this run's verdict.
 - Patch-stack application is now idempotent. GNU patch as a fallback is not
   atomic: re-running `--apply` on a tree where a patch is already present but
   a later patch rewrote its context re-inserted the hunks, duplicating a
@@ -174,6 +232,35 @@ software at present.
   `--load-extension` and rejects Chromium's "Extensions are disabled"
   signal. `verify_reference_runtime_chain.py` now asserts the upstream
   first-run gate still exists and that the script still defeats it.
+
+- The acceptance fixture's `content.js` waited for the service worker's reply
+  as a second `runtime.onMessage` event. `sendMessage`'s callback *is* the
+  reply; there is no second event. A working runtime therefore reported
+  `stage=content` forever. The fixture now uses the callback, and the harness
+  requires a `stage=done` marker carrying the run id, extension id, storage
+  value, echo and per-navigation nonce, so the false-failure shape cannot
+  silently return.
+- The direct `sendMessage` probe in the acceptance harness passed a numeric
+  `contextId`, which collides when tabs share a renderer. It now uses
+  `uniqueContextId`, so the isolated-world probe addresses the correct
+  execution context.
+- Uninstall could not be completed programmatically: `chrome.management.uninstall`
+  requires a user gesture, and `chrome.developerPrivate.removeMultipleExtensions`
+  brings up Chromium's native confirmation dialog. The harness now keeps the
+  requesting `chrome://extensions` tab open (closing it cancels the dialog) and
+  taps the positive button located through `uiautomator dump` — a real consent
+  flow, not a bypass.
+- Android's `chrome://version` reports an empty profile path. The harness falls
+  back to `run-as` reading `app_chrome/Default` and requires the owner uid to
+  equal the app uid, instead of accepting an unverified path.
+- The tabs PoC lost `onCreated` under a burst of four events: the worker used
+  an array read-modify-write, and interleaved writes based on stale snapshots
+  overwrote the first entry. Each event now gets its own storage key and the
+  harness reconstructs order from timestamps; `created` and `removed` are
+  matched by numeric tab id, not by position.
+- The committed acceptance summary omits device model and ABI (identifying
+  data), keeping them only in the ignored per-run report; the Android release,
+  APK SHA-256, fixture hashes and every check result remain in the summary.
 
 ### Known limitations
 

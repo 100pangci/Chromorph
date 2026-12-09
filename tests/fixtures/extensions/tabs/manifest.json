@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "CEM Tabs Event Fixture",
+  "version": "1.0.0",
+  "description": "Records chrome.tabs lifecycle events into chrome.storage.local, so the acceptance PoC can prove the engine runtime delivers real browser events to an MV3 service worker and exposes chrome.tabs to it.",
+  "permissions": ["tabs", "storage"],
+  "background": {
+    "service_worker": "sw.js"
+  }
+}

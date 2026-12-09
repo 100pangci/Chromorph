@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "CEM DNR Fixture",
+  "version": "1.0.0",
+  "description": "Static declarativeNetRequest ruleset used to prove the engine runtime evaluates Chromium's own DNR engine: a broad block rule, a higher-priority allow rule, and a redirect rule. The acceptance PoC loads this in place of the messaging fixture, then restores the messaging fixture.",
+  "permissions": ["declarativeNetRequest"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "ruleset_1",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  }
+}

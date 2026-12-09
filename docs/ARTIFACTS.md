@@ -154,9 +154,9 @@ JNI Zero 的 mux 方案把 JNI 面压缩成 `J/N` 一个类：
 |---|---|
 | 源码 | Chromium `159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db` + `cem-minimal-extensions`（10 补丁） |
 | 构建配置 | `engine/configs/cem_engine.args.gn`（arm64、official、`is_desktop_android_thorium=true`、`use_siso=false`） |
-| 大小 / sha256 | 120,719,944 B / `0bc0e2030b4e65cf730b642d7e898b6cc3e3c3c963b27387c4065968cff52643` |
-| GNU build-id | `faaf06e5233755167e0d4b540a7ffadaf39f2735` |
-| 导出面 | 25 个 `FUNC GLOBAL DEFAULT` 的 `cem_*`，与 `cem_engine.map` 完全一致 |
+| 大小 / sha256 | 120,719,944 B / `dd0177ca7f28b109353d61d48f7fd6ce3b0e77d246a6696e8c32a8270af577ba`（2026-12-08 重编，含状态阶梯；旧 25 符号产物 `0bc0e203…2643` 仅作历史记录） |
+| GNU build-id | `faaf06e5233755167e0d4b540a7ffadaf39f2735`（旧产物）；重编后 build-id 见 STATUS §7.1 |
+| 导出面 | 27 个 `FUNC GLOBAL DEFAULT` 的 `cem_*`，与 `cem_engine.map` 完全一致 |
 
 **它仍不是"可直接塞进官方 Chrome"的制品**：官方 `libchrome.so` 导出 0 个 C++ 符号，独立 .so 接入已被否决（`docs/NATIVE_FEASIBILITY.md` §2.1、§4）。
 
@@ -175,3 +175,34 @@ JNI Zero 的 mux 方案把 JNI 面压缩成 `J/N` 一个类：
 - 任何设备序列号或个人路径。
 
 `tests/run_tests.py` 与 CI 都依赖这一点：缺输入时跳过并说明原因，而不是伪造通过。发布前按 `docs/STATUS.md` 的清洗流程检查所有文件类型与 git 历史（见工作记录中的 publish-sanitization 规则）。
+
+## 9. 验收证据索引
+
+参考运行时验收与运行时 PoC 的证据分两层：**可提交的紧凑摘要**与**不入库的原始运行目录**。
+
+### 9.1 可提交
+
+| 文件 | 内容 | 生成方式 |
+|---|---|---|
+| `artifacts/reference-acceptance.json` | `cem.reference-acceptance-summary/1`：run id、请求/达到等级、result、Android release、APK sha256、夹具哈希、逐项 check 状态 | `run_acceptance.py --summary-json artifacts/reference-acceptance.json` |
+| `artifacts/reference-acceptance-pocs.json` | `cem.reference-pocs/1`：DNR 与 tabs 两个 PoC 的逐项 check 与 detail | `run_engine_pocs.py`（默认写出） |
+| `artifacts/reference-acceptance-logcat.txt` | Seeded 级的 `cr_CEM` 原始 logcat（`adb logcat -d -s cr_CEM` 直接落盘） | 见 `docs/STATUS.md` §9.3 |
+| `tests/reference-acceptance/http/` | 验收页面与 DNR 目标文本（`index.html`、`allowed.txt`、`blocked.txt`） | 源码 |
+| `tests/fixtures/extensions/` | DNR / tabs PoC 夹具（manifest、rules、sw.js） | 源码 |
+
+紧凑摘要**有意省略**设备 model 与 ABI；这两项只保留在被 gitignore 的完整报告中。保留 Android release、APK SHA-256、夹具哈希与全部 check 结果，足以判断可复现性。
+
+### 9.2 不入库
+
+| 路径 | 内容 |
+|---|---|
+| `artifacts/reference-acceptance/runs/<run-id>/` | `report.json`（含设备身份）、逐次 registry 快照、bootstrap logcat、Chromium 日志尾部、完整 logcat 尾部 |
+| `artifacts/reference-acceptance/pocs/<run>/` | PoC 原始运行记录与截图式证据 |
+
+这两类目录由 `.gitignore` 排除。发布或提交前必须确认：不包含设备序列号、设备 model、ABI、个人路径、账户标识。
+
+### 9.3 当前证据指向
+
+- 最终验收：run `20261209T165330Z-412ca5`（修复审查发现后重跑），等级 `running`，`result=pass`，45/45 required checks（另有 1 项 informational），APK sha256 `414e30f4…c3ad`；摘要已按 9.1 落盘。此前 run `20261209T152600Z-8d6756` 同样通过，但未包含负向检查的页面加载确认与 `read_command_line` 修复。
+- PoC：run `1e58ae8b`，DNR 与 tabs 全部 `pass`。
+- 说明与边界：`docs/STATUS.md` §8.2、§8.3、§10；能力矩阵：`docs/ENGINE_CAPABILITY_MATRIX.md`。

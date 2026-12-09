@@ -111,7 +111,7 @@
 | `ExtensionUi` 接口"始终编译" | 源码注释 | **158 实测中被 R8 剥离，该 seam 不可用** |
 | stub 工厂目标存在 | `*/stub/BUILD.gn` | 上游预留替换点，但 158 产物中不存在 |
 | Thorium 用独立开关实现手机+扩展 | `android-extensions-support.patch` | 唯一已知的可行构建形态 |
-| 引擎构建产物 | **已构建**（Fedora 45 主机，2026-12-07；见 STATUS §7） | `libcem_engine.so`，构建时 25 个导出，build-id `faaf06e5233755167e0d4b540a7ffadaf39f2735`；源码后加状态阶梯 2 个导出（共 27），待 Linux 重编（STATUS §7.6） |
+| 引擎构建产物 | **已构建**（Fedora 45 主机；2026-12-08 重编生效；见 STATUS §7） | `libcem_engine.so`，27 个导出（含状态阶梯），sha256 `dd0177ca…577ba`（STATUS §7.1、§7.5）；首次 25 符号产物的 build-id `faaf06e5233755167e0d4b540a7ffadaf39f2735` 仅作历史记录 |
 
 **任务 5 的分类结果（实测，`python tools/analysis/extensions_closure.py --check` 锁定）**：
 
@@ -195,7 +195,7 @@ python tools/build/verify_exports.py --check-so builds/engine/arm64-release/libc
 |---|---|---|---|
 | **A. 复用宿主 C++ 组件** | 引擎 `dlsym` 宿主的 `base::`/`extensions::` 符号并直接构造 | 无 C++ 导出，实测 0 个；不可行 | **实测否决**（2.1） |
 | **A2. 版本化 JNI 接口移植** | 只经 `J/N` mux 入口调用宿主的 JNI 层；对象句柄由宿主产生，函数指针从 VM 注册表读取 | 受限于宿主已经暴露的 JNI 方法；纯 C++ 能力（扩展注册、Mojo、Profile 内部）无法触及；每版本需重新核对 mux 名、switch 号与描述符 | **已验证到对象访问 + 双极性一致**（2.2.1）；覆盖面受 JNI 面限制 |
-| **B. 引擎携带完整 base** | 引擎静态链接自己的 `base`/`content`，通过 Mojo IPC 与宿主通信；相当于"第二个浏览器进程" | 需重写扩展系统 browser 侧的所有接口绑定；工作量大，但与"上游实现"原则兼容 | 技术上可行；**本轮按指令不采用、不重写 Browser 侧接口** |
+| **B. 独立扩展运行时 + IPC + 宿主嫁接** | 扩展系统在独立运行时（参考 APK / 引擎）内完整运行；官方 Chrome 只提供浏览、账户、同步与宿主执行面；两者之间只传序列化数据与逻辑 id | 需实现生产 IPC、宿主状态同步与 CDP/宿主 UI 执行层；工作量大，但不重写扩展 API 语义 | **Phase 5.0 已采纳为正式架构**；参考运行时真机跑到 Running 级；官方 Chrome 侧 IPC 与嫁接层尚未实现（`docs/architecture/engine-host-graft.md`） |
 | **C. 仅 Java 层嫁接** | 不注入 C++，把扩展 UI 指向独立扩展宿主进程 | 扩展 API 大量不适用；能力残缺 | 中，但达不到验收标准 |
 | **D. 依赖未导出符号** | `dlsym` 失败后按偏移调用 | 每次更新失效；UB；破坏 CFI | **禁止** |
 | **E. 宿主侧 shim 注入** | 用 LSPosed 改写宿主 PLT/GOT 指向引擎实现 | 需要精确的宿主导出表；R8/LTO 下不稳定 | 高风险，且接近方案 D 的边界 |
@@ -214,11 +214,11 @@ python tools/build/verify_exports.py --check-so builds/engine/arm64-release/libc
 
 | 状态 | 判定方式 | 当前 |
 |---|---|---|
-| 已构建 | 产物存在且 hash 记录 | 模块 APK：**是**；宿主原生探针 `.so`：**是**；引擎：**是**（`libcem_engine.so`，120,719,944 B，sha256 `0bc0e203…2643`，见 STATUS §7） |
-| 已加载 | `dlopen` 返回非空 | 探针 `.so`：**是**（`System.load` 成功，进程内调用）；引擎：**是，但仅在独立的冒烟宿主进程中**——`dev.cem.smoke` 通过 `System.loadLibrary` 加载并把引擎放入同一 nativeLibraryDir，`dlopen` 成功、25/25 导出可解析；**官方 Chrome 进程内仍为否**（独立 .so 路线被否决，方案 B 未实施） |
+| 已构建 | 产物存在且 hash 记录 | 模块 APK：**是**；宿主原生探针 `.so`：**是**；引擎：**是**（`libcem_engine.so`，120,719,944 B，sha256 `dd0177ca…577ba`，27 个导出，见 STATUS §7） |
+| 已加载 | `dlopen` 返回非空 | 探针 `.so`：**是**（`System.load` 成功，进程内调用）；引擎：**是，但仅在独立的冒烟宿主进程中**——`dev.cem.smoke` 通过 `System.loadLibrary` 加载并把引擎放入同一 nativeLibraryDir，`dlopen` 成功、27/27 导出可解析；**官方 Chrome 进程内仍为否**（独立 .so 路线被否决，方案 B 的宿主嫁接未实现） |
 | 已初始化 | `cem_engine_init` 返回 `CEM_OK` 且宿主对象绑定成功 | 引擎：**冒烟宿主中为是**（`cem_engine_init=0`，二次调用=3，`shutdown=0`，见 `artifacts/engine-smoke-logcat.txt`）；**扩展宿主中为否**（无 `ExtensionsBrowserClient`，`cem_profile_create` fail-closed）；**宿主对象访问**：**是**（`J/N.ZJ` 对存活 `WebContentsImpl` 双极性读，与 Java API 一致） |
-| 已运行 | 至少一个扩展在宿主中执行 content script 并回传消息 | 否 |
-| 已验收 | Web Store 安装、popup、SW、DNR 全链路 | 否 |
+| 已运行 | 至少一个扩展在宿主中执行 content script 并回传消息 | **参考运行时：是**（2026-12-09；isolated world 执行 + `sendMessage` echo + `chrome.storage.local` 往返 + SW target，见 `docs/STATUS.md` §8.2）；**官方 Chrome：否**（无扩展系统） |
+| 已验收 | Web Store 安装、popup、SW、DNR 全链路 | **否**。参考运行时只完成了内置夹具的 Running 验收与 DNR/tabs PoC；CWS 安装、popup、菜单、通知与第三方扩展均未验收 |
 
 注意"宿主对象访问 = 是"只覆盖 A2 的对象层，不要把这一行读成"引擎已初始化"。
 

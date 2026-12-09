@@ -1,6 +1,6 @@
 # CEM 2.0 状态报告
 
-**日期**：2026-12-07
+**日期**：2026-12-09
 **目标宿主**：`com.android.chrome` 159.0.8154.58（锁定）
 **实测宿主**：**`com.android.chrome` 158.0.8127.107**（实测设备，Android 17/SDK 37）
 **Chromium**：`159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`
@@ -10,7 +10,7 @@
 
 本报告只记录**已经发生并被验证**的事实。未完成项明确标注，不以推测代替。
 
-**当前结论（2026-12-07 运行时链路复核 + 冒烟）**：`CemModule.handleLoadPackage` → `BrowserProcessHook.onBrowserProcessReady` → `NativeLoader.load` 的链路已经接通到第一道门禁，但门禁之后仍是断路：`Chrome159StableAdapter.engineLibraryPath()` 与 `GenericChromeAdapter.engineLibraryPath()` 均返回 `null`（各自文件 71/81 行），`NativeLoader.load()` 因此在 `NativeLoader.java:218-224` 直接返回 `false`。模块 APK 也不打包 `libcem_engine.so`（`tools/build/build_module.py:step_package`）。所以引擎在**任何 Chrome 宿主**中都从未走到 dlopen，扩展验收（§8）也从未被调度；唯一的加载记录来自一个不入库的独立冒烟宿主（§7.5），它证明产物本身可加载、可初始化。缺的是宿主侧的 engine 路径与打包决策，不是已被否决的架构路线本身。
+**当前结论（2026-12-09 Phase 5.0）**：正式架构确定为**方案 B**（独立 Chromium 扩展运行时 + 版本化 IPC + 官方 Chrome 宿主嫁接层 + 上游同步），边界与分工见 `docs/architecture/engine-host-graft.md`，逐能力源码分类见 `docs/ENGINE_CAPABILITY_MATRIX.md`。扩展运行时的能力已在参考 APK `org.cem.reference` 上完成真机验收：**Seeded、Registered、Running 三级全部通过**（45/45 required checks + 1 informational），DNR 与 `chrome.tabs` 两个运行时 PoC 通过（§8.3）。这证明上游 M159 扩展系统在本仓库的补丁构建中真实工作；它**不**证明官方 Chrome 已获得扩展能力——官方 Chrome 仍不编译扩展系统、`libchrome.so` 仍无 C++ 导出，方案 B 的生产 IPC 与官方宿主嫁接层尚未实现，引擎 `.so` 仍未进入官方 Chrome 进程。本轮 Linux 构建主机凭据缺失，无法重编参考 APK/引擎/上游补丁，因此参考 APK 内嵌夹具仍是旧版，验收通过 `run-as` 刷新（报告记录刷新前后哈希，不隐藏差异）。
 
 **进度等级**（Phase 2.1–3.0 §13 要求的区分；每项只标它**真正到达**的等级）：
 
@@ -25,6 +25,9 @@
 | 引擎初始化状态阶梯 | ✅ | — | **✅（§7.6，2026-12-08 重编生效）** | **✅ 冒烟宿主（§7.5）** | — | ❌ | — |
 | `install_unpacked` 闭环 | ✅ | — | **✅（编译进引擎）** | ❌ | ❌ | ❌ | ❌ |
 | `chrome://extensions` 集成 | ✅ | — | ❌（依赖引擎 UI 闭环） | — | — | — | — |
+| 参考运行时扩展验收（Seeded/Registered/Running） | ✅ 驱动 | — | **✅ 参考 APK** | ✅ 真机 | ✅ 扩展系统 | **✅ 真机（2026-12-09，§8.2）** | **✅ 内置夹具；第三方 ❌** |
+| DNR / tabs 运行时 PoC | ✅ 夹具 | — | ✅ | ✅ 真机 | ✅ | **✅ 真机（2026-12-09，§8.3）** | — |
+| 方案 B 生产 IPC / 官方 Chrome 宿主嫁接 | ✅ 设计 | — | ❌ | ❌ | ❌ | ❌ | ❌ |
 | 第三方扩展验收 | **✅ 驱动就绪（§8）** | — | — | — | — | — | ❌ |
 
 引擎已构建（2026-12-08 重编，27 符号含状态阶梯）、`install_unpacked` 已编译进产物；引擎**已在独立的 Android 冒烟宿主进程中完成 dlopen、初始化与状态阶梯 0→2→0 的全部断言**（§7.5，`artifacts/engine-smoke-logcat.txt`），但**从未进入官方 Chrome 进程**——独立 .so 路线被实测否决（§4），加载需要方案 B 的架构决策。扩展验收驱动（`AcceptanceHarness` + 夹具 + 结构化 Profile 解析）已完成静态实现，等待引擎接入宿主后即可运行。表中 ✅ 的每一格都有下文对应实测输出。
@@ -39,7 +42,7 @@
 | Phase 2 | Native Engine Baseline | **完成（2026-12-07）** | 完整 Chromium 159 源码树（43 GiB）+ 10 个最小扩展补丁 + `gn gen` 成功 + `libcem_engine.so` 链接成功（当时 25 个导出，§7；源码现新增状态阶梯 2 个导出共 27，待 Linux 重编）。独立 .so 接入宿主仍被否决（§4） |
 | Phase 3 | Host Integration | **真机验证通过** | loader 真实 dlopen、真实 JNI 探测、12 个 hook 真实安装并触发 |
 | Phase 4 | Native Runtime Bootstrap | **部分成立（2026-12-06 修正）** | C++ 面仍否决：0 个 C++ 导出。**JNI 面成立**：经 `J/N` mux 入口读到了真实 `WebContentsImpl` 的 `isIncognito`，普通页 `false`、隐身页 `true`，VM 调用与直接指针调用一致。见 §3.5 |
-| Phase 5 | Chrome Integration | **不可能以独立 .so 形态** | 需架构决策（见 `docs/NATIVE_FEASIBILITY.md` §4 方案 B） |
+| Phase 5 | Chrome Integration | **独立 .so 形态不可能；方案 B 已采纳** | 参考运行时扩展验收跑到 Running（§8.2）；官方 Chrome 侧 IPC/宿主嫁接未实现（`docs/architecture/engine-host-graft.md`） |
 | Phase 6 | Upstream Update Verification | **完成（制品侧）+ 工具就绪（源码侧）** | 真实版本切换实验通过（§3.7）；`gen_lock.py` 可执行一次版本迁移 |
 
 ---
@@ -79,7 +82,7 @@ vanadium  158.0.8127.107.0 5e0db4233662  （titanium 子模块，同 commit）
 |---|---|
 | `build_loader_native.py` | **真实编译**（`llvm-strip --strip-unneeded`）：`libcem_loader.so` 350,080 B（arm64-v8a）、207,312 B（armeabi-v7a），各导出 **7** 个 JNI 符号（原记 5 个，见 `verify_jni.py` 一行） |
 | `build_module.py` | **构建成功**：APK 348,851 B（2026-12-06 构建），含两个 ABI 的 `libcem_loader.so` 与 arm64 诊断用 `libcem_host_probe.so`，apksigner 验签通过 |
-| `verify_exports.py` | 25 个符号三方一致（map / header / JSON） |
+| `verify_exports.py` | 27 个符号三方一致（map / header / JSON；2026-12-08 重编后口径，历史 25 符号记录见 §7.3） |
 | `verify_jni.py` | **7** 个 JNI 入口（原记 5 个，漏计后加的 `nativeInstallUnpacked` / `nativeListExtensions`），按 Java 路径推导完整前缀比对 |
 | `verify_mangling.py` | 18 个 mangled 名字经 `llvm-cxxfilt` 逐条验证 |
 | `api_contract.py` | **在线 22/22** 引擎调用的上游 API 声明在 Chromium 159 头文件中确认（`contract covers 22 declarations; all includes present`） |
@@ -387,6 +390,8 @@ CEM object probe (...WebContentsImpl, handle=…, switch=133, java=false): \
 
 ## 6. 未做的事（明确列出，2026-12-07 更新）
 
+> 本节保留 2026-12-07 的状态。其中“扩展验收驱动静态完成、尚未跑过”一条已被 2026-12-09 的 §8.2/§8.3 取代：参考运行时已跑到 Running 级并完成 DNR/tabs PoC；官方 Chrome 侧与第三方扩展的未完成状态不变。
+
 - ~~**未构建原生引擎**~~ —— **已构建**（§7），并已在独立冒烟宿主中完成加载与初始化（§7.5）。但引擎**尚未进入官方 Chrome 进程**：独立 .so 接入被实测否决（`libchrome.so` 0 个 C++ 导出），需要方案 B 的架构决策；且现有 adapter 均不提供引擎路径、APK 不打包引擎，运行时链路在第一道门禁就停止（见本报告开头的运行时链路复核）；
 - **`install_unpacked` 已实现并编译进引擎，但未在宿主上跑过**：它调用的是上游 M159 真实的 `UnpackedInstaller::LoadFromCommandLine`（同步路径），22/22 在线契约检查通过。运行时依赖宿主/引擎内存在 `ExtensionsBrowserClient`，`cem_profile_create` 会先判空并返回 HOST_MISMATCH（引擎已按此设计）；引擎作为独立构建**不会自动拥有**该全局，因此首次加载必须附带一个 `ExtensionsBrowserClient` 绑定或替换 stub 工厂——这是方案 B 的一部分，本轮未实施。`AcceptanceHarness`（§8）已完成静态实现，能跑时会给出 PASSED/FAILED 与证据链；
 - **switch 号解析只覆盖 `webcontents.isIncognito` / `webcontents.isDestroyed` 两个接口**：解析机制是通用的（任意 `J/N` mux + 调用方类/方法），但每接一个新接口都要写一条 `InterfaceSpec` 并在至少一份真实制品上实测；159 上 `isIncognito` 已被删除，说明接口集合本身也会变化；
@@ -544,7 +549,9 @@ cem_resource_load_pak / cem_resource_get_by_id
 
 ---
 
-## 8. 扩展验收驱动（静态完成，§13 第三方扩展验收的准备）
+## 8. 扩展验收驱动
+
+### 8.1 AcceptanceHarness（静态实现，2026-12-08）
 
 `loader/lsposed/src/main/java/org/cem/loader/acceptance/AcceptanceHarness.java` 实现了"安装一个真实 unpacked 扩展并验证它在 registry 中"的完整静态链路：
 
@@ -576,6 +583,41 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 
 括号里的数是**该文件内**的 J/N 方法数，与 `artifacts.lock` 的 `measured.jn_methods` 口径不同：lock 的 340 是整个 `base.apk`（158）的数，337 对应 `ChromePublic_arm64.apk`（159）；`split_chrome.apk` 只是分片，313 不是全量。`HostDexTest` 现在对传入的 `base.apk`/`ChromePublic_arm64.apk` 同时断言 lock 里的计数，所以两个口径都成为可执行事实。
 
+### 8.2 参考运行时真机验收：Seeded → Registered → Running（2026-12-09）
+
+`tests/reference-acceptance/run_acceptance.py` 已重写为分级验收器，配套纯标准库 CDP 客户端 `tests/reference-acceptance/cdp.py`。等级是严格超集：请求 `running` 时，`seeded`/`registered` 的任何 required check 失败都会使运行以非零退出；空等级永不通过。除 Seeded 级的 bootstrap 日志外，所有观测经浏览器自己的 DevTools socket（`adb forward` → `/json/version` → CDP），启动前用 `/json/version` 的 `Android-Package` 校验目标包名，不匹配即拒绝连接。证据按 run 隔离在 `artifacts/reference-acceptance/runs/<run-id>/`，包含 `report.json`、逐次 registry 快照、bootstrap logcat、Chromium 日志尾部与完整 logcat 尾部。
+
+**实测结果（run `20261209T165330Z-412ca5`，参考 APK sha256 `414e30f4…c3ad`；修复 §8.4 两项审查发现后于同一设备重跑）**：等级请求 `running`，达到 `running`，result `pass`，45/45 required checks 通过（另有 1 项 informational 检查）。关键观测：
+
+- **Registered**：`chrome://extensions-internals/` 的真实 registry JSON 含夹具 id `dmlidcpfmjaibafcindhmpnhlfocofmc`，`location=COMMAND_LINE`、`ENABLED`、MV3、`storage` 权限、`/data/data/org.cem.reference/files/cem/extensions/hello`；Profile 为 `/data/data/org.cem.reference/app_chrome/Default`，owner uid 与 app uid 相同（`run-as stat -c %u`）。
+- **Running**：夹具 content script 在页面 isolated world 执行，`stage=done` marker 携带 run id、扩展 id、storage 值、SW echo 与 nonce；两次不同 nonce 的导航分别通过；页面脚本与隔离世界直接探针都经 `chrome.runtime.sendMessage` 收到 `echo=sw-alive`；SW target 出现在浏览器 target 列表；`chrome.storage.local` 中 `cem_run_id` 与 `cem_sw_starts[run]` 往返一致；registry 中可见事件监听器。
+- **重复/冷热启动**：第二次导航、热启动、冷重启（`am force-stop` 后重新启动）均通过；冷重启后 registry/storage/执行恢复。
+- **负向测试**：`setEnabled(false)` 后页面无 marker，重新启用后恢复；卸载经 `developerPrivate.removeMultipleExtensions` 触发 Chromium 原生确认对话框，`uiautomator` 定位 `<pkg>:id/positive_button` 后点击确认；卸载后 registry 中夹具缺失且页面无 marker；随后冷启动重新播种并恢复运行。
+- **夹具刷新如实记录**：参考 APK 构建早于 content.js 的 messaging 修复，APK 资产哈希 `513a00f4…` 与仓库 `21b8e450…` 不同。运行级通过 `run-as` 把仓库夹具复制到解压目录并读回校验，再经 `developerPrivate.reload` 生效；报告的 `fixture.hashes.remote_before` 与 `remote_after` 同时记录两个哈希。重建 APK 后该步骤自然变为 no-op。
+
+**没有证明的事**：以上全部发生在参考 APK 中，该 APK 是完整 Chromium 应用，不是加载进官方 Chrome 的 `libcem_engine.so`。官方 Chrome 的扩展系统仍不存在，方案 B 的生产 IPC 与宿主嫁接层仍未实现。第三方扩展未验收。
+
+### 8.3 运行时 PoC：DNR 与 chrome.tabs（2026-12-09）
+
+`tests/reference-acceptance/run_engine_pocs.py` 在参考运行时上验证两个引擎能力，夹具位于 `tests/fixtures/extensions/dnr` 与 `tests/fixtures/extensions/tabs`。两个 PoC 共用同一轮运行（run `1e58ae8b`），摘要写入 `artifacts/reference-acceptance-pocs.json`。
+
+- **DNR**：MV3 静态规则集（`declarativeNetRequest` + `host_permissions`），三条规则：priority-1 `block`、priority-2 `allow`、priority-3 `redirect`。对 loopback 页面实测：`blocked.txt` 请求以 `TypeError: Failed to fetch` 失败；`allowed.txt` 返回 200 且 body 为 `ALLOWED_BY_DNR`；`redirect-me.txt` 最终落到 `allowed.txt`。随后 `setEnabled(false)` 做对照——`blocked.txt` 请求成功，证明阻断来自扩展规则而非网络栈；再重新启用。
+- **tabs**：fixture 在每个顶层监听器中把事件写入独立 `chrome.storage.local` 键（初版数组 read-modify-write 在四个并发事件下丢失 `created`；改为每事件独立键后修复）。经 CDP 创建、激活、导航、关闭标签页，SW 事件日志中出现 `created/activated/updated/removed`，且 `created` 与 `removed` 的 numeric tab id 相同（`780462811`）。
+- **夹具切换方式**：参考构建每个进程只消费一个 `--load-extension`（同名 switch 后写覆盖，bootstrap 解压出的目录胜出），因此 PoC 临时把 DNR/tabs 文件覆盖到同一安装路径 `files/cem/extensions/hello`，扩展 id 不变；每阶段结束恢复 messaging 夹具并重新跑 `run_navigation` 确认 `stage=done`。**这不是产品设计**，只是单扩展构建下的 PoC 手法。
+- **边界**：这是扩展运行时内的 DNR 与 tabs 引擎能力验证，不是官方 Chrome 上的 DNR（官方 Chrome 无扩展代理 seam），也不是生产 IPC 验证。
+
+### 8.4 验收脚本的对抗性审查与修复（2026-12-09/10）
+
+一份独立的多审查员工作流审阅了本轮代码与文档。逐条核实后的真实缺陷及修复如下（复审方还确认两条文档类发现已在工作树中消除）：
+
+| 缺陷 | 为什么危险 | 修复 | 验证 |
+|---|---|---|---|
+| `negative.disabled_no_marker` / `negative.uninstalled_no_marker` 把 `stage=="" and isolated_context is None` 当作“扩展没运行”的证据；但页面从未加载（loopback 服务死了、`adb reverse` 丢了、渲染器显示错误页）时两者同样成立 | 正是负向测试要排除的假通过形态：报告 pass 却从未观测到测试页 | `run_navigation` 增加与扩展无关的正向加载信号（`document.readyState === 'complete'` 且页面脚本把 nonce 写入 `#status[data-page-nonce]`）；两项负向检查要求 `page_loaded and page_nonce == nonce` | 同一设备重跑 run `20261209T165330Z-412ca5`，两项检查在真实页面上仍通过（详情文本改为 “page itself loaded, nonce stamped”）；`tests/run_tests.py` 新增契约断言：`NavResult.page_loaded` 默认 False、两处检查必须引用它 |
+| `read_command_line()` 逐行查找 `--load-extension=` 或 `--enable-features=`，先命中后者即返回，使函数注释里为换行页面准备的回退永不执行 | 本地化页面把命令行折行时，`registered.load_extension_switch` 会看不到实际存在的 switch，等级被误报为未达到 | 全页优先查找 `--load-extension=`；找不到才退回 `--enable-features=`，并记录页面未渲染的注记 | 离线回归：两行正文（`--enable-features` 在前、`--load-extension` 在后）返回含 `--load-extension=` 的行；无该 switch 时如实返回 `--enable-features=` 行且不伪造 |
+| 未连设备时 `--summary-json` 会保留上一次运行的摘要文件 | 提交的摘要可能把旧运行读成新运行 | 环境失败路径写入 `result=environment` 的显式摘要，不再保留旧文件 | 代码路径审查；`main()` 的 `EnvError` 分支 |
+
+审查同时确认：`docs/NATIVE_FEASIBILITY.md` 的 25 符号引擎身份与 README 证据文件名两处发现，在工作树中均已修正（驳斥方核实为 real=false，即当前文件不再存在该缺陷）。
+
 ---
 
 ## 9. 离线完成 / 待真机（2026-12-08）
@@ -605,7 +647,7 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 
 本轮 `gn gen` 暴露并修复了三处：补丁栈幂等（见 §7.2 #7）、GN 无文件存在性函数（同条），以及参考 APK 上 `enable_manifest_verification` 缺少 `is_official_build` 条件导致的悬空依赖（§7.2 #8）。
 
-### 9.3 真机（2026-12-08 已完成 1–2；2026-12-09 已完成 3–4）
+### 9.3 真机（2026-12-08 已完成 1–2；2026-12-09 已完成 3–5）
 
 1. **已完成**：新 smoke APK 安装运行，21 项断言全 `ok`，`CEM-SMOKE RESULT: PASS`，含 27/27 导出、`state_before_init=0` / `state_after_init=2` / `state_after_shutdown=0`、先绑非空再绑 NULL 的 `probe(alloc)=5`、`filesdir_dlopen=ok`（逐项见 §7.5）。
 2. **已完成**：`artifacts/engine-smoke-logcat.txt` 已替换为本次真实 logcat（26 行，未手写）。
@@ -619,7 +661,9 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
    三个文件齐全、`classes.dex` 含 bootstrap 字符串。构建过程见 §7.2 #9
    （mold 修复）与并发上限（`-j6 -l8`，一次内存耗尽后的强制重启）。
 4. **已完成（2026-12-09）**：参考运行时验收在真机跑通 **Seeded** 级
-   （`tests/reference-acceptance/run_acceptance.py`）：
+   （`tests/reference-acceptance/run_acceptance.py`）。**同日随后扩展到
+   Registered/Running 三级全通过，最终结果与证据见 §8.2；下面保留首次
+   Seeded 运行的原始记录。**
    ```
    [OK] flags written via run-as (2 switch line(s))
    [OK] org.cem.reference/ChromeTabbedActivity is resumed
@@ -644,9 +688,10 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
      `am start` 不会重跑它，`logcat -c` 又刚清空，于是正常构建被读成没跑。
      启动前必须 `am force-stop` 保证冷启动。
 
-   **边界不变**：以上只证明 `--load-extension` 被追加到一个真实存在的浏览器
-   窗口。**扩展是否进入 registry、内容脚本是否执行，仍未被声称**——那需要
-   宿主侧信号，`run_acceptance.py` 不提供。
+   **当时的边界**：以上只证明 `--load-extension` 被追加到一个真实存在的浏览器
+   窗口。**扩展是否进入 registry、内容脚本是否执行，当时未被声称**——那需要
+   宿主侧信号，当时的 `run_acceptance.py` 不提供。该限制已在同日的分级重写中
+   解除（§8.2），而不是被删掉。
 
    **本轮审计（5 个假设逐条对真实树核查，4 成立 1 破）**：
    - `--load-extension` 仍被 `extension_service.cc` 消费、品牌门对本构建不触发（成立）；
@@ -656,4 +701,43 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
    - 夹具是合法 MV3，所用 API/权限在 desktop_android 上可用（成立）。
    - **破**：全新安装首次启动会进入 FRE，`AsyncInitializationActivity` 中止目标 Activity——进程与 bootstrap 行都在，但浏览器窗口从未出现，`--load-extension` 从未被读取。这正是"日志显示了却没测到任何东西"的假阳性。修复：flags 文件增加 `--disable-fre`（`checkIfFirstRunIsNecessary()` 的第一个判定），并把启动判据从"pid 存在"改为"`ChromeTabbedActivity` 已 resumed"；证据评估同时检查开关数与 `Extensions are disabled` 负信号。
 
-**边界不变**：上述任何一步失败都按失败记录，不使用"代码已写好"代替设备实测；`extension_running` 在拿到宿主信号前不会被任何一方声称。
+**边界不变**：上述任何一步失败都按失败记录，不使用"代码已写好"代替设备实测。参考运行时验收已经在拿到页面执行、SW 消息与 storage 往返这三类宿主信号后声称 Running 级（§8.2）；这与引擎 C ABI 状态阶梯的 `extension_running` 是两套观测——后者仍未由 `libcem_engine.so` 导出面观测过，不得混用。
+
+5. **已完成（2026-12-09）**：运行时 PoC 在同一台设备、同一参考 APK 上通过：
+   DNR 静态规则 block/allow/redirect + 禁用对照；`chrome.tabs`
+   created/activated/updated/removed 事件到达 MV3 service worker。
+   逐项结果见 §8.3，摘要 `artifacts/reference-acceptance-pocs.json`。
+
+---
+
+## 10. Phase 5.0：原生扩展运行闭环与宿主嫁接（2026-12-09）
+
+### 10.1 实际到达的等级（严格区分）
+
+| 项 | 源码 | 实现 | 构建 | 加载 | 初始化 | 注册 | 运行 | 接入官方 Chrome | 第三方验收 |
+|---|---|---|---|---|---|---|---|---|---|
+| 参考运行时的上游扩展系统 | ✅ 上游 | ✅ 补丁栈 | ✅ APK `414e30f4…` | ✅ 真机 | ✅ | ✅ registry | ✅ Running（§8.2） | ❌ | ❌ |
+| `libcem_engine.so` | ✅ | ✅ 27 导出 | ✅ Linux 主机 | ✅ 仅冒烟宿主 | ✅ 仅冒烟宿主 | ❌ | ❌ | ❌ | ❌ |
+| 分级验收驱动 / CDP / PoC | ✅ | ✅ | 不适用 | ✅ 真机 | 不适用 | 不适用 | ✅（§8.3） | 不适用 | ❌ |
+| 方案 B 生产 IPC | ✅ 设计 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| 官方 Chrome 宿主嫁接层 | ✅ 设计 + 能力矩阵 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| CWS 安装 / action popup / 菜单 / 通知 | ✅ 上游源码分析 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+
+### 10.2 任务 A–G 对照
+
+| 任务 | 状态 | 说明 |
+|---|---|---|
+| A 验收驱动升级 | **在参考运行时完成** | Seeded/Registered/Running 分级、未达等级非零退出、超时诊断、原始日志、JSON 报告、APK SHA-256、按 run 隔离证据、负向测试、重复导航、冷/热启动、卸载/禁用。证据见 §8.2 |
+| B 独立引擎宿主与数据隔离 | **部分** | 参考运行时的 Profile 在包私有目录、owner uid 与 app uid 一致；未读取/复制官方 Chrome 凭据。`libcem_engine.so` 可加载并初始化，但仅在冒烟宿主；官方 Chrome 内的引擎宿主生命周期未实现 |
+| C 生产级 IPC | **未实现** | 没有 Mock 冒充最终验收；没有生产 IPC 服务端/客户端。验收驱动的 CDP 是观测通道，不构成 IPC |
+| D 能力嫁接 | **D1 完成，D2 未实现** | 能力矩阵与 DNR/CDP Fetch seam 分析完成（`docs/ENGINE_CAPABILITY_MATRIX.md`）；未关闭 CFI/沙箱/站点隔离；未用 VPN/DNS 冒充 DNR。官方 Chrome 宿主执行层未实现 |
+| E 原生扩展体验 | **未实现** | CWS 安装、popup、菜单、通知均未做；未伪造安装成功、未绕过授权、未跳过 CRX 检查。卸载确认走 Chromium 原生对话框（§8.2） |
+| F 上游同步 | **本阶段未执行** | 本轮没有新的上游版本迁移；源码基线仍是 `dddaafb3…` |
+| G 技术债清理 | **部分** | 验收脚本重写（旧脚本的假阴性/假阳性路径被替换）、夹具 messaging 竞态与 tabs 事件竞态修复、契约测试加入 `tests/run_tests.py`；引擎/宿主侧旧债未动 |
+
+### 10.3 阻塞与下一步
+
+1. **Linux 构建主机凭据缺失（硬约束）**：本轮无法重编参考 APK、引擎或上游补丁。参考 APK 内嵌夹具仍为旧 content.js（`513a00f4…`），验收通过 `run-as` 刷新并同时记录刷新前后哈希；重建 APK 后该步骤自然消失。
+2. **官方 Chrome 没有扩展系统，也没有 C++ 导出**：这是已实测事实，不是待办。方案 B 的宿主嫁接必须新写，且只能用 CDP Fetch 等现存 seam；生产 IPC 同样是新实现。
+3. **第三方扩展验收未做**：Stylus、Tampermonkey、AdGuard、uBlock Origin Lite、Bitwarden 等均未安装、未运行、未验收。夹具与 PoC 的成功不能读成兼容性结论。
+4. **下一步顺序**：恢复 Linux 构建主机后先重编参考 APK 消除夹具刷新差异，再实现引擎侧 IPC 服务端与主机侧 CDP Fetch 执行器；在官方 Chrome 上从“只读状态同步”开始，逐级验证，任何一级未达成即停在原级。

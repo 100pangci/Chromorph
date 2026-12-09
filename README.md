@@ -64,13 +64,17 @@ python chromorph.py build-module
 - [`docs/NATIVE_GRAFT.md`](docs/NATIVE_GRAFT.md) — 原生嫁接的规范性规则（允许的调用机制、禁止项）
 - [`docs/ROUTE_COMPARISON.md`](docs/ROUTE_COMPARISON.md) — 各路线成本与取舍
 - [`docs/HOST_MATRIX.md`](docs/HOST_MATRIX.md) — 宿主能力矩阵
-- [`docs/ARTIFACTS.md`](docs/ARTIFACTS.md) — 预构建制品管理、版本等级规则、同版本二进制差实测
+- [`docs/ARTIFACTS.md`](docs/ARTIFACTS.md) — 预构建制品管理、版本等级规则、同版本二进制差实测、验收证据索引
+- [`docs/ENGINE_CAPABILITY_MATRIX.md`](docs/ENGINE_CAPABILITY_MATRIX.md) — M159 逐能力源码分类与运行时验证状态
+- [`docs/architecture/engine-host-graft.md`](docs/architecture/engine-host-graft.md) — 方案 B：扩展运行时与官方 Chrome 的边界与分工
+- [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) — 扩展兼容性矩阵（第三方扩展全部未验收）
 
 ## 已知限制
 
 - 扩展系统在官方手机 Chrome 中不存在，引擎无法在未打补丁的宿主上初始化；
-- 参考引擎已针对打了补丁的 Chromium 159 在 Linux 主机上构建成功（`libcem_engine.so`，25 个 C ABI 导出，见 `docs/STATUS.md` §7），并在一个独立的 Android 冒烟宿主中完成过 `dlopen` 与初始化（§7.5）；但它**从未进入官方 Chrome 进程**——官方 Chrome 不导出引擎所需的 C++ 符号，独立 .so 接入已被实测否决，需要方案 B 的架构决策；
-- 即使完成该架构决策，当前两个 `HostAdapter`（`Chrome159StableAdapter`、`GenericChromeAdapter`）的 `engineLibraryPath()` 都硬编码返回 `null`，模块 APK 也不打包 `libcem_engine.so`；因此按现有代码，任何宿主上 `NativeLoader.load()` 都会在第一道门禁返回 `false`，引擎永远不会被加载，扩展验收也永远不会被调度。这是尚未接通的嫁接链路，不是一次开关配置；
+- 参考引擎已针对打了补丁的 Chromium 159 在 Linux 主机上构建成功（`libcem_engine.so`，27 个 C ABI 导出，sha256 `dd0177ca…577ba`，见 `docs/STATUS.md` §7），并在一个独立的 Android 冒烟宿主中完成过 `dlopen` 与初始化（§7.5）；但它**从未进入官方 Chrome 进程**——官方 Chrome 不导出引擎所需的 C++ 符号，独立 .so 接入已被实测否决。方案 B 已确定为正式架构（`docs/architecture/engine-host-graft.md`），但其生产 IPC 与官方 Chrome 宿主嫁接层尚未实现；
+- 当前两个 `HostAdapter`（`Chrome159StableAdapter`、`GenericChromeAdapter`）的 `engineLibraryPath()` 都硬编码返回 `null`，因此模块在官方 Chrome 上的 `NativeLoader.load()` 会在第一道门禁返回 `false`，模块内的扩展验收（`AcceptanceHarness`）不会被调度。这是尚未接通的官方宿主嫁接链路。设备上的扩展验收目前由独立的参考运行时驱动（`tests/reference-acceptance/`），已验证到 Running 级，但它跑的是参考 APK，不是官方 Chrome；
+- 模块 APK 只有在构建前 staging 了引擎产物与清单时才会打包 `libcem_engine.so`（`tools/build/build_module.py --engine-dir` / `builds/engine/asset`）；默认不打包时不冒充已打包；
 - Windows 上只能构建 LSPosed 模块与原生 loader；
 - 按 GPL-3.0-or-later 分发，**不提供任何担保**。
 

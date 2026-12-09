@@ -1,0 +1,265 @@
+{
+  "schema": "cem.reference-acceptance-summary/1",
+  "run_id": "20261209T165330Z-412ca5",
+  "level_requested": "running",
+  "level_achieved": "running",
+  "result": "pass",
+  "device": {
+    "android": "17"
+  },
+  "apk_sha256": "414e30f44f893ce3dc5dfdd5e764dc9ff60f4c91841d2ac4b11220d159b6c3ad",
+  "fixture": {
+    "extension_id": "dmlidcpfmjaibafcindhmpnhlfocofmc",
+    "extension_path": "/data/data/org.cem.reference/files/cem/extensions/hello",
+    "hashes": {
+      "local": {
+        "manifest.json": "07497fcd7d369ebb429d0eed624ab834a458342d29d516b766114f44e4654fdc",
+        "background.js": "68de9064a048142bf323f53b7fd9def59f1f03bf896bbd7e39e10c18ec2a0048",
+        "content.js": "21b8e450f8d47ab44ba85f1f719906c8067329b91bb2601aa5df72306f24ab7e"
+      },
+      "remote_before": {
+        "manifest.json": "07497fcd7d369ebb429d0eed624ab834a458342d29d516b766114f44e4654fdc",
+        "background.js": "68de9064a048142bf323f53b7fd9def59f1f03bf896bbd7e39e10c18ec2a0048",
+        "content.js": "513a00f46bb859a976fc1ec7d8e4c19f10df054b03063e0588368816b20022c2"
+      },
+      "remote_after": {
+        "manifest.json": "07497fcd7d369ebb429d0eed624ab834a458342d29d516b766114f44e4654fdc",
+        "background.js": "68de9064a048142bf323f53b7fd9def59f1f03bf896bbd7e39e10c18ec2a0048",
+        "content.js": "21b8e450f8d47ab44ba85f1f719906c8067329b91bb2601aa5df72306f24ab7e"
+      }
+    },
+    "run_id_observed": "b0300ee6-7ce7-422e-a7a6-c041d9d76067"
+  },
+  "checks": [
+    {
+      "name": "seeded.bootstrap",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "seeded.switch_count",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "seeded.feature_gate",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "seeded.activity_resumed",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "seeded.process_alive",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "registered.registry_read",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "registered.fixture_present",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "registered.fields",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "registered.profile_isolated",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "registered.load_extension_switch",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.fixture_source",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.developer_mode",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.reload",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.unpacked_enabled",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.navigation_1",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.navigation_1_isolated_world",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.navigation_1_direct_message",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.navigation_2",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.navigation_2_isolated_world",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.navigation_2_direct_message",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.service_worker_target",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.storage_roundtrip",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.event_listeners",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.repeat_navigation",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.warm_start",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "webui.upstream_manager",
+      "status": "pass",
+      "required": false
+    },
+    {
+      "name": "running.restart_registered",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.fixture_source",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.developer_mode",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.reload",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.unpacked_enabled",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.restart_recovery",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.restart_storage",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "negative.disable",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "negative.disabled_no_marker",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "negative.re_enable",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "negative.re_enabled_marker",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "negative.uninstall_consent",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "negative.uninstall",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "negative.uninstalled_no_marker",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "negative.uninstall_reseeded",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.fixture_source",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.developer_mode",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.reload",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "running.unpacked_enabled",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "name": "negative.final_state",
+      "status": "pass",
+      "required": true
+    }
+  ]
+}

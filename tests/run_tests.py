@@ -409,6 +409,115 @@ def test_native_engine_workflow() -> tuple[bool, str]:
         "manual-only, paid_runners default off, preflight-gated engine job")
 
 
+def test_reference_acceptance_contracts() -> tuple[bool, str]:
+    """The acceptance harness's pure verdict machinery, checked offline.
+
+    The device run is where the evidence comes from, but the pieces that
+    decide whether evidence counts must be right before a device is involved:
+    the extension id derived from the canonical path (the /data/user/0 symlink
+    trap is asserted in both directions), the marker parser, and the level
+    arithmetic -- a level with no executed checks must never be "achieved",
+    because that is the vacuous pass the harness exists to prevent.
+
+    The fixture source is also asserted: the content script must use the
+    sendMessage callback, and must not wait for an onMessage event. That shape
+    was a real bug that made a working runtime report a false failure.
+    """
+    import contextlib
+    import importlib.util
+    import io
+
+    path = (REPO_ROOT / "tests" / "reference-acceptance"
+            / "run_acceptance.py")
+    spec = importlib.util.spec_from_file_location("cem_reference_acceptance",
+                                                  path)
+    if spec is None or spec.loader is None:
+        return False, f"cannot load {path}"
+    mod = importlib.util.module_from_spec(spec)
+    # Register before executing: dataclasses resolves the module's string
+    # annotations through sys.modules[cls.__module__], which is None for a
+    # spec-loaded module that was never inserted.
+    sys.modules[spec.name] = mod
+    try:
+        spec.loader.exec_module(mod)
+    except Exception:
+        return False, traceback.format_exc()
+
+    problems = []
+    canonical = "/data/data/org.cem.reference/files/cem/extensions/hello"
+    symlinked = "/data/user/0/org.cem.reference/files/cem/extensions/hello"
+    expected = "dmlidcpfmjaibafcindhmpnhlfocofmc"
+    if mod.extension_id_for_path(canonical) != expected:
+        problems.append("canonical fixture path does not derive "
+                        f"{expected}: "
+                        f"{mod.extension_id_for_path(canonical)}")
+    if mod.extension_id_for_path(symlinked) == expected:
+        problems.append("the symlinked spelling derived the canonical id; "
+                        "the canonicalization contract is not tested")
+    # The negative no-marker checks must require a positive page load signal;
+    # a navigation that never reached the page must not read as "the
+    # extension did not run".
+    nav = mod.NavResult(nonce="n")
+    if getattr(nav, "page_loaded", None) is not False:
+        problems.append("NavResult no longer defaults page_loaded to False")
+    source = path.read_text(encoding="utf-8")
+    for name in ("negative.disabled_no_marker", "negative.uninstalled_no_marker"):
+        idx = source.find(name)
+        if idx < 0:
+            problems.append(f"{name} is missing from the harness")
+            continue
+        window = source[idx: idx + 1200]
+        if "page_loaded" not in window:
+            problems.append(f"{name} accepts an absence without a page load "
+                            "proof")
+    marker = (
+        '<div id="cem-acceptance-marker" data-stage="done" data-run="run-1" '
+        'data-runtime="dmlidcpfmjaibafcindhmpnhlfocofmc" data-storage="run-1" '
+        'data-echo="sw-alive" data-nonce="n-1" data-fromtab="7" '
+        'data-href="http://127.0.0.1:8000/index.html?nonce=n-1" '
+        'style="display: none;"></div>')
+    attrs = mod.parse_marker(marker)
+    for key, want in (("stage", "done"), ("run", "run-1"),
+                      ("runtime", "dmlidcpfmjaibafcindhmpnhlfocofmc"),
+                      ("storage", "run-1"), ("echo", "sw-alive"),
+                      ("nonce", "n-1"), ("fromtab", "7")):
+        if attrs.get(key) != want:
+            problems.append(f"marker parser lost {key}: {attrs.get(key)!r}")
+    with contextlib.redirect_stdout(io.StringIO()):
+        stopped = mod.Reporter()
+        stopped.passed("seeded", "seeded.ok", "ok")
+        stopped.failed("registered", "registered.bad", "bad")
+        empty = mod.Reporter()
+        registered = mod.Reporter()
+        registered.passed("seeded", "seeded.ok", "ok")
+        registered.passed("registered", "registered.ok", "ok")
+    if stopped.level_achieved("running") != "seeded":
+        problems.append("a registered failure still achieved a higher level: "
+                        f"{stopped.level_achieved('running')}")
+    if empty.level_achieved("seeded") != "none":
+        problems.append("a level with no executed checks was reported as "
+                        "achieved")
+    if registered.level_achieved("registered") != "registered":
+        problems.append("a fully passing registered run did not achieve "
+                        "registered")
+    fixture = REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "assets" \
+        / "acceptance" / "fixture"
+    content = (fixture / "content.js").read_text(encoding="utf-8")
+    background = (fixture / "background.js").read_text(encoding="utf-8")
+    if "chrome.runtime.sendMessage" not in content:
+        problems.append("content fixture no longer sends a runtime message")
+    if "response.type !== 'echo'" not in content:
+        problems.append("content fixture no longer requires the echo reply")
+    if re.search(r"chrome\.runtime\.onMessage\.addListener", content):
+        problems.append("content fixture waits for its own onMessage event "
+                        "again; the sendMessage callback is the reply")
+    if "sendResponse(" not in background or "return true" not in background:
+        problems.append("background fixture no longer keeps the sendResponse "
+                        "channel open")
+    return not problems, "\n".join(problems) or (
+        "id/path, marker, level gating and fixture messaging contracts hold")
+
+
 def test_host_adapters_present() -> tuple[bool, str]:
     adapters = list((REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java"
                      ).rglob("*Adapter.java"))
@@ -459,6 +568,7 @@ def main(argv=None) -> int:
         ("report key contract", test_report_key_contract),
         ("engine input gate", test_engine_input_gate),
         ("native engine workflow", test_native_engine_workflow),
+        ("reference acceptance contracts", test_reference_acceptance_contracts),
     ]
     failures = 0
     skips = 0

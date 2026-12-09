@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>CEM Acceptance Test Page</title></head>
+<body>
+<h1 id="title">CEM acceptance test page</h1>
+<div id="status">waiting</div>
+<script>
+// A per-navigation nonce proves a marker belongs to THIS navigation, not a
+// cached render or a page restored from bfcache. The harness passes it in the
+// query string; the page copies it into the DOM so the content script can
+// echo it back through chrome.runtime messaging.
+(function () {
+  var params = new URLSearchParams(location.search);
+  var nonce = params.get('nonce') || '';
+  document.getElementById('status').setAttribute('data-page-nonce', nonce);
+  window.__cemPageNonce = nonce;
+})();
+</script>
+</body>
+</html>
