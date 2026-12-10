@@ -57,6 +57,15 @@ software at present.
 
 ### Fixed
 
+- CI on Windows: the engine-ladder behaviour probe no longer includes the
+  host C++ standard library. A runner pairing an older clang with a newer
+  MSVC STL fails with STL1000 before the probe is parsed; the probe now uses
+  a minimal self-contained `std::string`/`std::mutex` shim that implements
+  exactly what the two extracted functions call.
+- CI artifact gate: curated evidence directly under `artifacts/` may now be
+  `.json`, `.md`, or `.txt`. The previously tracked device logcat files were
+  rejected even though they are the intended evidence; nested paths and
+  `upstream/` remain blocked.
 - Engine host IPC service now declares the pinned action
   (`org.cem.enginehost.IPC`) as an intent filter. Without it the system
   reported `Unable to start service Intent … not found` and `bindService`

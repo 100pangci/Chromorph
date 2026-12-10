@@ -49,8 +49,32 @@ PUBLIC_FUNCS = (
 )
 
 STUB = """
-#include <string>
-#include <mutex>
+// Probe-only shim. The extracted functions use std::string for error text and
+// std::mutex/lock_guard for state, but the probe must not depend on the
+// host's C++ standard library: a Windows runner can pair an older clang with
+// a newer MSVC STL, whose headers abort with STL1000 before the probe is
+// parsed. These minimal types implement exactly what the two functions call,
+// so the probe tests the ladder logic rather than the host toolchain.
+namespace std {
+struct mutex {
+  void lock() {}
+  void unlock() {}
+};
+template <class M>
+struct lock_guard {
+  explicit lock_guard(M& mutex) : mutex_(mutex) { mutex_.lock(); }
+  ~lock_guard() { mutex_.unlock(); }
+  lock_guard(const lock_guard&) = delete;
+  lock_guard& operator=(const lock_guard&) = delete;
+  M& mutex_;
+};
+struct string {
+  string& operator=(const char* text) { text_ = text; return *this; }
+  const char* c_str() const { return text_; }
+  void clear() { text_ = ""; }
+  const char* text_ = "";
+};
+}
 namespace cem {
 inline std::string& LastError() { static std::string s; return s; }
 }
