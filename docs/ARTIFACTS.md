@@ -189,6 +189,9 @@ JNI Zero 的 mux 方案把 JNI 面压缩成 `J/N` 一个类：
 | `artifacts/reference-acceptance-logcat.txt` | Seeded 级的 `cr_CEM` 原始 logcat（`adb logcat -d -s cr_CEM` 直接落盘） | 见 `docs/STATUS.md` §9.3 |
 | `tests/reference-acceptance/http/` | 验收页面与 DNR 目标文本（`index.html`、`allowed.txt`、`blocked.txt`） | 源码 |
 | `tests/fixtures/extensions/` | DNR / tabs PoC 夹具（manifest、rules、sw.js） | 源码 |
+| `artifacts/official-chrome-m2.json` | `cem.official-chrome-m2/1`：官方 Chrome → 引擎宿主的 run id、result、附着耗时、五项引擎能力状态与逐项 check | `tests/official-chrome-acceptance/run_m2_attachment.py` |
+| `artifacts/official-chrome-m2-compatibility.json` | 删减后的兼容性报告：requirements 与 `engine.*` 能力行；不含 host 身份哈希、ABI、设备标识 | 同上 |
+| `artifacts/official-chrome-m2-logcat.txt` | `CEM`/`CEMIPC`/`CEMEngine` 原始 logcat（`adb logcat -d` 直接落盘） | 同上 |
 
 紧凑摘要**有意省略**设备 model 与 ABI；这两项只保留在被 gitignore 的完整报告中。保留 Android release、APK SHA-256、夹具哈希与全部 check 结果，足以判断可复现性。
 
@@ -205,4 +208,8 @@ JNI Zero 的 mux 方案把 JNI 面压缩成 `J/N` 一个类：
 
 - 最终验收：run `20261209T165330Z-412ca5`（修复审查发现后重跑），等级 `running`，`result=pass`，45/45 required checks（另有 1 项 informational），APK sha256 `414e30f4…c3ad`；摘要已按 9.1 落盘。此前 run `20261209T152600Z-8d6756` 同样通过，但未包含负向检查的页面加载确认与 `read_command_line` 修复。
 - PoC：run `1e58ae8b`，DNR 与 tabs 全部 `pass`。
-- 说明与边界：`docs/STATUS.md` §8.2、§8.3、§10；能力矩阵：`docs/ENGINE_CAPABILITY_MATRIX.md`。
+- Phase 7 M2：run `20261210T173924Z`，官方 Chrome 158.0.8127.107 冷启动 4.24 s 后与
+  `org.cem.enginehost`（`cem-enginehost-native-159`）建立会话；五项引擎能力
+  AVAILABLE，registry 真实探针通过；14/14 checks，`result=pass`。摘要与 logcat
+  已按 9.1 落盘。
+- 说明与边界：`docs/STATUS.md` §8.2、§8.3、§10、§12；能力矩阵：`docs/ENGINE_CAPABILITY_MATRIX.md`。

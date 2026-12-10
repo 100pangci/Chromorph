@@ -36,12 +36,34 @@ software at present.
   background thread, registers providers, writes
   `files/cem/compatibility.json` atomically, and connects the engine only when
   the pinned package/signer and a complete host identity agree.
+- Phase 7 productive engine host: a full Chromium 159 APK
+  (`org.cem.enginehost`) whose `NativeEngineRuntime` starts the real browser
+  process, attaches the regular `Profile`, and reads the live
+  `extensions::ExtensionRegistry` through a jni_zero bridge.
+  `engine.health`, `engine.capabilities`, `engine.runtime_state`,
+  `engine.extension.list` and `engine.extension.get` become AVAILABLE only
+  when the registry actually answered; management/storage/action/event/DNR
+  stay UNSUPPORTED.
+- `tools/build/build_enginehost_apk.py` and
+  `tools/build/apply_enginehost_patch.py` build the engine host APK from the
+  pinned Chromium tree and wire its Java sources, JNI bridge, caller ACL
+  asset, conditionally-declared IPC service and R8 keep rules into the build.
+  Every insertion is marker-delimited and `--check`/`--revert`-able.
+- `tests/official-chrome-acceptance/run_m2_attachment.py` restarts official
+  Chrome over adb and asserts the five engine capabilities, the live registry
+  probe, handshake ordering and the compatibility report; evidence is
+  `artifacts/official-chrome-m2.json` plus the filtered logcat.
 
 ### Changed
 
 - The module no longer loads `libcem_engine.so` into the official Chrome
   process. `BrowserProcessHook` starts the attachment pipeline instead;
   engine capabilities come only from a real IPC session.
+- IPC handshake ordering: the server commits the session before sending
+  `HELLO_ACK`, and the loader performs its post-handshake health round trip
+  on the attachment thread instead of the Binder delivery thread. The
+  previous order left two synchronous Binder transactions waiting on each
+  other until the request timed out.
 - Host identity fails closed: `ProcessAbi` uses `Process.is64Bit()` with the
   matching supported-ABI list, APK digest failures are recorded and make the
   identity incomplete, and `HostInterfaceManifest.matches()` requires a

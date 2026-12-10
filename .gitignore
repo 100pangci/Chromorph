@@ -25,6 +25,8 @@ artifacts/*
 # proving the bootstrap seeded --load-extension into a live browser window.
 # Same rule as above -- regenerate from `adb logcat`, never hand-edit it.
 !artifacts/reference-acceptance-logcat.txt
+# Phase 7 M2: official Chrome attached to the native engine host.
+!artifacts/official-chrome-m2-logcat.txt
 # Large evidence stays out even when it matches the extensions above.
 artifacts/cft-versions.json
 artifacts/elf/fde_starts.json
@@ -68,6 +70,10 @@ Thumbs.db
 desktop.ini
 
 # ---------------------------------------------------------------------------
+# Local tool checkouts (depot_tools) and build logs.
+.deps/
+logs/
+
 # Local machine state that must never reach a public repository
 # ---------------------------------------------------------------------------
 *.keystore

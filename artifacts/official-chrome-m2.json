@@ -1,0 +1,87 @@
+{
+  "schema": "cem.official-chrome-m2/1",
+  "run_id": "20261210T173924Z",
+  "result": "pass",
+  "attached_after_seconds": 4.24,
+  "chrome_version": "158.0.8127.107",
+  "engine_build_id": "cem-enginehost-native-159",
+  "capabilities": {
+    "engine.health": "AVAILABLE",
+    "engine.capabilities": "AVAILABLE",
+    "engine.runtime_state": "AVAILABLE",
+    "engine.extension.list": "AVAILABLE",
+    "engine.extension.get": "AVAILABLE"
+  },
+  "checks": [
+    {
+      "check": "engine host reached READY with a live registry probe",
+      "pass": true,
+      "detail": "CEMEngine READY / registry probe ok"
+    },
+    {
+      "check": "engine.health is AVAILABLE",
+      "pass": true,
+      "detail": "AVAILABLE"
+    },
+    {
+      "check": "engine.capabilities is AVAILABLE",
+      "pass": true,
+      "detail": "AVAILABLE"
+    },
+    {
+      "check": "engine.runtime_state is AVAILABLE",
+      "pass": true,
+      "detail": "AVAILABLE"
+    },
+    {
+      "check": "engine.extension.list is AVAILABLE",
+      "pass": true,
+      "detail": "AVAILABLE"
+    },
+    {
+      "check": "engine.extension.get is AVAILABLE",
+      "pass": true,
+      "detail": "AVAILABLE"
+    },
+    {
+      "check": "server commits the session before HELLO_ACK is sent",
+      "pass": true,
+      "detail": "binder:26536_2 -> binder:26536_2"
+    },
+    {
+      "check": "engine.health is requested after the client handshake is ACTIVE",
+      "pass": true,
+      "detail": "cem-attach"
+    },
+    {
+      "check": "no handshake or request timeout in this run",
+      "pass": true,
+      "detail": "clean"
+    },
+    {
+      "check": "compatibility report engine.health",
+      "pass": true,
+      "detail": "AVAILABLE"
+    },
+    {
+      "check": "compatibility report engine.capabilities",
+      "pass": true,
+      "detail": "AVAILABLE"
+    },
+    {
+      "check": "compatibility report engine.runtime_state",
+      "pass": true,
+      "detail": "AVAILABLE"
+    },
+    {
+      "check": "compatibility report engine.extension.list",
+      "pass": true,
+      "detail": "AVAILABLE"
+    },
+    {
+      "check": "compatibility report engine.extension.get",
+      "pass": true,
+      "detail": "AVAILABLE"
+    }
+  ]
+}

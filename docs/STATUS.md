@@ -46,6 +46,7 @@
 | Phase 4 | Native Runtime Bootstrap | **部分成立（2026-12-06 修正）** | C++ 面仍否决：0 个 C++ 导出。**JNI 面成立**：经 `J/N` mux 入口读到了真实 `WebContentsImpl` 的 `isIncognito`，普通页 `false`、隐身页 `true`，VM 调用与直接指针调用一致。见 §3.5 |
 | Phase 5 | Chrome Integration | **独立 .so 形态不可能；方案 B 已采纳** | 参考运行时扩展验收跑到 Running（§8.2）；官方 Chrome 侧 IPC/宿主嫁接未实现（`docs/architecture/engine-host-graft.md`） |
 | Phase 6 | Upstream Update Verification | **完成（制品侧）+ 工具就绪（源码侧）** | 真实版本切换实验通过（§3.7）；`gen_lock.py` 可执行一次版本迁移 |
+| Phase 7 | 官方 Chrome × 原生扩展引擎（方案 B） | **M1/M2 真机通过（2026-12-10）** | 独立 EngineHost 真正启动 Chromium 浏览器进程与扩展系统；`engine.health`/`capabilities`/`runtime_state`/`extension.list`/`get` 五项 AVAILABLE，见 §12 与 `artifacts/official-chrome-m2.json` |
 
 ---
 
@@ -820,3 +821,88 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
    重跑本节的冷启动采集作为回归（期望 engine.health 从 DEGRADED 上升）。
 2. 实现 CDP（T1）provider 与官方 Chrome 侧观测/执行 seam。
 3. 第三方扩展与 DNR 验收。
+
+---
+
+## 12. Phase 7.0：官方 Chrome × 原生扩展引擎（2026-12-10/11）
+
+### 12.1 方案与边界
+
+官方 Chrome 保持 APK、签名、包名与数据不变；独立 `org.cem.enginehost`
+是一个完整的 Chromium 159（Thorium M159 最小扩展栈）APK，拥有自己的
+Profile、BrowserContext、线程、扩展注册表与存储。LSPosed 模块在官方
+Chrome 进程内通过版本化 framed IPC（`CEMI`，protocol 1，Binder 传输）
+与引擎宿主通信；Chrome 进程内没有第二套 base/V8/Mojo。
+
+引擎 APK 的集成只有四个带标记的补丁点（`tools/build/apply_enginehost_patch.py`，
+`--check`/`--revert` 往返可验证）：
+
+1. `SplitCompatApplication` 在 `initCommandLine` 之后追加
+   `--enable-features=EnableExtensionsAndroid` 与 unpacked 扩展目录；
+2. `AndroidManifest.xml` 仅对 `org.cem.enginehost` 声明 IPC service；
+3. `chrome/android/BUILD.gn` 把宿主 Java 源编入 `chrome_java`、把
+   `EngineHostBridge.java` 加入唯一的 jni_zero srcjar、打包调用方 ACL；
+4. `chrome/browser/BUILD.gn` 链接原生桥 `cem_enginehost_native`。
+
+另加一条 R8 keep 规则：`NativeEngineRuntime` 由 `Class.forName` 按二进制名
+选择，`EngineHostBridge` 由 jni_zero 按二进制名注册，两者都不能被混淆。
+
+### 12.2 M2 实现：真实 NativeEngineRuntime
+
+- `NativeEngineRuntime` 调用
+  `ChromeBrowserInitializer.handleSynchronousStartup()` 真正启动 Chromium
+  浏览器进程，等待 `ProfileManager` 产生 regular Profile，再经 JNI 把
+  `Profile*` 交给 `engine_host_bridge.cc`；C++ 侧读取真实
+  `extensions::ExtensionSystem` / `ExtensionRegistry`。
+- 状态阶梯 `HOST_STARTED → BROWSER_STARTING → PROFILE_READY →
+  EXTENSIONS_READY`；只有 registry 真实应答后才置 READY。`engine.health`、
+  `engine.capabilities`、`engine.runtime_state`、`engine.extension.list`、
+  `engine.extension.get` 全部由真实引擎状态驱动；管理、storage、action、
+  事件、DNR 在实现前保持 UNSUPPORTED（`NOT_AVAILABLE`）。
+- 宿主通过 `--enable-features=EnableExtensionsAndroid` 打开扩展系统，
+  `features_android_extension_enabled=true` 由原生侧读取确认。
+
+本轮真机发现并修复的两个缺陷：
+
+1. R8 把 `NativeEngineRuntime.create` 改名、并可能混淆 `EngineHostBridge`
+   的 JNI 类名；pin 已包含真实 signer，问题只暴露在运行时
+   （`NoSuchMethodException: wu9.create`）。keep 规则修复后
+   `CEM engine runtime: org.cem.enginehost.NativeEngineRuntime` 正常。
+2. 客户端在 HELLO_ACK 的 Binder 投递回调线程里同步发起 `engine.health`，
+   与宿主仍在进行的同步 ACK 事务互相等待，6 s 后超时。修复：宿主先提交
+   session 状态再发送 ACK；客户端把握手后的阻塞工作交给 `cem-attach`
+   线程，投递回调立即返回。
+
+### 12.3 真机结果（2026-12-10 17:39 UTC）
+
+设备：Android 17/SDK 37（root + LSPosed），官方 Chrome 158.0.8127.107。
+
+- 引擎宿主 APK：package `org.cem.enginehost`，versionName
+  `159.0.8154.58`，356.0 MiB（373,278,556 B），sha256
+  `76c589186387800d29b9eca946e94c4808d2d6b7aceeb49c6b3fb513f3061bdf`；
+  engine build id `cem-enginehost-native-159`。
+- 模块 APK 513.1 KiB，sha256
+  `9b1c6de31a6c0a7a1c89e3a0028197dc928c7ca63ae1048106d39c93e31f99b3`。
+- 冷启动 Chrome 后 4.24 s 完成会话。`CEMEngine` 日志：profile attached
+  （`extension_system_initialized=true`、`extension_system_ready=true`、
+  `features_android_extension_enabled=true`、`installed_count=1`、
+  `enabled_count=1`），随后 `registry probe ok`。
+- loader 能力表与 `compatibility.json` 中 5 个引擎能力均为 AVAILABLE；
+  其余引擎能力（install/uninstall/enable/disable/reload/storage/action/
+  event.dispatch/dnr.evaluate）为 UNSUPPORTED。
+- 验收脚本 `tests/official-chrome-acceptance/run_m2_attachment.py`
+  14/14 checks pass；摘要 `artifacts/official-chrome-m2.json`，原始
+  logcat `artifacts/official-chrome-m2-logcat.txt`，报告
+  `artifacts/official-chrome-m2-compatibility.json`。
+- 报告总体 `ok=false` 来自 loader 侧两个 required 能力
+  （`host.browser_process`、`webcontents.is_destroyed`）停在 RESOLVED，
+  与引擎无关；它们是后续宿主侧探针里程碑。
+
+### 12.4 边界与下一步
+
+- 引擎宿主目前只读 registry；安装/卸载/启停/storage/action/事件/DNR
+  尚未实现，能力表保持 UNSUPPORTED。
+- 官方 Chrome 仍无扩展 UI；扩展菜单与 popup 需要宿主侧嫁接。
+- 后续（M3–M12）：真实 crx/unpacked 安装闭包、storage/action/event/DNR、
+  CDP provider、第三方扩展（uBlock Origin Lite / AdGuard）、跨版本适配、
+  L0–L10 官方 Chrome 验收。
