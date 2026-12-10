@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "CEM Engine Management Fixture",
+  "version": "1.0.0",
+  "description": "Minimal MV3 extension installed through the engine host's real UnpackedInstaller.",
+  "permissions": ["storage"],
+  "background": {
+    "service_worker": "service_worker.js"
+  }
+}

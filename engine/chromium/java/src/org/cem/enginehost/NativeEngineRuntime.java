@@ -7,6 +7,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.Base64;
 import android.util.Log;
 
 import org.cem.loader.capability.CapabilityIds;
@@ -18,6 +19,12 @@ import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -28,6 +35,8 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 /**
  * Engine runtime backed by an embedded Chromium browser process.
@@ -65,6 +74,22 @@ public final class NativeEngineRuntime implements EngineRuntime {
     private static final long POLL_INTERVAL_MS = 150;
     /** Poll interval while browser startup finishes adding the profile. */
     private static final long PROFILE_POLL_INTERVAL_MS = 100;
+    /** How long unpacked installation may take on the native side. */
+    private static final long INSTALL_TIMEOUT_MS = 20000;
+    /** Poll interval while an unpacked install is running. */
+    private static final long INSTALL_POLL_INTERVAL_MS = 100;
+
+    /**
+     * Upper bound for an extension archive carried in one install request.
+     * The IPC frame limit is 256 KiB and base64 expands 4:3, so 64 KiB of
+     * archive stays comfortably inside a single frame. Larger extensions need
+     * a chunked transfer in a later milestone; refusing here is better than a
+     * request that dies at the transport.
+     */
+    private static final int MAX_ARCHIVE_BYTES = 64 * 1024;
+    /** Caps for what one archive may unpack to. */
+    private static final long MAX_EXTRACTED_BYTES = 1024L * 1024L;
+    private static final int MAX_ARCHIVE_ENTRIES = 128;
 
     /**
      * Browser startup is process-wide. A Service instance can be recreated in
@@ -85,6 +110,7 @@ public final class NativeEngineRuntime implements EngineRuntime {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final CountDownLatch terminal = new CountDownLatch(1);
+    private final Context appContext;
 
     private volatile Stage stage = Stage.HOST_STARTED;
     private volatile String failure = "";
@@ -94,6 +120,8 @@ public final class NativeEngineRuntime implements EngineRuntime {
     private volatile String listProbeJson = "";
     private long readyDeadlineUptimeMs;
     private boolean shutdownRequested;
+    /** One-shot: restore IPC-installed unpacked extensions after READY. */
+    private boolean restoreRequested;
 
     private final Runnable poller = new Runnable() {
         @Override
@@ -109,7 +137,9 @@ public final class NativeEngineRuntime implements EngineRuntime {
         }
     };
 
-    private NativeEngineRuntime() {}
+    private NativeEngineRuntime(Context appContext) {
+        this.appContext = appContext;
+    }
 
     /**
      * Creates and starts the runtime. Returns immediately; the service's
@@ -117,10 +147,13 @@ public final class NativeEngineRuntime implements EngineRuntime {
      * capability negotiation waits for the ladder to reach READY or FAILED.
      */
     public static NativeEngineRuntime create(Context context) {
-        // The context is not retained: the browser process and its profile
-        // own all runtime state, and this class must not keep an Activity or
-        // Service context alive.
-        final NativeEngineRuntime runtime = new NativeEngineRuntime();
+        // Only the application context is retained, and only for the
+        // extension staging directory. The browser process and its profile own
+        // every other piece of runtime state; an Activity or Service context
+        // must never be held here.
+        Context appContext = context.getApplicationContext();
+        final NativeEngineRuntime runtime = new NativeEngineRuntime(
+                appContext != null ? appContext : context);
         runtime.mainHandler.post(new Runnable() {
             @Override
             public void run() {
@@ -220,6 +253,24 @@ public final class NativeEngineRuntime implements EngineRuntime {
             nativeStatus = status;
             String nativeState = String.valueOf(status.get("state"));
             if ("READY".equals(nativeState)) {
+                // Chromium does not restore unpacked extensions installed
+                // over IPC, so the engine reloads them from its own record
+                // once the plugin system is up. Start that before declaring
+                // EXTENSIONS_READY, and wait for the asynchronous reloads so
+                // the first registry probe sees the restored set.
+                if (!restoreRequested) {
+                    restoreRequested = true;
+                    Log.i(TAG, "CEM native runtime: unpacked restore: "
+                            + EngineHostBridge.restoreUnpacked());
+                    mainHandler.postDelayed(poller, PROFILE_POLL_INTERVAL_MS);
+                    return;
+                }
+                Object restores = status.get("unpacked_restores_in_progress");
+                if (restores instanceof Number
+                        && ((Number) restores).intValue() > 0) {
+                    mainHandler.postDelayed(poller, PROFILE_POLL_INTERVAL_MS);
+                    return;
+                }
                 // One real registry round trip is what upgrades the extension
                 // list capability from "the API exists" to "the data flows".
                 String probe = EngineHostBridge.listExtensions();
@@ -341,6 +392,17 @@ public final class NativeEngineRuntime implements EngineRuntime {
                         }
                     }), "engine.extension.get");
         }
+        if (CapabilityIds.ENGINE_EXTENSION_INSTALL.equals(method)) {
+            requireReady("engine.extension.install");
+            return installExtension(params);
+        }
+        if (CapabilityIds.ENGINE_EXTENSION_UNINSTALL.equals(method)
+                || CapabilityIds.ENGINE_EXTENSION_ENABLE.equals(method)
+                || CapabilityIds.ENGINE_EXTENSION_DISABLE.equals(method)
+                || CapabilityIds.ENGINE_EXTENSION_RELOAD.equals(method)) {
+            requireReady(method);
+            return manageExtension(method, params);
+        }
         throw new IpcException(IpcException.Code.NOT_AVAILABLE,
                 method + " is not implemented by this engine runtime build;"
                         + " the capability must stay UNSUPPORTED until it is");
@@ -361,6 +423,307 @@ public final class NativeEngineRuntime implements EngineRuntime {
                 }
             }
         });
+    }
+
+    // ------------------------------------------------------------------
+    // Extension management
+    // ------------------------------------------------------------------
+
+    /**
+     * Installs an unpacked extension carried either as a base64 zip ({@code
+     * zip}) or as a directory path already inside this runtime's staging
+     * directory ({@code path}). The archive is unpacked under {@code
+     * filesDir/cem/extension-staging/} and handed to Chromium's real
+     * UnpackedInstaller; the reply is only produced after the native
+     * completion callback fired, so it reflects the registry rather than an
+     * optimistic acceptance.
+     *
+     * <p>The staging directory is deliberately separate from {@code
+     * filesDir/cem/extensions}: the bootstrap turns every directory there into
+     * a {@code --load-extension} switch on the next start, which would load an
+     * IPC-installed extension a second time from the command line. Directories
+     * under the staging root are only ever loaded through the registry path
+     * recorded by UnpackedInstaller, and must stay in place for that reason.
+     */
+    private Map<String, Object> installExtension(Map<String, Object> params)
+            throws IpcException {
+        final String path = prepareInstallDirectory(params);
+        String acceptedJson = callOnUiThread(new Callable<String>() {
+            @Override
+            public String call() {
+                return EngineHostBridge.installUnpacked(path);
+            }
+        });
+        parseNativeResult(acceptedJson, "engine.extension.install");
+        Log.i(TAG, "CEM extension install accepted: " + acceptedJson);
+        Map<String, Object> operation = awaitLastOperation(
+                "engine.extension.install");
+        Log.i(TAG, "CEM extension install result: " + operation);
+        if (!Boolean.TRUE.equals(operation.get("ok"))) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "engine.extension.install failed: " + operation.get("detail"));
+        }
+        Object id = operation.get("id");
+        final String extensionId = id instanceof String ? (String) id : null;
+        Map<String, Object> result = new LinkedHashMap<>(operation);
+        result.put("state", "INSTALLED");
+        result.put("path", path);
+        if (extensionId != null) {
+            // The completion callback already saw the registry entry; read it
+            // once more through the ordinary path so the caller gets exactly
+            // the row engine.extension.get would return.
+            Map<String, Object> row = parseNativeResult(
+                    callOnUiThread(new Callable<String>() {
+                        @Override
+                        public String call() {
+                            return EngineHostBridge.getExtension(extensionId);
+                        }
+                    }), "engine.extension.get");
+            result.put("extension", row.get("extension"));
+        }
+        return result;
+    }
+
+    /** Runs one registrar operation and returns its native result. */
+    private Map<String, Object> manageExtension(final String method,
+                                                Map<String, Object> params)
+            throws IpcException {
+        final String id = requireExtensionId(method, params);
+        final Boolean enable = CapabilityIds.ENGINE_EXTENSION_ENABLE.equals(method)
+                ? Boolean.TRUE
+                : (CapabilityIds.ENGINE_EXTENSION_DISABLE.equals(method)
+                        ? Boolean.FALSE : null);
+        String json = callOnUiThread(new Callable<String>() {
+            @Override
+            public String call() {
+                if (CapabilityIds.ENGINE_EXTENSION_UNINSTALL.equals(method)) {
+                    return EngineHostBridge.uninstall(id);
+                }
+                if (CapabilityIds.ENGINE_EXTENSION_RELOAD.equals(method)) {
+                    return EngineHostBridge.reload(id);
+                }
+                return EngineHostBridge.setEnabled(id, enable.booleanValue());
+            }
+        });
+        Map<String, Object> result = parseNativeResult(json, method);
+        Log.i(TAG, "CEM extension management result: method=" + method
+                + " id=" + id + " result=" + result);
+        return result;
+    }
+
+    private static String requireExtensionId(String method,
+                                             Map<String, Object> params)
+            throws IpcException {
+        Object raw = params.get("id");
+        if (!(raw instanceof String) || ((String) raw).isEmpty()) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    method + " requires a non-empty id");
+        }
+        return (String) raw;
+    }
+
+    /**
+     * Waits for the native completion callback of {@code method}.
+     *
+     * <p>Runs on the IPC dispatch thread. The UI thread is only borrowed for
+     * each short status read; UnpackedInstaller does its work on Chromium's
+     * own task runners.
+     */
+    private Map<String, Object> awaitLastOperation(String method)
+            throws IpcException {
+        long deadline = SystemClock.uptimeMillis() + INSTALL_TIMEOUT_MS;
+        Map<String, Object> last = Collections.emptyMap();
+        while (SystemClock.uptimeMillis() < deadline) {
+            String statusJson = callOnUiThread(new Callable<String>() {
+                @Override
+                public String call() {
+                    return EngineHostBridge.status();
+                }
+            });
+            Map<String, Object> status;
+            try {
+                status = Json.parseObject(statusJson);
+            } catch (Throwable t) {
+                throw new IpcException(IpcException.Code.INTERNAL,
+                        "status returned unparseable native JSON", t);
+            }
+            Object raw = status.get("last_operation");
+            if (raw instanceof Map) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> operation = (Map<String, Object>) raw;
+                last = operation;
+                if (method.equals(String.valueOf(operation.get("method")))
+                        && !"pending".equals(String.valueOf(operation.get("state")))) {
+                    return operation;
+                }
+            }
+            try {
+                Thread.sleep(INSTALL_POLL_INTERVAL_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IpcException(IpcException.Code.CANCELLED,
+                        method + " interrupted", e);
+            }
+        }
+        throw new IpcException(IpcException.Code.TIMEOUT,
+                method + " did not complete within " + INSTALL_TIMEOUT_MS
+                        + " ms; last operation=" + last);
+    }
+
+    private String prepareInstallDirectory(Map<String, Object> params)
+            throws IpcException {
+        Object zip = params.get("zip");
+        if (zip instanceof String && !((String) zip).isEmpty()) {
+            return extractArchive((String) zip);
+        }
+        Object rawPath = params.get("path");
+        if (rawPath instanceof String && !((String) rawPath).isEmpty()) {
+            return validateManagedDirectory((String) rawPath);
+        }
+        throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                "engine.extension.install requires a base64 'zip' or a 'path'"
+                        + " inside the engine extension staging directory");
+    }
+
+    private File extensionRoot() throws IpcException {
+        // Keep this name in sync with EXTENSION_STAGING_DIR in the patch
+        // helper; the bootstrap must not scan it.
+        File root = new File(appContext.getFilesDir(), "cem/extension-staging");
+        if (!root.isDirectory() && !root.mkdirs()) {
+            throw new IpcException(IpcException.Code.INTERNAL,
+                    "cannot create the extension staging directory " + root);
+        }
+        return root;
+    }
+
+    /**
+     * Accepts only a directory that this runtime itself manages. Paths are
+     * compared canonically so a symlink or ".." cannot escape the root, and
+     * the manifest must exist before the native installer is invoked.
+     */
+    private String validateManagedDirectory(String path) throws IpcException {
+        try {
+            File root = extensionRoot().getCanonicalFile();
+            File candidate = new File(path).getCanonicalFile();
+            if (!candidate.equals(root)
+                    && !candidate.getPath().startsWith(
+                            root.getPath() + File.separator)) {
+                throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                        "install path is outside " + root);
+            }
+            if (!candidate.isDirectory()) {
+                throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                        "install path is not a directory: " + candidate);
+            }
+            if (!new File(candidate, "manifest.json").isFile()) {
+                throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                        "install path has no manifest.json: " + candidate);
+            }
+            return candidate.getPath();
+        } catch (IOException e) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "cannot resolve install path " + path + ": " + e, e);
+        }
+    }
+
+    /**
+     * Unpacks one base64 zip into a fresh directory under the extension root.
+     *
+     * <p>The directory is kept after installation because Chromium's unpacked
+     * installer records the path and reloads from it; it does not copy the
+     * files. Every entry is bounds-checked against the target root, and the
+     * total expanded size is capped.
+     */
+    private String extractArchive(String base64) throws IpcException {
+        byte[] archive;
+        try {
+            archive = Base64.decode(base64, Base64.DEFAULT);
+        } catch (IllegalArgumentException e) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "install zip is not valid base64", e);
+        }
+        if (archive.length == 0 || archive.length > MAX_ARCHIVE_BYTES) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "install zip size " + archive.length + " is outside 1.."
+                            + MAX_ARCHIVE_BYTES + " bytes");
+        }
+        File target;
+        try {
+            File root = extensionRoot().getCanonicalFile();
+            target = new File(root, "unpacked-" + SystemClock.uptimeMillis()
+                    + "-" + Integer.toHexString(
+                            (int) (Math.random() * 0x7fffffff)));
+            if (!target.mkdirs()) {
+                throw new IOException("cannot create " + target);
+            }
+        } catch (IOException e) {
+            throw new IpcException(IpcException.Code.INTERNAL,
+                    "cannot prepare an unpack directory: " + e, e);
+        }
+        long total = 0;
+        int entries = 0;
+        try (ZipInputStream zip = new ZipInputStream(
+                new ByteArrayInputStream(archive))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                if (++entries > MAX_ARCHIVE_ENTRIES) {
+                    throw new IOException("archive has more than "
+                            + MAX_ARCHIVE_ENTRIES + " entries");
+                }
+                File out = new File(target, entry.getName());
+                if (!out.getCanonicalPath().startsWith(
+                        target.getCanonicalPath() + File.separator)) {
+                    throw new IOException("archive entry escapes the target: "
+                            + entry.getName());
+                }
+                if (entry.isDirectory()) {
+                    if (!out.isDirectory() && !out.mkdirs()) {
+                        throw new IOException("cannot create " + out);
+                    }
+                    continue;
+                }
+                File parent = out.getParentFile();
+                if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
+                    throw new IOException("cannot create " + parent);
+                }
+                try (OutputStream sink = new FileOutputStream(out)) {
+                    byte[] buffer = new byte[8192];
+                    int read;
+                    while ((read = zip.read(buffer)) != -1) {
+                        total += read;
+                        if (total > MAX_EXTRACTED_BYTES) {
+                            throw new IOException("archive expands beyond "
+                                    + MAX_EXTRACTED_BYTES + " bytes");
+                        }
+                        sink.write(buffer, 0, read);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            deleteRecursively(target);
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "cannot unpack the install archive: " + e.getMessage(), e);
+        }
+        if (!new File(target, "manifest.json").isFile()) {
+            deleteRecursively(target);
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "install archive has no manifest.json at its root");
+        }
+        return target.getPath();
+    }
+
+    private static void deleteRecursively(File file) {
+        if (file == null || !file.exists()) {
+            return;
+        }
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                deleteRecursively(child);
+            }
+        }
+        // Best effort: a failed cleanup must not mask the original error.
+        file.delete();
     }
 
     // ------------------------------------------------------------------
@@ -500,15 +863,29 @@ public final class NativeEngineRuntime implements EngineRuntime {
                 extensionDetail));
         rows.add(row(CapabilityIds.ENGINE_EXTENSION_GET, extensionStatus,
                 extensionDetail));
-        // Management, storage, events and DNR are the next milestones. Until
-        // they are implemented over the same registry, they must stay
-        // UNSUPPORTED: a client that asks for them gets NOT_AVAILABLE.
-        String[] notYet = {
+        // Management is real Chromium state too: install goes through
+        // UnpackedInstaller, enable/disable/uninstall/reload through
+        // ExtensionRegistrar, both on the engine's own profile. It is only
+        // AVAILABLE once the runtime ladder reached EXTENSIONS_READY.
+        String managementStatus = ready ? "AVAILABLE"
+                : (stage == Stage.FAILED ? "DEGRADED" : "UNSUPPORTED");
+        String managementDetail = ready
+                ? "real UnpackedInstaller/ExtensionRegistrar on the engine profile"
+                : unavailableReason;
+        String[] management = {
                 CapabilityIds.ENGINE_EXTENSION_INSTALL,
                 CapabilityIds.ENGINE_EXTENSION_UNINSTALL,
                 CapabilityIds.ENGINE_EXTENSION_ENABLE,
                 CapabilityIds.ENGINE_EXTENSION_DISABLE,
                 CapabilityIds.ENGINE_EXTENSION_RELOAD,
+        };
+        for (String id : management) {
+            rows.add(row(id, managementStatus, managementDetail));
+        }
+        // Storage, actions, events and DNR are the next milestones. Until
+        // they are implemented over the same runtime, they must stay
+        // UNSUPPORTED: a client that asks for them gets NOT_AVAILABLE.
+        String[] notYet = {
                 CapabilityIds.ENGINE_EXTENSION_STORAGE,
                 CapabilityIds.ENGINE_EXTENSION_ACTION,
                 CapabilityIds.ENGINE_EVENT_DISPATCH,

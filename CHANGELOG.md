@@ -53,6 +53,24 @@ software at present.
   Chrome over adb and asserts the five engine capabilities, the live registry
   probe, handshake ordering and the compatibility report; evidence is
   `artifacts/official-chrome-m2.json` plus the filtered logcat.
+- Phase 7 M3 (engine side): `engine.extension.install`/`uninstall`/
+  `enable`/`disable`/`reload` now run Chromium's real
+  `ExtensionRegistrar` and `UnpackedInstaller` on the engine host's own
+  profile and become AVAILABLE only when the extension system is READY.
+  Installs are recorded inside the profile and reloaded after a process
+  restart (`status.unpacked_restores_in_progress` reports the asynchronous
+  reloads); uninstall drops the record and only deletes directories under the
+  engine's own `cem/extension-staging/`. The Java runtime accepts a base64
+  zip or an existing directory, with entry-count, total-size and path-escape
+  caps. Device acceptance is pending explicit authorization for a test-only
+  ACL build (`cem_enginehost_acceptance=true` admits the self-contained
+  `dev.cem.ipcdriver`); the productive ACL still admits official Chrome
+  alone.
+- `tests/ipc-driver/` builds the non-exported, input-free M3 acceptance
+  client from the loader's real framed-protocol classes;
+  `tests/official-chrome-acceptance/run_m3_management.py` drives it and
+  asserts install, restart restoration, disable/enable/reload/uninstall
+  transitions, NOT_FOUND and the capability rows.
 
 ### Changed
 

@@ -46,7 +46,7 @@
 | Phase 4 | Native Runtime Bootstrap | **部分成立（2026-12-06 修正）** | C++ 面仍否决：0 个 C++ 导出。**JNI 面成立**：经 `J/N` mux 入口读到了真实 `WebContentsImpl` 的 `isIncognito`，普通页 `false`、隐身页 `true`，VM 调用与直接指针调用一致。见 §3.5 |
 | Phase 5 | Chrome Integration | **独立 .so 形态不可能；方案 B 已采纳** | 参考运行时扩展验收跑到 Running（§8.2）；官方 Chrome 侧 IPC/宿主嫁接未实现（`docs/architecture/engine-host-graft.md`） |
 | Phase 6 | Upstream Update Verification | **完成（制品侧）+ 工具就绪（源码侧）** | 真实版本切换实验通过（§3.7）；`gen_lock.py` 可执行一次版本迁移 |
-| Phase 7 | 官方 Chrome × 原生扩展引擎（方案 B） | **M1/M2 真机通过（2026-12-10）** | 独立 EngineHost 真正启动 Chromium 浏览器进程与扩展系统；`engine.health`/`capabilities`/`runtime_state`/`extension.list`/`get` 五项 AVAILABLE，见 §12 与 `artifacts/official-chrome-m2.json` |
+| Phase 7 | 官方 Chrome × 原生扩展引擎（方案 B） | **M1/M2 真机通过（2026-12-10）；M3 引擎侧实现完成，真机验收待测试 ACL 授权** | 独立 EngineHost 真正启动 Chromium 浏览器进程与扩展系统；`engine.health`/`capabilities`/`runtime_state`/`extension.list`/`get` 五项 AVAILABLE，见 §12 与 `artifacts/official-chrome-m2.json`；M3 管理方法已接入真实 `UnpackedInstaller`/`ExtensionRegistrar` 并有持久恢复，但验收驱动需要一份**测试专用** ACL 构建的明确授权，见 §12.4 |
 
 ---
 
@@ -898,11 +898,66 @@ Chrome 进程内通过版本化 framed IPC（`CEMI`，protocol 1，Binder 传输
   （`host.browser_process`、`webcontents.is_destroyed`）停在 RESOLVED，
   与引擎无关；它们是后续宿主侧探针里程碑。
 
-### 12.4 边界与下一步
+### 12.4 M3 实现：真实扩展管理（引擎侧完成，真机验收待授权）
 
-- 引擎宿主目前只读 registry；安装/卸载/启停/storage/action/事件/DNR
-  尚未实现，能力表保持 UNSUPPORTED。
+M3 把 `engine.extension.install/uninstall/enable/disable/reload` 接到
+真实上游对象，没有任何 JS API 模拟器：
+
+- **install**：`extensions::UnpackedInstaller::Create(profile)` +
+  `Load(directory)`；manifest 解析、权限/预加载检查、
+  `ExtensionRegistrar::OnExtensionInstalled` 全部由 Chromium 执行。完成
+  回调写 `status.last_operation`（`state=done/failed`、id/name/version
+  或错误文本），Java 侧轮询它直到终态，再从 registry 读回行。
+- **uninstall**：`ExtensionRegistrar::UninstallExtension(id,
+  UNINSTALL_REASON_USER_INITIATED, ...)`。
+- **enable/disable**：`ExtensionRegistrar::EnableExtension` /
+  `DisableExtension(id, {DISABLE_USER_ACTION})`，返回前用
+  `registry->enabled_extensions().Contains(id)` 校验后置条件。
+- **reload**：`ExtensionRegistrar::ReloadExtension(id)`（异步，回答
+  `accepted`，调用方稍后重读 registry）。
+- 能力表：扩展系统 READY 时五个管理方法为 AVAILABLE，detail 明确写
+  “real UnpackedInstaller/ExtensionRegistrar on the engine profile”；
+  storage/action/event/DNR 仍为 UNSUPPORTED。
+
+**持久恢复**（本轮补齐的真实缺口）：unpacked 扩展不经 prefs 恢复，
+引擎重启后 registry 为空。现在 install 成功时把源目录写入 profile 下的
+`cem-ipc-unpacked.txt`；启动到 READY 后 `restoreUnpacked()` 逐个重新
+`Load`，`status.unpacked_restores_in_progress` 暴露异步进度，Java 等到
+计数归零才进入 `EXTENSIONS_READY`。uninstall 成功先删记录，再只删除
+路径含 `/cem/extension-staging/` 的目录（前缀校验，避免误删）。
+
+**安装输入通道**：`NativeEngineRuntime` 接受 `zip`（base64）或 `path`；
+zip 解压限制为 128 条目、总解压 1 MiB、路径逃逸检查，解压到
+`filesDir/cem/extension-staging/`（与启动扫描的 `filesDir/cem/extensions`
+分离，避免 IPC 安装被 `--load-extension` 二次加载）。
+
+**验收通道现状**：管理方法必须由真实 IPC 调用方发起。生产 ACL 只允许
+官方 Chrome（signer `f0fd6c5b…db83`），因此本轮构建了自包含测试客户端
+`dev.cem.ipcdriver`：两个 Activity 均不导出、夹具与序列编进 APK、无外部
+输入，复用 loader 的真实 `IpcPeer`/`BinderIpcTransport`。把它加入引擎 ACL
+属于**测试专用的权限授予**，需要用户明确授权：`cem_enginehost_acceptance=true`
+构建会选用 `acl-acceptance.properties`（Chrome + 驱动），该开关和资产
+已就绪但默认关闭，生产构建仍只允许 Chrome。验收脚本
+`tests/official-chrome-acceptance/run_m3_management.py` 已按驱动报告断言
+重写（install → 全进程重启 → list/disable/enable/reload/uninstall →
+NOT_FOUND，并断言能力行与恢复日志）。
+
+**本轮已验证**：
+
+- enginehost 增量构建成功（`logs/build-enginehost-m3b.log`，exit 0）；
+  APK 内可见 `restoreUnpacked`（dex）与 `cem-ipc-unpacked.txt`
+  （`libchrome.so`），签名 SHA-256 `1d7935d6…cb6e` 与 pin 一致。
+- 回退后重建的 loader APK 不含命令桥字符串（`CEM local engine
+  command` 0 处），已覆盖安装到设备并 force-stop Chrome。
+- `python3 tests/run_tests.py`：0 failure，4 skipped（缺可选分析输入）。
+
+**尚未完成**：M3 真机验收。它被 ACL 授权和测试构建所需的用户明确同意
+阻塞；在获得授权前不宣称管理能力已在官方 Chrome 上达到 AVAILABLE。
+
+### 12.5 边界与下一步
+
+- 管理方法已实现；storage/action/事件/DNR 仍未实现，能力表保持
+  UNSUPPORTED。
 - 官方 Chrome 仍无扩展 UI；扩展菜单与 popup 需要宿主侧嫁接。
-- 后续（M3–M12）：真实 crx/unpacked 安装闭包、storage/action/event/DNR、
-  CDP provider、第三方扩展（uBlock Origin Lite / AdGuard）、跨版本适配、
-  L0–L10 官方 Chrome 验收。
+- 后续（M4–M12）：storage/action/event/DNR、CDP provider、第三方扩展
+  （uBlock Origin Lite / AdGuard）、跨版本适配、L0–L10 官方 Chrome 验收。

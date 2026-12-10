@@ -1,6 +1,6 @@
 # 方案 B：扩展运行时与官方 Chrome 宿主嫁接
 
-**状态**：架构方向已确定；参考运行时侧已在真机跑到 Running 级验收。Phase 6 已实现官方 Chrome 侧的能力框架、带鉴权的生产 IPC 传输、宿主挂载流水线与独立引擎宿主 App（`org.cem.enginehost`）；2026-12-10 已在真机完成官方 Chrome → 引擎宿主的 Binder 握手（session ACTIVE）。但引擎宿主当前**未嵌入**原生扩展运行时，因此它只声明传输健康为 DEGRADED、全部扩展能力为 UNSUPPORTED；官方 Chrome 的扩展能力仍未获得。
+**状态**：架构方向已确定；参考运行时侧已在真机跑到 Running 级验收。Phase 6 已实现官方 Chrome 侧的能力框架、带鉴权的生产 IPC 传输、宿主挂载流水线与独立引擎宿主 App（`org.cem.enginehost`）；M2 在真机验证了官方 Chrome → 引擎宿主的 Binder 握手、真实 Chromium 浏览器进程启动与五项 registry 读取能力（session ACTIVE）。M3 已把五个扩展管理方法接到真实 `UnpackedInstaller`/`ExtensionRegistrar` 并实现重启后的 unpacked 恢复；其真机验收需要一个仅测试构建启用的 ACL（额外放行自包含驱动），等待用户授权，见 `docs/STATUS.md` §12.4。
 **证据基线**：Chromium `159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`（本仓库 `upstream/chromium/src`）。
 **相关文档**：`docs/ENGINE_CAPABILITY_MATRIX.md`（逐能力分类与源码行号）、`docs/NATIVE_FEASIBILITY.md`（为什么独立 .so 路线被否决）、`docs/STATUS.md`（实测记录）。
 
@@ -121,23 +121,28 @@ JNI 面（`J/N` mux、`ArtMethod` 函数指针、`BrowserContextHandle` 的 `()J
 ## 7.1 引擎宿主的真实状态
 
 `org.cem.enginehost` 的 `EngineRuntime` 是 IPC 与原生引擎之间的唯一接缝。
-当前实现 `AbsentEngineRuntime` 检测宿主 APK 中是否有 `libcem_engine.so`：
+M2 起由 `org.cem.enginehost.NativeEngineRuntime` 实现（旧的
+`AbsentEngineRuntime` 只作为负向测试保留）：
 
-- 不存在：`engine.health`/`engine.runtime_state` 报 `runtime_state=UNAVAILABLE`、
-  `ok=false`，能力表标 DEGRADED；所有 `engine.extension.*`、事件与 DNR 能力标
-  UNSUPPORTED；调用直接返回 `NOT_AVAILABLE`；
-- 存在但没有 JNI 桥：原因如实写为“库存在但本宿主未编译 JNI 桥”，不
-  `dlopen` 一个无法调用的库。
+- 进程内调用 `ChromeBrowserInitializer.handleSynchronousStartup()` 启动真实
+  的 Chromium 浏览器进程，等待 regular `Profile`，再经 jni_zero 把
+  `Profile*` 交给 `engine_host_bridge.cc`；
+- `engine.health`/`capabilities`/`runtime_state`/`extension.list`/`get`
+  由真实 `ExtensionSystem`/`ExtensionRegistry` 应答，只有 registry 真正
+  应答后才置 READY；
+- M3 起 `engine.extension.install/uninstall/enable/disable/reload` 由真实
+  `UnpackedInstaller`/`ExtensionRegistrar` 执行。install 的源目录写入
+  profile 的 `cem-ipc-unpacked.txt`，进程重启并重新 READY 后由
+  `restoreUnpacked()` 重载；`status.unpacked_restores_in_progress` 报告
+  异步重载进度。uninstall 先删记录，再只删除
+  `/cem/extension-staging/` 下的目录；
+- 生产构建的调用方 ACL 只允许官方 Chrome。测试验收客户端只能通过
+  `cem_enginehost_acceptance=true` 构建选择的 `acl-acceptance.properties`
+  加入；该开关默认关闭，产品 args 模板不会设置它。
 
-宿主 build id `cem-enginehost-java-1` 只标识这个 Java 传输壳。嵌入真实引擎时
-必须替换 `EngineRuntime` 并同时更换 build id，因为旧 pin 不应嫁接到新实现。
-
-真机结果（2026-12-10）：Chrome 158 冷启动后完成 bind → HELLO → HELLO_ACK，
-`engine.health`/`engine.capabilities`/`engine.runtime_state` 均为 DEGRADED，
-`engine.extension.*`、`engine.event.dispatch`、`engine.dnr.evaluate` 均为
-UNSUPPORTED；`compatibility.json` 记录 session `0ef2b195…`（ACTIVE）、引擎
-build `cem-enginehost-java-1`、协议 1。这正是 `AbsentEngineRuntime` 的预期
-诚实报告，不是扩展能力可用的证据。
+宿主 build id `cem-enginehost-native-159` 标识这个真实运行时；旧
+`cem-enginehost-java-1` 只是传输壳，已被替换。M2 真机结果见
+`artifacts/official-chrome-m2.json`；M3 真机验收等待测试 ACL 授权。
 
 ## 8. 安全不变量
 
@@ -186,7 +191,8 @@ build `cem-enginehost-java-1`、协议 1。这正是 `AbsentEngineRuntime` 的�
 
 ### 9.3 未实现（不冒充完成）
 
-- 引擎宿主嵌入原生扩展运行时与 JNI 桥：`EngineRuntime` 的真实实现；
+- M3 管理方法的真机验收：实现与验收脚本已就绪，但测试 ACL 构建需要用户
+  明确授权；生产 ACL 仍只允许官方 Chrome；
 - 官方 Chrome 侧 CDP（T1）provider 与 DevTools 生产客户端；
 - DNR/网络闭合、renderer 嫁接、扩展 UI/action/popup；
 - 第三方扩展验收、跨版本发现矩阵；

@@ -59,7 +59,8 @@ def check_host(*, strict: bool = True) -> bool:
 
 
 def write_args(out_dir: Path, *, abi: str, debug: bool,
-               template: Path | None = None) -> Path:
+               template: Path | None = None,
+               extra_args: list[str] | None = None) -> Path:
     text = (template or ARGS_TEMPLATE).read_text(encoding="utf-8")
     # target_cpu follows --abi. is_debug follows --debug. is_official_build is
     # NOT forced: a template that says `is_official_build = false` must keep
@@ -95,6 +96,15 @@ def write_args(out_dir: Path, *, abi: str, debug: bool,
     for override in overrides:
         key = override.split("=", 1)[0].strip()
         values[key] = override
+    # Callers may add or replace individual GN args (for example the
+    # engine-host acceptance ACL switch) without duplicating a whole
+    # template.
+    for extra in extra_args or []:
+        stripped = extra.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        key = stripped.split("=", 1)[0].strip()
+        values[key] = stripped
     lines = list(values.values())
     out_dir.mkdir(parents=True, exist_ok=True)
     args_file = out_dir / "args.gn"
@@ -388,6 +398,11 @@ def main(argv=None) -> int:
                              "average is above this value (autoninja -lN). "
                              "This is the cap that keeps a multi-GB link "
                              "from stacking on a full compile wave.")
+    parser.add_argument("--extra-args", action="append", default=[],
+                        metavar="KEY=VALUE",
+                        help="append or override one GN arg after the "
+                             "template (repeatable). Used for test-only "
+                             "switches such as cem_enginehost_acceptance.")
     args = parser.parse_args(argv)
 
     try:
@@ -398,7 +413,7 @@ def main(argv=None) -> int:
         out_name = args.out_name or f"{args.abi}-{'debug' if args.debug else 'release'}"
         out_dir = OUT_ROOT / out_name
         write_args(out_dir, abi=args.abi, debug=args.debug,
-                   template=args.args_template)
+                   template=args.args_template, extra_args=args.extra_args)
         if args.gen or args.build:
             gen(out_dir)
         if args.build:

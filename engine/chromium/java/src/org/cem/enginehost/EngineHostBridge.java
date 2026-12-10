@@ -49,6 +49,46 @@ public final class EngineHostBridge {
         return EngineHostBridgeJni.get().getExtension(id);
     }
 
+    /**
+     * Installs an unpacked extension from a directory inside this app's data.
+     *
+     * <p>The directory must already contain a manifest.json and must stay in
+     * place: Chromium's unpacked installer records the path and reloads the
+     * extension from it, it does not copy the files. Completion is
+     * asynchronous; the result appears in {@link #status()} under
+     * {@code last_operation} and in the registry itself.
+     */
+    static String installUnpacked(String path) {
+        return EngineHostBridgeJni.get().installUnpacked(path);
+    }
+
+    /** Uninstalls an installed extension through the real registrar. */
+    static String uninstall(String id) {
+        return EngineHostBridgeJni.get().uninstall(id);
+    }
+
+    /** Enables or disables an installed extension through the registrar. */
+    static String setEnabled(String id, boolean enabled) {
+        return EngineHostBridgeJni.get().setEnabled(id, enabled);
+    }
+
+    /** Reloads an installed extension from its recorded path. */
+    static String reload(String id) {
+        return EngineHostBridgeJni.get().reload(id);
+    }
+
+    /**
+     * Reloads every unpacked extension this engine installed in an earlier
+     * process, from the record it keeps inside the profile.
+     *
+     * <p>Chromium does not restore IPC-installed unpacked extensions by
+     * itself. The call is asynchronous; {@link #status()} reports
+     * {@code unpacked_restores_in_progress} until every reload finished.
+     */
+    static String restoreUnpacked() {
+        return EngineHostBridgeJni.get().restoreUnpacked();
+    }
+
     /** Detaches the runtime; the profile itself is owned by the browser. */
     static void shutdown() {
         EngineHostBridgeJni.get().shutdown();
@@ -67,6 +107,21 @@ public final class EngineHostBridge {
 
         @JniType("std::string")
         String getExtension(@JniType("std::string") String id);
+
+        @JniType("std::string")
+        String installUnpacked(@JniType("std::string") String path);
+
+        @JniType("std::string")
+        String uninstall(@JniType("std::string") String id);
+
+        @JniType("std::string")
+        String setEnabled(@JniType("std::string") String id, boolean enabled);
+
+        @JniType("std::string")
+        String reload(@JniType("std::string") String id);
+
+        @JniType("std::string")
+        String restoreUnpacked();
 
         void shutdown();
     }
