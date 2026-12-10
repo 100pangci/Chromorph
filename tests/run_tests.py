@@ -26,6 +26,7 @@ on a machine that has the inputs they always run.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -313,6 +314,155 @@ def test_engine_manifest() -> tuple[bool, str]:
     return run.returncode == 0, detail
 
 
+def test_capability_ipc() -> tuple[bool, str]:
+    """The capability ladder and the IPC protocol, on a plain JVM.
+
+    These two are the parts of this phase that must be correct before a device
+    or an engine exists: a capability may not become AVAILABLE without a real
+    validation, and the IPC peer must reject an unauthenticated or
+    build-mismatched handshake, honour timeouts/cancellation/backpressure, and
+    keep its framing bounds. All of that is asserted here against the same
+    source files the module ships.
+    """
+    try:
+        javac = cc.java_tool("javac")
+        java = cc.java_tool("java")
+    except cc.CemError as exc:
+        return False, str(exc)
+    src_root = REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java"
+    capability = sorted((src_root / "org" / "cem" / "loader" / "capability").glob("*.java"))
+    ipc = sorted((src_root / "org" / "cem" / "loader" / "ipc").glob("*.java"))
+    if not capability or not ipc:
+        return False, "capability/ipc sources missing"
+    out = REPO_ROOT / "builds" / "tests" / "capability-ipc" / "classes"
+    out.mkdir(parents=True, exist_ok=True)
+    cmd = [str(javac), "-encoding", "UTF-8", "-d", str(out)]
+    cmd += [str(p) for p in capability] + [str(p) for p in ipc]
+    cmd.append(str(REPO_ROOT / "tests" / "CapabilityIpcTest.java"))
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    if proc.returncode != 0:
+        return False, "javac failed:\n" + proc.stdout + proc.stderr
+    try:
+        run = subprocess.run(
+            [str(java), "-cp", str(out),
+             "org.cem.loader.tests.CapabilityIpcTest"],
+            capture_output=True, text=True, timeout=300)
+    finally:
+        jrun.sweep_orphans(quiet=True)
+    detail = (run.stdout + run.stderr).strip()
+    return run.returncode == 0, detail
+
+
+def test_engine_identity() -> tuple[bool, str]:
+    """The engine identity is derived from the checkout, not hardcoded.
+
+    BUILD.gn calls engine/gen_identity.py at gn-gen time. This drives the
+    script on synthetic VERSION/LASTCHANGE files: a valid pair must produce the
+    exact version string and commit, and a malformed or missing input must
+    fail. A regression to a literal in BUILD.gn is caught by a separate check
+    that the file contains no hardcoded commit.
+    """
+    import json
+    import tempfile
+
+    script = REPO_ROOT / "engine" / "gen_identity.py"
+    gn = REPO_ROOT / "engine" / "BUILD.gn"
+    if not script.is_file():
+        return False, "engine/gen_identity.py missing"
+    text = gn.read_text(encoding="utf-8")
+    if "dddaafb376caed960222ec039fe068737c3bb2db" in text:
+        return False, "engine/BUILD.gn still hardcodes the Chromium commit"
+    if "159.0.8154.58" in text:
+        return False, "engine/BUILD.gn still hardcodes the Chromium version"
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        version = root / "VERSION"
+        lastchange = root / "LASTCHANGE"
+        version.write_text("MAJOR=159\nMINOR=0\nBUILD=8154\nPATCH=58\n",
+                           encoding="utf-8")
+        lastchange.write_text(
+            "LASTCHANGE=dddaafb376caed960222ec039fe068737c3bb2db\n",
+            encoding="utf-8")
+
+        def run(*args):
+            return subprocess.run(
+                [sys.executable, "-I", str(script), *args],
+                capture_output=True, text=True, timeout=60)
+
+        ok = run("--version-file", str(version),
+                 "--lastchange-file", str(lastchange))
+        if ok.returncode != 0:
+            return False, "valid inputs rejected:\n" + ok.stderr
+        data = json.loads(ok.stdout)
+        if data.get("version") != "159.0.8154.58":
+            return False, f"version mismatch: {data}"
+        if data.get("commit") != "dddaafb376caed960222ec039fe068737c3bb2db":
+            return False, f"commit mismatch: {data}"
+
+        version.write_text("MAJOR=159\nMINOR=zero\nBUILD=8154\nPATCH=58\n",
+                           encoding="utf-8")
+        bad = run("--version-file", str(version),
+                  "--lastchange-file", str(lastchange))
+        if bad.returncode == 0:
+            return False, "non-numeric MINOR was accepted"
+
+        version.write_text("MAJOR=159\nMINOR=0\nBUILD=8154\nPATCH=58\n",
+                           encoding="utf-8")
+        lastchange.write_text("LASTCHANGE=deadbeef\n", encoding="utf-8")
+        bad = run("--version-file", str(version),
+                  "--lastchange-file", str(lastchange))
+        if bad.returncode == 0:
+            return False, "short commit was accepted"
+
+        bad = run("--version-file", str(root / "absent"),
+                  "--lastchange-file", str(lastchange))
+        if bad.returncode == 0:
+            return False, "missing VERSION was accepted"
+    return True, "identity derived from checkout; malformed inputs refused"
+
+
+def test_engine_host() -> tuple[bool, str]:
+    """The engine host's routing and its honesty about an absent runtime.
+
+    Compiles the real engine host sources plus the loader's IPC/capability
+    classes and runs them over an in-memory transport. Asserts the HELLO_ACK
+    capability map never advertises an extension capability when the runtime
+    is absent, that engine.health says UNAVAILABLE, and that extension
+    requests fail NOT_AVAILABLE instead of returning an empty success.
+    """
+    try:
+        javac = cc.java_tool("javac")
+        java = cc.java_tool("java")
+        platform = cc.android_platform_jar()
+    except cc.CemError as exc:
+        return False, str(exc)
+    src_root = REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java"
+    host_src = sorted((REPO_ROOT / "engine" / "host" / "src").rglob("*.java"))
+    ipc = sorted((src_root / "org" / "cem" / "loader" / "ipc").rglob("*.java"))
+    capability = sorted((src_root / "org" / "cem" / "loader" / "capability").glob("*.java"))
+    if not host_src or not ipc or not capability:
+        return False, "engine host or loader IPC sources missing"
+    out = REPO_ROOT / "builds" / "tests" / "engine-host" / "classes"
+    out.mkdir(parents=True, exist_ok=True)
+    cmd = [str(javac), "-encoding", "UTF-8", "-d", str(out),
+           "-classpath", str(platform)]
+    cmd += [str(p) for p in host_src] + [str(p) for p in ipc] \
+        + [str(p) for p in capability]
+    cmd.append(str(REPO_ROOT / "tests" / "EngineHostTest.java"))
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    if proc.returncode != 0:
+        return False, "javac failed:\n" + proc.stdout + proc.stderr
+    try:
+        run = subprocess.run(
+            [str(java), "-cp", str(out) + os.pathsep + str(platform),
+             "org.cem.enginehost.EngineHostTest"],
+            capture_output=True, text=True, timeout=300)
+    finally:
+        jrun.sweep_orphans(quiet=True)
+    detail = (run.stdout + run.stderr).strip()
+    return run.returncode == 0, detail
+
+
 def test_report_key_contract() -> tuple[bool, str]:
     """The load-report key the Java side reads exists in the C++ serializer.
 
@@ -565,6 +715,9 @@ def main(argv=None) -> int:
         ("host adapters", test_host_adapters_present),
         ("host dex parser", test_host_dex_parser),
         ("engine manifest", test_engine_manifest),
+        ("capability framework + IPC", test_capability_ipc),
+        ("engine host routing/honesty", test_engine_host),
+        ("engine identity from checkout", test_engine_identity),
         ("report key contract", test_report_key_contract),
         ("engine input gate", test_engine_input_gate),
         ("native engine workflow", test_native_engine_workflow),

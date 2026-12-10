@@ -1,6 +1,6 @@
 # CEM 2.0 状态报告
 
-**日期**：2026-12-09
+**日期**：2026-12-10
 **目标宿主**：`com.android.chrome` 159.0.8154.58（锁定）
 **实测宿主**：**`com.android.chrome` 158.0.8127.107**（实测设备，Android 17/SDK 37）
 **Chromium**：`159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`
@@ -9,6 +9,8 @@
 > 设备上的 Chrome 是 158，锁定的检查树是 159。两者在扩展编译开关上结论一致；具体类名/方法名保留情况以 158 实测为准。这是已记录的不一致。
 
 本报告只记录**已经发生并被验证**的事实。未完成项明确标注，不以推测代替。
+
+**Phase 6.0（2026-12-10）补充**：能力框架、宿主身份完整性、生产 IPC（自定义帧 + Binder 传输 + 每事务 UID/签名鉴权）、宿主挂载流水线与独立引擎宿主 App 已实现并通过构建与 JVM 测试；DEX 解析在真实 Chrome 158 APK 上复核。引擎宿主尚未嵌入原生扩展运行时，扩展能力如实为 UNSUPPORTED。真机挂载证据待设备解锁后补齐，详见 §11。
 
 **当前结论（2026-12-09 Phase 5.0）**：正式架构确定为**方案 B**（独立 Chromium 扩展运行时 + 版本化 IPC + 官方 Chrome 宿主嫁接层 + 上游同步），边界与分工见 `docs/architecture/engine-host-graft.md`，逐能力源码分类见 `docs/ENGINE_CAPABILITY_MATRIX.md`。扩展运行时的能力已在参考 APK `org.cem.reference` 上完成真机验收：**Seeded、Registered、Running 三级全部通过**（45/45 required checks + 1 informational），DNR 与 `chrome.tabs` 两个运行时 PoC 通过（§8.3）。这证明上游 M159 扩展系统在本仓库的补丁构建中真实工作；它**不**证明官方 Chrome 已获得扩展能力——官方 Chrome 仍不编译扩展系统、`libchrome.so` 仍无 C++ 导出，方案 B 的生产 IPC 与官方宿主嫁接层尚未实现，引擎 `.so` 仍未进入官方 Chrome 进程。本轮 Linux 构建主机凭据缺失，无法重编参考 APK/引擎/上游补丁，因此参考 APK 内嵌夹具仍是旧版，验收通过 `run-as` 刷新（报告记录刷新前后哈希，不隐藏差异）。
 
@@ -741,3 +743,51 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 2. **官方 Chrome 没有扩展系统，也没有 C++ 导出**：这是已实测事实，不是待办。方案 B 的宿主嫁接必须新写，且只能用 CDP Fetch 等现存 seam；生产 IPC 同样是新实现。
 3. **第三方扩展验收未做**：Stylus、Tampermonkey、AdGuard、uBlock Origin Lite、Bitwarden 等均未安装、未运行、未验收。夹具与 PoC 的成功不能读成兼容性结论。
 4. **下一步顺序**：恢复 Linux 构建主机后先重编参考 APK 消除夹具刷新差异，再实现引擎侧 IPC 服务端与主机侧 CDP Fetch 执行器；在官方 Chrome 上从“只读状态同步”开始，逐级验证，任何一级未达成即停在原级。
+
+## 11. Phase 6.0：能力框架与生产 IPC（2026-12-10）
+
+### 11.1 本轮实现
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 统一能力框架 | 已实现并入库 | `CapabilityRegistry/Resolver/Provider/Selector/Evidence/Requirement/Report`；`CapabilityIpcTest` 108 断言通过 |
+| 宿主身份完整性 | 已实现；不完整身份拒绝建会话 | `HostIdentity`、`HostIdentityFactory`、`HostInterfaceManifest.identityComplete()` |
+| 实际进程 ABI | 已实现 | `ProcessAbi` 使用 `Process.is64Bit()` + `SUPPORTED_64/32_BIT_ABIS`，不再取 `SUPPORTED_ABIS[0]` |
+| 宿主对象逻辑 ID | 已实现 | `HostObjectRegistry`：generation/sequence、tab id 复用、incognito 隔离、导航/文档/frame、resync |
+| 生产 IPC 协议 | 已实现并 JVM 验证 | `ipc/Wire/Json/IpcPeer/IpcFrameReader`；握手、鉴权、超时、CANCEL、背压、限速、订阅默认拒绝、resume |
+| Binder 传输 | 已实现并构建 | `BinderIpcTransport`（3 transaction + DELIVER 回调，无 AIDL）、`EngineBinder`（每事务 UID 校验） |
+| 引擎宿主 App | 已构建 | `org.cem.enginehost` 44.5 KiB；`EngineIpcService` + `EngineRequestHandler` + `AbsentEngineRuntime`；`EngineHostTest` 21 断言通过 |
+| 宿主挂载流水线 | 已实现并构建 | `HostAttachment` 在 `cem-attach` 后台线程解析身份、注册 provider、写 `compatibility.json`、按 pin 连接引擎 |
+| 模块 pin | 已实现 | `EngineHostConfig` 读 `assets/engine/host.properties`；构建参数 `--engine-host-pin`；无 pin 不 bind |
+| 引擎宿主鉴权 | 已实现 | 服务无 manifest 权限（注入模块运行在 Chrome UID）；每事务 UID→包→证书 SHA-256 ACL；无 ACL 拒绝一切 |
+| DEX 真实回归 | 已通过 | Chrome 158 拉包：`split_chrome.apk` 里 `isIncognito=133`、`isDestroyed=130`；`base.apk` 声明 `LJ/N;->ZJ(IJ)Z`；baksmali 交叉验证 `const/16 0x85/0x82` |
+| 引擎身份去硬编码 | 已实现并测试 | `engine/gen_identity.py` 从 `//chrome/VERSION`、`//build/util/LASTCHANGE` 派生；`BUILD.gn` 无 159/commit 字面量 |
+| 引擎状态阶梯修正 | 已实现（未重编） | `cem_profile_create` 要求 UI 线程并观察 profile 的 `ExtensionSystem/ExtensionRegistry`；`verify_engine_ladder.py` 已更新 |
+
+### 11.2 真机状态
+
+- 设备：`9acdf429`（socrates，Android 17/SDK 37），Chrome `158.0.8127.107`。
+- 已安装：`org.cem.loader`（2.0.0-alpha1，带 pin）、`org.cem.enginehost`（ACL 允许
+  `com.android.chrome`，证书 SHA-256 `f0fd6c5b…db83`）。
+- LSPosed 2.2.2：System server connected；`org.cem.loader` 对
+  `com.android.chrome` 的 scope 与启用状态已在配置库确认。
+- **未完成**：设备在模块重装后的锁屏状态，Chrome 非 directBootAware，解锁前
+  无法启动。因此本报告的“官方 Chrome 内挂载/握手”尚缺真机 logcat 与
+  `files/cem/compatibility.json`；这部分不得标记为已验收。解锁后重跑即可补齐。
+
+### 11.3 边界
+
+- 引擎宿主**没有**嵌入 `libcem_engine.so`，也没有 JNI 桥；它只提供真实 IPC
+  传输与运行时的诚实缺席报告（`UNAVAILABLE`、能力 UNSUPPORTED）。
+- 官方 Chrome 仍无扩展系统；`HostAttachment` 的结果只能是宿主侧能力（进程、
+  WebContents 状态、tab 模型）+ 引擎侧 UNSUPPORTED。
+- 第三方扩展、DNR 生产闭环、CDP T1 provider、renderer 嫁接、UI/action/popup
+  均未实现。
+
+### 11.4 下一步
+
+1. 解锁设备，采集 `CEM` logcat 与 `compatibility.json`，核对身份字段
+   （process ABI、签名、APK 摘要、native build id）与各能力状态。
+2. 在引擎宿主中嵌入真实 `EngineRuntime`（JNI 桥），更换 build id，重生成 pin。
+3. 实现 CDP（T1）provider 与官方 Chrome 侧观测/执行 seam。
+4. 第三方扩展与 DNR 验收。

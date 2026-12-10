@@ -73,6 +73,7 @@ public final class HostInterfaceResolver {
                     "webcontents.isIncognito",
                     "Lorg/chromium/content/browser/webcontents/WebContentsImpl;",
                     "isIncognito",
+                    "()Z",
                     "ZJ",
                     "(IJ)Z",
                     "read incognito state from a live WebContents"),
@@ -80,6 +81,7 @@ public final class HostInterfaceResolver {
                     "webcontents.isDestroyed",
                     "Lorg/chromium/content/browser/webcontents/WebContentsImpl;",
                     "isDestroyed",
+                    "()Z",
                     "ZJ",
                     "(IJ)Z",
                     "detect a destroyed WebContents before using its handle"),
@@ -90,15 +92,18 @@ public final class HostInterfaceResolver {
         public final String id;
         public final String callerDescriptor;
         public final String callerMethod;
+        /** Exact caller descriptor, so overloads are never confused. */
+        public final String callerSignature;
         public final String mux;
         public final String descriptor;
         public final String purpose;
 
         InterfaceSpec(String id, String callerDescriptor, String callerMethod,
-                      String mux, String descriptor, String purpose) {
+                      String callerSignature, String mux, String descriptor, String purpose) {
             this.id = id;
             this.callerDescriptor = callerDescriptor;
             this.callerMethod = callerMethod;
+            this.callerSignature = callerSignature;
             this.mux = mux;
             this.descriptor = descriptor;
             this.purpose = purpose;
@@ -114,15 +119,23 @@ public final class HostInterfaceResolver {
         public final String evidence;
         /** True only when the switch number came from the installed bytecode. */
         public final boolean resolved;
+        /** True when more than one caller overload matched with different numbers. */
+        public final boolean ambiguous;
 
         Resolved(String id, String mux, String descriptor, int switchNumber,
                  String evidence, boolean resolved) {
+            this(id, mux, descriptor, switchNumber, evidence, resolved, false);
+        }
+
+        Resolved(String id, String mux, String descriptor, int switchNumber,
+                 String evidence, boolean resolved, boolean ambiguous) {
             this.id = id;
             this.mux = mux;
             this.descriptor = descriptor;
             this.switchNumber = switchNumber;
             this.evidence = evidence;
             this.resolved = resolved;
+            this.ambiguous = ambiguous;
         }
     }
 
@@ -169,9 +182,11 @@ public final class HostInterfaceResolver {
         for (InterfaceSpec spec : SPECS) {
             results.put(spec.id, resolveOne(spec, dexes));
         }
+        Digests digests = apkDigests(apks);
         HostInterfaceManifest built = new HostInterfaceManifest(
                 packageName(), versionName(), versionCode(), primaryAbi(),
-                apkDigests(apks), sources, results, hostBuildId());
+                digests.byApk, apks.size(), digests.failures, sources, results,
+                hostBuildId());
         manifest = built;
         return built;
     }
@@ -195,12 +210,18 @@ public final class HostInterfaceResolver {
                             + "; refusing to guess", false);
         }
         for (HostDex dex : dexes) {
-            int switchNumber = dex.findMuxSwitch(
-                    spec.callerDescriptor, spec.callerMethod, spec.mux);
+            int switchNumber = dex.findMuxSwitch(spec.callerDescriptor, spec.callerMethod,
+                    spec.callerSignature, spec.mux, spec.descriptor);
+            if (switchNumber == HostDex.AMBIGUOUS) {
+                return new Resolved(spec.id, spec.mux, spec.descriptor, -1,
+                        "multiple caller overloads/mux sites disagree; "
+                                + "candidate is ambiguous", false, true);
+            }
             if (switchNumber >= 0) {
                 return new Resolved(spec.id, spec.mux, spec.descriptor, switchNumber,
                         "const #int " + switchNumber + " before invoke-static "
-                                + spec.mux + " in " + spec.callerMethod,
+                                + spec.mux + " in " + spec.callerMethod
+                                + spec.callerSignature,
                         true);
             }
         }
@@ -253,16 +274,27 @@ public final class HostInterfaceResolver {
         return files;
     }
 
+    /** Digest result including failures, which make the identity incomplete. */
+    private static final class Digests {
+        final Map<String, String> byApk = new LinkedHashMap<>();
+        final List<String> failures = new ArrayList<>();
+    }
+
     @NonNull
-    private Map<String, String> apkDigests(@NonNull List<File> apks) {
-        Map<String, String> digests = new LinkedHashMap<>();
+    private Digests apkDigests(@NonNull List<File> apks) {
+        Digests result = new Digests();
         for (File apk : apks) {
             String digest = sha256(apk);
             if (digest != null) {
-                digests.put(apk.getName(), digest);
+                result.byApk.put(apk.getName(), digest);
+            } else {
+                // Skipping a hash failure used to leave a manifest that looked
+                // complete while one APK was unbound. Record it; identityComplete
+                // then returns false and no session may use the manifest.
+                result.failures.add(apk.getName());
             }
         }
-        return digests;
+        return result;
     }
 
     @Nullable
@@ -315,7 +347,7 @@ public final class HostInterfaceResolver {
     }
 
     private String primaryAbi() {
-        return Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "unknown";
+        return ProcessAbi.resolve(context);
     }
 
     /**

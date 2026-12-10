@@ -227,7 +227,8 @@ def collect_engine_assets(override: str | None) -> list[tuple[Path, str]]:
 
 
 def step_package(out: Path, resources_apk: Path, dex_dir: Path, classes: Path,
-                 *, debug: bool, engine_dir: str | None = None) -> Path:
+                 *, debug: bool, engine_dir: str | None = None,
+                 host_pin: str | None = None) -> Path:
     """Assemble the APK: resources + dex + java resources + assets + jni libs."""
     unsigned = out / "unsigned.apk"
     if unsigned.exists():
@@ -253,6 +254,20 @@ def step_package(out: Path, resources_apk: Path, dex_dir: Path, classes: Path,
                     # as_posix(): a Windows relative path would otherwise write
                     # backslashes into the zip entry and Android would not find it.
                     zf.write(f, "assets/" + f.relative_to(assets).as_posix())
+
+        # Engine host pin. Only staged when the operator built the engine host
+        # and passed its generated host.properties; the module never guesses a
+        # package, signer or build id. Without a pin the loader does not bind.
+        pin_source = Path(host_pin) if host_pin else None
+        if pin_source is not None:
+            if not pin_source.is_file():
+                raise cc.CemError(f"engine host pin not found: {pin_source}")
+            if assets.exists() and (assets / "engine" / "host.properties").exists():
+                raise cc.CemError(
+                    "both an assets/engine/host.properties and --engine-host-pin "
+                    "were supplied; keep exactly one pin source")
+            zf.write(pin_source, "assets/engine/host.properties")
+            cc.info(f"bundled engine host pin from {cc.rel(pin_source)}")
 
         # Engine bundle. Written by the Linux build host after
         # gen_engine_manifest.py pinned its SHA-256. Packaged uncompressed
@@ -365,7 +380,8 @@ def step_sign(tc: Toolchain, aligned: Path, final: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
-def build(debug: bool, engine_dir: str | None = None) -> Path:
+def build(debug: bool, engine_dir: str | None = None,
+          host_pin: str | None = None) -> Path:
     if not XPOSED_JAR.exists():
         raise cc.CemError(
             f"Xposed API jar missing at {XPOSED_JAR}. Download it with:\n"
@@ -382,7 +398,7 @@ def build(debug: bool, engine_dir: str | None = None) -> Path:
     classes = step_compile_java(tc, out, release=not debug)
     dexes = step_dex(tc, out, classes)
     unsigned = step_package(out, resources, dexes, classes, debug=debug,
-                            engine_dir=engine_dir)
+                            engine_dir=engine_dir, host_pin=host_pin)
     aligned = step_align(tc, out, unsigned)
     final = BUILD_ROOT / f"cem-loader-{VERSION}-{'debug' if debug else 'release'}.apk"
     step_sign(tc, aligned, final)
@@ -409,6 +425,11 @@ def main(argv=None) -> int:
                         help="directory holding manifest.properties and the "
                              "engine .so to bundle (default: builds/engine/asset; "
                              "no engine is bundled when it is absent)")
+    parser.add_argument("--engine-host-pin", default=None,
+                        help="generated engine host host.properties to embed as "
+                             "assets/engine/host.properties (from "
+                             "tools/build/build_engine_host.py). Without it the "
+                             "module does not bind to any engine host.")
     args = parser.parse_args(argv)
 
     try:
@@ -416,7 +437,8 @@ def main(argv=None) -> int:
             clean()
             return 0
         debug = not args.release
-        build(debug=debug, engine_dir=args.engine_dir)
+        build(debug=debug, engine_dir=args.engine_dir,
+              host_pin=args.engine_host_pin)
     except cc.CemError as exc:
         cc.error(str(exc))
         # Delete any APK left from a previous run. Without this, a failed build

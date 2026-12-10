@@ -2,6 +2,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.cem.loader">
 
+    <!-- Declarative intent, not the effective visibility rule: this manifest is
+         not merged into Chrome's. Chrome itself requests QUERY_ALL_PACKAGES,
+         which is what makes the explicit bindService visible in the injected
+         process. The client still treats a visibility or bind failure as an
+         explicit unattached state.
+
+         No IPC permission is requested: the module executes under the host's
+         UID, so a permission granted to org.cem.loader would not apply. The
+         engine host authorizes the host package/signer per transaction. -->
+    <queries>
+        <package android:name="org.cem.engine" />
+        <package android:name="org.cem.enginehost" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:extractNativeLibs="true"

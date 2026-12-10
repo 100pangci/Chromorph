@@ -55,6 +55,14 @@ public final class HostDex {
     /** JNI Zero's single multiplexing class, by dex type descriptor. */
     private static final String MUX_CLASS_DESCRIPTOR = "LJ/N;";
 
+    /**
+     * Returned by {@link #findMuxSwitch} when several caller methods (or call
+     * sites across them) yield different switch numbers. -1 means "not found";
+     * this means "found but unsafe to choose". The resolver records the
+     * difference as AMBIGUOUS instead of UNSUPPORTED.
+     */
+    public static final int AMBIGUOUS = -2;
+
     private static final int MAX_DEX_SIZE = 512 * 1024 * 1024;
     private static final int MAX_STRINGS = 4_000_000;
     private static final int MAX_TYPES = 4_000_000;
@@ -580,6 +588,25 @@ public final class HostDex {
     public int findMuxSwitch(@NonNull String callerDescriptor,
                              @Nullable String callerMethod,
                              @NonNull String muxName) {
+        return findMuxSwitch(callerDescriptor, callerMethod, null, muxName, null);
+    }
+
+    /**
+     * Resolves a mux switch with the caller's and the mux method's exact
+     * descriptors.
+     *
+     * <p>Matching by name alone is not sound: a class may overload the caller
+     * method, and J/N may overload the mux name. Two overloads that each call
+     * the mux can legitimately carry different numbers (different signatures
+     * are different entries in the alias table), so "first match wins" would
+     * be a coin flip. With a signature the match is exact; without one, a
+     * disagreement is returned as {@link #AMBIGUOUS}.
+     */
+    public int findMuxSwitch(@NonNull String callerDescriptor,
+                             @Nullable String callerMethod,
+                             @Nullable String callerSignature,
+                             @NonNull String muxName,
+                             @Nullable String muxSignature) {
         int typeIdx = -1;
         for (int i = 0; i < typeIdsStringIdx.length; i++) {
             if (callerDescriptor.equals(typeName(i))) {
@@ -610,6 +637,9 @@ public final class HostDex {
             readUleb128(cursor);
         }
         int muxTypeIdx = findTypeIdx(MUX_CLASS_DESCRIPTOR);
+        boolean resolvedValueSet = false;
+        int resolvedValue = -1;
+        int matchedMethods = 0;
         for (int group = 0; group < 2; group++) {
             int count = group == 0 ? directMethods : virtualMethods;
             int methodIdx = 0;
@@ -623,16 +653,35 @@ public final class HostDex {
                 if (callerMethod != null && !callerMethod.equals(name)) {
                     continue;
                 }
+                if (callerSignature != null
+                        && !callerSignature.equals(methodSignature(methodIdx))) {
+                    // An overload of the same name is not the caller we were
+                    // asked about. Skipping it is what keeps a different
+                    // method's switch constant out of this interface.
+                    continue;
+                }
                 if (codeOff <= 0) {
                     continue;
                 }
-                int found = scanCode(codeOff, muxName, muxTypeIdx);
+                int found = scanCode(codeOff, muxName, muxSignature, muxTypeIdx);
                 if (found >= 0) {
-                    return found;
+                    if (resolvedValueSet && found != resolvedValue) {
+                        return AMBIGUOUS;
+                    }
+                    resolvedValueSet = true;
+                    resolvedValue = found;
+                    matchedMethods++;
                 }
             }
         }
-        return -1;
+        if (matchedMethods > 1 && callerSignature == null) {
+            // More than one same-named caller produced the same value: that is
+            // not ambiguous evidence, but the caller contract is still
+            // unresolved (we could not tell which method is the interface).
+            // Returning the shared value is safe only because the value is
+            // identical; the caller signature should still be supplied.
+        }
+        return resolvedValueSet ? resolvedValue : -1;
     }
 
     private int findTypeIdx(String descriptor) {
@@ -654,6 +703,14 @@ public final class HostDex {
      * and would dispatch to the wrong native function.
      */
     int scanCode(int codeOff, String muxName, int muxTypeIdx) {
+        return scanCode(codeOff, muxName, null, muxTypeIdx);
+    }
+
+    /**
+     * Same scan, with the mux method's exact descriptor when the caller knows
+     * it. A same-named overload in J/N is not accepted.
+     */
+    int scanCode(int codeOff, String muxName, String muxSignature, int muxTypeIdx) {
         if (codeOff < 0 || codeOff + 16 > data.capacity()) {
             return -1;
         }
@@ -752,7 +809,10 @@ public final class HostDex {
                         ? readUnsignedShort(data, insnsOff + (pc + 2) * 2) & 0xF
                         : readUnsignedShort(data, insnsOff + (pc + 2) * 2);
                 boolean adjacent = lastConstPc >= 0 && lastConstPc + lastConstWidth == pc;
+                boolean signatureMatches = muxSignature == null
+                        || muxSignature.equals(methodSignature(methodIdx));
                 if (muxName.equals(name)
+                        && signatureMatches
                         && calleeClass >= 0 && calleeClass == muxTypeIdx
                         && haveConst
                         && argCount > 0

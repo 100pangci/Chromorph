@@ -40,6 +40,13 @@ artifacts/patch-journal.json
 upstream/
 
 # ---------------------------------------------------------------------------
+# Local decompilation / analysis toolchain. Downloaded binaries (jadx,
+# apktool, baksmali, smali) used to inspect host APKs on this machine. They
+# are third-party redistributables, not source, and must not be committed.
+# ---------------------------------------------------------------------------
+.tools/
+
+# ---------------------------------------------------------------------------
 # Python
 # ---------------------------------------------------------------------------
 __pycache__/

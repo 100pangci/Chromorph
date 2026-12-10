@@ -1,0 +1,68 @@
+// Copyright 2026 The Chromorph Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.cem.loader.capability;
+
+/**
+ * Stable capability ids.
+ *
+ * <p>These strings are the contract between extension code, providers and the
+ * IPC capability negotiation. They must never contain a host class name, a
+ * method name, a switch index or a build-specific offset. A provider may
+ * change every one of those without changing this file; when it cannot
+ * reproduce the contract, the capability is INVALIDATED, not silently
+ * remapped to another method.
+ */
+public final class CapabilityIds {
+
+    private CapabilityIds() {}
+
+    // --- host identity / process -------------------------------------------
+    public static final String HOST_IDENTITY = "host.identity";
+    public static final String HOST_BROWSER_PROCESS = "host.browser_process";
+
+    // --- Java / JNI object state -------------------------------------------
+    public static final String WEB_CONTENTS_IS_INCOGNITO = "webcontents.is_incognito";
+    public static final String WEB_CONTENTS_IS_DESTROYED = "webcontents.is_destroyed";
+    public static final String TAB_MODEL_LIST = "tabs.model_list";
+    public static final String TAB_MODEL_ACTIVE = "tabs.model_active";
+    public static final String TAB_INFO_URL = "tabs.info_url";
+    public static final String TAB_INFO_TITLE = "tabs.info_title";
+    public static final String TAB_CREATED_EVENT = "tabs.event_created";
+    public static final String TAB_ACTIVATED_EVENT = "tabs.event_activated";
+    public static final String TAB_UPDATED_EVENT = "tabs.event_updated";
+    public static final String TAB_REMOVED_EVENT = "tabs.event_removed";
+    public static final String PROFILE_REGULAR = "profile.regular";
+    public static final String PROFILE_INCOGNITO = "profile.incognito";
+    public static final String BROWSER_FOREGROUND = "browser.foreground";
+
+    // --- CDP domains ---------------------------------------------------------
+    public static final String CDP_BROWSER = "cdp.browser";
+    public static final String CDP_TARGET = "cdp.target";
+    public static final String CDP_PAGE = "cdp.page";
+    public static final String CDP_RUNTIME = "cdp.runtime";
+    public static final String CDP_NETWORK = "cdp.network";
+    public static final String CDP_FETCH = "cdp.fetch";
+    public static final String CDP_DOM = "cdp.dom";
+
+    // --- engine (independent runtime) ----------------------------------------
+    public static final String ENGINE_HEALTH = "engine.health";
+    public static final String ENGINE_CAPABILITIES = "engine.capabilities";
+    public static final String ENGINE_RUNTIME_STATE = "engine.runtime_state";
+    public static final String ENGINE_EXTENSION_LIST = "engine.extension.list";
+    public static final String ENGINE_EXTENSION_GET = "engine.extension.get";
+    public static final String ENGINE_EXTENSION_INSTALL = "engine.extension.install";
+    public static final String ENGINE_EXTENSION_UNINSTALL = "engine.extension.uninstall";
+    public static final String ENGINE_EXTENSION_ENABLE = "engine.extension.enable";
+    public static final String ENGINE_EXTENSION_DISABLE = "engine.extension.disable";
+    public static final String ENGINE_EXTENSION_RELOAD = "engine.extension.reload";
+    public static final String ENGINE_EXTENSION_STORAGE = "engine.extension.storage";
+    public static final String ENGINE_EXTENSION_ACTION = "engine.extension.action";
+    public static final String ENGINE_EVENT_DISPATCH = "engine.event.dispatch";
+    public static final String ENGINE_DNR_EVALUATE = "engine.dnr.evaluate";
+
+    // --- extension runtime on the host side ----------------------------------
+    public static final String EXTENSION_MENU = "extensions.menu";
+    public static final String EXTENSION_POPUP = "extensions.popup";
+    public static final String EXTENSION_WEBUI = "extensions.webui";
+}

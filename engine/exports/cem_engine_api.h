@@ -69,6 +69,9 @@ typedef enum cem_status {
   CEM_ERR_NOT_FOUND = 6,
   CEM_ERR_IO = 7,
   CEM_ERR_INTERNAL = 8,
+  /* The call requires a specific thread and was made on another one. No state
+   * was read or changed. */
+  CEM_ERR_WRONG_THREAD = 9,
 } cem_status;
 
 /* Opaque handles. Zero is the invalid value for all of them. */
@@ -148,11 +151,14 @@ CEM_EXPORT cem_status cem_engine_shutdown(void);
  *       The CEM wrapper's own singletons exist. This is all cem_engine_init()
  *       guarantees; it says nothing about Chromium.
  *   CEM_STATE_CHROMIUM_RUNTIME_INITIALIZED
- *       content::BrowserThread and the task runner services the engine uses
- *       are live. The engine observes this when a profile is actually bound.
+ *       The browser UI thread is live and the profile was bound from it. The
+ *       engine never advances this rung from a background thread.
  *   CEM_STATE_EXTENSION_SYSTEM_READY
- *       ExtensionsBrowserClient::Get() is non-null, i.e. the host really has
- *       the extension system compiled in. Observed at profile binding.
+ *       The bound profile really has extension services: both
+ *       ExtensionSystem::Get(profile) and ExtensionRegistry::Get(profile)
+ *       resolve. ExtensionsBrowserClient::Get() being non-null is not enough;
+ *       that only says the code exists in the build, not that this profile
+ *       has a live extension system.
  *   CEM_STATE_EXTENSION_REGISTERED
  *       At least one extension id is present in a bound profile's registry.
  *   CEM_STATE_EXTENSION_RUNNING
@@ -186,12 +192,26 @@ CEM_EXPORT const char* cem_engine_state_name(cem_engine_state state);
 /* Profile / BrowserContext binding                                           */
 /* ------------------------------------------------------------------------- */
 
-/* `browser_context` is a host-owned content::BrowserContext* passed as void*
- * because its layout never crosses the boundary. The pointer itself cannot be
- * validated here: Profile::FromBrowserContext is a static_cast outside DCHECK
- * builds. The engine verifies that the host has the extension system
- * (ExtensionsBrowserClient) and refuses with CEM_ERR_HOST_MISMATCH otherwise;
- * supplying a real Profile* from the host process is the caller's contract. */
+/* Binds one profile and returns an engine-owned logical handle.
+ *
+ * Threading: must be called on the process's browser UI thread. A call from
+ * any other thread returns CEM_ERR_WRONG_THREAD and changes no state, because
+ * the extension services this function observes are UI-thread objects.
+ *
+ * Readiness: this call advances CEM_STATE_CHROMIUM_RUNTIME_INITIALIZED only
+ * after it is on the UI thread, and CEM_STATE_EXTENSION_SYSTEM_READY only
+ * after the profile itself yields a live ExtensionSystem and
+ * ExtensionRegistry. A non-null ExtensionsBrowserClient alone is not evidence
+ * and no longer advances the ladder.
+ *
+ * `browser_context` is still a host-owned content::BrowserContext* passed as
+ * void*: its layout never crosses the boundary. The pointer cannot be
+ * validated here (Profile::FromBrowserContext is a static_cast outside DCHECK
+ * builds), so supplying a real Profile* from this same process remains the
+ * caller's contract. Moving profile ownership fully into the engine — the
+ * independent engine host creating its own Profile instead of receiving one —
+ * is tracked in docs/architecture/engine-host-graft.md and is not claimed by
+ * this ABI yet. */
 CEM_EXPORT cem_status cem_profile_create(void* browser_context, int is_off_the_record,
                               cem_handle* out_profile);
 CEM_EXPORT cem_status cem_profile_destroy(cem_handle profile);

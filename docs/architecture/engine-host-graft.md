@@ -1,6 +1,6 @@
 # 方案 B：扩展运行时与官方 Chrome 宿主嫁接
 
-**状态**：架构方向已确定；参考运行时侧已在真机跑到 Running 级验收；官方 Chrome 侧的 IPC 与宿主嫁接尚未实现，未构建，未接入。
+**状态**：架构方向已确定；参考运行时侧已在真机跑到 Running 级验收。Phase 6 已实现官方 Chrome 侧的能力框架、带鉴权的生产 IPC 传输、宿主挂载流水线与独立引擎宿主 App（`org.cem.enginehost`），但引擎宿主当前**未嵌入**原生扩展运行时，因此它只声明传输健康为 DEGRADED、全部扩展能力为 UNSUPPORTED；官方 Chrome 的扩展能力仍未获得。
 **证据基线**：Chromium `159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`（本仓库 `upstream/chromium/src`）。
 **相关文档**：`docs/ENGINE_CAPABILITY_MATRIX.md`（逐能力分类与源码行号）、`docs/NATIVE_FEASIBILITY.md`（为什么独立 .so 路线被否决）、`docs/STATUS.md`（实测记录）。
 
@@ -13,7 +13,7 @@
 | 运行时 | 是什么 | 当前状态 |
 |---|---|---|
 | 扩展运行时 | 从本仓库 pin 住的 Chromium 159 源码 + Thorium `android-extensions-support` 最小补丁栈构建的浏览器。当前真机验收使用的是参考 APK `org.cem.reference`（`chrome_public_apk` 目标），它把上游扩展系统（`//extensions/browser`、`//chrome/browser/extensions`、API 层、WebUI）编译进同一个应用进程。`libcem_engine.so` 是同源码树的另一构建目标，**没有参与参考 APK 的验收**。 | APK 已构建（sha256 `414e30f4…c3ad`）；Seeded/Registered/Running 三级已在真机达到（2026-12-09） |
-| 官方 Chrome 宿主 | `com.android.chrome`，负责浏览、账户、同步、Google 更新与 Play 签名包完整性。扩展系统未编译，`libchrome.so` 动态导出 0 个 C++ mangled 符号。 | 仅 JNI 状态读取已实测；扩展能力为 host-lacks |
+| 官方 Chrome 宿主 | `com.android.chrome`，负责浏览、账户、同步、Google 更新与 Play 签名包完整性。扩展系统未编译，`libchrome.so` 动态导出 0 个 C++ mangled 符号。 | 能力框架与 IPC 客户端已构建；JNI 状态读取已实测（158）；扩展能力仍为 host-lacks，依赖引擎宿主嵌入真实运行时 |
 
 两者是**不同进程、不同二进制、不同 Profile**。任何“把官方 Chrome 的 Profile/Cookie/登录令牌交给扩展运行时”的做法都越过了项目红线；扩展运行时使用自己的包私有数据目录。
 
@@ -87,17 +87,46 @@ JNI 面（`J/N` mux、`ArtMethod` 函数指针、`BrowserContextHandle` 的 `()J
 
 引擎 C ABI 自己的 `cem_engine_state` 阶梯（`library_loaded → … → extension_registered → extension_running`）与验收等级是两套观测：前者由 `libcem_engine.so` 导出函数推进，后者由浏览器的 registry/页面/存储实证。`extension_running` 尚未由 C ABI 观测过；不得因为参考运行时的 Running 验收就声称引擎阶梯已到该级。
 
-## 7. IPC 设计约束（未实现）
+## 7. IPC：已实现的传输与鉴权
 
-生产 IPC 必须满足：
+传输实现位于 `loader/lsposed/src/main/java/org/cem/loader/ipc/`，服务端宿主位于
+`engine/host/`。设计约束与实现一一对应：
 
-- **版本化信封**：协议版本、消息类型、请求 id、能力位图；
-- **能力协商**：宿主缺少某能力时引擎返回明确的 `UNSUPPORTED`，不是静默降级；
-- **数据面**：只传序列化数据与逻辑 id；禁止任何 C++ 指针/Mojo 句柄；
-- **失败关闭**：版本不匹配、能力缺失、宿主对象生命周期不明时拒绝服务；
-- **可审计**：每条请求/响应可记录、可回放（不含用户隐私数据）。
+- **版本化信封**：20 字节头（magic `CEMI`、协议版本、帧类型、请求 id、长度），
+  JSON 载荷上限 256 KiB；未知类型、超长帧、截断帧一律关闭连接。
+- **能力协商**：HELLO 携带完整宿主身份、所需能力与 resume token；HELLO_ACK 返回
+  引擎 build id、session/generation、resume token 与能力状态表。缺席的能力是
+  `UNSUPPORTED`，不由版本号推断。
+- **数据面**：只传 JSON 可编码的数据与逻辑 id；没有 C++ 指针、Mojo 或文件描述符。
+- **失败关闭**：协议版本、引擎 build id、宿主身份结构不完整、鉴权失败、传输死亡
+  均拒绝会话；订阅默认拒绝（`SubscriptionPolicy` 为 null 即 deny）。
+- **Binder 传输**：三个普通 transaction（REGISTER / SEND / UNREGISTER）加客户端
+  回调 `DELIVER`，不使用 AIDL；服务端每笔 transaction 都重新校验调用 UID。
+- **鉴权**：服务不在 manifest 上要求签名权限，因为注入的模块运行在浏览器 UID
+  （`com.android.chrome`）下，无权持有授予 `org.cem.loader` 的权限。实际门禁是
+  每事务的 UID → 包名 → 证书 SHA-256 检查，白名单由构建参数
+  `--allow-host PACKAGE=SHA256` 写入宿主 APK 的
+  `assets/engine-host/acl.properties`；无 ACL 时拒绝一切调用者。
+- **请求生命周期**：请求/响应关联、超时、CANCEL、入站/出站背压、每连接速率上限、
+  取消令牌；传输死亡或客户端 Binder 死亡会让同连接上的挂起请求明确失败。
+- **会话恢复**：resume token 仅在身份、协议与引擎 build 全部匹配时复用
+  session/generation；否则新建会话。
 
-**当前没有生产 IPC 实现**。`tests/reference-acceptance/` 里的 CDP 客户端是验收观测工具；它不是引擎与官方 Chrome 之间的生产 IPC，也不能作为任务 C 的完成证据。
+`tests/reference-acceptance/` 里的 CDP 客户端仍是验收观测工具，不是生产 IPC。
+
+## 7.1 引擎宿主的真实状态
+
+`org.cem.enginehost` 的 `EngineRuntime` 是 IPC 与原生引擎之间的唯一接缝。
+当前实现 `AbsentEngineRuntime` 检测宿主 APK 中是否有 `libcem_engine.so`：
+
+- 不存在：`engine.health`/`engine.runtime_state` 报 `runtime_state=UNAVAILABLE`、
+  `ok=false`，能力表标 DEGRADED；所有 `engine.extension.*`、事件与 DNR 能力标
+  UNSUPPORTED；调用直接返回 `NOT_AVAILABLE`；
+- 存在但没有 JNI 桥：原因如实写为“库存在但本宿主未编译 JNI 桥”，不
+  `dlopen` 一个无法调用的库。
+
+宿主 build id `cem-enginehost-java-1` 只标识这个 Java 传输壳。嵌入真实引擎时
+必须替换 `EngineRuntime` 并同时更换 build id，因为旧 pin 不应嫁接到新实现。
 
 ## 8. 安全不变量
 
@@ -106,3 +135,44 @@ JNI 面（`J/N` mux、`ArtMethod` 函数指针、`BrowserContextHandle` 的 `()J
 - 不以 VPN/全局代理/单独 DNS 过滤冒充 DNR；
 - 不读取或复制官方 Chrome 的账户凭据、Cookie 数据库、Google 登录令牌；
 - 官方 Chrome 的包名、签名与更新能力不变；扩展运行时是独立包。
+
+## 9. Phase 6 落地清单
+
+### 9.1 已实现并进入构建
+
+| 组件 | 位置 | 验证等级 |
+|---|---|---|
+| 能力状态机与证据账本 | `loader/.../capability/CapabilityRegistry.java`、`CapabilityStatus.java`、`CapabilityEvidence.java` | JVM 断言：未验证不得 AVAILABLE；后加入的 provider 不得抢占已验证能力 |
+| 身份/会话/对象注册表 | `HostIdentity.java`、`HostSession.java`、`HostObjectRegistry.java` | JVM 断言：不完整身份不匹配；generation/sequence 拒绝；tab id 复用产生新逻辑 id；incognito 隔离 |
+| provider 框架 | `CapabilityProvider.java`、`CapabilityResolver.java`、`ProviderSelector.java`、`CompatibilityReport.java` | JVM 断言：异常 provider 只降级自己；报告 JSON 逐行可读 |
+| DEX 解析硬化 | `HostDex.java`、`HostInterfaceResolver.java`、`HostInterfaceManifest.java` | 合成 dex + 真实 Chrome 158：split_chrome 里 `isIncognito=133`、`isDestroyed=130`，base 中 `LJ/N;->ZJ(IJ)Z` |
+| 帧协议与 IPC 会话 | `loader/.../ipc/` | JVM：握手/鉴权/build 不匹配/超时/CANCEL/背压/订阅默认拒绝/共享 resume store（108 断言） |
+| Binder 传输与宿主鉴权 | `loader/.../ipc/binder/`、`engine/host/` | JVM：ACL 解析与拒绝路径（21 断言）；真机：待解锁后采集 |
+| 宿主挂载流水线 | `loader/.../engine/HostAttachment.java`、`EngineBridge.java`、`EngineHostConfig.java` | 模块构建通过；真机：待解锁后采集 |
+| 引擎宿主 App | `engine/host/`、`tools/build/build_engine_host.py` | APK 构建/签名通过（44.5 KiB），pin 与 ACL 生成 |
+
+### 9.2 已修正的旧缺陷
+
+- `HostFingerprint` 不再使用 `Build.SUPPORTED_ABIS[0]`；`ProcessAbi` 用
+  `Process.is64Bit()` 选择匹配的 ABI 列表，32 位进程不会拿到 64 位 ABI。
+- `HostInterfaceResolver.apkDigests()` 记录每个失败文件；`identityComplete()`
+  因此为 false，不完整身份不能建立会话。
+- `HostInterfaceManifest.matches()` 现在要求完整身份、双方 build id 非空且相等、
+  全部 APK 摘要一致。
+- `HostDex` 区分重载（精确 caller 签名）、跨方法冲突报 AMBIGUOUS，不再取首个匹配。
+- `engine/BUILD.gn` 不再硬编码 `159.0.8154.58`/commit；`gn gen` 时由
+  `engine/gen_identity.py` 从 `//chrome/VERSION` 与 `//build/util/LASTCHANGE`
+  派生，缺失或格式错误直接失败。
+- `cem_profile_create` 现在要求浏览器 UI 线程（`CEM_ERR_WRONG_THREAD`），并且只在
+  该 profile 的 `ExtensionSystem::Get()` 与 `ExtensionRegistry::Get()` 都非空后
+  才推进 `EXTENSION_SYSTEM_READY`；`ExtensionsBrowserClient::Get() != null`
+  不再作为就绪证据。
+
+### 9.3 未实现（不冒充完成）
+
+- 引擎宿主嵌入原生扩展运行时与 JNI 桥：`EngineRuntime` 的真实实现；
+- 官方 Chrome 侧 CDP（T1）provider 与 DevTools 生产客户端；
+- DNR/网络闭合、renderer 嫁接、扩展 UI/action/popup；
+- 第三方扩展验收、跨版本发现矩阵；
+- `cem_profile_create` 仍接收宿主 `BrowserContext*`：彻底改为引擎自有 Profile
+  需要独立引擎进程的真实构建与设备验证，当前只修正了就绪判定与线程约束。

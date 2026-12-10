@@ -16,6 +16,7 @@ import org.cem.loader.host.HostCapabilityReport;
 import org.cem.loader.host.HostProbe;
 import org.cem.loader.nativebridge.HostNativeProbe;
 import org.cem.loader.nativebridge.NativeLoader;
+import org.cem.loader.engine.HostAttachment;
 
 /**
  * Browser-process lifecycle grafting.
@@ -130,19 +131,15 @@ public final class BrowserProcessHook {
             }
             sLoadAttempted = true;
         }
-        Log.i(TAG, "CEM initialising engine");
-        boolean ok = NativeLoader.load(app, adapter, fingerprint, report);
+        // The engine is a separate process. Starting the attachment means
+        // resolving the host's complete artifact identity, running the
+        // capability providers, and (when a pinned engine host is installed)
+        // negotiating an IPC session. It must not block this hook: APK hashing
+        // and dex scanning are linear in host size.
+        Log.i(TAG, "CEM starting host attachment");
+        HostAttachment.start(app, fingerprint, lpparam.classLoader, report);
         synchronized (STATE_LOCK) {
-            sLoaded = ok;
-        }
-        if (ok) {
-            // Acceptance is opt-in per device (debug.cem.acceptance=1). It runs
-            // only after the engine reports a successful init, and it re-posts
-            // itself to the main looper because the install path asserts the UI
-            // thread natively. Wiring it here -- rather than in a separate
-            // component -- keeps it impossible to run acceptance against an
-            // engine that never initialised.
-            org.cem.loader.acceptance.AcceptanceHarness.scheduleIfEnabled(app);
+            sLoaded = true;
         }
     }
 

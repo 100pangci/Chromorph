@@ -14,7 +14,7 @@
     { "name": "cem_engine_get_state", "kind": "function", "purpose": "Report the highest initialisation rung the engine can currently prove." },
     { "name": "cem_engine_state_name", "kind": "function", "purpose": "Name a cem_engine_state value for logs and tests." },
 
-    { "name": "cem_profile_create", "kind": "function", "purpose": "Create an ExtensionRegistry bound to a host BrowserContext." },
+    { "name": "cem_profile_create", "kind": "function", "purpose": "Bind a profile on the browser UI thread and return a logical handle; advances state only on per-profile ExtensionSystem/ExtensionRegistry evidence." },
     { "name": "cem_profile_destroy", "kind": "function", "purpose": "Tear down a profile binding." },
     { "name": "cem_profile_get_pref_service", "kind": "function", "purpose": "Expose the profile PrefService to the Java layer." },
 

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The engine host app manifest.
+
+  The IPC service is exported because the loader runs inside the official
+  Chrome process (a different app). A signature permission cannot guard it:
+  the injected module executes under the host's UID (com.android.chrome),
+  which never holds a permission granted to org.cem.loader. The real gate is
+  per-transaction: EngineBinder resolves the calling UID to a package and
+  AuthPolicy admits it only when that package and signer digest appear in the
+  engine host's bundled ACL. No UID is trusted implicitly, and an engine host
+  built without an ACL denies every transaction.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.cem.enginehost">
+
+    <permission
+        android:name="org.cem.engine.permission.IPC"
+        android:protectionLevel="signature" />
+
+    
+    <application
+        android:label="CEM Engine Host"
+        android:allowBackup="false"
+        android:debuggable="false">
+
+        <service
+            android:name=".EngineIpcService"
+            android:exported="true"
+            android:directBootAware="false" />
+    </application>
+</manifest>

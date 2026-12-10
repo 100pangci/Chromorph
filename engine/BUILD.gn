@@ -9,8 +9,11 @@
 # code compiled by upstream GN targets. There is intentionally no Chromorph
 # re-implementation here.
 #
-# Target names below were verified against Chromium 159.0.8154.58
-# (dddaafb376caed960222ec039fe068737c3bb2db).
+# The Chromium version and commit are NOT constants in this file. They are
+# read from the checkout at gn-gen time (//chrome/VERSION and
+# //build/util/LASTCHANGE) so the engine build identity always describes the
+# tree it was built from. gn gen fails when either file is missing or
+# malformed; there is no fallback literal.
 
 import("//build/config/android/rules.gni")
 import("//extensions/buildflags/buildflags.gni")
@@ -54,8 +57,23 @@ group("cem_engine_exports") {
 }
 
 # ---------------------------------------------------------------------------
-# 2. Build stamp
+# 2. Build identity
 # ---------------------------------------------------------------------------
+
+# Derived from the actual checkout. exec_script runs at gn gen; the script
+# refuses missing/malformed inputs, so a build from an unstamped tree stops
+# here instead of producing an engine whose id names a different revision.
+_cem_identity = exec_script(
+    "//engine/gen_identity.py",
+    [
+      "--version-file",
+      rebase_path("//chrome/VERSION", root_build_dir),
+      "--lastchange-file",
+      rebase_path("//build/util/LASTCHANGE", root_build_dir),
+    ],
+    "json")
+_cem_chromium_version = _cem_identity.version
+_cem_chromium_commit = _cem_identity.commit
 
 # GN has no ternary operator; compute the string before the action's args.
 _cem_is_official = "false"
@@ -72,9 +90,9 @@ action("cem_engine_stamp") {
     "--target-cpu",
     target_cpu,
     "--chromium-version",
-    "159.0.8154.58",
+    _cem_chromium_version,
     "--chromium-commit",
-    "dddaafb376caed960222ec039fe068737c3bb2db",
+    _cem_chromium_commit,
     # is_official must reflect the actual build, not a hardcoded true: a debug
     # engine that claims official makes the stamp useless for diagnostics.
     "--is-official",
@@ -96,7 +114,7 @@ action("cem_engine_build_id") {
     "--out",
     rebase_path(outputs[0], root_build_dir),
     "--chromium-commit",
-    "dddaafb376caed960222ec039fe068737c3bb2db",
+    _cem_chromium_commit,
     "--target-cpu",
     target_cpu,
   ]

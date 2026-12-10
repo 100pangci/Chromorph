@@ -6,6 +6,9 @@ package org.cem.loader.compatibility;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.content.Context;
+
+import org.cem.loader.host.ProcessAbi;
 
 import org.cem.loader.annotations.NonNull;
 
@@ -38,14 +41,22 @@ public final class HostFingerprint {
         this.chromiumTag = chromiumTag;
     }
 
-    /** Builds a fingerprint from the live host process. */
+    /**
+     * Builds a fingerprint from the live host process.
+     *
+     * <p>The ABI comes from {@link ProcessAbi}, i.e. the ABI this process was
+     * actually started with. The device's preferred ABI is not used: a 32-bit
+     * host process on a 64-bit device would otherwise be recorded as 64-bit
+     * and every engine artifact would be accepted for the wrong process.
+     */
     @NonNull
-    public static HostFingerprint from(PackageManager pm, String packageName) throws Exception {
+    public static HostFingerprint from(Context context, String packageName) throws Exception {
+        PackageManager pm = context.getPackageManager();
         PackageInfo info = pm.getPackageInfo(packageName, 0);
         String versionName = info.versionName == null ? "unknown" : info.versionName;
         long versionCode =
                 Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
-        String abi = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "unknown";
+        String abi = ProcessAbi.resolve(context);
         // Chrome's versionName equals the Chromium tag for stable builds
         // (e.g. "159.0.8154.58"). Beta/dev builds carry the same scheme.
         String tag = versionName;
