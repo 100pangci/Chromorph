@@ -68,11 +68,14 @@ jobs:
           fi
 
           # 2. Bulk analysis output and any upstream checkout. Artifacts are
-          #    allow-listed rather than deny-listed: only the curated result
-          #    files may be tracked, anything else under artifacts/ fails.
+          #    allow-listed rather than deny-listed: only curated result files
+          #    directly under artifacts/ may be tracked. Curated evidence may
+          #    be JSON, Markdown, or a raw device log (logcat), so all three
+          #    extensions are accepted; anything nested under artifacts/ or
+          #    under upstream/ still fails.
           bulk=$(printf '%s\n' "$files" | grep -E '^upstream/' || true)
           unexpected=$(printf '%s\n' "$files" | grep -E '^artifacts/' \
-            | grep -vE '^artifacts/[^/]+\.(json|md)$|^artifacts/elf-evidence\.(json|txt)$' \
+            | grep -vE '^artifacts/[^/]+\.(json|md|txt)$' \
             || true)
           if [ -n "$bulk" ] || [ -n "$unexpected" ]; then
             echo "::error::committed bulk artifact or upstream tree:"

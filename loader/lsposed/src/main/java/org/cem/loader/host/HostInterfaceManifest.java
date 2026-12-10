@@ -47,6 +47,10 @@ public final class HostInterfaceManifest {
     public final List<String> dexSources;
     /** Native library build id, when one could be read. */
     @Nullable public final String buildId;
+    /** Number of APKs the install consists of (base + splits). */
+    public final int apkCount;
+    /** APKs whose digest could not be read; any entry makes the identity incomplete. */
+    public final List<String> digestFailures;
     private final Map<String, HostInterfaceResolver.Resolved> interfaces;
 
     HostInterfaceManifest(@NonNull String packageName,
@@ -54,6 +58,8 @@ public final class HostInterfaceManifest {
                           long versionCode,
                           @NonNull String primaryAbi,
                           @NonNull Map<String, String> apkDigests,
+                          int apkCount,
+                          @NonNull List<String> digestFailures,
                           @NonNull List<String> dexSources,
                           @NonNull Map<String, HostInterfaceResolver.Resolved> interfaces,
                           @Nullable String buildId) {
@@ -62,15 +68,47 @@ public final class HostInterfaceManifest {
         this.versionCode = versionCode;
         this.primaryAbi = primaryAbi;
         this.apkDigests = Collections.unmodifiableMap(new LinkedHashMap<>(apkDigests));
+        this.apkCount = apkCount;
+        this.digestFailures = Collections.unmodifiableList(new ArrayList<>(digestFailures));
         this.dexSources = Collections.unmodifiableList(new ArrayList<>(dexSources));
         this.interfaces = Collections.unmodifiableMap(new LinkedHashMap<>(interfaces));
         this.buildId = buildId;
     }
 
-    /** True when this manifest was derived from the install that is running now. */
+    /**
+     * Identity completeness of the artifact, independent of whether the
+     * interfaces resolved. A manifest missing a digest, with a failed hash, or
+     * without the native build id describes "some Chrome", not this process.
+     */
+    public boolean identityComplete() {
+        return packageName != null && !packageName.isEmpty()
+                && versionName != null && !versionName.isEmpty()
+                && versionCode > 0
+                && primaryAbi != null && !primaryAbi.isEmpty()
+                && buildId != null && !buildId.isEmpty()
+                && digestFailures.isEmpty()
+                && apkCount > 0
+                && apkDigests.size() == apkCount;
+    }
+
+    /**
+     * True when this manifest was derived from the install that is running now.
+     *
+     * <p>The native build id is part of the comparison. Two installs can share
+     * package, version and ABI and still be different binaries with different
+     * J/N tables (measured: official 158 vs Titanium 158). An unknown build id
+     * on either side is a mismatch, not a wildcard.
+     */
     public boolean matches(@NonNull String otherPackage, @NonNull String otherVersion,
                            long otherVersionCode, @NonNull String otherAbi,
-                           @NonNull Map<String, String> otherDigests) {
+                           @NonNull Map<String, String> otherDigests,
+                           @Nullable String otherBuildId) {
+        if (!identityComplete()
+                || otherBuildId == null || otherBuildId.isEmpty()
+                || !buildId.equals(otherBuildId)
+                || otherDigests == null || otherDigests.isEmpty()) {
+            return false;
+        }
         if (!packageName.equals(otherPackage)
                 || !versionName.equals(otherVersion)
                 || versionCode != otherVersionCode
@@ -149,6 +187,12 @@ public final class HostInterfaceManifest {
         if (buildId != null) {
             sb.append(" build=").append(buildId);
         }
+        if (!identityComplete()) {
+            sb.append(" IDENTITY-INCOMPLETE");
+            if (!digestFailures.isEmpty()) {
+                sb.append(" digest-failures=").append(digestFailures);
+            }
+        }
         for (HostInterfaceResolver.Resolved resolved : interfaces.values()) {
             sb.append("; ").append(resolved.id).append('=');
             if (resolved.resolved) {
@@ -170,6 +214,16 @@ public final class HostInterfaceManifest {
         sb.append("  \"abi\": \"").append(escape(primaryAbi)).append("\",\n");
         sb.append("  \"build_id\": ")
                 .append(buildId == null ? "null" : "\"" + escape(buildId) + "\"").append(",\n");
+        sb.append("  \"identity_complete\": ").append(identityComplete()).append(",\n");
+        sb.append("  \"apk_count\": ").append(apkCount).append(",\n");
+        sb.append("  \"digest_failures\": [");
+        for (int i = 0; i < digestFailures.size(); i++) {
+            if (i > 0) {
+                sb.append(", ");
+            }
+            sb.append('"').append(escape(digestFailures.get(i))).append('"');
+        }
+        sb.append("],\n");
         sb.append("  \"apk_sha256\": {");
         boolean first = true;
         for (Map.Entry<String, String> entry : apkDigests.entrySet()) {

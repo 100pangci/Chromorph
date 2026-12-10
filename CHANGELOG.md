@@ -10,6 +10,79 @@ software at present.
 ### Added
 
 - Initial public source release under GPL-3.0-or-later.
+- Phase 6 capability framework: evidence-backed `CapabilityRegistry` (no
+  AVAILABLE without validation, no provider stealing a validated contract),
+  `CapabilityResolver`/`ProviderSelector`/`CompatibilityReport`, five-layer
+  provider types, complete `HostIdentity` (package, signer, versions, actual
+  process ABI, base/split APK SHA-256, native build id, schema/resolver
+  versions), `HostSession` generations and `HostObjectRegistry` logical ids.
+- Production IPC: strict framed wire (`CEMI`, protocol 1, JSON, 256 KiB cap),
+  handshake with identity/build/capability negotiation, request correlation,
+  timeout/CANCEL, inbound/outbound backpressure, rate limiting, default-deny
+  subscriptions, resume tokens, and typed error codes. Android transport is a
+  `Binder` subclass with three plain transactions plus a delivery callback; no
+  AIDL.
+- Independent engine host app `org.cem.enginehost` with its Binder service,
+  `EngineRuntime` seam and `AbsentEngineRuntime`. The host advertises only what
+  it can observe: health DEGRADED and `runtime_state=UNAVAILABLE` when the
+  engine is absent, every extension/DNR/event capability UNSUPPORTED, and
+  extension calls fail `NOT_AVAILABLE`.
+- `tools/build/build_engine_host.py` builds the host APK, generates the
+  module's `assets/engine/host.properties` pin (package, action, signer,
+  engine build id, protocol), and embeds a caller ACL from repeatable
+  `--allow-host PACKAGE=SHA256` arguments. `build_module.py` gained
+  `--engine-host-pin`; without a pin the module does not bind.
+- `HostAttachment` production path: resolves the host artifact on a private
+  background thread, registers providers, writes
+  `files/cem/compatibility.json` atomically, and connects the engine only when
+  the pinned package/signer and a complete host identity agree.
+
+### Changed
+
+- The module no longer loads `libcem_engine.so` into the official Chrome
+  process. `BrowserProcessHook` starts the attachment pipeline instead;
+  engine capabilities come only from a real IPC session.
+- Host identity fails closed: `ProcessAbi` uses `Process.is64Bit()` with the
+  matching supported-ABI list, APK digest failures are recorded and make the
+  identity incomplete, and `HostInterfaceManifest.matches()` requires a
+  complete identity plus both native build ids to be non-null and equal.
+- `engine/BUILD.gn` derives the Chromium version and commit at `gn gen` time
+  from `//chrome/VERSION` and `//build/util/LASTCHANGE`
+  (`engine/gen_identity.py`); missing or malformed inputs fail the build
+  instead of falling back to `159.0.8154.58`/`dddaafb3…`.
+- `cem_profile_create` now returns `CEM_ERR_WRONG_THREAD` off the browser UI
+  thread and advances `EXTENSION_SYSTEM_READY` only after the bound profile
+  yields a live `ExtensionSystem` and `ExtensionRegistry`; a non-null
+  `ExtensionsBrowserClient` is no longer treated as readiness.
+
+### Fixed
+
+- CI on Windows: the engine-ladder behaviour probe no longer includes the
+  host C++ standard library. A runner pairing an older clang with a newer
+  MSVC STL fails with STL1000 before the probe is parsed; the probe now uses
+  a minimal self-contained `std::string`/`std::mutex` shim that implements
+  exactly what the two extracted functions call.
+- CI artifact gate: curated evidence directly under `artifacts/` may now be
+  `.json`, `.md`, or `.txt`. The previously tracked device logcat files were
+  rejected even though they are the intended evidence; nested paths and
+  `upstream/` remain blocked.
+- Engine host IPC service now declares the pinned action
+  (`org.cem.enginehost.IPC`) as an intent filter. Without it the system
+  reported `Unable to start service Intent … not found` and `bindService`
+  returned false before any authorization ran; the real device handshake now
+  completes. The filter grants nothing: authorization remains the
+  per-transaction UID → package → certificate ACL.
+- After a successful engine handshake the compatibility report now records the
+  real `HostSession` (session id and generation from HELLO_ACK, engine build
+  id and protocol from the pin). Previously it wrote the capability map's
+  `toString()` into `engine_build_id` and left `session` null.
+- `HostDex` distinguishes overloads by the exact caller signature, returns
+  AMBIGUOUS when caller sites disagree, and refuses truncated/unknown
+  instruction streams instead of guessing a switch number.
+- Engine host authorization now matches the real caller: the injected module
+  runs under the browser's UID, so the service uses a per-transaction
+  UID → package → certificate SHA-256 ACL rather than a manifest permission
+  granted to `org.cem.loader`. An empty or malformed ACL denies every caller.
 - LSPosed module that identifies the host, probes its capabilities, selects an
   adapter, and installs lifecycle hooks. Attaches to official Chrome packages
   only, and refuses to claim capability it has not measured.

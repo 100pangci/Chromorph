@@ -15,8 +15,11 @@ never in a place that would claim state the engine has not seen:
 
   * cem_engine_init stops at CEM_STATE_CEM_INITIALIZED -- no Chromium thread
     is live and no extension system is queried inside it.
-  * cem_profile_create advances to EXTENSION_SYSTEM_READY (it has just proved
-    ExtensionsBrowserClient::Get() is non-null).
+  * cem_profile_create runs on the browser UI thread (CEM_ERR_WRONG_THREAD
+    otherwise) and advances to EXTENSION_SYSTEM_READY only after the profile
+    itself yields ExtensionSystem::Get() and ExtensionRegistry::Get().
+    ExtensionsBrowserClient::Get() being non-null is a compile-time fact about
+    the binary, not evidence about this profile, and must not advance it.
   * get_ids advances to EXTENSION_REGISTERED only on a non-empty registry.
   * shutdown resets to LIBRARY_LOADED.
 
@@ -46,8 +49,32 @@ PUBLIC_FUNCS = (
 )
 
 STUB = """
-#include <string>
-#include <mutex>
+// Probe-only shim. The extracted functions use std::string for error text and
+// std::mutex/lock_guard for state, but the probe must not depend on the
+// host's C++ standard library: a Windows runner can pair an older clang with
+// a newer MSVC STL, whose headers abort with STL1000 before the probe is
+// parsed. These minimal types implement exactly what the two functions call,
+// so the probe tests the ladder logic rather than the host toolchain.
+namespace std {
+struct mutex {
+  void lock() {}
+  void unlock() {}
+};
+template <class M>
+struct lock_guard {
+  explicit lock_guard(M& mutex) : mutex_(mutex) { mutex_.lock(); }
+  ~lock_guard() { mutex_.unlock(); }
+  lock_guard(const lock_guard&) = delete;
+  lock_guard& operator=(const lock_guard&) = delete;
+  M& mutex_;
+};
+struct string {
+  string& operator=(const char* text) { text_ = text; return *this; }
+  const char* c_str() const { return text_; }
+  void clear() { text_ = ""; }
+  const char* text_ = "";
+};
+}
 namespace cem {
 inline std::string& LastError() { static std::string s; return s; }
 }
@@ -210,6 +237,14 @@ def placement_checks() -> list[str]:
     else:
         if "CEM_STATE_EXTENSION_SYSTEM_READY" not in profile:
             problems.append("profile_create does not observe EXTENSION_SYSTEM_READY")
+        if "CEM_ERR_WRONG_THREAD" not in profile or "CurrentlyOn" not in profile:
+            problems.append("profile_create does not refuse a non-UI thread")
+        for required in ("extensions::ExtensionSystem::Get(", "extensions::ExtensionRegistry::Get("):
+            if required not in profile:
+                problems.append(
+                    "profile_create advances EXTENSION_SYSTEM_READY without "
+                    f"per-profile evidence ({required} absent); a non-null "
+                    "ExtensionsBrowserClient is not readiness")
         if "CEM_STATE_EXTENSION_RUNNING" in profile:
             problems.append("profile_create claims EXTENSION_RUNNING; that "
                             "needs a host signal, not a bind")

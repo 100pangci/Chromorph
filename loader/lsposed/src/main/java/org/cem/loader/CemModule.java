@@ -110,7 +110,7 @@ public class CemModule implements IXposedHookLoadPackage, IXposedHookZygoteInit 
     private void onHostApplicationCreated(Application app, XC_LoadPackage.LoadPackageParam lpparam) {
         HostFingerprint fingerprint;
         try {
-            fingerprint = HostFingerprint.from(app.getPackageManager(), lpparam.packageName);
+            fingerprint = HostFingerprint.from(app, lpparam.packageName);
         } catch (Exception e) {
             Log.e(TAG, "CEM cannot fingerprint host", e);
             return;

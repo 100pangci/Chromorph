@@ -429,6 +429,16 @@ cem_status cem_profile_create(void* browser_context, int is_off_the_record,
     cem::LastError() = "browser_context and out_profile are required";
     return CEM_ERR_INVALID_ARGUMENT;
   }
+  // The extension services this function observes (ExtensionSystem,
+  // ExtensionRegistry) are UI-thread objects. Binding from another thread
+  // would either race their creation or observe a half-built profile; refuse
+  // before touching either and leave the ladder unchanged.
+  if (!content::BrowserThread::CurrentlyOn(content::BrowserThread::UI)) {
+    cem::LastError() =
+        "cem_profile_create must run on the browser UI thread; no state was "
+        "observed or advanced";
+    return CEM_ERR_WRONG_THREAD;
+  }
   // Profile::FromBrowserContext is only a checked cast in DCHECK builds; in
   // release it is a static_cast that never returns null for a non-null input.
   // It therefore cannot validate an arbitrary pointer, and dereferencing one
@@ -447,13 +457,18 @@ cem_status cem_profile_create(void* browser_context, int is_off_the_record,
         "compiled into this Chrome build";
     return CEM_ERR_HOST_MISMATCH;
   }
-  // Reaching here means the host handed us a context and
-  // ExtensionsBrowserClient::Get() returned non-null. That is an observation,
-  // not an inference: the extension system is present in this build, and the
-  // engine is running on the host's browser thread with its services live.
-  if (content::BrowserThread::CurrentlyOn(content::BrowserThread::UI)) {
-    state.AdvanceState(CEM_STATE_CHROMIUM_RUNTIME_INITIALIZED);
+  // A non-null ExtensionsBrowserClient only proves the extension system was
+  // compiled into this binary. It says nothing about whether this profile has
+  // live extension services. Observe them per profile before advancing.
+  auto* extension_system = extensions::ExtensionSystem::Get(context);
+  auto* extension_registry = extensions::ExtensionRegistry::Get(context);
+  if (!extension_system || !extension_registry) {
+    cem::LastError() =
+        "profile has no live ExtensionSystem/ExtensionRegistry; the extension "
+        "system is compiled in but not initialised for this profile";
+    return CEM_ERR_HOST_MISMATCH;
   }
+  state.AdvanceState(CEM_STATE_CHROMIUM_RUNTIME_INITIALIZED);
   state.AdvanceState(CEM_STATE_EXTENSION_SYSTEM_READY);
   cem_handle handle = state.AllocateHandle();
   state.profiles[handle] = cem::ProfileEntry{context, is_off_the_record != 0};

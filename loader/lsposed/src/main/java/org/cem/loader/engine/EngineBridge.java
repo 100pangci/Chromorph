@@ -1,0 +1,292 @@
+// Copyright 2026 The Chromorph Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.cem.loader.engine;
+
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.util.Log;
+
+import org.cem.loader.capability.HostIdentity;
+import org.cem.loader.compatibility.HostFingerprint;
+import org.cem.loader.host.HostIdentityFactory;
+import org.cem.loader.host.HostInterfaceManifest;
+import org.cem.loader.ipc.IpcPeer;
+import org.cem.loader.ipc.binder.BinderIpcTransport;
+
+import java.io.IOException;
+import java.util.List;
+
+/**
+ * Client side of the official-Chrome -> engine-host attachment.
+ *
+ * <p>This replaces the old "load the engine .so into Chrome" path. The engine
+ * lives in its own app process with its own Profile, threads, V8 and storage;
+ * the only thing that crosses is the framed IPC protocol. The bridge:
+ *
+ * <ol>
+ *   <li>checks the pinned engine package is installed and its signer matches
+ *       the module's pin;
+ *   <li>binds the explicit service action with the package constrained;
+ *   <li>builds the Binder transport and starts the HELLO handshake with the
+ *       complete host identity and the required capability list;
+ *   <li>reports the negotiated session to the caller.
+ * </ol>
+ *
+ * <p>Default is refusal: no pin, wrong signer, bind failure, handshake failure
+ * or timeout all end without a usable peer. Nothing is cached across a process
+ * death; the engine's session store decides whether a resume token is valid.
+ */
+public final class EngineBridge {
+
+    private static final String TAG = "CEM";
+
+    public interface Listener {
+        void onConnected(IpcPeer peer, HostIdentity identity, HostFingerprint fingerprint);
+
+        void onFailure(String reason);
+    }
+
+    private final Context context;
+    private final HostIdentity identity;
+    private final HostFingerprint fingerprint;
+    private final EngineHostConfig config;
+    private final List<String> requiredCapabilities;
+    private final Listener listener;
+    private final long timeoutMs;
+
+    private final DelegatingTransport transportRef = new DelegatingTransport();
+    private IpcPeer peer;
+    private boolean bound;
+    private boolean finished;
+    private Handler handler;
+
+    private final ServiceConnection connection = new ServiceConnection() {
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder service) {
+            synchronized (EngineBridge.this) {
+                if (finished) {
+                    return;
+                }
+            }
+            try {
+                BinderIpcTransport transport = new BinderIpcTransport(service, peer);
+                transportRef.setDelegate(transport);
+                peer.setHandshakeListener(new IpcPeer.HandshakeListener() {
+                    @Override
+                    public void onHandshakeComplete(String sessionId, long generation,
+                                                    java.util.Map<String, String> caps) {
+                        synchronized (EngineBridge.this) {
+                            if (finished) {
+                                return;
+                            }
+                            finished = true;
+                            cancelTimeout();
+                        }
+                        Log.i(TAG, "CEM engine session " + sessionId + " gen=" + generation
+                                + " caps=" + caps.size());
+                        listener.onConnected(peer, identity, fingerprint);
+                    }
+
+                    @Override
+                    public void onHandshakeFailed(org.cem.loader.ipc.IpcException error) {
+                        failed("handshake failed: " + error.code + ": " + error.getMessage());
+                    }
+                });
+                peer.startClient(identity, requiredCapabilities);
+            } catch (Throwable t) {
+                failed("cannot start engine session: " + t);
+            }
+        }
+
+        @Override
+        public void onServiceDisconnected(ComponentName name) {
+            failed("engine service disconnected");
+        }
+
+        @Override
+        public void onBindingDied(ComponentName name) {
+            failed("engine service binding died");
+        }
+    };
+
+    /**
+     * Forwards to the Binder transport once the connection exists.
+     *
+     * <p>The peer needs its transport at construction, while the Binder
+     * transport's callback needs the peer. This indirection breaks the cycle
+     * without creating a second peer whose callback binding would be wrong.
+     */
+    private static final class DelegatingTransport implements
+            org.cem.loader.ipc.IpcTransport {
+        private volatile org.cem.loader.ipc.IpcTransport delegate;
+
+        void setDelegate(org.cem.loader.ipc.IpcTransport value) {
+            this.delegate = value;
+        }
+
+        @Override
+        public void send(byte[] frame) throws IOException {
+            org.cem.loader.ipc.IpcTransport target = delegate;
+            if (target == null) {
+                throw new IOException("engine binder not connected yet");
+            }
+            target.send(frame);
+        }
+
+        @Override
+        public void close() {
+            org.cem.loader.ipc.IpcTransport target = delegate;
+            if (target != null) {
+                target.close();
+            }
+        }
+
+        @Override
+        public String describe() {
+            org.cem.loader.ipc.IpcTransport target = delegate;
+            return target == null ? "pending" : target.describe();
+        }
+    }
+
+    public EngineBridge(Context context, HostIdentity identity, HostFingerprint fingerprint,
+                        EngineHostConfig config, List<String> requiredCapabilities,
+                        Listener listener, long timeoutMs) {
+        this.context = context.getApplicationContext();
+        this.identity = identity;
+        this.fingerprint = fingerprint;
+        this.config = config;
+        this.requiredCapabilities = requiredCapabilities;
+        this.listener = listener;
+        this.timeoutMs = Math.max(1000, timeoutMs);
+        // A peer is needed before the binder arrives because the transport
+        // constructor takes it for callback delivery. It is replaced atomically
+        // in onServiceConnected with a peer whose transport is the real Binder.
+        this.peer = new IpcPeer(IpcPeer.Role.CLIENT, transportRef,
+                config.engineBuildId, config.protocolVersion,
+                new org.cem.loader.ipc.IpcScheduler.Default());
+    }
+
+    /** Starts the bind/handshake. Must not be called on the UI thread. */
+    public void connect() {
+        if (!identity.complete()) {
+            failed("host identity incomplete: " + identity.missingFields());
+            return;
+        }
+        if (!packagePinned()) {
+            failed("engine host package is not installed with the pinned signer");
+            return;
+        }
+        synchronized (this) {
+            handler = new Handler(Looper.getMainLooper());
+        }
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                failed("engine bind/handshake timed out");
+            }
+        }, timeoutMs);
+        Intent intent = new Intent(config.action).setPackage(config.packageName);
+        boolean ok;
+        try {
+            ok = context.bindService(intent, connection, Context.BIND_AUTO_CREATE);
+        } catch (Throwable t) {
+            failed("bindService threw: " + t);
+            return;
+        }
+        synchronized (this) {
+            bound = ok;
+        }
+        if (!ok) {
+            failed("bindService returned false for " + config.packageName);
+        }
+    }
+
+    public synchronized IpcPeer peer() {
+        return peer;
+    }
+
+    public void close(String reason) {
+        synchronized (this) {
+            if (finished) {
+                return;
+            }
+            finished = true;
+        }
+        cancelTimeout();
+        if (peer != null) {
+            peer.close(reason);
+        }
+        unbind();
+    }
+
+    private void failed(String reason) {
+        synchronized (this) {
+            if (finished) {
+                return;
+            }
+            finished = true;
+        }
+        cancelTimeout();
+        Log.w(TAG, "CEM engine bridge: " + reason);
+        if (peer != null) {
+            peer.close(reason);
+        }
+        unbind();
+        listener.onFailure(reason);
+    }
+
+    private void cancelTimeout() {
+        Handler h;
+        synchronized (this) {
+            h = handler;
+        }
+        if (h != null) {
+            h.removeCallbacksAndMessages(null);
+        }
+    }
+
+    private void unbind() {
+        boolean wasBound;
+        synchronized (this) {
+            wasBound = bound;
+            bound = false;
+        }
+        if (wasBound) {
+            try {
+                context.unbindService(connection);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /**
+     * Checks the engine package exists and its signer certificate matches the
+     * module's pin. Visibility failures are reported as a failure, not assumed
+     * away.
+     */
+    private boolean packagePinned() {
+        try {
+            String signer = HostIdentityFactory.signerDigest(context, config.packageName);
+            if (signer == null) {
+                Log.w(TAG, "CEM engine host " + config.packageName
+                        + " is absent or its signer is unreadable");
+                return false;
+            }
+            if (!signer.equals(config.signerSha256)) {
+                Log.w(TAG, "CEM engine host signer mismatch: " + signer
+                        + " != " + config.signerSha256);
+                return false;
+            }
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "CEM cannot verify engine host package", t);
+            return false;
+        }
+    }
+}

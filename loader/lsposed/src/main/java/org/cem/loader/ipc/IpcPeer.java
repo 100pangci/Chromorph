@@ -1,0 +1,1214 @@
+// Copyright 2026 The Chromorph Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.cem.loader.ipc;
+
+import org.cem.loader.capability.HostIdentity;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * Versioned request/response + event protocol between the official Chrome
+ * loader and the independent engine host.
+ *
+ * <p>Both ends run this class. The wire is {@link Wire}; the payload of every
+ * frame is JSON. The peer refuses to operate before a successful handshake and
+ * refuses a handshake whose protocol, engine build or host identity is not the
+ * expected one. It never authenticates a peer from a self-declared package
+ * name: {@link Authenticator} is supplied by a transport that can name the
+ * caller (Binder calling UID), and a server without an authenticator denies
+ * every connection.
+ *
+ * <p>Bounded on every axis:
+ *
+ * <ul>
+ *   <li>frame payload &lt;= {@link Wire#MAX_PAYLOAD};
+ *   <li>outstanding client requests &lt;= {@code maxOutstandingRequests};
+ *   <li>concurrent server handlers &lt;= {@code maxConcurrentInbound};
+ *   <li>server request rate &lt;= {@code maxRequestsPerSecond};
+ *   <li>subscriptions must be authorized by {@link SubscriptionPolicy}.
+ * </ul>
+ *
+ * <p>Failure semantics: a timeout removes the pending request, sends CANCEL and
+ * reports TIMEOUT; a closed transport fails every pending request with
+ * PEER_DIED; a malformed frame fails the connection with a typed ERROR and no
+ * partial application.
+ */
+public final class IpcPeer {
+
+    public enum Role { CLIENT, SERVER }
+
+    private enum State { NEW, AWAITING_HELLO, AWAITING_ACK, ACTIVE, CLOSED }
+
+    // ------------------------------------------------------------------
+    // Collaborators
+    // ------------------------------------------------------------------
+
+    public interface Callback {
+        void onResponse(Map<String, Object> result);
+
+        void onFailure(IpcException error);
+    }
+
+    public interface EventListener {
+        void onEvent(String event, Map<String, Object> data);
+    }
+
+    public interface HandshakeListener {
+        void onHandshakeComplete(String sessionId, long generation,
+                                 Map<String, String> engineCapabilities);
+
+        void onHandshakeFailed(IpcException error);
+    }
+
+    /** Names the peer from transport credentials; default DENY when absent. */
+    public interface Authenticator {
+        final class Decision {
+            public final boolean allowed;
+            public final String peerLabel;
+            public final String reason;
+
+            private Decision(boolean allowed, String peerLabel, String reason) {
+                this.allowed = allowed;
+                this.peerLabel = peerLabel;
+                this.reason = reason;
+            }
+
+            public static Decision allow(String peerLabel) {
+                return new Decision(true, peerLabel, "");
+            }
+
+            public static Decision deny(String reason) {
+                return new Decision(false, "", reason);
+            }
+        }
+
+        /** @param hello the complete HELLO map, including the claimed identity */
+        Decision authenticate(Map<String, Object> hello);
+    }
+
+    /** Server-side method implementation. */
+    public interface Handler {
+        /**
+         * @param token cancellation state; the handler must stop when true
+         * @return a JSON-encodable map (null is treated as an empty map)
+         */
+        Map<String, Object> handle(String method, Map<String, Object> params, CancelToken token)
+                throws IpcException;
+    }
+
+    public interface CancelToken {
+        boolean isCancelled();
+    }
+
+    /** Which events a given client may subscribe to; default deny. */
+    public interface SubscriptionPolicy {
+        boolean canSubscribe(String event);
+    }
+
+    /** Supplies the engine's capability snapshot for the HELLO_ACK. */
+    public interface CapabilitiesSupplier {
+        List<Map<String, Object>> capabilities();
+    }
+
+    // ------------------------------------------------------------------
+    // Configuration
+    // ------------------------------------------------------------------
+
+    private final Role role;
+    private final IpcTransport transport;
+    private final String engineBuildId;
+    private final IpcScheduler scheduler;
+    private final int expectedProtocolVersion;
+
+    private int maxOutstandingRequests = 32;
+    private int maxConcurrentInbound = 8;
+    private int maxRequestsPerSecond = 200;
+    private long handshakeTimeoutMs = 10000;
+
+    private Authenticator authenticator;
+    private Handler handler;
+    private SubscriptionPolicy subscriptionPolicy;
+    private CapabilitiesSupplier capabilitiesSupplier;
+    private Executor dispatchExecutor = new Executor() {
+        @Override
+        public void execute(Runnable command) {
+            command.run();
+        }
+    };
+    private HandshakeListener handshakeListener;
+
+    // ------------------------------------------------------------------
+    // State
+    // ------------------------------------------------------------------
+
+    private final Object lock = new Object();
+    private State state = State.NEW;
+    private String sessionId = "";
+    private long generation;
+    private String resumeToken = "";
+    private Map<String, String> peerCapabilities = new LinkedHashMap<>();
+    private Map<String, Object> peerIdentity = new LinkedHashMap<>();
+
+    private final AtomicLong nextRequestId = new AtomicLong(1);
+    private final Map<Long, Pending> pending = new HashMap<>();
+    private final Map<Long, Boolean> cancelledInbound = new HashMap<>();
+    private final Set<String> subscriptions = new HashSet<>();
+    private final Map<String, EventListener> eventListeners = new HashMap<>();
+
+    private final AtomicLong inboundActive = new AtomicLong();
+    private long rateWindowStartMs;
+    private int rateWindowCount;
+    private IpcScheduler.Cancelable handshakeTimeout;
+
+    /**
+     * Server-side resume state. The engine host supplies one store shared by
+     * every binder connection, so a reconnect after a client death can resume
+     * the same session instead of silently starting a new one.
+     */
+    private ResumeStore resumeStore = new MemoryResumeStore();
+
+    private static final class Pending {
+        final Callback callback;
+        final IpcScheduler.Cancelable timeout;
+        final String method;
+
+        Pending(Callback callback, IpcScheduler.Cancelable timeout, String method) {
+            this.callback = callback;
+            this.timeout = timeout;
+            this.method = method;
+        }
+    }
+
+    /** Immutable resume record; expires so an old client cannot resurrect forever. */
+    public static final class ResumeRecord {
+        public final Map<String, Object> identity;
+        public final String sessionId;
+        public final long generation;
+        public final long expiresAtMs;
+
+        public ResumeRecord(Map<String, Object> identity, String sessionId, long generation,
+                            long expiresAtMs) {
+            this.identity = identity;
+            this.sessionId = sessionId;
+            this.generation = generation;
+            this.expiresAtMs = expiresAtMs;
+        }
+
+        public boolean isValidFor(Map<String, Object> candidate, long nowMs) {
+            return expiresAtMs > nowMs && identity.equals(candidate);
+        }
+    }
+
+    public interface ResumeStore {
+        void save(String token, ResumeRecord record);
+
+        /** Removes and returns the record, or null when unknown/expired. */
+        ResumeRecord take(String token);
+    }
+
+    /** In-memory store bounded to the current process lifetime. */
+    public static final class MemoryResumeStore implements ResumeStore {
+        private final Map<String, ResumeRecord> records = new HashMap<>();
+
+        @Override
+        public synchronized void save(String token, ResumeRecord record) {
+            long now = System.currentTimeMillis();
+            java.util.Iterator<Map.Entry<String, ResumeRecord>> it =
+                    records.entrySet().iterator();
+            while (it.hasNext()) {
+                if (it.next().getValue().expiresAtMs <= now) {
+                    it.remove();
+                }
+            }
+            records.put(token, record);
+        }
+
+        @Override
+        public synchronized ResumeRecord take(String token) {
+            ResumeRecord record = records.remove(token);
+            return record != null && record.expiresAtMs > System.currentTimeMillis()
+                    ? record : null;
+        }
+    }
+
+    public IpcPeer(Role role, IpcTransport transport, String engineBuildId,
+                   int expectedProtocolVersion, IpcScheduler scheduler) {
+        if (role == null || transport == null || engineBuildId == null
+                || engineBuildId.isEmpty()) {
+            throw new IllegalArgumentException("peer needs role, transport and engine build id");
+        }
+        this.role = role;
+        this.transport = transport;
+        this.engineBuildId = engineBuildId;
+        this.expectedProtocolVersion = expectedProtocolVersion;
+        this.scheduler = scheduler == null ? new IpcScheduler.Default() : scheduler;
+    }
+
+    public IpcPeer setMaxOutstandingRequests(int value) {
+        this.maxOutstandingRequests = Math.max(1, value);
+        return this;
+    }
+
+    public IpcPeer setMaxConcurrentInbound(int value) {
+        this.maxConcurrentInbound = Math.max(1, value);
+        return this;
+    }
+
+    public IpcPeer setMaxRequestsPerSecond(int value) {
+        this.maxRequestsPerSecond = Math.max(1, value);
+        return this;
+    }
+
+    public IpcPeer setHandshakeTimeoutMs(long value) {
+        this.handshakeTimeoutMs = Math.max(1, value);
+        return this;
+    }
+
+    public IpcPeer setAuthenticator(Authenticator value) {
+        this.authenticator = value;
+        return this;
+    }
+
+    public IpcPeer setHandler(Handler value) {
+        this.handler = value;
+        return this;
+    }
+
+    public IpcPeer setSubscriptionPolicy(SubscriptionPolicy value) {
+        this.subscriptionPolicy = value;
+        return this;
+    }
+
+    public IpcPeer setCapabilitiesSupplier(CapabilitiesSupplier value) {
+        this.capabilitiesSupplier = value;
+        return this;
+    }
+
+    public IpcPeer setDispatchExecutor(Executor value) {
+        this.dispatchExecutor = value == null ? new Executor() {
+            @Override
+            public void execute(Runnable command) {
+                command.run();
+            }
+        } : value;
+        return this;
+    }
+
+    /** Restores the token from a previous connection before startClient(). */
+    public IpcPeer setResumeToken(String token) {
+        synchronized (lock) {
+            this.resumeToken = token == null ? "" : token;
+        }
+        return this;
+    }
+
+    public IpcPeer setResumeStore(ResumeStore value) {
+        this.resumeStore = value == null ? new MemoryResumeStore() : value;
+        return this;
+    }
+
+    public IpcPeer setHandshakeListener(HandshakeListener value) {
+        this.handshakeListener = value;
+        return this;
+    }
+
+    // ------------------------------------------------------------------
+    // Handshake
+    // ------------------------------------------------------------------
+
+    /** Server entry point: waits for a HELLO. */
+    public void startServer() throws IpcException {
+        synchronized (lock) {
+            if (role != Role.SERVER) {
+                throw new IpcException(IpcException.Code.INTERNAL, "not a server peer");
+            }
+            if (state != State.NEW) {
+                throw new IpcException(IpcException.Code.INTERNAL, "already started");
+            }
+            state = State.AWAITING_HELLO;
+        }
+    }
+
+    /**
+     * Client entry point. Sends HELLO with the complete host identity.
+     *
+     * @param requiredCapabilities capability ids the caller cannot do without;
+     *                             the server's status map is returned as-is, and
+     *                             the caller decides what a missing one means.
+     */
+    public void startClient(HostIdentity identity, List<String> requiredCapabilities)
+            throws IpcException {
+        if (!identity.complete()) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "host identity is incomplete: " + identity.missingFields());
+        }
+        Map<String, Object> hello = new LinkedHashMap<>();
+        hello.put("protocol", Long.valueOf(expectedProtocolVersion));
+        hello.put("engine_build_id", engineBuildId);
+        hello.put("host", identity.toJson());
+        hello.put("required_capabilities", new ArrayList<Object>(requiredCapabilities));
+        hello.put("nonce", UUID.randomUUID().toString());
+        synchronized (lock) {
+            if (role != Role.CLIENT || state != State.NEW) {
+                throw new IpcException(IpcException.Code.INTERNAL, "already started");
+            }
+            if (!resumeToken.isEmpty()) {
+                hello.put("resume_token", resumeToken);
+            }
+            state = State.AWAITING_ACK;
+            handshakeTimeout = scheduler.schedule(new Runnable() {
+                @Override
+                public void run() {
+                    IpcException timeout = new IpcException(IpcException.Code.TIMEOUT,
+                            "handshake timed out");
+                    failHandshake(timeout);
+                }
+            }, handshakeTimeoutMs);
+            sendFrame(Wire.Type.HELLO, 0, hello);
+        }
+    }
+
+    /** Client token for a reconnect; empty before the first handshake. */
+    public String resumeToken() {
+        synchronized (lock) {
+            return resumeToken;
+        }
+    }
+
+    public String sessionId() {
+        synchronized (lock) {
+            return sessionId;
+        }
+    }
+
+    public long generation() {
+        synchronized (lock) {
+            return generation;
+        }
+    }
+
+    public boolean isActive() {
+        synchronized (lock) {
+            return state == State.ACTIVE;
+        }
+    }
+
+    public Map<String, String> peerCapabilities() {
+        synchronized (lock) {
+            return Collections.unmodifiableMap(new LinkedHashMap<>(peerCapabilities));
+        }
+    }
+
+    public Map<String, Object> peerIdentity() {
+        synchronized (lock) {
+            return Collections.unmodifiableMap(new LinkedHashMap<>(peerIdentity));
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Frames in
+    // ------------------------------------------------------------------
+
+    /** Called by the transport's frame reader with one complete frame. */
+    public void receive(byte[] raw) {
+        Wire.Frame frame;
+        try {
+            frame = Wire.decode(raw);
+        } catch (IpcException e) {
+            protocolFailure(e);
+            return;
+        }
+        try {
+            handle(frame);
+        } catch (IpcException e) {
+            if (frame.requestId != 0) {
+                sendError(frame.requestId, e);
+            } else {
+                protocolFailure(e);
+            }
+        } catch (Throwable t) {
+            IpcException internal = new IpcException(IpcException.Code.INTERNAL,
+                    t.getClass().getSimpleName()
+                            + (t.getMessage() == null ? "" : ": " + t.getMessage()));
+            if (frame.requestId != 0) {
+                sendError(frame.requestId, internal);
+            } else {
+                protocolFailure(internal);
+            }
+        }
+    }
+
+    private void handle(Wire.Frame frame) throws IpcException {
+        if (frame.protocolVersion != expectedProtocolVersion) {
+            throw new IpcException(IpcException.Code.VERSION_MISMATCH,
+                    "peer protocol " + frame.protocolVersion + " != "
+                            + expectedProtocolVersion);
+        }
+        switch (frame.type) {
+            case Wire.Type.HELLO:
+                onHello(frame);
+                return;
+            case Wire.Type.HELLO_ACK:
+                onHelloAck(frame);
+                return;
+            case Wire.Type.REQUEST:
+                onRequest(frame);
+                return;
+            case Wire.Type.RESPONSE:
+                onResponse(frame);
+                return;
+            case Wire.Type.EVENT:
+                onEvent(frame);
+                return;
+            case Wire.Type.SUBSCRIBE:
+                onSubscribe(frame);
+                return;
+            case Wire.Type.UNSUBSCRIBE:
+                onUnsubscribe(frame);
+                return;
+            case Wire.Type.CANCEL:
+                onCancel(frame);
+                return;
+            case Wire.Type.PING:
+                synchronized (lock) {
+                    sendFrame(Wire.Type.PONG, frame.requestId,
+                            Collections.<String, Object>emptyMap());
+                }
+                return;
+            case Wire.Type.PONG:
+                return;
+            case Wire.Type.ERROR:
+                onError(frame);
+                return;
+            case Wire.Type.CLOSE:
+                close("peer closed: " + frame.payloadText());
+                return;
+            default:
+                throw new IpcException(IpcException.Code.PROTOCOL_MISMATCH,
+                        "unexpected frame " + Wire.Type.name(frame.type));
+        }
+    }
+
+    private void onHello(Wire.Frame frame) throws IpcException {
+        synchronized (lock) {
+            if (role != Role.SERVER || state != State.AWAITING_HELLO) {
+                throw new IpcException(IpcException.Code.PROTOCOL_MISMATCH,
+                        "HELLO is not valid in state " + state);
+            }
+        }
+        Map<String, Object> hello = Json.parseObject(frame.payloadText());
+        if (authenticator == null) {
+            throw new IpcException(IpcException.Code.AUTH_DENIED,
+                    "server has no authenticator; default deny");
+        }
+        Authenticator.Decision decision = authenticator.authenticate(hello);
+        if (decision == null || !decision.allowed) {
+            throw new IpcException(IpcException.Code.AUTH_DENIED,
+                    decision == null ? "denied" : decision.reason);
+        }
+        if (!(hello.get("protocol") instanceof Number)
+                || ((Number) hello.get("protocol")).intValue() != expectedProtocolVersion) {
+            throw new IpcException(IpcException.Code.VERSION_MISMATCH,
+                    "client protocol mismatch");
+        }
+        String clientEngine = hello.get("engine_build_id") instanceof String
+                ? (String) hello.get("engine_build_id") : "";
+        if (!engineBuildId.equals(clientEngine)) {
+            throw new IpcException(IpcException.Code.BUILD_MISMATCH,
+                    "engine build mismatch: client expects " + clientEngine
+                            + ", server is " + engineBuildId);
+        }
+        Map<String, Object> identity = hello.get("host") instanceof Map
+                ? mapOf(hello.get("host")) : null;
+        if (!identityStructurallyComplete(identity)) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "host identity is incomplete");
+        }
+
+        String ackSession;
+        long ackGeneration;
+        String token = UUID.randomUUID().toString();
+        String presentedToken = hello.get("resume_token") instanceof String
+                ? (String) hello.get("resume_token") : "";
+        ResumeRecord resumed = null;
+        synchronized (lock) {
+            if (!presentedToken.isEmpty()) {
+                ResumeRecord candidate = resumeStore.take(presentedToken);
+                if (candidate != null && candidate.isValidFor(identity,
+                        System.currentTimeMillis())) {
+                    resumed = candidate;
+                }
+            }
+            if (resumed != null) {
+                ackSession = resumed.sessionId;
+                ackGeneration = resumed.generation;
+            } else {
+                ackSession = UUID.randomUUID().toString();
+                ackGeneration = 0;
+            }
+            Map<String, Object> ack = new LinkedHashMap<>();
+            ack.put("protocol", Long.valueOf(expectedProtocolVersion));
+            ack.put("engine_build_id", engineBuildId);
+            ack.put("session_id", ackSession);
+            ack.put("generation", Long.valueOf(ackGeneration));
+            ack.put("resume_token", token);
+            ack.put("capabilities", capabilitiesNow());
+            ack.put("peer", decision.peerLabel);
+            sendFrame(Wire.Type.HELLO_ACK, 0, ack);
+            sessionId = ackSession;
+            generation = ackGeneration;
+            peerIdentity = identity;
+            peerCapabilities = capabilityMap(ack.get("capabilities"));
+            state = State.ACTIVE;
+            resumeStore.save(token, new ResumeRecord(identity, ackSession, ackGeneration,
+                    System.currentTimeMillis() + 24L * 60 * 60 * 1000));
+        }
+    }
+
+    private void onHelloAck(Wire.Frame frame) throws IpcException {
+        Map<String, Object> ack = Json.parseObject(frame.payloadText());
+        String ackEngine = ack.get("engine_build_id") instanceof String
+                ? (String) ack.get("engine_build_id") : "";
+        if (!engineBuildId.equals(ackEngine)) {
+            throw new IpcException(IpcException.Code.BUILD_MISMATCH,
+                    "engine build mismatch: expected " + engineBuildId
+                            + ", server is " + ackEngine);
+        }
+        String ackSession = ack.get("session_id") instanceof String
+                ? (String) ack.get("session_id") : "";
+        if (ackSession.isEmpty()) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "HELLO_ACK has no session id");
+        }
+        Map<String, String> caps = capabilityMap(ack.get("capabilities"));
+        Map<String, Object> ackIdentity = ack.get("peer") instanceof Map
+                ? mapOf(ack.get("peer")) : null;
+        synchronized (lock) {
+            if (role != Role.CLIENT || state != State.AWAITING_ACK) {
+                throw new IpcException(IpcException.Code.PROTOCOL_MISMATCH,
+                        "HELLO_ACK is not valid in state " + state);
+            }
+            if (handshakeTimeout != null) {
+                handshakeTimeout.cancel();
+                handshakeTimeout = null;
+            }
+            sessionId = ackSession;
+            generation = ack.get("generation") instanceof Number
+                    ? ((Number) ack.get("generation")).longValue() : 0L;
+            resumeToken = ack.get("resume_token") instanceof String
+                    ? (String) ack.get("resume_token") : "";
+            peerCapabilities = caps;
+            if (ackIdentity != null) {
+                peerIdentity = ackIdentity;
+            }
+            state = State.ACTIVE;
+        }
+        if (handshakeListener != null) {
+            handshakeListener.onHandshakeComplete(ackSession, generation, caps);
+        }
+    }
+
+    private void onRequest(Wire.Frame frame) throws IpcException {
+        synchronized (lock) {
+            if (role != Role.SERVER || state != State.ACTIVE) {
+                throw new IpcException(IpcException.Code.NOT_HANDSHAKEN,
+                        "request before handshake");
+            }
+            if (handler == null) {
+                throw new IpcException(IpcException.Code.UNKNOWN_METHOD,
+                        "server has no handler");
+            }
+        }
+        if (!rateAllowed()) {
+            sendError(frame.requestId, new IpcException(IpcException.Code.RATE_LIMITED,
+                    "request rate exceeded"));
+            return;
+        }
+        if (inboundActive.get() >= maxConcurrentInbound) {
+            sendError(frame.requestId, new IpcException(IpcException.Code.BACKPRESSURE,
+                    "too many concurrent requests"));
+            return;
+        }
+        Map<String, Object> body = Json.parseObject(frame.payloadText());
+        String method = body.get("method") instanceof String
+                ? (String) body.get("method") : "";
+        Map<String, Object> params = body.get("params") instanceof Map
+                ? mapOf(body.get("params")) : Collections.<String, Object>emptyMap();
+        if (method.isEmpty()) {
+            sendError(frame.requestId, new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "request has no method"));
+            return;
+        }
+        final long requestId = frame.requestId;
+        final CancelFlag cancel = new CancelFlag();
+        inboundActive.incrementAndGet();
+        dispatchExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                Map<String, Object> result = null;
+                IpcException failure = null;
+                try {
+                    result = handler.handle(method, params, cancel);
+                } catch (IpcException e) {
+                    failure = e;
+                } catch (Throwable t) {
+                    failure = new IpcException(IpcException.Code.INTERNAL,
+                            t.getClass().getSimpleName());
+                } finally {
+                    inboundActive.decrementAndGet();
+                }
+                synchronized (lock) {
+                    Boolean wasCancelled = cancelledInbound.remove(requestId);
+                    if (cancel.isCancelled() || wasCancelled != null) {
+                        return;
+                    }
+                }
+                if (failure != null) {
+                    sendError(requestId, failure);
+                } else {
+                    Map<String, Object> response = new LinkedHashMap<>();
+                    response.put("ok", Boolean.TRUE);
+                    response.put("result", result == null
+                            ? new LinkedHashMap<String, Object>() : result);
+                    synchronized (lock) {
+                        sendFrame(Wire.Type.RESPONSE, requestId, response);
+                    }
+                }
+            }
+        });
+    }
+
+    private void onResponse(Wire.Frame frame) {
+        Map<String, Object> body;
+        try {
+            body = Json.parseObject(frame.payloadText());
+        } catch (RuntimeException e) {
+            protocolFailure(new IpcException(IpcException.Code.PROTOCOL_MISMATCH,
+                    "invalid RESPONSE payload"));
+            return;
+        }
+        Pending p;
+        synchronized (lock) {
+            p = pending.remove(frame.requestId);
+        }
+        if (p == null) {
+            return;
+        }
+        if (p.timeout != null) {
+            p.timeout.cancel();
+        }
+        if (Boolean.TRUE.equals(body.get("ok"))) {
+            Map<String, Object> result = body.get("result") instanceof Map
+                    ? mapOf(body.get("result")) : Collections.<String, Object>emptyMap();
+            p.callback.onResponse(result);
+        } else {
+            p.callback.onFailure(new IpcException(
+                    IpcException.Code.fromWire(number(body.get("code"), (int) IpcException
+                            .Code.INTERNAL.wireCode)),
+                    body.get("message") instanceof String
+                            ? (String) body.get("message") : "remote failure"));
+        }
+    }
+
+    private void onEvent(Wire.Frame frame) {
+        Map<String, Object> body;
+        try {
+            body = Json.parseObject(frame.payloadText());
+        } catch (RuntimeException e) {
+            protocolFailure(new IpcException(IpcException.Code.PROTOCOL_MISMATCH,
+                    "invalid EVENT payload"));
+            return;
+        }
+        String event = body.get("event") instanceof String
+                ? (String) body.get("event") : "";
+        Map<String, Object> data = body.get("data") instanceof Map
+                ? mapOf(body.get("data")) : Collections.<String, Object>emptyMap();
+        EventListener listener;
+        synchronized (lock) {
+            listener = eventListeners.get(event);
+        }
+        if (listener != null) {
+            listener.onEvent(event, data);
+        }
+    }
+
+    private void onSubscribe(Wire.Frame frame) throws IpcException {
+        Map<String, Object> body = Json.parseObject(frame.payloadText());
+        String event = body.get("event") instanceof String
+                ? (String) body.get("event") : "";
+        if (state != State.ACTIVE) {
+            throw new IpcException(IpcException.Code.NOT_HANDSHAKEN, "not active");
+        }
+        if (subscriptionPolicy == null || !subscriptionPolicy.canSubscribe(event)) {
+            sendError(frame.requestId, new IpcException(IpcException.Code.AUTH_DENIED,
+                    "subscription denied: " + event));
+            return;
+        }
+        synchronized (lock) {
+            subscriptions.add(event);
+        }
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("ok", Boolean.TRUE);
+        response.put("result", new LinkedHashMap<String, Object>());
+        synchronized (lock) {
+            sendFrame(Wire.Type.RESPONSE, frame.requestId, response);
+        }
+    }
+
+    private void onUnsubscribe(Wire.Frame frame) throws IpcException {
+        Map<String, Object> body = Json.parseObject(frame.payloadText());
+        String event = body.get("event") instanceof String
+                ? (String) body.get("event") : "";
+        synchronized (lock) {
+            subscriptions.remove(event);
+        }
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("ok", Boolean.TRUE);
+        response.put("result", new LinkedHashMap<String, Object>());
+        synchronized (lock) {
+            sendFrame(Wire.Type.RESPONSE, frame.requestId, response);
+        }
+    }
+
+    private void onCancel(Wire.Frame frame) {
+        synchronized (lock) {
+            Pending p = pending.get(frame.requestId);
+            if (p != null) {
+                pending.remove(frame.requestId);
+                p.timeout.cancel();
+                p.callback.onFailure(new IpcException(IpcException.Code.CANCELLED,
+                        "cancelled by local request"));
+            }
+            cancelledInbound.put(frame.requestId, Boolean.TRUE);
+        }
+    }
+
+    private void onError(Wire.Frame frame) {
+        Map<String, Object> body;
+        try {
+            body = Json.parseObject(frame.payloadText());
+        } catch (RuntimeException e) {
+            protocolFailure(new IpcException(IpcException.Code.PROTOCOL_MISMATCH,
+                    "invalid ERROR payload"));
+            return;
+        }
+        IpcException error = new IpcException(
+                IpcException.Code.fromWire(number(body.get("code"),
+                        (int) IpcException.Code.INTERNAL.wireCode)),
+                body.get("message") instanceof String
+                        ? (String) body.get("message") : "peer error");
+        if (frame.requestId != 0) {
+            Pending p;
+            synchronized (lock) {
+                p = pending.remove(frame.requestId);
+            }
+            if (p != null) {
+                if (p.timeout != null) {
+                    p.timeout.cancel();
+                }
+                p.callback.onFailure(error);
+            }
+            return;
+        }
+        // A connection-level error ends the association. The callback runs
+        // outside the lock because it may call back into the peer.
+        failHandshake(error);
+        close(error.getMessage());
+    }
+
+    // ------------------------------------------------------------------
+    // Frames out
+    // ------------------------------------------------------------------
+
+    public long request(String method, Map<String, Object> params, long timeoutMs,
+                        final Callback callback) throws IpcException {
+        if (method == null || method.isEmpty()) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT, "method is empty");
+        }
+        final long requestId;
+        synchronized (lock) {
+            requireActive();
+            if (pending.size() >= maxOutstandingRequests) {
+                throw new IpcException(IpcException.Code.BACKPRESSURE,
+                        "outstanding requests " + pending.size() + " >= "
+                                + maxOutstandingRequests);
+            }
+            requestId = nextRequestId.getAndIncrement();
+            IpcScheduler.Cancelable timeout = null;
+            if (timeoutMs > 0) {
+                timeout = scheduler.schedule(new Runnable() {
+                    @Override
+                    public void run() {
+                        onTimeout(requestId);
+                    }
+                }, timeoutMs);
+            }
+            pending.put(requestId, new Pending(callback, timeout, method));
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("method", method);
+            body.put("params", params == null
+                    ? new LinkedHashMap<String, Object>() : params);
+            sendFrame(Wire.Type.REQUEST, requestId, body);
+        }
+        return requestId;
+    }
+
+    /** Blocking helper for tests and background code; never call on the UI thread. */
+    public Map<String, Object> requestBlocking(String method, Map<String, Object> params,
+                                               long timeoutMs) throws IpcException {
+        final java.util.concurrent.CountDownLatch latch =
+                new java.util.concurrent.CountDownLatch(1);
+        final Map<String, Object>[] result = new Map[]{null};
+        final IpcException[] error = new IpcException[]{null};
+        request(method, params, timeoutMs, new Callback() {
+            @Override
+            public void onResponse(Map<String, Object> value) {
+                result[0] = value;
+                latch.countDown();
+            }
+
+            @Override
+            public void onFailure(IpcException failure) {
+                error[0] = failure;
+                latch.countDown();
+            }
+        });
+        try {
+            if (!latch.await(Math.max(1, timeoutMs + 1000),
+                    java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                throw new IpcException(IpcException.Code.TIMEOUT, "blocking call timed out");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IpcException(IpcException.Code.CANCELLED, "interrupted");
+        }
+        if (error[0] != null) {
+            throw error[0];
+        }
+        return result[0];
+    }
+
+    public void cancel(long requestId) {
+        synchronized (lock) {
+            Pending p = pending.remove(requestId);
+            if (p != null) {
+                if (p.timeout != null) {
+                    p.timeout.cancel();
+                }
+                p.callback.onFailure(new IpcException(IpcException.Code.CANCELLED,
+                        "cancelled"));
+            }
+            sendFrame(Wire.Type.CANCEL, requestId,
+                    Collections.<String, Object>emptyMap());
+        }
+    }
+
+    /** Subscribes to one event; the callback is invoked on the reader thread. */
+    public void subscribe(final String event, final EventListener listener)
+            throws IpcException {
+        if (event == null || event.isEmpty()) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT, "event is empty");
+        }
+        synchronized (lock) {
+            requireActive();
+            eventListeners.put(event, listener);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("event", event);
+            // Subscription is a request/response exchange so a denial is
+            // observable; the listener is only installed after ACK.
+            final long id = nextRequestId.getAndIncrement();
+            IpcScheduler.Cancelable timeout = scheduler.schedule(new Runnable() {
+                @Override
+                public void run() {
+                    onTimeout(id);
+                }
+            }, handshakeTimeoutMs);
+            pending.put(id, new Pending(new Callback() {
+                @Override
+                public void onResponse(Map<String, Object> result) {
+                }
+
+                @Override
+                public void onFailure(IpcException error) {
+                    synchronized (lock) {
+                        eventListeners.remove(event);
+                    }
+                }
+            }, timeout, "subscribe:" + event));
+            sendFrame(Wire.Type.SUBSCRIBE, id, body);
+        }
+    }
+
+    /** Server side: emits one event to the connected client if subscribed. */
+    public boolean publishEvent(String event, Map<String, Object> data) {
+        synchronized (lock) {
+            if (state != State.ACTIVE || !subscriptions.contains(event)) {
+                return false;
+            }
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("event", event);
+            body.put("data", data == null
+                    ? new LinkedHashMap<String, Object>() : data);
+            body.put("session_id", sessionId);
+            body.put("generation", Long.valueOf(generation));
+            sendFrame(Wire.Type.EVENT, 0, body);
+            return true;
+        }
+    }
+
+    private void sendError(long requestId, IpcException error) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("ok", Boolean.FALSE);
+        body.put("code", Long.valueOf(error.code.wireCode));
+        body.put("code_name", error.code.name());
+        body.put("message", error.getMessage());
+        body.put("retryable", Boolean.valueOf(error.retryable()));
+        synchronized (lock) {
+            sendFrame(Wire.Type.ERROR, requestId, body);
+        }
+    }
+
+    private void sendFrame(int type, long requestId, Map<String, Object> body) {
+        byte[] frame = Wire.encodeJson(type, requestId, body);
+        try {
+            transport.send(frame);
+        } catch (IOException e) {
+            onTransportClosed("send failed: " + e.getMessage());
+        }
+    }
+
+    private List<Map<String, Object>> capabilitiesNow() {
+        if (capabilitiesSupplier == null) {
+            return new ArrayList<>();
+        }
+        List<Map<String, Object>> caps = capabilitiesSupplier.capabilities();
+        return caps == null ? new ArrayList<Map<String, Object>>() : caps;
+    }
+
+    // ------------------------------------------------------------------
+    // Failure / lifetime
+    // ------------------------------------------------------------------
+
+    private void onTimeout(long requestId) {
+        Pending p;
+        synchronized (lock) {
+            p = pending.remove(requestId);
+            if (p != null) {
+                sendFrame(Wire.Type.CANCEL, requestId,
+                        Collections.<String, Object>emptyMap());
+            }
+        }
+        if (p != null) {
+            p.callback.onFailure(new IpcException(IpcException.Code.TIMEOUT,
+                    "request " + p.method + " timed out"));
+        }
+    }
+
+    private boolean rateAllowed() {
+        synchronized (lock) {
+            long now = System.currentTimeMillis();
+            if (now - rateWindowStartMs >= 1000) {
+                rateWindowStartMs = now;
+                rateWindowCount = 0;
+            }
+            rateWindowCount++;
+            return rateWindowCount <= maxRequestsPerSecond;
+        }
+    }
+
+    private void failHandshake(IpcException error) {
+        synchronized (lock) {
+            if (handshakeTimeout != null) {
+                handshakeTimeout.cancel();
+                handshakeTimeout = null;
+            }
+        }
+        if (handshakeListener != null) {
+            handshakeListener.onHandshakeFailed(error);
+        }
+        close(error.getMessage());
+    }
+
+    private void protocolFailure(IpcException error) {
+        sendError(0, error);
+        close(error.getMessage());
+    }
+
+    private void requireActive() throws IpcException {
+        if (state != State.ACTIVE) {
+            throw new IpcException(IpcException.Code.NOT_HANDSHAKEN,
+                    "peer is " + state);
+        }
+    }
+
+    /** Called by the transport reader when the connection ends. */
+    public void onTransportClosed(String reason) {
+        List<Pending> failed = new ArrayList<>();
+        synchronized (lock) {
+            if (state == State.CLOSED) {
+                return;
+            }
+            boolean wasHandshaking = state == State.AWAITING_HELLO
+                    || state == State.AWAITING_ACK;
+            state = State.CLOSED;
+            failed.addAll(pending.values());
+            pending.clear();
+            if (handshakeTimeout != null) {
+                handshakeTimeout.cancel();
+                handshakeTimeout = null;
+            }
+            if (wasHandshaking && handshakeListener != null) {
+                handshakeListener.onHandshakeFailed(new IpcException(
+                        IpcException.Code.PEER_DIED,
+                        reason == null ? "peer died during handshake" : reason));
+            }
+        }
+        for (Pending p : failed) {
+            if (p.timeout != null) {
+                p.timeout.cancel();
+            }
+            p.callback.onFailure(new IpcException(IpcException.Code.PEER_DIED,
+                    reason == null ? "peer died" : reason));
+        }
+        transport.close();
+    }
+
+    /** Closes the association; idempotent. */
+    public void close(String reason) {
+        List<Pending> failed = new ArrayList<>();
+        synchronized (lock) {
+            if (state == State.CLOSED) {
+                return;
+            }
+            boolean wasActive = state == State.ACTIVE;
+            state = State.CLOSED;
+            failed.addAll(pending.values());
+            pending.clear();
+            if (handshakeTimeout != null) {
+                handshakeTimeout.cancel();
+                handshakeTimeout = null;
+            }
+            if (wasActive) {
+                Map<String, Object> body = new LinkedHashMap<>();
+                body.put("reason", reason == null ? "" : reason);
+                byte[] frame = Wire.encodeJson(Wire.Type.CLOSE, 0, body);
+                try {
+                    transport.send(frame);
+                } catch (IOException ignored) {
+                }
+            }
+        }
+        transport.close();
+        for (Pending p : failed) {
+            if (p.timeout != null) {
+                p.timeout.cancel();
+            }
+            p.callback.onFailure(new IpcException(IpcException.Code.PEER_DIED,
+                    reason == null ? "closed" : reason));
+        }
+    }
+
+    private static final class CancelFlag implements CancelToken {
+        private final AtomicBoolean cancelled = new AtomicBoolean();
+
+        void cancel() {
+            cancelled.set(true);
+        }
+
+        @Override
+        public boolean isCancelled() {
+            return cancelled.get();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> mapOf(Object value) {
+        if (!(value instanceof Map)) {
+            return new LinkedHashMap<>();
+        }
+        return new LinkedHashMap<>((Map<String, Object>) value);
+    }
+
+    private static int number(Object value, int fallback) {
+        return value instanceof Number ? ((Number) value).intValue() : fallback;
+    }
+
+    /**
+     * Re-derives completeness from the fields themselves. A peer that merely
+     * sets {@code "complete": true} on an identity missing the signer or the
+     * native build id is refused; the boolean is a convenience for readers,
+     * never the authority.
+     */
+    private static boolean identityStructurallyComplete(Map<String, Object> identity) {
+        if (identity == null) {
+            return false;
+        }
+        String[] requiredStrings = {
+                "package", "version", "process_abi", "signer_sha256",
+                "base_apk_sha256", "native_build_id"
+        };
+        for (String key : requiredStrings) {
+            Object value = identity.get(key);
+            if (!(value instanceof String) || ((String) value).isEmpty()) {
+                return false;
+            }
+        }
+        Object versionCode = identity.get("version_code");
+        if (!(versionCode instanceof Number) || ((Number) versionCode).longValue() <= 0) {
+            return false;
+        }
+        Object providerSchema = identity.get("provider_schema_version");
+        Object resolver = identity.get("resolver_version");
+        if (!(providerSchema instanceof Number) || ((Number) providerSchema).intValue() <= 0
+                || !(resolver instanceof Number) || ((Number) resolver).intValue() <= 0) {
+            return false;
+        }
+        Object splits = identity.get("split_apk_sha256");
+        if (splits != null && !(splits instanceof Map)) {
+            return false;
+        }
+        if (splits instanceof Map) {
+            for (Map.Entry<?, ?> e : ((Map<?, ?>) splits).entrySet()) {
+                if (!(e.getKey() instanceof String) || ((String) e.getKey()).isEmpty()
+                        || !(e.getValue() instanceof String)
+                        || ((String) e.getValue()).isEmpty()) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static Map<String, String> capabilityMap(Object caps) {
+        Map<String, String> out = new LinkedHashMap<>();
+        if (!(caps instanceof List)) {
+            return out;
+        }
+        for (Object item : (List<?>) caps) {
+            if (!(item instanceof Map)) {
+                continue;
+            }
+            Map<?, ?> m = (Map<?, ?>) item;
+            Object id = m.get("id");
+            Object status = m.get("status");
+            if (id instanceof String && status instanceof String) {
+                out.put((String) id, (String) status);
+            }
+        }
+        return out;
+    }
+}

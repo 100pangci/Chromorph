@@ -334,7 +334,18 @@ def java_home() -> Path:
     locked = lock_toolchain().get("jdk", {}).get("home")
     if locked and Path(locked).exists():
         return Path(locked)
-    raise CemError("JDK not found (set JAVA_HOME or pin toolchain.jdk.home)")
+    # A JDK on PATH is a valid toolchain even when JAVA_HOME is unset. Deriving
+    # the home from the javac that would actually run keeps the fallback honest:
+    # it never invents a different compiler than the shell would use.
+    import shutil
+
+    javac = shutil.which("javac")
+    if javac:
+        home = Path(os.path.realpath(javac)).parent.parent
+        if (home / "bin" / "javac").exists():
+            return home
+    raise CemError("JDK not found (set JAVA_HOME, put javac on PATH, or pin "
+                   "toolchain.jdk.home)")
 
 
 def java_tool(name: str) -> Path:
