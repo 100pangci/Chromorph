@@ -1,6 +1,6 @@
 # 方案 B：扩展运行时与官方 Chrome 宿主嫁接
 
-**状态**：架构方向已确定；参考运行时侧已在真机跑到 Running 级验收。Phase 6 已实现官方 Chrome 侧的能力框架、带鉴权的生产 IPC 传输、宿主挂载流水线与独立引擎宿主 App（`org.cem.enginehost`），但引擎宿主当前**未嵌入**原生扩展运行时，因此它只声明传输健康为 DEGRADED、全部扩展能力为 UNSUPPORTED；官方 Chrome 的扩展能力仍未获得。
+**状态**：架构方向已确定；参考运行时侧已在真机跑到 Running 级验收。Phase 6 已实现官方 Chrome 侧的能力框架、带鉴权的生产 IPC 传输、宿主挂载流水线与独立引擎宿主 App（`org.cem.enginehost`）；2026-12-10 已在真机完成官方 Chrome → 引擎宿主的 Binder 握手（session ACTIVE）。但引擎宿主当前**未嵌入**原生扩展运行时，因此它只声明传输健康为 DEGRADED、全部扩展能力为 UNSUPPORTED；官方 Chrome 的扩展能力仍未获得。
 **证据基线**：Chromium `159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`（本仓库 `upstream/chromium/src`）。
 **相关文档**：`docs/ENGINE_CAPABILITY_MATRIX.md`（逐能力分类与源码行号）、`docs/NATIVE_FEASIBILITY.md`（为什么独立 .so 路线被否决）、`docs/STATUS.md`（实测记录）。
 
@@ -102,6 +102,10 @@ JNI 面（`J/N` mux、`ArtMethod` 函数指针、`BrowserContextHandle` 的 `()J
   均拒绝会话；订阅默认拒绝（`SubscriptionPolicy` 为 null 即 deny）。
 - **Binder 传输**：三个普通 transaction（REGISTER / SEND / UNREGISTER）加客户端
   回调 `DELIVER`，不使用 AIDL；服务端每笔 transaction 都重新校验调用 UID。
+  客户端的 `Intent` 由 pin 中的 action 加显式包名构造，因此引擎宿主的 service
+  必须声明匹配的 `intent-filter`——否则系统在解析期就报 `not found`，
+  `bindService` 返回 false，根本到不了鉴权层。intent-filter 只解决解析，不授予
+  任何权限；真正的门禁仍是每事务 ACL。
 - **鉴权**：服务不在 manifest 上要求签名权限，因为注入的模块运行在浏览器 UID
   （`com.android.chrome`）下，无权持有授予 `org.cem.loader` 的权限。实际门禁是
   每事务的 UID → 包名 → 证书 SHA-256 检查，白名单由构建参数
@@ -128,6 +132,13 @@ JNI 面（`J/N` mux、`ArtMethod` 函数指针、`BrowserContextHandle` 的 `()J
 宿主 build id `cem-enginehost-java-1` 只标识这个 Java 传输壳。嵌入真实引擎时
 必须替换 `EngineRuntime` 并同时更换 build id，因为旧 pin 不应嫁接到新实现。
 
+真机结果（2026-12-10）：Chrome 158 冷启动后完成 bind → HELLO → HELLO_ACK，
+`engine.health`/`engine.capabilities`/`engine.runtime_state` 均为 DEGRADED，
+`engine.extension.*`、`engine.event.dispatch`、`engine.dnr.evaluate` 均为
+UNSUPPORTED；`compatibility.json` 记录 session `0ef2b195…`（ACTIVE）、引擎
+build `cem-enginehost-java-1`、协议 1。这正是 `AbsentEngineRuntime` 的预期
+诚实报告，不是扩展能力可用的证据。
+
 ## 8. 安全不变量
 
 - 不关闭 Chromium 的 CFI、沙箱、站点隔离或其它安全机制；
@@ -147,9 +158,9 @@ JNI 面（`J/N` mux、`ArtMethod` 函数指针、`BrowserContextHandle` 的 `()J
 | provider 框架 | `CapabilityProvider.java`、`CapabilityResolver.java`、`ProviderSelector.java`、`CompatibilityReport.java` | JVM 断言：异常 provider 只降级自己；报告 JSON 逐行可读 |
 | DEX 解析硬化 | `HostDex.java`、`HostInterfaceResolver.java`、`HostInterfaceManifest.java` | 合成 dex + 真实 Chrome 158：split_chrome 里 `isIncognito=133`、`isDestroyed=130`，base 中 `LJ/N;->ZJ(IJ)Z` |
 | 帧协议与 IPC 会话 | `loader/.../ipc/` | JVM：握手/鉴权/build 不匹配/超时/CANCEL/背压/订阅默认拒绝/共享 resume store（108 断言） |
-| Binder 传输与宿主鉴权 | `loader/.../ipc/binder/`、`engine/host/` | JVM：ACL 解析与拒绝路径（21 断言）；真机：待解锁后采集 |
-| 宿主挂载流水线 | `loader/.../engine/HostAttachment.java`、`EngineBridge.java`、`EngineHostConfig.java` | 模块构建通过；真机：待解锁后采集 |
-| 引擎宿主 App | `engine/host/`、`tools/build/build_engine_host.py` | APK 构建/签名通过（44.5 KiB），pin 与 ACL 生成 |
+| Binder 传输与宿主鉴权 | `loader/.../ipc/binder/`、`engine/host/` | JVM：ACL 解析与拒绝路径（21 断言）；真机（2026-12-10）：Chrome UID 事务通过 ACL，HELLO/HELLO_ACK 完成，session `0ef2b195…` 为 ACTIVE |
+| 宿主挂载流水线 | `loader/.../engine/HostAttachment.java`、`EngineBridge.java`、`EngineHostConfig.java` | 真机：`CEM starting host attachment` → 完整身份 → `CEM engine attachment complete`；`files/cem/compatibility.json` 含 session/build/protocol |
+| 引擎宿主 App | `engine/host/`、`tools/build/build_engine_host.py` | APK 构建/签名通过（44.5 KiB），pin 与 ACL 生成；真机：`CEM engine host started; build=cem-enginehost-java-1` |
 
 ### 9.2 已修正的旧缺陷
 
@@ -167,6 +178,11 @@ JNI 面（`J/N` mux、`ArtMethod` 函数指针、`BrowserContextHandle` 的 `()J
   该 profile 的 `ExtensionSystem::Get()` 与 `ExtensionRegistry::Get()` 都非空后
   才推进 `EXTENSION_SYSTEM_READY`；`ExtensionsBrowserClient::Get() != null`
   不再作为就绪证据。
+- 真机发现：`EngineIpcService` 缺少 pin action 的 `intent-filter`，导致客户端
+  `bindService` 返回 false（系统日志 `not found`）。已补 filter；鉴权不变。
+- 真机发现：连接成功后的兼容报告把能力映射的 `toString()` 写进
+  `engine_build_id` 且 `session=null`。现在写入握手得到的真实 `HostSession`
+  （session id/generation 来自 HELLO_ACK，engine build id/protocol 来自 pin）。
 
 ### 9.3 未实现（不冒充完成）
 

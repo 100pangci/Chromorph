@@ -764,16 +764,46 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 | 引擎身份去硬编码 | 已实现并测试 | `engine/gen_identity.py` 从 `//chrome/VERSION`、`//build/util/LASTCHANGE` 派生；`BUILD.gn` 无 159/commit 字面量 |
 | 引擎状态阶梯修正 | 已实现（未重编） | `cem_profile_create` 要求 UI 线程并观察 profile 的 `ExtensionSystem/ExtensionRegistry`；`verify_engine_ladder.py` 已更新 |
 
-### 11.2 真机状态
+### 11.2 真机状态（2026-12-10 18:33 / 18:38 冷启动采集）
 
 - 设备：`9acdf429`（socrates，Android 17/SDK 37），Chrome `158.0.8127.107`。
 - 已安装：`org.cem.loader`（2.0.0-alpha1，带 pin）、`org.cem.enginehost`（ACL 允许
   `com.android.chrome`，证书 SHA-256 `f0fd6c5b…db83`）。
 - LSPosed 2.2.2：System server connected；`org.cem.loader` 对
   `com.android.chrome` 的 scope 与启用状态已在配置库确认。
-- **未完成**：设备在模块重装后的锁屏状态，Chrome 非 directBootAware，解锁前
-  无法启动。因此本报告的“官方 Chrome 内挂载/握手”尚缺真机 logcat 与
-  `files/cem/compatibility.json`；这部分不得标记为已验收。解锁后重跑即可补齐。
+- **挂载流水线已在官方 Chrome 进程内真实执行**：logcat 出现
+  `CEM starting host attachment` → `CEM attachment: resolving host artifact identity`
+  → `CEM host interfaces: … build=12bc2fc5…`，随后写入
+  `/data/user/0/com.android.chrome/files/cem/compatibility.json`。
+- **完整宿主身份**（报告 `host.complete=true`）：`com.android.chrome`
+  `158.0.8127.107 (812710704)`、实际进程 ABI arm64、signer SHA-256
+  `f0fd6c5b…db83`、base APK 与 5 个 split 的 SHA-256、native build id
+  `12bc2fc5eb8176410e9dff1799a0dc9304705c30`、provider schema 1、resolver 2，
+  `missing=[]`、`errors=[]`。
+- **Binder IPC 真实握手成功**：引擎宿主进程打印 `CEM engine host started;
+  build=cem-enginehost-java-1` 与 `awaiting HELLO`；Chrome 侧打印
+  `CEM engine session 0ef2b195-93d1-430c-8cf2-072c68e68878 gen=0 caps=14` 与
+  `CEM engine attachment complete`。`compatibility.json` 的 `session` 为
+  `{state=ACTIVE, generation=0, engine_build_id=cem-enginehost-java-1,
+  protocol_version=1}`，`engine_build_id` 与 `protocol_version` 顶层字段一致。
+- **能力状态如实**：`webcontents.is_incognito`/`is_destroyed` 由 jni-zero
+  RESOLVED（switch 133/130，未接活体探针）；`host.browser_process`、
+  `profile.regular`/`incognito` 由 dex-java RESOLVED；`tabs.model_*`、
+  `extensions.menu`、`extensions.webui` UNSUPPORTED；`engine.health`、
+  `engine.capabilities`、`engine.runtime_state` DEGRADED（引擎宿主未嵌入原生
+  运行时，health `ok=false`、`runtime_state=UNAVAILABLE`）；全部
+  `engine.extension.*`、`engine.event.dispatch`、`engine.dnr.evaluate`
+  UNSUPPORTED。报告总体 `ok=false`，不冒充可运行。
+- **本轮真机发现并修复的两个缺陷**：
+  1. `EngineIpcService` 原先缺少 `org.cem.enginehost.IPC` 的 intent-filter，
+     `bindService` 被系统解析为 `Intent … not found` 并返回 false。补上
+     intent-filter 后握手成功；服务仍然不要求任何 manifest 权限，授权仍是
+     每事务 UID→包→证书 SHA-256 ACL。
+  2. 连接成功后的兼容报告曾把能力映射的 `toString()` 写进 `engine_build_id`，
+     且 `session=null`。现在报告携带握手实际得到的 `HostSession`
+     （peer session id/generation + pin 的 engine build id/protocol version）。
+- 鉴权成功路径已由 Chrome UID 的真实事务验证；拒绝路径（未列出包、证书不
+  匹配、格式错误 ACL、空 ACL）由 `EngineHostTest` 的 21 条 JVM 断言覆盖。
 
 ### 11.3 边界
 
@@ -786,8 +816,7 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 
 ### 11.4 下一步
 
-1. 解锁设备，采集 `CEM` logcat 与 `compatibility.json`，核对身份字段
-   （process ABI、签名、APK 摘要、native build id）与各能力状态。
-2. 在引擎宿主中嵌入真实 `EngineRuntime`（JNI 桥），更换 build id，重生成 pin。
-3. 实现 CDP（T1）provider 与官方 Chrome 侧观测/执行 seam。
-4. 第三方扩展与 DNR 验收。
+1. 在引擎宿主中嵌入真实 `EngineRuntime`（JNI 桥），更换 build id，重生成 pin；
+   重跑本节的冷启动采集作为回归（期望 engine.health 从 DEGRADED 上升）。
+2. 实现 CDP（T1）provider 与官方 Chrome 侧观测/执行 seam。
+3. 第三方扩展与 DNR 验收。

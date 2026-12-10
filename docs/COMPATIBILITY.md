@@ -47,6 +47,6 @@
 | 浏览器原生扩展 UI/registry | ❌（158 实测全部缺失） |
 | 能力框架（身份/状态/证据/报告） | ✅ 已实现并构建（JVM 108 断言） |
 | `webcontents.is_incognito` / `is_destroyed` provider | ✅ DEX 常量已用 baksmali/dexdump 在 158 上复核；未接活体 WebContents 探针，状态停在 RESOLVED，不冒充 AVAILABLE |
-| 生产 IPC 客户端（Binder + 帧协议） | ✅ 已实现并构建；真机握手待解锁后采集 |
-| 独立引擎宿主传输 | ✅ 已构建；原生运行时未嵌入，扩展能力如实 UNSUPPORTED |
+| 生产 IPC 客户端（Binder + 帧协议） | ✅ 真机握手成功（2026-12-10，session `0ef2b195…`，协议 1，14 项引擎能力） |
+| 独立引擎宿主传输 | ✅ 真机 bind/HELLO/HELLO_ACK 全链路；原生运行时未嵌入：engine.health/runtime_state DEGRADED，扩展能力如实 UNSUPPORTED |
 | 方案 B 宿主嫁接（扩展能力） | ❌ 仍依赖引擎运行时嵌入 |

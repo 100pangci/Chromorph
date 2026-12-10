@@ -24,9 +24,19 @@
         android:allowBackup="false"
         android:debuggable="false">
 
+        <!-- The intent filter is what makes the pin's action resolvable: the
+             client binds with Intent(action).setPackage(org.cem.enginehost),
+             and without a matching filter the system reports "not found"
+             (bindService returns false) even though the service is exported.
+             The filter does not widen access beyond the exported service;
+             authorization stays per-transaction in EngineBinder/AuthPolicy. -->
         <service
             android:name=".EngineIpcService"
             android:exported="true"
-            android:directBootAware="false" />
+            android:directBootAware="false">
+            <intent-filter>
+                <action android:name="org.cem.enginehost.IPC" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

@@ -13,6 +13,7 @@ import org.cem.loader.capability.CapabilityResolver;
 import org.cem.loader.capability.CapabilityStatus;
 import org.cem.loader.capability.CompatibilityReport;
 import org.cem.loader.capability.HostIdentity;
+import org.cem.loader.capability.HostSession;
 import org.cem.loader.capability.provider.DexJavaProvider;
 import org.cem.loader.capability.provider.EngineIpcProvider;
 import org.cem.loader.capability.provider.JniZeroProvider;
@@ -143,7 +144,7 @@ public final class HostAttachment {
         resolver.resolveAll();
         sRegistry = registry;
         sResolver = resolver;
-        emitReport(resolver, registry, identity, null, app);
+        emitReport(resolver, registry, identity, null, null, app);
 
         if (config == null) {
             Log.w(TAG, "CEM no engine host pin in the module APK; "
@@ -172,9 +173,17 @@ public final class HostAttachment {
                     resolver.addProvider(new EngineIpcProvider("engine-ipc", peer, 5000));
                     resolver.resolveAll();
                 }
+                // The report must carry the session that actually completed the
+                // handshake, not a placeholder: an engine build id or session id
+                // invented by the host would defeat the identity check the IPC
+                // layer just performed.
+                HostSession session = new HostSession(peer.sessionId(), connectedIdentity,
+                        pin.engineBuildId, pin.protocolVersion, peer.generation());
+                session.beginHandshake();
+                session.activate();
                 Log.i(TAG, "CEM engine attachment complete: session="
                         + peer.sessionId() + " caps=" + peer.peerCapabilities());
-                emitReport(resolver, registry, connectedIdentity, peer, application);
+                emitReport(resolver, registry, connectedIdentity, session, peer, application);
             }
 
             @Override
@@ -183,7 +192,7 @@ public final class HostAttachment {
                 CapabilityResolver resolver = sResolver;
                 CapabilityRegistry registry = sRegistry;
                 if (resolver != null && registry != null) {
-                    emitReport(resolver, registry, sIdentity, null, application);
+                    emitReport(resolver, registry, sIdentity, null, null, application);
                 }
             }
         }, 15000);
@@ -208,7 +217,8 @@ public final class HostAttachment {
      * be pulled with {@code adb pull} without relying on logcat truncation.
      */
     private static void emitReport(CapabilityResolver resolver, CapabilityRegistry registry,
-                                   HostIdentity identity, IpcPeer peer, Application app) {
+                                   HostIdentity identity, HostSession session, IpcPeer peer,
+                                   Application app) {
         List<CapabilityRequirement> requirements = new ArrayList<>(REQUIREMENTS);
         if (peer == null) {
             for (CapabilityRequirement requirement : requirements) {
@@ -221,9 +231,9 @@ public final class HostAttachment {
                 }
             }
         }
-        CompatibilityReport report = resolver.report(requirements, identity, null,
-                peer == null ? "" : peer.peerCapabilities().toString(),
-                peer == null ? 0 : 1);
+        CompatibilityReport report = resolver.report(requirements, identity, session,
+                session == null ? "" : session.engineBuildId(),
+                session == null ? 0 : session.protocolVersion());
         sReport = report;
         for (CapabilityRegistry.Snapshot snapshot : registry.snapshots()) {
             Log.i(TAG, "CEM capability " + snapshot.status + " " + snapshot.descriptor.id()

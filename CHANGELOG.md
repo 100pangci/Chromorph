@@ -57,6 +57,16 @@ software at present.
 
 ### Fixed
 
+- Engine host IPC service now declares the pinned action
+  (`org.cem.enginehost.IPC`) as an intent filter. Without it the system
+  reported `Unable to start service Intent … not found` and `bindService`
+  returned false before any authorization ran; the real device handshake now
+  completes. The filter grants nothing: authorization remains the
+  per-transaction UID → package → certificate ACL.
+- After a successful engine handshake the compatibility report now records the
+  real `HostSession` (session id and generation from HELLO_ACK, engine build
+  id and protocol from the pin). Previously it wrote the capability map's
+  `toString()` into `engine_build_id` and left `session` null.
 - `HostDex` distinguishes overloads by the exact caller signature, returns
   AMBIGUOUS when caller sites disagree, and refuses truncated/unknown
   instruction streams instead of guessing a switch number.
