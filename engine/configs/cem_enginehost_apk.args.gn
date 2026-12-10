@@ -1,0 +1,111 @@
+# CEM 2.0 — native engine host APK build configuration
+#
+# Target: Chromium 159.0.8154.58 + cem-minimal-extensions stack +
+# tools/build/apply_reference_runtime_patch.py +
+# tools/build/apply_enginehost_patch.py.
+#
+# This produces the productive engine host: a Chromium build with the native
+# extension system compiled in, plus the engine IPC service and the JNI bridge
+# that answer extension requests from this build's real ExtensionRegistry. It
+# is the runtime behind org.cem.enginehost that the LSPosed module pins; it is
+# not a test host and never preloads a fixture extension.
+#
+# The build deliberately reuses the reference APK's out directory and ninja
+# cache. Only Java packaging and the manifest identity change; the ~51k C++
+# objects from the reference build stay valid.
+#
+# Native library signing: the APK is signed with the project debug key so it
+# still updates the transport-shell engine host installed on a test device,
+# and so the loader pin's package/signer check keeps matching the same
+# certificate. The keystore is staged into //engine/chromium by
+# tools/build/build_enginehost_apk.py.
+
+target_os = "android"
+target_cpu = "arm64"
+v8_target_cpu = "arm64"
+
+is_debug = false
+is_official_build = false
+is_component_build = false
+symbol_level = 1
+strip_debug_info = false
+dcheck_always_on = false
+treat_warnings_as_errors = false
+use_thin_lto = false
+
+# --- CEM extension enablement ----------------------------------------------
+# Same switches that produced the Running-level reference acceptance: the
+# Android extension system must be compiled in, and the engine host bootstrap
+# appends --enable-features=EnableExtensionsAndroid before native init.
+is_desktop_android_thorium = true
+enable_extensions_core = true
+enable_platform_apps = false
+enable_hosted_apps = false
+
+# This build, and only this build, compiles the engine IPC service, the native
+# runtime and its JNI bridge, ships the caller ACL, and registers the service in
+# the manifest. Declared in //engine/chromium/enginehost_build.gni.
+cem_enginehost_build = true
+
+enable_webui = true
+enable_webui_ntp = true
+
+# --- Android product identity ----------------------------------------------
+# The engine host is a separate app: its own package, its own profile and its
+# own data directory. It must never read the official Chrome profile, and the
+# official Chrome APK keeps its own signature and package untouched.
+android_channel = "stable"
+chrome_public_manifest_package = "org.cem.enginehost"
+system_webview_package_name = "org.cem.enginehost.webview"
+trichrome_library_package = "org.cem.enginehost.trichromelibrary"
+use_stable_package_name = false
+
+# --- Android platform -------------------------------------------------------
+android_sdk_release = "public"
+is_high_end_android = true
+optimize_for_size = false
+enable_resource_allowlist_generation = false
+disable_android_lint = true
+
+# debuggable_apks is derived as enable_wrap_sh && !is_official_build, and
+# enable_wrap_sh is true whenever android_custom_env is non-empty. The engine
+# host acceptance needs `adb shell run-as` to push an unpacked extension into
+# the app's private directory, exactly like the reference runtime.
+android_custom_env = "CEM_ENGINEHOST_ACCEPTANCE=1"
+
+# --- signing ----------------------------------------------------------------
+# Same certificate as the transport-shell host and the loader module, so an
+# update installs over the shell and the loader pin keeps matching. The
+# keystore is not committed; the build script stages it before gn gen.
+android_keystore_path = "//engine/chromium/cem-debug.keystore"
+android_keystore_name = "cem"
+android_keystore_password = "cemdebug"
+
+# --- toolchain --------------------------------------------------------------
+enable_stripping = false
+exclude_unwind_tables = true
+use_lld = true
+# See cem_reference_apk.args.gn: this tree's mold rejects lld's -z force-bti
+# while every link carries --fatal-warnings. use_lld keeps BTI hardening and
+# only changes link command lines.
+use_mold = false
+use_siso = false
+enable_rust = true
+enable_precompiled_headers = false
+clang_use_chrome_plugins = true
+
+# --- media ------------------------------------------------------------------
+media_use_ffmpeg = true
+media_use_libvpx = true
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+
+# --- deliberately off -------------------------------------------------------
+enable_reporting = false
+enable_remoting = false
+enable_vr = false
+enable_arcore = false
+enable_openxr = false
+enable_cardboard = false
+include_both_v8_snapshots = false
+disable_fieldtrial_testing_config = true

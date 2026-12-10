@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Negative authentication probe for the engine IPC service.
+
+     This app is deliberately NOT in the engine host's ACL. It binds the same
+     exported service and speaks the same Binder transactions the official
+     Chrome loader uses, then expects every one of them to be refused. That is
+     the only on-device evidence that a foreign UID cannot use the extension
+     service, as opposed to the ACL unit tests which only parse the file.
+
+     Package name and signer differ from com.android.chrome, so AuthPolicy must
+     deny. If the probe ever reports a successful registration, the service is
+     admitting unlisted callers and the build is broken. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.cem.ipcprobe">
+    <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="36"/>
+    <!-- Android 11+ package visibility: without a queries entry a process may
+         not resolve an explicitly named package it did not install. The
+         loader does the equivalent inside the browser; the probe must too,
+         otherwise bindService returns false for visibility rather than for
+         authentication and the negative test proves nothing. -->
+    <queries>
+        <package android:name="org.cem.enginehost"/>
+    </queries>
+    <application android:label="CEM IPC probe">
+        <activity android:name=".IpcProbe"
+                  android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

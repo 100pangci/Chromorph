@@ -78,8 +78,7 @@ SPLIT_INSERT = SPLIT_ANCHOR + f"""            // {MARKER} begin.
             // {MARKER} end.
 """
 
-HELPER = f"""
-    // {MARKER} begin.
+HELPER = f"""    // {MARKER} begin.
     private static final String REFERENCE_FLAGS_FILE = "cem-reference-flags.txt";
     private static final String REFERENCE_EXTENSION_ASSET = "cem-reference/extensions";
 
@@ -97,6 +96,13 @@ HELPER = f"""
      */
     private static void seedReferenceCommandLineAndExtensions(
             android.content.Context context) {{
+        // The fixture, its flags file and its asset subtree belong to the
+        // reference runtime only. The same Chromium source tree also builds
+        // the productive engine host (org.cem.enginehost), which must never
+        // preload a test extension from another runtime's conventions.
+        if (!"org.cem.reference".equals(context.getPackageName())) {{
+            return;
+        }}
         try {{
             java.util.ArrayList<String> args = new java.util.ArrayList<>();
             java.io.File flagsFile =
@@ -240,44 +246,60 @@ SPLIT_HELPER_ANCHOR = """    private static Boolean shouldUseDebugFlags() {
 #    expands a glob over a directory that might be absent.
 # ---------------------------------------------------------------------------
 CHROME_BUILD_GN = SRC / "chrome" / "android" / "BUILD.gn"
-NON_PAK_ANCHOR = """  java_group("chrome_public_non_pak_assets") {
-    deps = [
-      "//chrome/android/webapk/libs/runtime_library:runtime_library_assets",
-    ]
-  }
-"""
-NON_PAK_NEW = f"""  java_group("chrome_public_non_pak_assets") {{
-    deps = [
-      "//chrome/android/webapk/libs/runtime_library:runtime_library_assets",
-      # {MARKER}: the reference runtime preloads a test extension. The files
-      # are copied into //chrome/android/cem_reference_assets by
+# Insertion is two independent anchors rather than one group-shaped template:
+# the productive engine host patch also touches this group (it appends its ACL
+# asset inside the same deps list), and a whole-group template would stop
+# matching as soon as the other patch is applied. The dep line anchor is
+# unique in the file.
+NON_PAK_DEP_ANCHOR = (
+    '      "//chrome/android/webapk/libs/runtime_library:runtime_library_assets",\n')
+NON_PAK_DEP_INSERT = NON_PAK_DEP_ANCHOR + f"""      # {MARKER} begin.
+      # The reference runtime preloads a test extension. The files are copied
+      # into //chrome/android/cem_reference_assets by
       # tools/build/stage_reference_extension.py before gn gen; the explicit
       # list beside them is generated so GN never globs at generation time.
       "//chrome/android:cem_reference_assets",
-    ]
-  }}
+      # {MARKER} end.
+"""
 
-  # {MARKER}: test-extension assets for the reference runtime only.
+NON_PAK_TARGET_ANCHOR = '  java_group("chrome_public_non_pak_assets") {\n'
+NON_PAK_TARGET_INSERT = f"""  # {MARKER} begin.
+  # Test-extension assets for the reference runtime only.
   #
   # The import is unconditional because GN has no file-existence function.
   # `exists()` and `file_exists()` are both unbuilt-in in GN 2616 (checked
   # against the build host's gn: `gn help exists` and `gn help file_exists`
   # both say "No help"), so a guard around this import fails `gn gen` with
   # "Unknown function". stage_reference_extension.py therefore always writes
-  # the .gni, falling back to empty lists when no fixture is staged, and
-  # android_assets accepts empty renaming lists (no sources -> no action).
+  # the .gni, falling back to empty lists when no fixture is staged.
+  #
+  # The target is package-gated because the same checkout also builds the
+  # productive engine host, which must not ship (or load) the fixture. The
+  # else branch exists because chrome_public_non_pak_assets names this label
+  # unconditionally: an empty group keeps the label resolvable and contributes
+  # no assets. An android_assets with empty renaming lists does NOT work:
+  # android_assets only reads invoker.renaming_destinations when
+  # renaming_sources is non-empty, and GN then reports the assignment as
+  # having had no effect.
   import("//chrome/android/cem_reference_assets/cem_reference_assets.gni")
 
-  android_assets("cem_reference_assets") {{
-    # Only renaming_sources, not sources + renaming_sources:
-    # android_assets flattens both into one list and emits one output entry
-    # per source, so naming a file in both doubles it and trips
-    # renaming_sources.length != renaming_destinations.length.
-    renaming_sources = cem_reference_asset_sources
-    renaming_destinations = cem_reference_asset_outputs
-    disable_compression = true
+  if (chrome_public_manifest_package == "org.cem.reference") {{
+    android_assets("cem_reference_assets") {{
+      # Only renaming_sources, not sources + renaming_sources:
+      # android_assets flattens both into one list and emits one output entry
+      # per source, so naming a file in both doubles it and trips
+      # renaming_sources.length != renaming_destinations.length.
+      renaming_sources = cem_reference_asset_sources
+      renaming_destinations = cem_reference_asset_outputs
+      disable_compression = true
+    }}
+  }} else {{
+    group("cem_reference_assets") {{
+    }}
   }}
-"""
+  # {MARKER} end.
+
+""" + NON_PAK_TARGET_ANCHOR
 
 
 def _read(path: Path) -> str:
@@ -363,104 +385,60 @@ def apply(check_only: bool = False) -> int:
         cc.ok(f"added reference bootstrap to {cc.rel(SPLIT)}")
 
     if not want_assets:
-        if NON_PAK_ANCHOR not in chrome_gn:
-            cc.error(f"{cc.rel(CHROME_BUILD_GN)}: non_pak_assets anchor not found")
+        if NON_PAK_DEP_ANCHOR not in chrome_gn:
+            cc.error(f"{cc.rel(CHROME_BUILD_GN)}: non_pak_assets dep anchor "
+                     "not found")
             return 1
-        chrome_gn = chrome_gn.replace(NON_PAK_ANCHOR, NON_PAK_NEW, 1)
+        if NON_PAK_TARGET_ANCHOR not in chrome_gn:
+            cc.error(f"{cc.rel(CHROME_BUILD_GN)}: non_pak_assets group anchor "
+                     "not found")
+            return 1
+        chrome_gn = chrome_gn.replace(NON_PAK_DEP_ANCHOR,
+                                      NON_PAK_DEP_INSERT, 1)
+        chrome_gn = chrome_gn.replace(NON_PAK_TARGET_ANCHOR,
+                                      NON_PAK_TARGET_INSERT, 1)
         _write(CHROME_BUILD_GN, chrome_gn)
         cc.ok(f"added reference asset target to {cc.rel(CHROME_BUILD_GN)}")
 
     return 0
 
 
-def _gn_block_span(text: str) -> tuple[int, int] | None:
-    """Returns (start, end) of the injected GN `if`-block, or None.
+def _remove_marked_regions(text: str, comment: str) -> tuple[str, bool]:
+    """Removes every ``<comment> MARKER begin.`` .. ``end.`` region.
 
-    Marker-based removal, not exact-template matching: when the template
-    changes between versions, an older injected block no longer equals the
-    current template and an exact match silently leaves it behind. That
-    happened on the build host: `revert` reported success while the old
-    `exists(...)` target survived, and `gn gen` kept failing.
-
-    Walks back from the target declaration to the enclosing `if (`, includes
-    the contiguous marker comment lines above it, and brace-matches through
-    `} else { ... }` (an `if` body ending where an `else` follows is not the
-    end of the construct).
+    Removal is marker-based, not template-based: when the injected text
+    changes between versions, an older block no longer equals the current
+    template and exact matching silently leaves it behind. Every injected
+    region is delimited by both markers for exactly this reason.
     """
-    target = 'android_assets("cem_reference_assets")'
-    idx = text.find(target)
-    if idx < 0:
-        return None
-    if_idx = text.rfind("if (", 0, idx)
-    if if_idx < 0:
-        return None
-    start = if_idx
-    # Absorb the comment block above the `if`, but only up to (and including)
-    # the marker line -- the block ends there, and any earlier comment belongs
-    # to whatever upstream code precedes it.
-    #
-    # Walk to the *previous* physical line each iteration: `start` sits on the
-    # `if` line, so the newline at rfind("\n", 0, start) ends the line above.
-    # The earlier version used that newline as the start of the previous line,
-    # which handed back this line's own indentation, saw a blank line, and
-    # stopped before absorbing anything.
-    while start > 0:
-        above_nl = text.rfind("\n", 0, start)
-        if above_nl < 0:
-            break  # no line above; this is the first line of the file
-        prev_nl = text.rfind("\n", 0, above_nl)
-        line_start = prev_nl + 1
-        line = text[line_start:above_nl]
-        if line.strip().startswith("#"):
-            start = line_start
-            if MARKER in line:
-                # Absorbed the marker line; the injected header starts here.
-                break
-        else:
-            break
-    depth = 0
-    i = if_idx
-    while i < len(text):
-        c = text[i]
-        if c == "{":
-            depth += 1
-        elif c == "}":
-            depth -= 1
-            if depth == 0:
-                rest = text[i + 1:].lstrip()
-                if rest.startswith("else"):
-                    # `}` closed the if-body but the construct continues.
-                    brace = text.index("{", i + 1)
-                    depth = 1
-                    i = brace + 1
-                    continue
-                end = i + 1
-                while end < len(text) and text[end] in "\r\n":
-                    end += 1
-                return start, end
-        i += 1
-    return None
+    begin = f"{comment} {MARKER} begin."
+    endm = f"{comment} {MARKER} end."
+    while begin in text:
+        b = text.find(begin)
+        # Include the marker's indentation: leaving it behind would concatenate
+        # it with the next line's indentation and shift that statement.
+        b = text.rfind("\n", 0, b) + 1
+        e = text.find(endm, b)
+        if e < 0:
+            return text, False
+        e = text.find("\n", e) + 1
+        if e == 0:  # marker at EOF without a trailing newline
+            e = len(text)
+        text = text[:b] + text[e:]
+    return text, True
 
 
 def revert() -> int:
     if SPLIT.exists():
         text = _read(SPLIT)
-        begin = f"// {MARKER} begin."
-        endm = f"// {MARKER} end."
         # Two marker-delimited regions exist: the call-site insert and the
-        # helper block. Remove them one at a time from the start, because each
-        # removal shifts the offsets of the later one.
-        while begin in text:
-            b = text.find(begin)
-            e = text.find(endm, b)
-            if e < 0:
-                cc.error(f"{cc.rel(SPLIT)}: marker begin without end; clean "
-                         "the checkout instead")
-                return 1
-            e = text.find("\n", e) + 1
-            text = text[:b] + text[e:]
-        # The import was added in front of CommandLineInitUtil's import; undo
-        # it whether or not markers remained after the block removals.
+        # helper block.
+        text, ok = _remove_marked_regions(text, "//")
+        if not ok:
+            cc.error(f"{cc.rel(SPLIT)}: marker begin without end; clean the "
+                     "checkout instead")
+            return 1
+        # The import was added in front of CommandLineInitUtil's import.
         text = text.replace(
             "import org.chromium.base.CommandLine;\n"
             "import org.chromium.base.CommandLineInitUtil;",
@@ -474,29 +452,11 @@ def revert() -> int:
 
     if CHROME_BUILD_GN.exists():
         text = _read(CHROME_BUILD_GN)
-        # Remove the dep entry added to the non_pak_assets group, together with
-        # every comment line that belongs to it. The marker line is the *first*
-        # of several injected comment lines, so removal starts there and must
-        # extend through the dep line -- anchoring on the marker line alone
-        # leaves the following comment lines (which also contain the string
-        # `cem_reference_assets`) behind, and the "fully removed" assertion
-        # then fails.
-        dep_marker = f"# {MARKER}: the reference runtime preloads a test extension."
-        if dep_marker in text:
-            ms = text.find(dep_marker)
-            line_start = text.rfind("\n", 0, ms) + 1
-            dep_line = '"//chrome/android:cem_reference_assets",'
-            de = text.find(dep_line, ms)
-            if de < 0:
-                cc.error(f"{cc.rel(CHROME_BUILD_GN)}: dep marker without the "
-                         "dep line; clean the checkout instead")
-                return 1
-            de = text.find("\n", de) + 1
-            text = text[:line_start] + text[de:]
-        span = _gn_block_span(text)
-        if span is not None:
-            start, end = span
-            text = text[:start] + text[end:]
+        text, ok = _remove_marked_regions(text, "#")
+        if not ok:
+            cc.error(f"{cc.rel(CHROME_BUILD_GN)}: marker begin without end; "
+                     "clean the checkout instead")
+            return 1
         if MARKER in text or "cem_reference_assets" in text:
             cc.error(f"{cc.rel(CHROME_BUILD_GN)}: could not fully remove the "
                      "injected asset target; clean the checkout instead")

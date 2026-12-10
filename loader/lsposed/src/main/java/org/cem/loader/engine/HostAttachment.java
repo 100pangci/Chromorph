@@ -157,47 +157,171 @@ public final class HostAttachment {
             return;
         }
         Log.i(TAG, "CEM connecting to engine host " + config);
-        final EngineHostConfig pin = config;
-        final Application application = app;
-        EngineBridge bridge = new EngineBridge(app, identity, fingerprint, config,
-                requiredCaps, new EngineBridge.Listener() {
+        connectEngine(app, identity, fingerprint, config, requiredCaps, 0);
+    }
+
+    // ------------------------------------------------------------------
+    // Engine attachment with bounded reconnect
+    // ------------------------------------------------------------------
+
+    /** The number of bind attempts; the first connect is attempt zero. */
+    private static final int MAX_CONNECT_ATTEMPTS = 4;
+    /** Delay before attempt n+1; the last entry repeats only if raised. */
+    private static final long[] RECONNECT_BACKOFF_MS = {2000, 5000, 15000, 30000};
+    private static final String ENGINE_PROVIDER_ID = "engine-ipc";
+
+    private static volatile boolean sShuttingDown;
+
+    /**
+     * Binds, handshakes, and — if the engine dies or a bind fails before the
+     * session is active — retries a bounded number of times with backoff.
+     *
+     * <p>Without this, killing the engine host left official Chrome with a
+     * closed peer for the rest of the browser process lifetime, even though
+     * the service is {@code BIND_AUTO_CREATE} and becomes available again.
+     * Retries are bounded (not an infinite poll): after the last attempt the
+     * failure is reported and the engine capabilities stay invalidated.
+     *
+     * <p>Runs on the attachment executor for the first attempt and on the main
+     * looper for retries. Android's {@code bindService} and
+     * {@code ServiceConnection} callbacks require a live looper, and every
+     * official Chrome process has one.
+     */
+    private static void connectEngine(final Application app, final HostIdentity identity,
+                                      final HostFingerprint fingerprint,
+                                      final EngineHostConfig pin,
+                                      final List<String> requiredCaps,
+                                      final int attempt) {
+        if (sShuttingDown) {
+            return;
+        }
+        EngineBridge.Listener listener = new EngineBridge.Listener() {
             @Override
-            public void onConnected(IpcPeer peer, HostIdentity connectedIdentity,
-                                    HostFingerprint connectedFingerprint) {
-                CapabilityResolver resolver = sResolver;
-                CapabilityRegistry registry = sRegistry;
-                if (resolver == null || registry == null) {
-                    return;
-                }
-                synchronized (resolver) {
-                    resolver.addProvider(new EngineIpcProvider("engine-ipc", peer, 5000));
-                    resolver.resolveAll();
-                }
-                // The report must carry the session that actually completed the
-                // handshake, not a placeholder: an engine build id or session id
-                // invented by the host would defeat the identity check the IPC
-                // layer just performed.
-                HostSession session = new HostSession(peer.sessionId(), connectedIdentity,
-                        pin.engineBuildId, pin.protocolVersion, peer.generation());
-                session.beginHandshake();
-                session.activate();
-                Log.i(TAG, "CEM engine attachment complete: session="
-                        + peer.sessionId() + " caps=" + peer.peerCapabilities());
-                emitReport(resolver, registry, connectedIdentity, session, peer, application);
+            public void onConnected(final IpcPeer peer, final HostIdentity connectedIdentity,
+                                    final HostFingerprint connectedFingerprint) {
+                // Do not run the capability round trip on the frame-delivery
+                // thread. That thread is inside the engine host's synchronous
+                // HELLO_ACK transaction: the host is still blocked in
+                // Binder.transact() until this callback returns, so issuing a
+                // request (and waiting for its answer) here deadlocks both
+                // sides until the request times out. Handing the work to the
+                // attachment executor breaks the nested Binder wait; the
+                // handshake is already committed at this point.
+                EXECUTOR.execute(new Runnable() {
+                    @Override
+                    public void run() {
+                        finishAttachment(peer, connectedIdentity, attempt, app, pin);
+                    }
+                });
             }
 
             @Override
             public void onFailure(String reason) {
-                Log.w(TAG, "CEM engine attachment unavailable: " + reason);
-                CapabilityResolver resolver = sResolver;
-                CapabilityRegistry registry = sRegistry;
-                if (resolver != null && registry != null) {
-                    emitReport(resolver, registry, sIdentity, null, null, application);
+                Log.w(TAG, "CEM engine attachment unavailable: " + reason
+                        + " attempt=" + attempt);
+                try {
+                    CapabilityResolver resolver = sResolver;
+                    CapabilityRegistry registry = sRegistry;
+                    if (resolver != null && registry != null) {
+                        synchronized (resolver) {
+                            resolver.removeProvider(ENGINE_PROVIDER_ID);
+                            // The engine's capabilities were proven by a
+                            // session that no longer exists. A report must not
+                            // keep them AVAILABLE; invalidate the exact
+                            // provider rows (the state machine skips rows
+                            // that were already unsupported).
+                            registry.invalidateProvider(ENGINE_PROVIDER_ID,
+                                    "engine session lost: " + reason);
+                        }
+                        emitReport(resolver, registry, sIdentity, null, null, app);
+                    }
+                } catch (Throwable t) {
+                    Log.e(TAG, "CEM engine failure callback failed", t);
                 }
+                // Reconnect is scheduling, not validation: it must run even
+                // when the reporting path above failed.
+                scheduleReconnect(app, identity, fingerprint, pin, requiredCaps, attempt);
             }
-        }, 15000);
-        sBridge = bridge;
+        };
+        EngineBridge bridge;
+        synchronized (HostAttachment.class) {
+            if (sShuttingDown) {
+                return;
+            }
+            bridge = new EngineBridge(app, identity, fingerprint, pin, requiredCaps,
+                    listener, 15000);
+            sBridge = bridge;
+        }
         bridge.connect();
+    }
+
+    /**
+     * Runs the engine capability round trip off the Binder delivery thread.
+     *
+     * <p>Separated from the handshake callback because the callback executes
+     * inside the engine host's HELLO_ACK transaction: any request issued
+     * there cannot be answered until the host's transaction completes, and
+     * the host cannot complete it until the callback returns.
+     */
+    private static void finishAttachment(IpcPeer peer, HostIdentity identity, int attempt,
+                                         Application app, EngineHostConfig pin) {
+        try {
+            CapabilityResolver resolver = sResolver;
+            CapabilityRegistry registry = sRegistry;
+            if (resolver == null || registry == null) {
+                return;
+            }
+            synchronized (resolver) {
+                // A prior session's provider is dead; leaving it in the
+                // pipeline would let its stale failures run after this
+                // provider's freshly validated contract.
+                resolver.removeProvider(ENGINE_PROVIDER_ID);
+                resolver.addProvider(
+                        new EngineIpcProvider(ENGINE_PROVIDER_ID, peer, 5000));
+                resolver.resolveAll();
+            }
+            // The report must carry the session that actually completed
+            // the handshake, not a placeholder: an engine build id or
+            // session id invented by the host would defeat the identity
+            // check the IPC layer just performed.
+            HostSession session = new HostSession(peer.sessionId(), identity,
+                    pin.engineBuildId, pin.protocolVersion, peer.generation());
+            session.beginHandshake();
+            session.activate();
+            Log.i(TAG, "CEM engine attachment complete: session="
+                    + peer.sessionId() + " caps=" + peer.peerCapabilities()
+                    + " attempt=" + attempt);
+            emitReport(resolver, registry, identity, session, peer, app);
+        } catch (Throwable t) {
+            // An exception here must not be fatal to the browser. Report the
+            // failed attachment and let the session continue without engine
+            // capabilities.
+            Log.e(TAG, "CEM engine attachment callback failed", t);
+        }
+    }
+
+    private static void scheduleReconnect(final Application app, final HostIdentity identity,
+                                          final HostFingerprint fingerprint,
+                                          final EngineHostConfig pin,
+                                          final List<String> requiredCaps, final int attempt) {
+        if (sShuttingDown || attempt + 1 >= MAX_CONNECT_ATTEMPTS) {
+            if (!sShuttingDown) {
+                Log.w(TAG, "CEM engine reconnect exhausted after " + (attempt + 1)
+                        + " attempt(s); engine capabilities remain invalidated");
+            }
+            return;
+        }
+        long delay = RECONNECT_BACKOFF_MS[Math.min(attempt, RECONNECT_BACKOFF_MS.length - 1)];
+        Log.i(TAG, "CEM engine reconnect in " + delay + " ms (attempt "
+                + (attempt + 2) + "/" + MAX_CONNECT_ATTEMPTS + ")");
+        android.os.Handler handler = new android.os.Handler(
+                android.os.Looper.getMainLooper());
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                connectEngine(app, identity, fingerprint, pin, requiredCaps, attempt + 1);
+            }
+        }, delay);
     }
 
     private static org.cem.loader.capability.CapabilityDescriptor engineDescriptor(
@@ -277,7 +401,12 @@ public final class HostAttachment {
     }
 
     public static void shutdown() {
-        EngineBridge bridge = sBridge;
+        sShuttingDown = true;
+        EngineBridge bridge;
+        synchronized (HostAttachment.class) {
+            bridge = sBridge;
+            sBridge = null;
+        }
         if (bridge != null) {
             bridge.close("host shutdown");
         }

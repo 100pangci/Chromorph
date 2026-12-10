@@ -1,0 +1,73 @@
+// Copyright 2026 The Chromorph Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.cem.enginehost;
+
+import org.jni_zero.JniType;
+import org.jni_zero.NativeMethods;
+
+import org.chromium.chrome.browser.profiles.Profile;
+
+/**
+ * JNI bridge to the embedded Chromium extension runtime.
+ *
+ * <p>This class only exists in the native engine host build: it is compiled
+ * against Chromium's Java classes and linked to the Chromium browser library.
+ * The transport shell does not contain it, so its presence is what
+ * {@link EngineRuntimeFactory} uses to select the real runtime.
+ *
+ * <p>Every method must be called on the UI thread. The C++ side reads and
+ * mutates the extension registry, which is a UI-thread object; the Java caller
+ * schedules calls accordingly and blocks its own worker thread, never the UI
+ * thread, while waiting for a reply.
+ *
+ * <p>Results are JSON strings so the wire representation is identical to the
+ * one the IPC protocol already uses; nothing is projected into a fixed Java
+ * shape that would have to be kept in sync with the native state.
+ */
+public final class EngineHostBridge {
+
+    private EngineHostBridge() {}
+
+    /** Binds the runtime to the regular profile created by browser startup. */
+    static String attach(Profile profile) {
+        return EngineHostBridgeJni.get().attach(profile);
+    }
+
+    /** Browser-process and extension-system runtime state. */
+    static String status() {
+        return EngineHostBridgeJni.get().status();
+    }
+
+    /** Every installed extension (enabled, disabled, terminated, blocked). */
+    static String listExtensions() {
+        return EngineHostBridgeJni.get().listExtensions();
+    }
+
+    /** One extension by id, or a typed NOT_FOUND result. */
+    static String getExtension(String id) {
+        return EngineHostBridgeJni.get().getExtension(id);
+    }
+
+    /** Detaches the runtime; the profile itself is owned by the browser. */
+    static void shutdown() {
+        EngineHostBridgeJni.get().shutdown();
+    }
+
+    @NativeMethods
+    interface Natives {
+        @JniType("std::string")
+        String attach(@JniType("Profile*") Profile profile);
+
+        @JniType("std::string")
+        String status();
+
+        @JniType("std::string")
+        String listExtensions();
+
+        @JniType("std::string")
+        String getExtension(@JniType("std::string") String id);
+
+        void shutdown();
+    }
+}

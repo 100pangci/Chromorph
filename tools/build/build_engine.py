@@ -150,9 +150,44 @@ def stage_sources() -> None:
                 for line in needed:
                     fh.write(line + "\n")
 
+    allow_engine_exec_script()
     ensure_root_target()
     gate_webui_test_targets()
     gate_manifest_verification()
+
+
+EXEC_SCRIPT_MARKER = "# Chromorph: the engine build reads its identity at gn-gen time"
+
+
+def allow_engine_exec_script() -> None:
+    """Admits //engine/BUILD.gn to the exec_script allowlist.
+
+    The engine build id comes from //chrome/VERSION and //build/util/LASTCHANGE,
+    read by //engine/gen_identity.py at gn-gen time: a literal would silently
+    name a different revision than the tree actually contains. GN requires
+    every exec_script caller to be listed in //.gn; without this entry `gn gen`
+    fails the moment //engine/BUILD.gn is evaluated (which the root `default`
+    group below guarantees). Idempotent and exact (whole-line insertion).
+    """
+    dot_gn = SRC / ".gn"
+    if not dot_gn.exists():
+        return
+    text = dot_gn.read_text(encoding="utf-8", errors="replace")
+    if EXEC_SCRIPT_MARKER in text:
+        return
+    anchor = '      "//build_overrides/build.gni",\n'
+    if anchor not in text:
+        cc.warn(f"exec_script allowlist anchor not found in {cc.rel(dot_gn)}; "
+                "leaving it (gn gen will report the omission)")
+        return
+    text = text.replace(
+        anchor,
+        anchor + f"\n      {EXEC_SCRIPT_MARKER}.\n"
+        '      "//engine/BUILD.gn",\n',
+        1,
+    )
+    dot_gn.write_text(text, encoding="utf-8", newline="\n")
+    cc.ok("allowed //engine/BUILD.gn to run exec_script at gn-gen time")
 
 
 ROOT_TARGET_MARKER = "# CEM engine reference build root target"

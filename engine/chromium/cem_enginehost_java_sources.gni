@@ -1,0 +1,44 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Java sources compiled into the native engine host APK.
+#
+# The engine host is a Chromium build that also contains the IPC service, the
+# runtime seam and the framed transport. Those classes live in this repository
+# (not in Chromium), so the Chromium build compiles them as part of chrome_java
+# when chrome_public_manifest_package is org.cem.enginehost. The jni_zero
+# generator scans these files for native methods, which is what registers
+# EngineHostBridge with the browser library.
+#
+# Paths are repo-relative GN labels; build_engine.py stages //engine and
+# //loader into the Chromium checkout before gn gen.
+cem_enginehost_java_sources = [
+  # Common engine host sources (also compiled by the transport-only shell).
+  "//engine/host/src/org/cem/enginehost/AbsentEngineRuntime.java",
+  "//engine/host/src/org/cem/enginehost/AuthPolicy.java",
+  "//engine/host/src/org/cem/enginehost/ClientAcl.java",
+  "//engine/host/src/org/cem/enginehost/EngineHostInfo.java",
+  "//engine/host/src/org/cem/enginehost/EngineIpcService.java",
+  "//engine/host/src/org/cem/enginehost/EngineRequestHandler.java",
+  "//engine/host/src/org/cem/enginehost/EngineRuntime.java",
+  "//engine/host/src/org/cem/enginehost/EngineRuntimeFactory.java",
+
+  # Native runtime and JNI bridge; compiled only in this build. They live
+  # under //engine/chromium, not //engine/host, because the transport-only
+  # shell compiles everything under engine/host without Chromium classes.
+  "//engine/chromium/java/src/org/cem/enginehost/EngineHostBridge.java",
+  "//engine/chromium/java/src/org/cem/enginehost/NativeEngineRuntime.java",
+
+  # Framed IPC protocol, shared with the loader (one implementation of the wire).
+  "//loader/lsposed/src/main/java/org/cem/loader/ipc/IpcException.java",
+  "//loader/lsposed/src/main/java/org/cem/loader/ipc/IpcFrameReader.java",
+  "//loader/lsposed/src/main/java/org/cem/loader/ipc/IpcPeer.java",
+  "//loader/lsposed/src/main/java/org/cem/loader/ipc/IpcScheduler.java",
+  "//loader/lsposed/src/main/java/org/cem/loader/ipc/IpcTransport.java",
+  "//loader/lsposed/src/main/java/org/cem/loader/ipc/Json.java",
+  "//loader/lsposed/src/main/java/org/cem/loader/ipc/Wire.java",
+  "//loader/lsposed/src/main/java/org/cem/loader/ipc/binder/BinderIpcTransport.java",
+  "//loader/lsposed/src/main/java/org/cem/loader/ipc/binder/EngineBinder.java",
+  "//loader/lsposed/src/main/java/org/cem/loader/capability/CapabilityIds.java",
+  "//loader/lsposed/src/main/java/org/cem/loader/capability/HostIdentity.java",
+]

@@ -1,0 +1,19 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Build-switch for the productive engine host APK.
+#
+# The engine host is a normal Chromium build whose package name is
+# org.cem.enginehost. Only that build compiles the IPC service, the native
+# runtime and its JNI bridge, and only that build ships the caller ACL. The
+# reference runtime build (org.cem.reference) and any other Chromium build in
+# this checkout must not gain those sources, services or assets.
+#
+# Set by engine/configs/cem_enginehost_apk.args.gn; false everywhere else.
+# tools/build/apply_enginehost_patch.py adds the guarded references to
+# chrome/android/BUILD.gn and chrome/browser/BUILD.gn.
+
+declare_args() {
+  # True when the current build is the productive engine host APK.
+  cem_enginehost_build = false
+}

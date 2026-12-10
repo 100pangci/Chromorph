@@ -59,6 +59,27 @@ public final class CapabilityResolver {
         }
     }
 
+    /**
+     * Removes a provider by id. Used when a provider is replaced across an
+     * engine reconnect: the old provider's session is dead and re-running it
+     * would overwrite the replacement's freshly validated contract with stale
+     * failures. The capability rows stay registered; the new provider updates
+     * them on its own resolve pass.
+     */
+    public synchronized boolean removeProvider(String id) {
+        boolean removed = false;
+        for (int i = providers.size() - 1; i >= 0; i--) {
+            if (providers.get(i).id().equals(id)) {
+                providers.remove(i);
+                removed = true;
+            }
+        }
+        if (removed) {
+            notes.add("provider removed: " + id);
+        }
+        return removed;
+    }
+
     /** Registers a capability no provider supplies, so it is reported as such. */
     public synchronized void register(CapabilityDescriptor descriptor) {
         if (registry.descriptor(descriptor.id()) == null) {

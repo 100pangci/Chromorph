@@ -22,9 +22,12 @@ import java.io.IOException;
  * toolchain and makes the same {@link IpcPeer} code testable on the JVM with an
  * in-memory transport.
  *
- * <p>Authentication is not performed here. The server verifies
- * {@code Binder.getCallingUid()} on every transaction; the client verifies the
- * service package/signer through PackageManager before binding.
+ * <p>Authentication of this client by the server is done server-side from
+ * {@code Binder.getCallingUid()} on every transaction. The reverse direction is
+ * checked here: the callback binder that delivers server frames is private to
+ * this transport, and {@code onTransact} accepts a delivery only from the
+ * engine host's UID. Without that check any process that obtained the callback
+ * binder could inject frames into this peer.
  */
 public final class BinderIpcTransport implements IpcTransport {
 
@@ -36,13 +39,22 @@ public final class BinderIpcTransport implements IpcTransport {
 
     private final IBinder remote;
     private final IpcPeer peer;
+    private final int engineUid;
     private final Binder callback;
     private final IBinder.DeathRecipient deathRecipient;
     private volatile boolean closed;
 
-    public BinderIpcTransport(IBinder remote, IpcPeer peer) throws IOException {
+    /**
+     * @param engineUid the engine host application UID whose frames this
+     *                  transport accepts; any other caller of the callback
+     *                  binder is refused. A negative value refuses every
+     *                  delivery rather than accepting an unverifiable one.
+     */
+    public BinderIpcTransport(IBinder remote, IpcPeer peer, int engineUid)
+            throws IOException {
         this.remote = remote;
         this.peer = peer;
+        this.engineUid = engineUid;
         this.callback = new Binder() {
             @Override
             protected boolean onTransact(int code, Parcel data, Parcel reply, int flags)
@@ -51,6 +63,11 @@ public final class BinderIpcTransport implements IpcTransport {
                     return false;
                 }
                 data.enforceInterface(DESCRIPTOR);
+                if (BinderIpcTransport.this.engineUid < 0
+                        || Binder.getCallingUid() != BinderIpcTransport.this.engineUid) {
+                    // Not the engine host: refuse without touching the peer.
+                    return false;
+                }
                 byte[] frame = data.createByteArray();
                 if (frame != null) {
                     peer.receive(frame);
@@ -64,6 +81,7 @@ public final class BinderIpcTransport implements IpcTransport {
         this.deathRecipient = new IBinder.DeathRecipient() {
             @Override
             public void binderDied() {
+                android.util.Log.w("CEM", "CEM engine binder died; closing IPC session");
                 peer.onTransportClosed("engine binder died");
             }
         };
@@ -113,7 +131,12 @@ public final class BinderIpcTransport implements IpcTransport {
             reply.readException();
             int status = reply.readInt();
             if (status != 0) {
-                throw new IOException("engine binder send status " + status);
+                // STATUS_DENIED (10) is called out separately: it means the
+                // engine refused this caller's authentication, not a transient
+                // protocol condition, and must never be retried with the same
+                // credentials.
+                throw new IOException("engine binder send status " + status
+                        + (status == 10 ? " (unauthorized)" : ""));
             }
         } catch (RemoteException e) {
             throw new IOException("engine binder send failed: " + e.getMessage(), e);

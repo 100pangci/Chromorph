@@ -34,7 +34,10 @@ from pathlib import Path
 
 _VERSION_KEYS = ("MAJOR", "MINOR", "BUILD", "PATCH")
 _COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
-_LASTCHANGE_RE = re.compile(r"^\s*LASTCHANGE=([0-9a-f]{40})\s*$", re.MULTILINE)
+# Branch checkouts record "LASTCHANGE=<40-hex>-refs/branch-heads/<n>@{#m}";
+# the commit is the leading 40 hex. Plain git checkouts carry only the hash.
+_LASTCHANGE_RE = re.compile(
+    r"^\s*LASTCHANGE=([0-9a-f]{40})(?:-[^\s]*)?\s*$", re.MULTILINE)
 
 
 class IdentityError(Exception):

@@ -12,12 +12,12 @@ package org.cem.enginehost;
  * is the one field that is not a constant: it is derived from the signing
  * certificate at build time and written into the generated pin.
  *
- * <p>{@link #ENGINE_BUILD_ID} identifies this host's protocol/build contract.
- * It is not a Chromium engine build: until a native extension runtime is
- * embedded behind {@link EngineRuntime}, the host advertises only transport
- * health and reports every extension capability as unsupported. Replacing the
- * runtime must also change this id, because a pin that matched the old build
- * must not attach to a new engine implementation.
+ * <p>{@link #ENGINE_BUILD_ID} identifies this host's runtime build contract.
+ * The native engine host embeds a Chromium build with the extension system
+ * compiled in and reports the extension capabilities from its real registry.
+ * The transport-only shell that reported every extension capability as
+ * unsupported used a different id, so a pin written for it cannot attach to
+ * the native runtime.
  */
 public final class EngineHostInfo {
 
@@ -41,7 +41,7 @@ public final class EngineHostInfo {
      * Build identity presented in HELLO_ACK. Must match the pin exactly; a
      * mismatch is BUILD_MISMATCH and no session is created.
      */
-    public static final String ENGINE_BUILD_ID = "cem-enginehost-java-1";
+    public static final String ENGINE_BUILD_ID = "cem-enginehost-native-159";
 
     /** Framed IPC protocol version implemented by both sides. */
     public static final int PROTOCOL_VERSION = 1;

@@ -1,0 +1,52 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Native engine host integration for the Chromium checkout.
+#
+# This directory is staged to //engine/chromium by tools/build/build_engine.py
+# before gn gen. It is referenced from the patched Chromium build files only
+# when cem_enginehost_build is true:
+#
+#   chrome/android/BUILD.gn   sources += cem_enginehost_java_sources
+#                             chrome_jni_headers gains EngineHostBridge.java
+#                             asset dep :cem_enginehost_assets
+#   chrome/browser/BUILD.gn   public_deps += :cem_enginehost_native
+#
+# The native source set is linked into libchrome; the JNI functions it defines
+# implement the native methods declared in EngineHostBridge.java. jni_zero
+# generates the registration switch for the whole APK, so no manual
+# RegisterNatives is needed.
+#
+# There is deliberately no generate_jni target here. chrome_java may contain
+# exactly one jni_zero srcjar: every generate_jni srcjar carries a placeholder
+# org/jni_zero/GEN_JNI.java, and a second one in the same Java compilation is a
+# duplicate class (turbine: "duplicate declaration of org.jni_zero.GEN_JNI").
+# EngineHostBridge.java is therefore added to //chrome/android:chrome_jni_headers
+# by tools/build/apply_enginehost_patch.py, and the native target depends on
+# that target for the generated header.
+
+import("//build/config/android/rules.gni")
+
+source_set("cem_enginehost_native") {
+  sources = [ "engine_host_bridge.cc" ]
+
+  deps = [
+    "//base",
+    "//chrome/android:chrome_jni_headers",
+    "//chrome/browser/profiles:profile",
+    "//content/public/browser",
+    "//extensions/browser",
+    "//extensions/common",
+    "//extensions/common:mojom",
+    "//third_party/jni_zero",
+  ]
+}
+
+# The caller allowlist that AuthPolicy reads as
+# assets/engine-host/acl.properties. Without it the service denies every
+# caller; the file must never be dropped from the APK silently.
+android_assets("cem_enginehost_assets") {
+  renaming_sources = [ "assets/engine-host/acl.properties" ]
+  renaming_destinations = [ "engine-host/acl.properties" ]
+  disable_compression = true
+}

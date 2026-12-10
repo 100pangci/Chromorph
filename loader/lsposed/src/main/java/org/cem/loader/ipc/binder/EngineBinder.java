@@ -32,10 +32,35 @@ import java.util.Map;
  *       the device owner grants the explicit permission, so default is deny.
  * </ul>
  *
- * <p>This class is deliberately free of engine logic: it forwards to
- * {@link IpcPeer}, whose handler answers from the engine's real state.
+ * <p>Refusal status codes are per transaction, because the transactions do
+ * not share an encoding:
+ *
+ * <ul>
+ *   <li>{@code CODE_REGISTER} answers 1 (accepted) or 0 (refused);
+ *   <li>{@code CODE_SEND} answers {@link #STATUS_OK} on success and a typed
+ *       non-zero code otherwise — in particular {@link #STATUS_DENIED} for an
+ *       unauthenticated caller, so a refusal can never be read as success;
+ *   <li>{@code CODE_UNREGISTER} answers 0; a caller that is not the registered
+ *       client cannot change the registration, and a refusal there leaks
+ *       nothing.
+ * </ul>
+ *
+ * <p>One binder carries at most one client registration. Re-registering from
+ * the same UID replaces the callback and invalidates the previous death
+ * recipient; a death notification from a replaced callback can never clear
+ * the current registration (each registration carries a generation).
  */
 public final class EngineBinder extends Binder implements IpcTransport {
+
+    public static final int STATUS_OK = 0;
+    /** The caller failed per-transaction authentication. */
+    public static final int STATUS_DENIED = 10;
+    /** The caller has not registered its callback (or registered another one). */
+    public static final int STATUS_NOT_REGISTERED = 11;
+    /** The protocol peer exists but has no live session to forward to. */
+    public static final int STATUS_NO_SESSION = 12;
+    /** The frame was absent or larger than the wire allows. */
+    public static final int STATUS_BAD_FRAME = 13;
 
     /** Resolves a calling UID to an authenticated identity. Must default to deny. */
     public interface PeerVerifier {
@@ -47,7 +72,10 @@ public final class EngineBinder extends Binder implements IpcTransport {
             new ThreadLocal<>();
     private IpcPeer peer;
     private IBinder clientCallback;
+    private IBinder.DeathRecipient clientDeath;
     private int clientUid = -1;
+    /** Increments on every successful registration; binds a death to its owner. */
+    private long clientGeneration;
     private volatile boolean closed;
 
     public EngineBinder(PeerVerifier verifier) {
@@ -74,6 +102,11 @@ public final class EngineBinder extends Binder implements IpcTransport {
         });
     }
 
+    /** True when a client registration currently exists. */
+    public synchronized boolean hasClient() {
+        return clientCallback != null;
+    }
+
     @Override
     protected boolean onTransact(int code, Parcel data, Parcel reply, int flags)
             throws RemoteException {
@@ -87,59 +120,103 @@ public final class EngineBinder extends Binder implements IpcTransport {
         int uid = Binder.getCallingUid();
         IpcPeer.Authenticator.Decision decision = verifier.verify(uid);
         if (decision == null || !decision.allowed) {
-            // Deny without touching protocol state. The client sees an
-            // explicit refusal rather than a hang.
+            // Deny without touching protocol state. The status code is
+            // transaction-specific: CODE_SEND's success value is 0, so a
+            // blanket 0 here would read as success on the client.
             if (reply != null) {
                 reply.writeNoException();
-                reply.writeInt(0);
+                reply.writeInt(code == BinderIpcTransport.CODE_SEND
+                        ? STATUS_DENIED : 0);
             }
             return true;
         }
         switch (code) {
             case BinderIpcTransport.CODE_REGISTER:
-                return onRegister(uid, decision, data, reply);
+                return onRegister(uid, data, reply);
             case BinderIpcTransport.CODE_SEND:
                 return onSend(uid, decision, data, reply);
             case BinderIpcTransport.CODE_UNREGISTER:
-                return onUnregister(uid, data, reply);
+                return onUnregister(uid, reply);
             default:
                 return false;
         }
     }
 
-    private boolean onRegister(int uid, IpcPeer.Authenticator.Decision decision,
-                               Parcel data, Parcel reply) {
+    private boolean onRegister(int uid, Parcel data, Parcel reply) {
         IBinder callback = data.readStrongBinder();
         if (callback == null) {
             reply.writeNoException();
             reply.writeInt(0);
             return true;
         }
+        IBinder previousCallback;
+        IBinder.DeathRecipient previousDeath;
         synchronized (this) {
-            if (clientCallback != null && clientUid != uid) {
-                // One callback per binder; a second UID must not take over.
+            if (closed) {
                 reply.writeNoException();
                 reply.writeInt(0);
                 return true;
             }
+            if (clientCallback != null && clientUid != uid) {
+                // One registration per binder; a second UID must not take over
+                // or evict the current client.
+                reply.writeNoException();
+                reply.writeInt(0);
+                return true;
+            }
+            previousCallback = clientCallback;
+            previousDeath = clientDeath;
             clientCallback = callback;
+            clientDeath = null;
             clientUid = uid;
+            clientGeneration++;
         }
+        // A replaced callback's death recipient must be disconnected before
+        // the new registration can be reported: otherwise the old binder's
+        // death (process exit, unlink) would run onClientDied and clear the
+        // registration that just replaced it.
+        if (previousCallback != null && previousDeath != null) {
+            try {
+                previousCallback.unlinkToDeath(previousDeath, 0);
+            } catch (Throwable ignored) {
+                // The old binder is already gone; its recipient cannot fire.
+            }
+        }
+        final long generation;
+        synchronized (this) {
+            generation = clientGeneration;
+        }
+        IBinder.DeathRecipient death = new IBinder.DeathRecipient() {
+            @Override
+            public void binderDied() {
+                onClientDied(generation, callback);
+            }
+        };
         try {
-            callback.linkToDeath(new IBinder.DeathRecipient() {
-                @Override
-                public void binderDied() {
-                    onClientDied();
-                }
-            }, 0);
+            callback.linkToDeath(death, 0);
         } catch (RemoteException e) {
             synchronized (this) {
-                clientCallback = null;
-                clientUid = -1;
+                if (clientCallback == callback) {
+                    clientCallback = null;
+                    clientDeath = null;
+                    clientUid = -1;
+                }
             }
             reply.writeNoException();
             reply.writeInt(0);
             return true;
+        }
+        synchronized (this) {
+            // Another registration may have replaced this one while linkToDeath
+            // was executing; only install the recipient if this is still it.
+            if (clientCallback == callback && clientGeneration == generation) {
+                clientDeath = death;
+            } else {
+                try {
+                    callback.unlinkToDeath(death, 0);
+                } catch (Throwable ignored) {
+                }
+            }
         }
         reply.writeNoException();
         reply.writeInt(1);
@@ -151,21 +228,21 @@ public final class EngineBinder extends Binder implements IpcTransport {
         byte[] frame = data.createByteArray();
         if (frame == null) {
             reply.writeNoException();
-            reply.writeInt(1);
+            reply.writeInt(STATUS_BAD_FRAME);
             return true;
         }
         IpcPeer attached;
         synchronized (this) {
             if (clientCallback == null || uid != clientUid) {
                 reply.writeNoException();
-                reply.writeInt(2);
+                reply.writeInt(STATUS_NOT_REGISTERED);
                 return true;
             }
             attached = peer;
         }
-        if (attached == null) {
+        if (attached == null || attached.isClosed()) {
             reply.writeNoException();
-            reply.writeInt(3);
+            reply.writeInt(STATUS_NO_SESSION);
             return true;
         }
         caller.set(decision);
@@ -175,15 +252,24 @@ public final class EngineBinder extends Binder implements IpcTransport {
             caller.remove();
         }
         reply.writeNoException();
-        reply.writeInt(0);
+        reply.writeInt(STATUS_OK);
         return true;
     }
 
-    private boolean onUnregister(int uid, Parcel data, Parcel reply) {
+    private boolean onUnregister(int uid, Parcel reply) {
         synchronized (this) {
             if (uid == clientUid) {
+                IBinder callback = clientCallback;
+                IBinder.DeathRecipient death = clientDeath;
                 clientCallback = null;
+                clientDeath = null;
                 clientUid = -1;
+                if (callback != null && death != null) {
+                    try {
+                        callback.unlinkToDeath(death, 0);
+                    } catch (Throwable ignored) {
+                    }
+                }
             }
         }
         reply.writeNoException();
@@ -191,10 +277,17 @@ public final class EngineBinder extends Binder implements IpcTransport {
         return true;
     }
 
-    private void onClientDied() {
+    private void onClientDied(long generation, IBinder callback) {
         IpcPeer attached;
         synchronized (this) {
+            if (generation != clientGeneration || clientCallback != callback) {
+                // A death notification from a replaced callback. It says
+                // nothing about the current client and must not close the
+                // session the current client is using.
+                return;
+            }
             clientCallback = null;
+            clientDeath = null;
             clientUid = -1;
             attached = peer;
         }
@@ -239,10 +332,29 @@ public final class EngineBinder extends Binder implements IpcTransport {
 
     @Override
     public void close() {
-        closed = true;
+        IBinder callback;
+        IBinder.DeathRecipient death;
+        IpcPeer attached;
         synchronized (this) {
+            closed = true;
+            callback = clientCallback;
+            death = clientDeath;
             clientCallback = null;
+            clientDeath = null;
             clientUid = -1;
+            attached = peer;
+        }
+        if (callback != null && death != null) {
+            try {
+                callback.unlinkToDeath(death, 0);
+            } catch (Throwable ignored) {
+            }
+        }
+        if (attached != null) {
+            // Closing the transport without closing the peer would leave its
+            // pending requests and state alive forever; IpcPeer.close is
+            // idempotent and calls back into this close().
+            attached.close("engine binder closed");
         }
     }
 

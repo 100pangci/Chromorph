@@ -279,8 +279,14 @@ public final class CapabilityRegistry {
      */
     public synchronized void invalidateProvider(String provider, String reason) {
         for (Entry e : entries.values()) {
+            // Only a previously established binding can become invalid. A
+            // terminal status (UNSUPPORTED / AMBIGUOUS / INVALIDATED) has no
+            // binding to lose, and the state machine refuses the transition;
+            // skipping those keeps disconnect handling from throwing inside a
+            // death callback, which would take the browser down.
             if (provider.equals(e.provider) && e.status != CapabilityStatus.INVALIDATED
-                    && e.status != CapabilityStatus.UNKNOWN) {
+                    && e.status != CapabilityStatus.UNKNOWN
+                    && e.status.canAdvanceTo(CapabilityStatus.INVALIDATED)) {
                 transition(e, CapabilityStatus.INVALIDATED);
                 e.failureReason = reason == null ? "invalidated" : reason;
                 e.validatedThisCycle = false;

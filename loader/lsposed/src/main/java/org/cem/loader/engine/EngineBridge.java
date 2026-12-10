@@ -63,31 +63,43 @@ public final class EngineBridge {
     private final DelegatingTransport transportRef = new DelegatingTransport();
     private IpcPeer peer;
     private boolean bound;
-    private boolean finished;
+    /** The handshake completed and onConnected was delivered. */
+    private boolean connected;
+    /** A failure was already delivered; no second one may follow. */
+    private boolean failureDelivered;
+    /** close() was called by the owner; peer closure is not a failure. */
+    private boolean closingByOwner;
     private Handler handler;
 
     private final ServiceConnection connection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName name, IBinder service) {
             synchronized (EngineBridge.this) {
-                if (finished) {
+                if (failureDelivered || closingByOwner) {
                     return;
                 }
             }
             try {
-                BinderIpcTransport transport = new BinderIpcTransport(service, peer);
+                // The inverse direction (engine -> this peer) is authenticated
+                // too: the callback binder accepts only this UID. A negative
+                // value would refuse every delivery, so an unresolvable UID is
+                // a connection failure rather than an unverified callback.
+                int engineUid = context.getPackageManager()
+                        .getApplicationInfo(config.packageName, 0).uid;
+                BinderIpcTransport transport =
+                        new BinderIpcTransport(service, peer, engineUid);
                 transportRef.setDelegate(transport);
                 peer.setHandshakeListener(new IpcPeer.HandshakeListener() {
                     @Override
                     public void onHandshakeComplete(String sessionId, long generation,
                                                     java.util.Map<String, String> caps) {
                         synchronized (EngineBridge.this) {
-                            if (finished) {
+                            if (failureDelivered || closingByOwner || connected) {
                                 return;
                             }
-                            finished = true;
-                            cancelTimeout();
+                            connected = true;
                         }
+                        cancelTimeout();
                         Log.i(TAG, "CEM engine session " + sessionId + " gen=" + generation
                                 + " caps=" + caps.size());
                         listener.onConnected(peer, identity, fingerprint);
@@ -164,12 +176,26 @@ public final class EngineBridge {
         this.requiredCapabilities = requiredCapabilities;
         this.listener = listener;
         this.timeoutMs = Math.max(1000, timeoutMs);
-        // A peer is needed before the binder arrives because the transport
-        // constructor takes it for callback delivery. It is replaced atomically
-        // in onServiceConnected with a peer whose transport is the real Binder.
+        // A peer is needed before the binder arrives because the callback
+        // transport needs somewhere to deliver frames. It is not replaced; the
+        // delegating transport is pointed at the real Binder in
+        // onServiceConnected, so one peer spans bind arrival and handshake.
         this.peer = new IpcPeer(IpcPeer.Role.CLIENT, transportRef,
                 config.engineBuildId, config.protocolVersion,
                 new org.cem.loader.ipc.IpcScheduler.Default());
+        // A session that completed its handshake has no pending request to
+        // notice the engine's death; without this the bridge would report a
+        // live session forever. The listener turns peer closure into the same
+        // failure path a failed bind takes.
+        this.peer.setClosedListener(new IpcPeer.ClosedListener() {
+            @Override
+            public void onClosed(String reason) {
+                // Reaches failed() after a completed handshake too: a dead
+                // engine is a failure of an otherwise established session, and
+                // the owner must invalidate its provider and reconnect.
+                failed("engine peer closed: " + reason);
+            }
+        });
     }
 
     /** Starts the bind/handshake. Must not be called on the UI thread. */
@@ -213,10 +239,10 @@ public final class EngineBridge {
 
     public void close(String reason) {
         synchronized (this) {
-            if (finished) {
+            if (closingByOwner || failureDelivered) {
                 return;
             }
-            finished = true;
+            closingByOwner = true;
         }
         cancelTimeout();
         if (peer != null) {
@@ -227,10 +253,10 @@ public final class EngineBridge {
 
     private void failed(String reason) {
         synchronized (this) {
-            if (finished) {
+            if (failureDelivered || closingByOwner) {
                 return;
             }
-            finished = true;
+            failureDelivered = true;
         }
         cancelTimeout();
         Log.w(TAG, "CEM engine bridge: " + reason);

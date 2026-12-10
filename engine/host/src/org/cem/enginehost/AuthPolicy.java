@@ -30,17 +30,37 @@ import java.util.concurrent.ConcurrentHashMap;
  * </ol>
  *
  * <p>Unknown UID, unreadable signing info, an absent ACL entry and a digest
- * mismatch all deny. Decisions are cached per UID; a package cannot change its
- * signer without a reinstall, which restarts this process.
+ * mismatch all deny.
+ *
+ * <p>Decisions are cached only for a short interval. A cache that lived for
+ * the whole process would keep allowing an uninstalled-and-replaced package:
+ * Android can hand a recycled UID to a different app, and the signature is the
+ * only thing that separates a legitimate caller from whatever received that
+ * UID next. A denial is cached as well, so a hostile UID cannot turn every
+ * binder transaction into a PackageManager query, but it expires the same way.
  */
 final class AuthPolicy {
 
     private static final String TAG = "CEMEngine";
 
+    /** Upper bound on cached UIDs; a hostile-uid flood must not grow this. */
+    private static final int MAX_CACHE = 64;
+    /** Decisions are re-resolved after this interval. */
+    private static final long CACHE_TTL_MS = 30_000;
+
     private final PackageManager pm;
     private final ClientAcl acl;
-    private final Map<Integer, IpcPeer.Authenticator.Decision> cache =
-            new ConcurrentHashMap<>();
+    private final Map<Integer, CacheEntry> cache = new ConcurrentHashMap<>();
+
+    private static final class CacheEntry {
+        final IpcPeer.Authenticator.Decision decision;
+        final long expiresAtMs;
+
+        CacheEntry(IpcPeer.Authenticator.Decision decision, long expiresAtMs) {
+            this.decision = decision;
+            this.expiresAtMs = expiresAtMs;
+        }
+    }
 
     AuthPolicy(Context context) {
         this.pm = context.getPackageManager();
@@ -48,12 +68,18 @@ final class AuthPolicy {
     }
 
     IpcPeer.Authenticator.Decision verify(int uid) {
-        IpcPeer.Authenticator.Decision cached = cache.get(uid);
-        if (cached != null) {
-            return cached;
+        long now = System.currentTimeMillis();
+        CacheEntry cached = cache.get(uid);
+        if (cached != null && cached.expiresAtMs > now) {
+            return cached.decision;
         }
         IpcPeer.Authenticator.Decision decision = decide(uid);
-        cache.put(uid, decision);
+        if (cache.size() >= MAX_CACHE) {
+            // The identities that matter are a handful of browsers; the map is
+            // bounded so a fresh-UID flood cannot exhaust the process.
+            cache.clear();
+        }
+        cache.put(uid, new CacheEntry(decision, now + CACHE_TTL_MS));
         return decision;
     }
 

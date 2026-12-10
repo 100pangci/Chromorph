@@ -102,6 +102,7 @@ def compile_helpers(verbose: bool) -> list[str]:
         (ctx / "Context.java").write_text(
             "package android.content;\n"
             "public class Context {\n"
+            "  public String getPackageName() { return \"org.cem.reference\"; }\n"
             "  public java.io.File getFilesDir() { return new java.io.File(\"/tmp\"); }\n"
             "  public AssetManager getAssets() { return new AssetManager(); }\n"
             "  public static class AssetManager {\n"

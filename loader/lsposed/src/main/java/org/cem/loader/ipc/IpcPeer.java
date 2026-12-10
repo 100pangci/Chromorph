@@ -110,6 +110,16 @@ public final class IpcPeer {
                 throws IpcException;
     }
 
+    /**
+     * Notified once when the association ends, from either side. The owner
+     * uses this to invalidate derived state and reconnect; without it a peer
+     * that died after the handshake looks identical to a live one until the
+     * next request times out.
+     */
+    public interface ClosedListener {
+        void onClosed(String reason);
+    }
+
     public interface CancelToken {
         boolean isCancelled();
     }
@@ -150,10 +160,56 @@ public final class IpcPeer {
         }
     };
     private HandshakeListener handshakeListener;
+    private ClosedListener closedListener;
+    private boolean closedNotified;
 
     // ------------------------------------------------------------------
     // State
     // ------------------------------------------------------------------
+
+    private static final String IPC_TAG = "CEMIPC";
+
+    /**
+     * Diagnostic logcat sink resolved reflectively.
+     *
+     * <p>The same source is compiled by plain-javac unit tests, whose
+     * classpath has no Android classes at all, so android.util.Log cannot be
+     * referenced at compile time. On Android the lookup succeeds once and the
+     * method is cached; on the JVM it resolves to null and logging is a no-op.
+     * Logging must never take down a protocol path.
+     */
+    private static final java.lang.reflect.Method LOG_INFO =
+            androidLogMethod("i");
+    private static final java.lang.reflect.Method LOG_WARN =
+            androidLogMethod("w");
+
+    private static java.lang.reflect.Method androidLogMethod(String name) {
+        try {
+            return Class.forName("android.util.Log")
+                    .getMethod(name, String.class, String.class);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static void logInfo(String message) {
+        invokeLog(LOG_INFO, message);
+    }
+
+    private static void logWarn(String message) {
+        invokeLog(LOG_WARN, message);
+    }
+
+    private static void invokeLog(java.lang.reflect.Method method, String message) {
+        if (method == null) {
+            return;
+        }
+        try {
+            method.invoke(null, IPC_TAG, message);
+        } catch (Throwable ignored) {
+            // Logging is diagnostic only.
+        }
+    }
 
     private final Object lock = new Object();
     private State state = State.NEW;
@@ -326,6 +382,16 @@ public final class IpcPeer {
         return this;
     }
 
+    /**
+     * Installs the closed notification. It fires once, after the state has
+     * become CLOSED, outside the state lock, so the listener may close other
+     * resources or reconnect without deadlocking the peer.
+     */
+    public IpcPeer setClosedListener(ClosedListener value) {
+        this.closedListener = value;
+        return this;
+    }
+
     // ------------------------------------------------------------------
     // Handshake
     // ------------------------------------------------------------------
@@ -404,6 +470,17 @@ public final class IpcPeer {
     public boolean isActive() {
         synchronized (lock) {
             return state == State.ACTIVE;
+        }
+    }
+
+    /**
+     * True once the association can never accept another frame. A transport
+     * owner (the engine service) uses this to decide whether the binder it is
+     * about to hand to a new client still has a live session to forward to.
+     */
+    public boolean isClosed() {
+        synchronized (lock) {
+            return state == State.CLOSED;
         }
     }
 
@@ -554,8 +631,12 @@ public final class IpcPeer {
                 }
             }
             if (resumed != null) {
+                // Every resume is a new generation. A client that still holds
+                // a response from the previous generation can tell it apart
+                // from the connection it is now using; reusing the recorded
+                // number would let an old frame masquerade as current.
                 ackSession = resumed.sessionId;
-                ackGeneration = resumed.generation;
+                ackGeneration = resumed.generation + 1;
             } else {
                 ackSession = UUID.randomUUID().toString();
                 ackGeneration = 0;
@@ -568,7 +649,10 @@ public final class IpcPeer {
             ack.put("resume_token", token);
             ack.put("capabilities", capabilitiesNow());
             ack.put("peer", decision.peerLabel);
-            sendFrame(Wire.Type.HELLO_ACK, 0, ack);
+            // Commit the session before the ACK leaves. A client may send its
+            // first request the instant it decodes HELLO_ACK; sending first
+            // left a window in which that request was answered with
+            // NOT_HANDSHAKEN even though the handshake had completed.
             sessionId = ackSession;
             generation = ackGeneration;
             peerIdentity = identity;
@@ -576,6 +660,11 @@ public final class IpcPeer {
             state = State.ACTIVE;
             resumeStore.save(token, new ResumeRecord(identity, ackSession, ackGeneration,
                     System.currentTimeMillis() + 24L * 60 * 60 * 1000));
+            logInfo( "handshake committed thread="
+                    + Thread.currentThread().getName() + " session=" + ackSession);
+            sendFrame(Wire.Type.HELLO_ACK, 0, ack);
+            logInfo( "HELLO_ACK sent thread="
+                    + Thread.currentThread().getName());
         }
     }
 
@@ -597,6 +686,8 @@ public final class IpcPeer {
         Map<String, String> caps = capabilityMap(ack.get("capabilities"));
         Map<String, Object> ackIdentity = ack.get("peer") instanceof Map
                 ? mapOf(ack.get("peer")) : null;
+        logInfo( "HELLO_ACK received thread="
+                + Thread.currentThread().getName());
         synchronized (lock) {
             if (role != Role.CLIENT || state != State.AWAITING_ACK) {
                 throw new IpcException(IpcException.Code.PROTOCOL_MISMATCH,
@@ -616,6 +707,8 @@ public final class IpcPeer {
                 peerIdentity = ackIdentity;
             }
             state = State.ACTIVE;
+            logInfo( "client handshake active thread="
+                    + Thread.currentThread().getName() + " session=" + ackSession);
         }
         if (handshakeListener != null) {
             handshakeListener.onHandshakeComplete(ackSession, generation, caps);
@@ -625,6 +718,9 @@ public final class IpcPeer {
     private void onRequest(Wire.Frame frame) throws IpcException {
         synchronized (lock) {
             if (role != Role.SERVER || state != State.ACTIVE) {
+                logWarn( "request rejected thread="
+                        + Thread.currentThread().getName() + " role=" + role
+                        + " state=" + state);
                 throw new IpcException(IpcException.Code.NOT_HANDSHAKEN,
                         "request before handshake");
             }
@@ -862,6 +958,8 @@ public final class IpcPeer {
             body.put("method", method);
             body.put("params", params == null
                     ? new LinkedHashMap<String, Object>() : params);
+            logInfo( "request " + method + " id=" + requestId + " thread="
+                    + Thread.currentThread().getName() + " state=" + state);
             sendFrame(Wire.Type.REQUEST, requestId, body);
         }
         return requestId;
@@ -1085,6 +1183,7 @@ public final class IpcPeer {
                     reason == null ? "peer died" : reason));
         }
         transport.close();
+        notifyClosed(reason == null ? "peer died" : reason);
     }
 
     /** Closes the association; idempotent. */
@@ -1119,6 +1218,22 @@ public final class IpcPeer {
             }
             p.callback.onFailure(new IpcException(IpcException.Code.PEER_DIED,
                     reason == null ? "closed" : reason));
+        }
+        notifyClosed(reason == null ? "closed" : reason);
+    }
+
+    /** Fires the closed listener exactly once, outside the state lock. */
+    private void notifyClosed(String reason) {
+        ClosedListener listener;
+        synchronized (lock) {
+            if (closedNotified) {
+                return;
+            }
+            closedNotified = true;
+            listener = closedListener;
+        }
+        if (listener != null) {
+            listener.onClosed(reason);
         }
     }
 
