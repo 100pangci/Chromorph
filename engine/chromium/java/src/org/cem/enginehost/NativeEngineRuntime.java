@@ -403,6 +403,30 @@ public final class NativeEngineRuntime implements EngineRuntime {
             requireReady(method);
             return manageExtension(method, params);
         }
+        if (CapabilityIds.ENGINE_EXTENSION_STORAGE.equals(method)) {
+            requireReady(method);
+            return storageOperation(params);
+        }
+        if (CapabilityIds.ENGINE_EXTENSION_ACTION.equals(method)) {
+            requireReady(method);
+            return actionOperation(params);
+        }
+        if (CapabilityIds.ENGINE_EVENT_DISPATCH.equals(method)) {
+            requireReady(method);
+            return eventDispatchOperation(params);
+        }
+        if (CapabilityIds.ENGINE_EVENT_BROADCAST.equals(method)) {
+            requireReady(method);
+            return broadcastEventOperation(params);
+        }
+        if (CapabilityIds.ENGINE_RUNTIME_MESSAGE.equals(method)) {
+            requireReady(method);
+            return runtimeMessageOperation(params);
+        }
+        if (CapabilityIds.ENGINE_DNR_EVALUATE.equals(method)) {
+            requireReady(method);
+            return dnrEvaluateOperation(params);
+        }
         throw new IpcException(IpcException.Code.NOT_AVAILABLE,
                 method + " is not implemented by this engine runtime build;"
                         + " the capability must stay UNSUPPORTED until it is");
@@ -484,11 +508,175 @@ public final class NativeEngineRuntime implements EngineRuntime {
         return result;
     }
 
+    /**
+     * Runs one storage request through the engine's StorageFrontend.
+     *
+     * <p>The native call only accepts the request; the ValueStore work runs
+     * on Chromium's storage sequence, so completion is observed through the
+     * same status poll the install path uses.
+     */
+    private Map<String, Object> storageOperation(Map<String, Object> params)
+            throws IpcException {
+        if (params == null || !(params.get("id") instanceof String)
+                || ((String) params.get("id")).isEmpty()) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "engine.extension.storage requires a non-empty id");
+        }
+        final String request = Json.write(params);
+        String acceptedJson = callOnUiThread(new Callable<String>() {
+            @Override
+            public String call() {
+                return EngineHostBridge.storage(request);
+            }
+        });
+        parseNativeResult(acceptedJson, "engine.extension.storage");
+        Map<String, Object> operation = awaitLastOperation(
+                "engine.extension.storage");
+        Log.i(TAG, "CEM extension storage result: " + operation);
+        if (!Boolean.TRUE.equals(operation.get("ok"))) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "engine.extension.storage failed: "
+                            + operation.get("detail"));
+        }
+        return operation;
+    }
+
+    /**
+     * Reads the real manifest action of an extension ({@code op=get}) or
+     * dispatches {@code action.onClicked} through the engine's EventRouter
+     * ({@code op=click}).
+     *
+     * <p>Both are UI-thread operations on state Chromium owns: the action
+     * object is the one the toolbar would show, and the click is delivered to
+     * the extension's registered listener (starting its MV3 worker if
+     * needed).
+     */
+    private Map<String, Object> actionOperation(Map<String, Object> params)
+            throws IpcException {
+        final String id = requireExtensionId("engine.extension.action", params);
+        Object rawOp = params.get("op");
+        final String op = rawOp instanceof String ? (String) rawOp : "get";
+        if (!"get".equals(op) && !"click".equals(op)) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "engine.extension.action op must be get or click");
+        }
+        Map<String, Object> request = new LinkedHashMap<>();
+        request.put("op", op);
+        request.put("id", id);
+        final String json = Json.write(request);
+        return parseNativeResult(
+                callOnUiThread(new Callable<String>() {
+                    @Override
+                    public String call() {
+                        return EngineHostBridge.action(json);
+                    }
+                }), "engine.extension.action");
+    }
+
+    /**
+     * Dispatches one event through the real EventRouter.
+     *
+     * <p>The extension must be installed; {@code event} must be an API event
+     * name and {@code args}, when present, an array. Delivery to a lazy MV3
+     * worker is asynchronous, so the reply's {@code listener} flag may be
+     * false while the worker is still starting.
+     */
+    private Map<String, Object> eventDispatchOperation(Map<String, Object> params)
+            throws IpcException {
+        final String id = requireExtensionId("engine.event.dispatch", params);
+        Object rawEvent = params.get("event");
+        if (!(rawEvent instanceof String) || ((String) rawEvent).isEmpty()) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "engine.event.dispatch requires a non-empty event");
+        }
+        final String request = Json.write(params);
+        return parseNativeResult(
+                callOnUiThread(new Callable<String>() {
+                    @Override
+                    public String call() {
+                        return EngineHostBridge.dispatchEvent(request);
+                    }
+                }), "engine.event.dispatch");
+    }
+
+    /**
+     * Evaluates a request against the extension's loaded static DNR rulesets
+     * through the real {@code CompositeMatcher}.
+     *
+     * <p>{@code NO_RULESETS} is retryable: static rulesets load
+     * asynchronously after install.
+     */
+    private Map<String, Object> dnrEvaluateOperation(Map<String, Object> params)
+            throws IpcException {
+        final String id = requireExtensionId("engine.dnr.evaluate", params);
+        Object rawUrl = params.get("url");
+        if (!(rawUrl instanceof String) || ((String) rawUrl).isEmpty()) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "engine.dnr.evaluate requires a non-empty url");
+        }
+        final String request = Json.write(params);
+        return parseNativeResult(
+                callOnUiThread(new Callable<String>() {
+                    @Override
+                    public String call() {
+                        return EngineHostBridge.dnrEvaluate(request);
+                    }
+                }), "engine.dnr.evaluate");
+    }
+
+    /** Fans a host-observed event out to every enabled listener. */
+    private Map<String, Object> broadcastEventOperation(Map<String, Object> params)
+            throws IpcException {
+        Object raw = params.get("event");
+        if (!(raw instanceof String) || ((String) raw).isEmpty()) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "engine.event.broadcast requires a non-empty event");
+        }
+        final String request = Json.write(params);
+        return parseNativeResult(
+                callOnUiThread(new Callable<String>() {
+                    @Override
+                    public String call() {
+                        return EngineHostBridge.broadcastEvent(request);
+                    }
+                }), "engine.event.broadcast");
+    }
+
+    /**
+     * Opens a real MessageService channel to the extension and reads the
+     * worker's response.
+     *
+     * <p>Android's UI message pump cannot run a nested loop
+     * ({@code MessagePumpAndroid::Run} hits NOTREACHED re-entrantly), so the
+     * send transaction returns {@code state=pending} plus a request id, and
+     * {@code action=result} transactions poll for the recorded answer. The
+     * worker's reply arrives through the real {@code MessagePort} callback;
+     * neither side blocks the browser UI thread.
+     */
+    private Map<String, Object> runtimeMessageOperation(Map<String, Object> params)
+            throws IpcException {
+        final String id = requireExtensionId("engine.runtime.message", params);
+        Object action = params.get("action");
+        boolean poll = "result".equals(action) || "cancel".equals(action);
+        Object raw = params.get("message");
+        if (!poll && (!(raw instanceof String) || ((String) raw).isEmpty())) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "engine.runtime.message requires non-empty message JSON");
+        }
+        final String request = Json.write(params);
+        return parseNativeResult(
+                callOnUiThread(new Callable<String>() {
+                    @Override
+                    public String call() {
+                        return EngineHostBridge.runtimeMessage(request);
+                    }
+                }), "engine.runtime.message");
+    }
+
     /** Runs one registrar operation and returns its native result. */
     private Map<String, Object> manageExtension(final String method,
                                                 Map<String, Object> params)
-            throws IpcException {
-        final String id = requireExtensionId(method, params);
+            throws IpcException {        final String id = requireExtensionId(method, params);
         final Boolean enable = CapabilityIds.ENGINE_EXTENSION_ENABLE.equals(method)
                 ? Boolean.TRUE
                 : (CapabilityIds.ENGINE_EXTENSION_DISABLE.equals(method)
@@ -749,8 +937,14 @@ public final class NativeEngineRuntime implements EngineRuntime {
         }
         if (!Boolean.TRUE.equals(result.get("ok"))) {
             Object detail = result.get("detail");
+            // Keep the native error code in the message: callers distinguish
+            // NOT_FOUND (an expected post-uninstall state) from real failures
+            // without inventing a second error channel.
+            Object code = result.get("code");
+            String label = code == null ? "failed" : "failed [" + code + "]";
             throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
-                    what + " failed: " + (detail == null ? result : detail));
+                    what + " " + label + ": "
+                            + (detail == null ? result : detail));
         }
         return result;
     }
@@ -882,19 +1076,34 @@ public final class NativeEngineRuntime implements EngineRuntime {
         for (String id : management) {
             rows.add(row(id, managementStatus, managementDetail));
         }
-        // Storage, actions, events and DNR are the next milestones. Until
-        // they are implemented over the same runtime, they must stay
-        // UNSUPPORTED: a client that asks for them gets NOT_AVAILABLE.
-        String[] notYet = {
-                CapabilityIds.ENGINE_EXTENSION_STORAGE,
-                CapabilityIds.ENGINE_EXTENSION_ACTION,
-                CapabilityIds.ENGINE_EVENT_DISPATCH,
-                CapabilityIds.ENGINE_DNR_EVALUATE,
-        };
-        for (String id : notYet) {
-            rows.add(row(id, "UNSUPPORTED",
-                    "not implemented by this engine runtime build"));
-        }
+        // Storage is the real StorageFrontend over the profile's local
+        // ValueStore; it shares the EXTENSIONS_READY gate with management.
+        String storageStatus = ready ? "AVAILABLE"
+                : (stage == Stage.FAILED ? "DEGRADED" : "UNSUPPORTED");
+        rows.add(row(CapabilityIds.ENGINE_EXTENSION_STORAGE, storageStatus,
+                ready ? "real StorageFrontend on the engine profile"
+                        : unavailableReason));
+        // Action, event and DNR evaluation all run on the same native
+        // runtime: the action object and event router are extensions-layer
+        // UI-thread state, the DNR matcher is the real CompositeMatcher over
+        // the loaded static rulesets.
+        String liveStatus = ready ? "AVAILABLE"
+                : (stage == Stage.FAILED ? "DEGRADED" : "UNSUPPORTED");
+        rows.add(row(CapabilityIds.ENGINE_EXTENSION_ACTION, liveStatus,
+                ready ? "real ExtensionAction state and EventRouter click dispatch"
+                        : unavailableReason));
+        rows.add(row(CapabilityIds.ENGINE_EVENT_DISPATCH, liveStatus,
+                ready ? "real EventRouter dispatch to the extension's listeners"
+                        : unavailableReason));
+        rows.add(row(CapabilityIds.ENGINE_EVENT_BROADCAST, liveStatus,
+                ready ? "fan-out of host-observed chrome.* events to real listeners"
+                        : unavailableReason));
+        rows.add(row(CapabilityIds.ENGINE_RUNTIME_MESSAGE, liveStatus,
+                ready ? "real MessageService channel to the worker (onMessageExternal)"
+                        : unavailableReason));
+        rows.add(row(CapabilityIds.ENGINE_DNR_EVALUATE, liveStatus,
+                ready ? "real CompositeMatcher evaluation of static rulesets"
+                        : unavailableReason));
         return rows;
     }
 
@@ -917,8 +1126,13 @@ public final class NativeEngineRuntime implements EngineRuntime {
                 CapabilityIds.ENGINE_EXTENSION_STORAGE,
                 CapabilityIds.ENGINE_EXTENSION_ACTION,
                 CapabilityIds.ENGINE_EVENT_DISPATCH,
+                CapabilityIds.ENGINE_EVENT_BROADCAST,
+                CapabilityIds.ENGINE_RUNTIME_MESSAGE,
                 CapabilityIds.ENGINE_DNR_EVALUATE,
         };
+        // Pre-startup placeholder only: these rows say UNSUPPORTED until the
+        // runtime ladder reaches EXTENSIONS_READY, at which point
+        // capabilities() replaces them with the validated status.
         for (String id : unsupported) {
             rows.add(row(id, "UNSUPPORTED", "runtime has not started"));
         }

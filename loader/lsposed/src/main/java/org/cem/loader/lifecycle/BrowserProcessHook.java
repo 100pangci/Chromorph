@@ -13,7 +13,9 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
 import org.cem.loader.compatibility.HostAdapter;
 import org.cem.loader.compatibility.HostFingerprint;
 import org.cem.loader.host.HostCapabilityReport;
+import org.cem.loader.host.HostPageBridge;
 import org.cem.loader.host.HostProbe;
+import org.cem.loader.host.HostTabBridge;
 import org.cem.loader.nativebridge.HostNativeProbe;
 import org.cem.loader.engine.HostAttachment;
 
@@ -188,6 +190,12 @@ public final class BrowserProcessHook {
                     }
                 }
                 HostProbe.reprobe(app, fingerprint, lpparam.classLoader, report);
+                // The tab/page bridges anchor on JNI-locked TabImpl and
+                // WebContents surfaces that live in split_chrome.apk. Resolve
+                // them in this late pass; a not-yet-visible class returns false
+                // and the next attempt retries.
+                HostTabBridge.install(lpparam.classLoader, report);
+                HostPageBridge.install(lpparam.classLoader, report);
                 if (attempt == 0) {
                     Log.i(TAG, "CEM post-split capability report: " + report.summary());
                     Log.i(TAG, report.describe());
@@ -210,6 +218,9 @@ public final class BrowserProcessHook {
                         recordProbeEvidence(fresh);
                         Log.i(TAG, "CEM native object probe (attempt " + attempt + "): "
                                 + fresh);
+                        // A tab now exists: let the JNI/DEX providers validate
+                        // their real contracts instead of stopping at RESOLVED.
+                        org.cem.loader.engine.HostAttachment.refreshCapabilities();
                     }
                 }
                 boolean wantMore = !settled || !probeOk;
@@ -336,6 +347,7 @@ public final class BrowserProcessHook {
                 String fresh = HostNativeProbe.runObjectProbe(app, fingerprint, report);
                 if (fresh != null) {
                     recordProbeEvidence(fresh);
+                    org.cem.loader.engine.HostAttachment.refreshCapabilities();
                     if (bothPolaritiesObserved()) {
                         Log.i(TAG, "CEM probe watch completed both polarities: " + fresh);
                         return;

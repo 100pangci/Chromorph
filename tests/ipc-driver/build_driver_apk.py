@@ -38,6 +38,8 @@ from tools.lib import cem_common as cc  # noqa: E402
 
 OUT_ROOT = cc.BUILDS_DIR / "tests" / "ipc-driver"
 FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "extensions" / "engine-management"
+CAPABILITIES_FIXTURE_DIR = (
+    REPO_ROOT / "tests" / "fixtures" / "extensions" / "engine-capabilities")
 LOADER_JAVA = (REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java")
 IPC_SOURCES = [
     LOADER_JAVA / "org" / "cem" / "loader" / "ipc" / name
@@ -54,28 +56,35 @@ DRIVER_SOURCES = [
     HERE / "DriverCore.java",
     HERE / "InstallActivity.java",
     HERE / "ManageActivity.java",
+    HERE / "StorageActivity.java",
+    HERE / "CapabilitiesActivity.java",
 ]
 MIN_API = 31
 TARGET_SDK = 36
 
 
-def fixture_zip_base64() -> str:
-    manifest = (FIXTURE_DIR / "manifest.json").read_bytes()
-    worker = (FIXTURE_DIR / "service_worker.js").read_bytes()
+def fixture_zip_base64(directory: Path) -> str:
+    """Zips every file of one fixture directory, keeping relative paths."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("manifest.json", manifest)
-        archive.writestr("service_worker.js", worker)
+        for path in sorted(p for p in directory.rglob("*") if p.is_file()):
+            archive.writestr(str(path.relative_to(directory)),
+                             path.read_bytes())
     data = buffer.getvalue()
     if len(data) > 64 * 1024:
         raise cc.CemError(f"fixture archive is too large: {len(data)} bytes")
     return base64.b64encode(data).decode("ascii")
 
 
-def write_fixture_java(out: Path) -> Path:
-    encoded = fixture_zip_base64()
+def java_string_constant(encoded: str) -> str:
     chunks = [encoded[i:i + 900] for i in range(0, len(encoded), 900)]
-    body = "\n            + ".join(f'"{chunk}"' for chunk in chunks)
+    return "\n            + ".join(f'"{chunk}"' for chunk in chunks)
+
+
+def write_fixture_java(out: Path) -> Path:
+    management = java_string_constant(fixture_zip_base64(FIXTURE_DIR))
+    capabilities = java_string_constant(
+        fixture_zip_base64(CAPABILITIES_FIXTURE_DIR))
     target = out / "gen" / "dev" / "cem" / "ipcdriver" / "FixtureData.java"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
@@ -83,7 +92,9 @@ def write_fixture_java(out: Path) -> Path:
         "package dev.cem.ipcdriver;\n\n"
         "final class FixtureData {\n"
         "    static final String ZIP_B64 =\n"
-        f"            {body};\n\n"
+        f"            {management};\n\n"
+        "    static final String CAPABILITIES_ZIP_B64 =\n"
+        f"            {capabilities};\n\n"
         "    private FixtureData() {}\n"
         "}\n", encoding="utf-8")
     return target

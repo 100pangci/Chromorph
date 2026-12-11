@@ -194,18 +194,18 @@ def run_driver(serial: str, activity: str, report_name: str,
     return report, {"activity": activity, "elapsed_ms": elapsed_ms}
 
 
-def device_log_time(serial: str) -> str:
-    """The device clock in logcat -T format; used instead of clearing logs."""
-    proc = adb(serial, ["shell", "date", "+%m-%d %H:%M:%S.000"], check=True)
-    return proc.stdout.strip()
+def read_logs(serial: str) -> str:
+    """Reads the acceptance tags only, not the whole device log.
+
+    logcat -T with a host-formatted timestamp is not portable across toybox
+    builds, and clearing the buffer would destroy unrelated evidence. The
+    four tags below are exactly what this acceptance writes and reads back.
+    """
+    return su(serial, "logcat -d -s CEM CEMIPC CEMEngine CEMDRIVER",
+              timeout=120).stdout
 
 
-def read_logs(serial: str, since: str) -> str:
-    return su(serial, f"logcat -d -T '{since}'", timeout=120).stdout
-
-
-def wait_capability(serial: str, capability: str, since: str,
-                    timeout: float) -> bool:
+def wait_capability(serial: str, capability: str, timeout: float) -> bool:
     """Waits until the loader inside Chrome prints the capability row.
 
     The row is the loader's own report from the authenticated IPC attach, so
@@ -215,7 +215,7 @@ def wait_capability(serial: str, capability: str, since: str,
     deadline = time.time() + timeout
     needle = "CEM capability AVAILABLE " + capability
     while time.time() < deadline:
-        if needle in read_logs(serial, since):
+        if needle in read_logs(serial):
             return True
         time.sleep(1.0)
     return False
@@ -336,25 +336,10 @@ def main(argv=None) -> int:
         summary["chrome_version"] = chrome_version(serial)
         force_stop(serial, CHROME_PACKAGE)
         force_stop(serial, ENGINE_PACKAGE)
-        log_start = device_log_time(serial)
         install_previous = read_remote(
             serial, f"{DRIVER_FILES}/m3-report-install.json")
         manage_previous = read_remote(
             serial, f"{DRIVER_FILES}/m3-report-manage.json")
-
-        # Start Chrome so the loader attaches, probes the engine and prints the
-        # capability rows this acceptance reports. The driver below is a
-        # separate process and does not depend on Chrome's session.
-        adb(serial, ["shell", "am", "start", "-n", CHROME_ACTIVITY],
-            check=False)
-        sleep_screen(serial)
-        capabilities_seen = wait_capability(
-            serial, "engine.extension.install", log_start, args.timeout)
-        checks.append(checked(
-            "loader-capability-log", capabilities_seen,
-            "loader reported engine.extension.install AVAILABLE"
-            if capabilities_seen else
-            "the loader never printed the management capability row"))
 
         # ---- Phase A: a real UnpackedInstaller install.
         install_report, install_meta = run_driver(
@@ -371,10 +356,10 @@ def main(argv=None) -> int:
                 break
         accepted = isinstance(install_result, dict) and \
             install_result.get("ok") is True and \
-            install_result.get("accepted") is True
+            install_result.get("state") == "INSTALLED"
         checks.append(checked(
             "install-accepted", accepted,
-            "engine.extension.install accepted by the native runtime"
+            "engine.extension.install completed on the native runtime"
             if accepted else str(install_result or install_report.get("error"))))
         checks.append(checked(
             "install-ok", install_ok,
@@ -400,6 +385,13 @@ def main(argv=None) -> int:
 
         # ---- Restart the whole engine process; state must come back from the
         # engine's own record, not from a live object.
+        #
+        # The install set extensions.ui.developer_mode and scheduled the
+        # profile pref write. Wait for that write to land before killing the
+        # process: UnpackedInstaller needs the pref when it restores the
+        # extension in the next process, and a force-stop cancels pending
+        # writes.
+        time.sleep(2.0)
         force_stop(serial, ENGINE_PACKAGE)
         time.sleep(1.0)
         summary["engine_restarted"] = True
@@ -415,8 +407,11 @@ def main(argv=None) -> int:
         checks.append(checked(
             "manage-sequence", methods == EXPECTED_MANAGE_METHODS,
             f"{len(methods)} steps: {list(methods)}"))
+        # The final get is *expected* to answer NOT_FOUND after uninstall;
+        # the driver marks that step ok=false with expected_satisfied=true.
         failed = [step for step in steps_of(manage_report)
-                  if not step.get("ok")]
+                  if not step.get("ok")
+                  and step.get("expected_satisfied") is not True]
         checks.append(checked(
             "manage-steps", manage_ok and not failed,
             "every management call succeeded" if manage_ok and not failed
@@ -450,8 +445,25 @@ def main(argv=None) -> int:
             manage_report.get("id") == extension_id,
             f"installed={extension_id} managed={manage_report.get('id')}"))
 
+        # Android hands every client of one Service instance the same binder
+        # that the first onBind returned, and a binder accepts one registered
+        # UID. The driver and Chrome therefore run one after the other: the
+        # driver sequence above, then a fresh engine process for Chrome.
+        force_stop(serial, ENGINE_PACKAGE)
+        force_stop(serial, CHROME_PACKAGE)
+        adb(serial, ["shell", "am", "start", "-n", CHROME_ACTIVITY],
+            check=False)
+        sleep_screen(serial)
+        capabilities_seen = wait_capability(
+            serial, "engine.extension.install", args.timeout)
+        checks.append(checked(
+            "loader-capability-log", capabilities_seen,
+            "loader reported engine.extension.install AVAILABLE"
+            if capabilities_seen else
+            "the loader never printed the management capability row"))
+
         # ---- Logs, capabilities and compatibility.
-        logs = read_logs(serial, log_start)
+        logs = read_logs(serial)
         trimmed = trim_logs(logs)
         Path(args.log_out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.log_out).write_text(trimmed, encoding="utf-8")

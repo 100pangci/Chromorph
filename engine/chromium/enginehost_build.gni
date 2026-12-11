@@ -16,4 +16,12 @@
 declare_args() {
   # True when the current build is the productive engine host APK.
   cem_enginehost_build = false
+
+  # Test-only: ship the acceptance ACL that additionally admits the
+  # self-contained M3 IPC driver (dev.cem.ipcdriver, project debug key).
+  # Never set for a build that ships; the productive ACL names the official
+  # Chrome package alone. The product args template never sets it: a test
+  # build must pass it explicitly (cem_enginehost_acceptance=true), and the
+  # next production build removes it again.
+  cem_enginehost_acceptance = false
 }

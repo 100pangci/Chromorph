@@ -53,6 +53,8 @@ public final class EngineIpcProvider implements CapabilityProvider {
             CapabilityIds.ENGINE_EXTENSION_STORAGE,
             CapabilityIds.ENGINE_EXTENSION_ACTION,
             CapabilityIds.ENGINE_EVENT_DISPATCH,
+            CapabilityIds.ENGINE_EVENT_BROADCAST,
+            CapabilityIds.ENGINE_RUNTIME_MESSAGE,
             CapabilityIds.ENGINE_DNR_EVALUATE,
     };
 

@@ -59,7 +59,14 @@ public final class CapabilityIds {
     public static final String ENGINE_EXTENSION_STORAGE = "engine.extension.storage";
     public static final String ENGINE_EXTENSION_ACTION = "engine.extension.action";
     public static final String ENGINE_EVENT_DISPATCH = "engine.event.dispatch";
+    public static final String ENGINE_EVENT_BROADCAST = "engine.event.broadcast";
+    public static final String ENGINE_RUNTIME_MESSAGE = "engine.runtime.message";
     public static final String ENGINE_DNR_EVALUATE = "engine.dnr.evaluate";
+
+    // --- official Chrome page capability bridge -----------------------------
+    public static final String HOST_TAB_EVENTS = "host.tabs.events";
+    public static final String HOST_PAGE_SCRIPT = "host.page.script";
+    public static final String HOST_PAGE_BRIDGE = "host.page.bridge";
 
     // --- extension runtime on the host side ----------------------------------
     public static final String EXTENSION_MENU = "extensions.menu";

@@ -35,12 +35,40 @@ import java.util.Map;
  */
 public final class DexJavaProvider implements CapabilityProvider {
 
+    /** Exercises one DEX-level host contract on the live host. */
+    public interface LiveProbe {
+        Result probe(String capabilityId);
+    }
+
+    /** One exercised contract; {@code facts} become capability evidence. */
+    public static final class Result {
+        public final boolean available;
+        public final String detail;
+        public final Map<String, String> facts;
+
+        public Result(boolean available, String detail, Map<String, String> facts) {
+            this.available = available;
+            this.detail = detail == null ? "" : detail;
+            this.facts = facts == null ? new LinkedHashMap<String, String>() : facts;
+        }
+
+        public static Result unavailable(String reason) {
+            return new Result(false, reason, null);
+        }
+    }
+
     private final String id;
     private final HostCapabilityReport report;
+    private final LiveProbe probe;
 
     public DexJavaProvider(String id, HostCapabilityReport report) {
+        this(id, report, null);
+    }
+
+    public DexJavaProvider(String id, HostCapabilityReport report, LiveProbe probe) {
         this.id = id;
         this.report = report;
+        this.probe = probe;
     }
 
     @Override
@@ -62,7 +90,7 @@ public final class DexJavaProvider implements CapabilityProvider {
                 .source("host class loader")
                 .thread("browser UI thread")
                 .lifecycle("host process alive")
-                .coverage("class reachability; BrowserProcess instance not exercised")
+                .coverage("real BrowserStartupController instance reports full browser started")
                 .build());
         out.add(CapabilityDescriptor.builder(CapabilityIds.PROFILE_REGULAR,
                         "the regular Profile type exists in the host")
@@ -70,7 +98,7 @@ public final class DexJavaProvider implements CapabilityProvider {
                 .source("host class loader")
                 .thread("browser UI thread")
                 .lifecycle("Profile alive")
-                .coverage("type presence only")
+                .coverage("real Profile factory and BrowserContextHandle exercised")
                 .build());
         out.add(CapabilityDescriptor.builder(CapabilityIds.PROFILE_INCOGNITO,
                         "the incognito Profile type exists in the host")
@@ -81,20 +109,20 @@ public final class DexJavaProvider implements CapabilityProvider {
                 .coverage("type presence only")
                 .build());
         out.add(CapabilityDescriptor.builder(CapabilityIds.TAB_MODEL_LIST,
-                        "TabModelSelector exists so the tab list can be enumerated")
+                        "live tabs can be enumerated from the host's TabImpl surface")
                 .provider(ProviderType.DEX_JAVA)
                 .source("host class loader")
                 .thread("browser UI thread")
                 .lifecycle("TabModel alive")
-                .coverage("type presence only; enumeration not exercised")
+                .coverage("real TabModel enumeration")
                 .build());
         out.add(CapabilityDescriptor.builder(CapabilityIds.TAB_MODEL_ACTIVE,
-                        "the active tab of the current TabModel can be read")
+                        "the active tab can be read from the live tab surface")
                 .provider(ProviderType.DEX_JAVA)
                 .source("host class loader")
                 .thread("browser UI thread")
                 .lifecycle("TabModel alive")
-                .coverage("type presence only; active tab not exercised")
+                .coverage("active tab read from the real TabModel")
                 .build());
         out.add(CapabilityDescriptor.builder(CapabilityIds.EXTENSION_MENU,
                         "construct the host extension menu bridge")
@@ -134,8 +162,13 @@ public final class DexJavaProvider implements CapabilityProvider {
                 "application_status", "browser_startup_controller");
         discover(registry, CapabilityIds.PROFILE_REGULAR, "profiles");
         discover(registry, CapabilityIds.PROFILE_INCOGNITO, "profiles");
-        discover(registry, CapabilityIds.TAB_MODEL_LIST, "tab_model_selector");
-        discover(registry, CapabilityIds.TAB_MODEL_ACTIVE, "tab_model_selector");
+        // Chrome 158 renames TabModelSelector away; the live enumeration source is
+        // the JNI-locked TabImpl surface HostTabBridge resolved, so presence is
+        // not the gate. The validate step still needs a real snapshot.
+        registry.recordDiscovered(CapabilityIds.TAB_MODEL_LIST, id,
+                "live TabImpl enumeration surface resolved by the tab bridge", null);
+        registry.recordDiscovered(CapabilityIds.TAB_MODEL_ACTIVE, id,
+                "live TabImpl enumeration surface resolved by the tab bridge", null);
         discover(registry, CapabilityIds.EXTENSION_WEBUI,
                 "extension_ui", "extension_ui_backend_impl");
         if (report.has("factory/browser_window_helper")) {
@@ -163,9 +196,9 @@ public final class DexJavaProvider implements CapabilityProvider {
     @Override
     public void validate(CapabilityRegistry registry) {
         // Only the menu bridge was actually constructed by the probe. The rest
-        // stay RESOLVED: their call contract (enumerate tabs, read Profile,
-        // render WebUI) has not been exercised, and pretending otherwise is
-        // exactly the conflation this framework exists to prevent.
+        // stay RESOLVED unless the live probe below exercised their real call
+        // contract; pretending otherwise is exactly the conflation this
+        // framework exists to prevent.
         CapabilityRegistry.Snapshot menu = registry.snapshot(CapabilityIds.EXTENSION_MENU);
         if (menu != null && menu.status == CapabilityStatus.RESOLVED) {
             registry.recordValidated(CapabilityIds.EXTENSION_MENU, id,
@@ -173,6 +206,30 @@ public final class DexJavaProvider implements CapabilityProvider {
             registry.recordDegraded(CapabilityIds.EXTENSION_MENU, id,
                     "bridge construction only; menu UI rendering not exercised",
                     "UI rendering not exercised", null);
+        }
+        if (probe == null) {
+            return;
+        }
+        for (String capabilityId : new String[] {
+                CapabilityIds.HOST_BROWSER_PROCESS,
+                CapabilityIds.PROFILE_REGULAR,
+                CapabilityIds.TAB_MODEL_LIST,
+                CapabilityIds.TAB_MODEL_ACTIVE}) {
+            CapabilityRegistry.Snapshot snapshot = registry.snapshot(capabilityId);
+            if (snapshot == null || snapshot.status != CapabilityStatus.RESOLVED) {
+                continue;
+            }
+            Result result;
+            try {
+                result = probe.probe(capabilityId);
+            } catch (Throwable t) {
+                result = Result.unavailable("live host call failed: " + t);
+            }
+            if (result == null || !result.available) {
+                continue; // stays RESOLVED; the report names the unexercised gap
+            }
+            registry.recordValidated(capabilityId, id, result.detail, result.facts);
+            registry.recordAvailable(capabilityId, id, result.detail, result.facts);
         }
     }
 

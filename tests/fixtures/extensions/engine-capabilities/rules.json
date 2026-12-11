@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {"type": "block"},
+    "condition": {
+      "urlFilter": "cem-blocked.txt",
+      "resourceTypes": ["main_frame", "xmlhttprequest"]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 2,
+    "action": {"type": "allow"},
+    "condition": {
+      "urlFilter": "cem-allowed.txt",
+      "resourceTypes": ["main_frame", "xmlhttprequest"]
+    }
+  },
+  {
+    "id": 3,
+    "priority": 3,
+    "action": {
+      "type": "redirect",
+      "redirect": {"url": "http://127.0.0.1:8137/cem-target.txt"}
+    },
+    "condition": {
+      "urlFilter": "cem-redirect.txt",
+      "resourceTypes": ["main_frame", "xmlhttprequest"]
+    }
+  }
+]

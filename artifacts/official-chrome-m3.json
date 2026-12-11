@@ -1,0 +1,545 @@
+{
+  "capability_rows": {
+    "engine.capabilities": "AVAILABLE",
+    "engine.dnr.evaluate": "UNSUPPORTED",
+    "engine.event.dispatch": "UNSUPPORTED",
+    "engine.extension.action": "UNSUPPORTED",
+    "engine.extension.disable": "AVAILABLE",
+    "engine.extension.enable": "AVAILABLE",
+    "engine.extension.get": "AVAILABLE",
+    "engine.extension.install": "AVAILABLE",
+    "engine.extension.list": "AVAILABLE",
+    "engine.extension.reload": "AVAILABLE",
+    "engine.extension.storage": "AVAILABLE",
+    "engine.extension.uninstall": "AVAILABLE",
+    "engine.health": "AVAILABLE",
+    "engine.runtime_state": "AVAILABLE"
+  },
+  "checks": [
+    {
+      "check": "install-accepted",
+      "detail": "engine.extension.install completed on the native runtime",
+      "pass": true
+    },
+    {
+      "check": "install-ok",
+      "detail": "id=bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+      "pass": true
+    },
+    {
+      "check": "install-id",
+      "detail": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+      "pass": true
+    },
+    {
+      "check": "install-registry-row",
+      "detail": "{\"enabled\": true, \"id\": \"bkenlinhgpcmbdpjpcnnkinfjfojfpkj\", \"location\": \"unpacked\", \"name\": \"CEM Engine Management Fixture\", \"type\": \"extension\", \"version\": \"1.0.0\"}",
+      "pass": true
+    },
+    {
+      "check": "manage-sequence",
+      "detail": "12 steps: ['engine.extension.list', 'engine.extension.disable', 'engine.extension.get', 'engine.extension.list', 'engine.extension.enable', 'engine.extension.get', 'engine.extension.reload', 'engine.extension.get', 'engine.extension.list', 'engine.extension.uninstall', 'engine.extension.get', 'engine.extension.list']",
+      "pass": true
+    },
+    {
+      "check": "manage-steps",
+      "detail": "every management call succeeded",
+      "pass": true
+    },
+    {
+      "check": "manage-registry-transitions",
+      "detail": "enabled flags after disable/enable/reload/uninstall: [False, True, True, None]",
+      "pass": true
+    },
+    {
+      "check": "uninstall-absent",
+      "detail": "null",
+      "pass": true
+    },
+    {
+      "check": "restart-restored-id",
+      "detail": "installed=bkenlinhgpcmbdpjpcnnkinfjfojfpkj managed=bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+      "pass": true
+    },
+    {
+      "check": "loader-capability-log",
+      "detail": "loader reported engine.extension.install AVAILABLE",
+      "pass": true
+    },
+    {
+      "check": "capability-management-available",
+      "detail": "all five management methods AVAILABLE",
+      "pass": true
+    },
+    {
+      "check": "engine-restore-log",
+      "detail": "engine logged the unpacked restore after the restart",
+      "pass": true
+    }
+  ],
+  "chrome_version": "158.0.8127.107",
+  "compatibility_out": "/home/ywpc/Project/Code/Chromorph/artifacts/official-chrome-m3-compatibility.json",
+  "compatibility_rows": null,
+  "engine_build_id": "cem-enginehost-native-159",
+  "engine_restarted": true,
+  "failed": 0,
+  "install": {
+    "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+    "ok": true,
+    "peer_capabilities": {
+      "engine.capabilities": "AVAILABLE",
+      "engine.dnr.evaluate": "UNSUPPORTED",
+      "engine.event.dispatch": "UNSUPPORTED",
+      "engine.extension.action": "UNSUPPORTED",
+      "engine.extension.disable": "AVAILABLE",
+      "engine.extension.enable": "AVAILABLE",
+      "engine.extension.get": "AVAILABLE",
+      "engine.extension.install": "AVAILABLE",
+      "engine.extension.list": "AVAILABLE",
+      "engine.extension.reload": "AVAILABLE",
+      "engine.extension.storage": "AVAILABLE",
+      "engine.extension.uninstall": "AVAILABLE",
+      "engine.health": "AVAILABLE",
+      "engine.runtime_state": "AVAILABLE"
+    },
+    "phase": "install",
+    "schema": "cem.ipcdriver-m3/1",
+    "session_id": "0ad14e9d-1372-4cb7-9825-3face4a12344",
+    "steps": [
+      {
+        "duration_ms": 34,
+        "method": "engine.extension.install",
+        "ok": true,
+        "result": {
+          "extension": {
+            "enabled": true,
+            "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+            "location": "unpacked",
+            "name": "CEM Engine Management Fixture",
+            "type": "extension",
+            "version": "1.0.0"
+          },
+          "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+          "method": "engine.extension.install",
+          "name": "CEM Engine Management Fixture",
+          "ok": true,
+          "path": "/data/data/org.cem.enginehost/files/cem/extension-staging/unpacked-69488427-25efcd13",
+          "state": "INSTALLED",
+          "version": "1.0.0"
+        }
+      },
+      {
+        "duration_ms": 57,
+        "method": "engine.extension.get",
+        "ok": true,
+        "result": {
+          "extension": {
+            "enabled": true,
+            "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+            "location": "unpacked",
+            "name": "CEM Engine Management Fixture",
+            "type": "extension",
+            "version": "1.0.0"
+          },
+          "ok": true
+        }
+      },
+      {
+        "duration_ms": 9,
+        "method": "engine.extension.list",
+        "ok": true,
+        "result": {
+          "count": 3,
+          "extensions": [
+            {
+              "enabled": true,
+              "id": "admccjkmockfdflocgggjfgdacdodkdf",
+              "location": "component",
+              "name": "Gemini in Chrome",
+              "type": "extension",
+              "version": "1.2"
+            },
+            {
+              "enabled": true,
+              "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+              "location": "unpacked",
+              "name": "CEM Engine Management Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "enabled": true,
+              "id": "cigahbbfcffgpblfmacnfegfdeedpian",
+              "location": "unpacked",
+              "name": "CEM Engine Management Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            }
+          ],
+          "ok": true
+        }
+      }
+    ]
+  },
+  "install_meta": {
+    "activity": "dev.cem.ipcdriver/.InstallActivity",
+    "elapsed_ms": 1897
+  },
+  "log_out": "/home/ywpc/Project/Code/Chromorph/artifacts/official-chrome-m3-logcat.txt",
+  "manage": {
+    "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+    "ok": true,
+    "peer_capabilities": {
+      "engine.capabilities": "AVAILABLE",
+      "engine.dnr.evaluate": "UNSUPPORTED",
+      "engine.event.dispatch": "UNSUPPORTED",
+      "engine.extension.action": "UNSUPPORTED",
+      "engine.extension.disable": "AVAILABLE",
+      "engine.extension.enable": "AVAILABLE",
+      "engine.extension.get": "AVAILABLE",
+      "engine.extension.install": "AVAILABLE",
+      "engine.extension.list": "AVAILABLE",
+      "engine.extension.reload": "AVAILABLE",
+      "engine.extension.storage": "AVAILABLE",
+      "engine.extension.uninstall": "AVAILABLE",
+      "engine.health": "AVAILABLE",
+      "engine.runtime_state": "AVAILABLE"
+    },
+    "phase": "manage",
+    "schema": "cem.ipcdriver-m3/1",
+    "session_id": "5e1cfd56-0a75-44aa-a4bb-ccc904a4e33c",
+    "steps": [
+      {
+        "duration_ms": 27,
+        "method": "engine.extension.list",
+        "ok": true,
+        "result": {
+          "count": 3,
+          "extensions": [
+            {
+              "enabled": true,
+              "id": "admccjkmockfdflocgggjfgdacdodkdf",
+              "location": "component",
+              "name": "Gemini in Chrome",
+              "type": "extension",
+              "version": "1.2"
+            },
+            {
+              "enabled": true,
+              "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+              "location": "unpacked",
+              "name": "CEM Engine Management Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "enabled": true,
+              "id": "cigahbbfcffgpblfmacnfegfdeedpian",
+              "location": "unpacked",
+              "name": "CEM Engine Management Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            }
+          ],
+          "ok": true
+        }
+      },
+      {
+        "duration_ms": 47,
+        "method": "engine.extension.disable",
+        "ok": true,
+        "result": {
+          "blocked_count": 0,
+          "disabled_count": 1,
+          "enabled_count": 2,
+          "extension": {
+            "enabled": false,
+            "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+            "location": "unpacked",
+            "name": "CEM Engine Management Fixture",
+            "type": "extension",
+            "version": "1.0.0"
+          },
+          "extension_system_initialized": true,
+          "extension_system_ready": true,
+          "features_android_extension_enabled": true,
+          "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+          "installed_count": 3,
+          "last_operation": {
+            "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+            "method": "engine.extension.disable",
+            "ok": true,
+            "state": "done"
+          },
+          "ok": true,
+          "operation_in_progress": false,
+          "profile": "regular",
+          "profile_attached": true,
+          "storage_operation_in_progress": false,
+          "terminated_count": 0,
+          "unpacked_restores_in_progress": 0
+        }
+      },
+      {
+        "duration_ms": 34,
+        "method": "engine.extension.get",
+        "ok": true,
+        "result": {
+          "extension": {
+            "enabled": false,
+            "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+            "location": "unpacked",
+            "name": "CEM Engine Management Fixture",
+            "type": "extension",
+            "version": "1.0.0"
+          },
+          "ok": true
+        }
+      },
+      {
+        "duration_ms": 6,
+        "method": "engine.extension.list",
+        "ok": true,
+        "result": {
+          "count": 3,
+          "extensions": [
+            {
+              "enabled": true,
+              "id": "admccjkmockfdflocgggjfgdacdodkdf",
+              "location": "component",
+              "name": "Gemini in Chrome",
+              "type": "extension",
+              "version": "1.2"
+            },
+            {
+              "enabled": false,
+              "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+              "location": "unpacked",
+              "name": "CEM Engine Management Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "enabled": true,
+              "id": "cigahbbfcffgpblfmacnfegfdeedpian",
+              "location": "unpacked",
+              "name": "CEM Engine Management Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            }
+          ],
+          "ok": true
+        }
+      },
+      {
+        "duration_ms": 12,
+        "method": "engine.extension.enable",
+        "ok": true,
+        "result": {
+          "blocked_count": 0,
+          "disabled_count": 0,
+          "enabled_count": 3,
+          "extension": {
+            "enabled": true,
+            "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+            "location": "unpacked",
+            "name": "CEM Engine Management Fixture",
+            "type": "extension",
+            "version": "1.0.0"
+          },
+          "extension_system_initialized": true,
+          "extension_system_ready": true,
+          "features_android_extension_enabled": true,
+          "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+          "installed_count": 3,
+          "last_operation": {
+            "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+            "method": "engine.extension.enable",
+            "ok": true,
+            "state": "done"
+          },
+          "ok": true,
+          "operation_in_progress": false,
+          "profile": "regular",
+          "profile_attached": true,
+          "storage_operation_in_progress": false,
+          "terminated_count": 0,
+          "unpacked_restores_in_progress": 0
+        }
+      },
+      {
+        "duration_ms": 4,
+        "method": "engine.extension.get",
+        "ok": true,
+        "result": {
+          "extension": {
+            "enabled": true,
+            "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+            "location": "unpacked",
+            "name": "CEM Engine Management Fixture",
+            "type": "extension",
+            "version": "1.0.0"
+          },
+          "ok": true
+        }
+      },
+      {
+        "duration_ms": 33,
+        "method": "engine.extension.reload",
+        "ok": true,
+        "result": {
+          "blocked_count": 0,
+          "disabled_count": 1,
+          "enabled_count": 2,
+          "extension": {
+            "enabled": false,
+            "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+            "location": "unpacked",
+            "name": "CEM Engine Management Fixture",
+            "type": "extension",
+            "version": "1.0.0"
+          },
+          "extension_system_initialized": true,
+          "extension_system_ready": true,
+          "features_android_extension_enabled": true,
+          "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+          "installed_count": 3,
+          "last_operation": {
+            "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+            "method": "engine.extension.reload",
+            "ok": true,
+            "state": "accepted"
+          },
+          "ok": true,
+          "operation_in_progress": false,
+          "profile": "regular",
+          "profile_attached": true,
+          "storage_operation_in_progress": false,
+          "terminated_count": 0,
+          "unpacked_restores_in_progress": 0
+        }
+      },
+      {
+        "duration_ms": 21,
+        "method": "engine.extension.get",
+        "ok": true,
+        "result": {
+          "extension": {
+            "enabled": true,
+            "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+            "location": "unpacked",
+            "name": "CEM Engine Management Fixture",
+            "type": "extension",
+            "version": "1.0.0"
+          },
+          "ok": true
+        }
+      },
+      {
+        "duration_ms": 7,
+        "method": "engine.extension.list",
+        "ok": true,
+        "result": {
+          "count": 3,
+          "extensions": [
+            {
+              "enabled": true,
+              "id": "admccjkmockfdflocgggjfgdacdodkdf",
+              "location": "component",
+              "name": "Gemini in Chrome",
+              "type": "extension",
+              "version": "1.2"
+            },
+            {
+              "enabled": true,
+              "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+              "location": "unpacked",
+              "name": "CEM Engine Management Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "enabled": true,
+              "id": "cigahbbfcffgpblfmacnfegfdeedpian",
+              "location": "unpacked",
+              "name": "CEM Engine Management Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            }
+          ],
+          "ok": true
+        }
+      },
+      {
+        "duration_ms": 28,
+        "method": "engine.extension.uninstall",
+        "ok": true,
+        "result": {
+          "blocked_count": 0,
+          "disabled_count": 0,
+          "enabled_count": 2,
+          "extension": null,
+          "extension_system_initialized": true,
+          "extension_system_ready": true,
+          "features_android_extension_enabled": true,
+          "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+          "installed_count": 2,
+          "last_operation": {
+            "id": "bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+            "method": "engine.extension.uninstall",
+            "ok": true,
+            "state": "done"
+          },
+          "ok": true,
+          "operation_in_progress": false,
+          "profile": "regular",
+          "profile_attached": true,
+          "storage_operation_in_progress": false,
+          "terminated_count": 0,
+          "unpacked_restores_in_progress": 0
+        }
+      },
+      {
+        "duration_ms": 5,
+        "error": "org.cem.loader.ipc.IpcException: engine.extension.get failed [NOT_FOUND]: no installed extension has id bkenlinhgpcmbdpjpcnnkinfjfojfpkj",
+        "expected": "NOT_FOUND",
+        "expected_satisfied": true,
+        "method": "engine.extension.get",
+        "ok": false
+      },
+      {
+        "duration_ms": 5,
+        "method": "engine.extension.list",
+        "ok": true,
+        "result": {
+          "count": 2,
+          "extensions": [
+            {
+              "enabled": true,
+              "id": "admccjkmockfdflocgggjfgdacdodkdf",
+              "location": "component",
+              "name": "Gemini in Chrome",
+              "type": "extension",
+              "version": "1.2"
+            },
+            {
+              "enabled": true,
+              "id": "cigahbbfcffgpblfmacnfegfdeedpian",
+              "location": "unpacked",
+              "name": "CEM Engine Management Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            }
+          ],
+          "ok": true
+        }
+      }
+    ]
+  },
+  "manage_meta": {
+    "activity": "dev.cem.ipcdriver/.ManageActivity",
+    "elapsed_ms": 2958
+  },
+  "passed": 12,
+  "run_id": "20261211T062645Z"
+}

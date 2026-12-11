@@ -5,8 +5,11 @@ package org.cem.loader.nativebridge;
 
 import android.util.Log;
 
+import org.cem.loader.capability.CapabilityIds;
 import org.cem.loader.compatibility.HostFingerprint;
 import org.cem.loader.host.HostCapabilityReport;
+import org.cem.loader.host.HostInterfaceManifest;
+import org.cem.loader.host.HostInterfaceResolver;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -14,6 +17,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -216,6 +221,7 @@ public final class HostNativeProbe {
         // currently live); the late-pass loop re-checks it, and docs/NATIVE_GRAFT.md states
         // plainly that "handle still in use" must be gated on this weak reference rather
         // than on the raw pointer.
+        org.cem.loader.host.HostReflectionProbe.run(context, report, live);
         String lifetime = checkLifetime(live.get(0));
         // put(), not add(): the late probe pass re-runs this after splits attach and
         // after a tab exists. Appending would leave the first (usually absent) verdict
@@ -226,6 +232,159 @@ public final class HostNativeProbe {
                         : HostCapabilityReport.State.ABSENT,
                 verdict);
         return verdict;
+    }
+
+    /** One exercised JNI Zero mux read, for capability validation. */
+    public static final class LiveRead {
+        public final boolean available;
+        public final boolean value;
+        public final String detail;
+
+        LiveRead(boolean available, boolean value, String detail) {
+            this.available = available;
+            this.value = value;
+            this.detail = detail == null ? "" : detail;
+        }
+
+        static LiveRead unavailable(String reason) {
+            return new LiveRead(false, false, reason);
+        }
+    }
+
+    /**
+     * Exercises one capability's real {@code J/N} entry against a live
+     * WebContents and returns the observed boolean.
+     *
+     * <p>Resolution alone proves a switch number exists; this call is what the
+     * capability registry needs before it may record AVAILABLE. The Java API
+     * (or, for the destroyed bit, the still-nonzero native handle) is read as
+     * ground truth and the call is only accepted when both agree. The call
+     * itself runs on the main looper because the host's Java accessors assert
+     * that thread; callers on the attachment executor block for a bounded
+     * three seconds rather than touching host objects off-thread.
+     */
+    public static LiveRead probeLive(final android.content.Context context,
+                                     final HostFingerprint fingerprint,
+                                     final String capabilityId) {
+        if (context == null) {
+            return LiveRead.unavailable("no host context");
+        }
+        if (!ensureLoaded(context)) {
+            return LiveRead.unavailable("host probe library unavailable");
+        }
+        if (sHostLoader == null) {
+            sHostLoader = context.getClassLoader();
+        }
+        if (sContextLoader == null) {
+            sContextLoader = context.getClassLoader();
+        }
+        // Resolve the interface manifest on the caller's thread (the attachment
+        // executor): hashing the installed APKs must never run on the main
+        // looper, and the switch read below depends on a cached manifest.
+        if (sInterfaceResolver == null) {
+            sInterfaceResolver = new HostInterfaceResolver(context);
+        }
+        if (sInterfaceResolver.manifest() == null) {
+            sInterfaceResolver.resolve();
+        }
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            return readLive(fingerprint, capabilityId);
+        }
+        final LiveRead[] out = new LiveRead[1];
+        final CountDownLatch latch = new CountDownLatch(1);
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    out[0] = readLive(fingerprint, capabilityId);
+                } catch (Throwable t) {
+                    out[0] = LiveRead.unavailable("main-thread probe failed: " + t);
+                } finally {
+                    latch.countDown();
+                }
+            }
+        });
+        try {
+            if (!latch.await(3, TimeUnit.SECONDS)) {
+                return LiveRead.unavailable("main-thread probe timed out");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return LiveRead.unavailable("interrupted while probing");
+        }
+        return out[0] == null ? LiveRead.unavailable("no probe result") : out[0];
+    }
+
+    private static LiveRead readLive(HostFingerprint fingerprint, String capabilityId) {
+        boolean destroyed = CapabilityIds.WEB_CONTENTS_IS_DESTROYED.equals(capabilityId);
+        String manifestId = destroyed ? "webcontents.isDestroyed" : "webcontents.isIncognito";
+        java.util.List<Object> live = findLiveWebContents();
+        if (live.isEmpty()) {
+            return LiveRead.unavailable("no live WebContents");
+        }
+        int switchNum = switchNumber(manifestId);
+        if (switchNum <= 0) {
+            return LiveRead.unavailable("switch not resolved for " + manifestId);
+        }
+        Class<?> jnClass = findJnClass(live.get(0).getClass().getClassLoader());
+        if (jnClass == null) {
+            return LiveRead.unavailable("J/N class not reachable");
+        }
+        String last = "no handle";
+        for (Object webContents : live) {
+            long handle = nativePointer(webContents);
+            if (handle == 0) {
+                continue;
+            }
+            Boolean javaValue = destroyed ? javaIsDestroyed(webContents)
+                    : javaIsIncognito(webContents);
+            String result = nativeReadIsIncognito(jnClass, handle, switchNum);
+            last = result;
+            boolean ok = result != null && result.startsWith("ok=1;");
+            boolean nativeValue = result != null && result.contains("value=1");
+            boolean agreed = ok && (javaValue == null || javaValue == nativeValue);
+            Log.i(TAG, "CEM live capability probe " + manifestId + " (handle=" + handle
+                    + ", switch=" + switchNum + ", java=" + javaValue + "): " + result);
+            if (agreed) {
+                return new LiveRead(true, nativeValue,
+                        "switch=" + switchNum + "; handle=" + handle
+                                + "; java=" + (javaValue == null ? "unknown" : javaValue)
+                                + "; " + result);
+            }
+        }
+        return LiveRead.unavailable("no agreeing live call: " + last);
+    }
+
+    /** Resolves one mux switch from the manifest cached after the first scan. */
+    private static int switchNumber(String manifestId) {
+        HostInterfaceResolver resolver = sInterfaceResolver;
+        if (resolver == null) {
+            return -1;
+        }
+        HostInterfaceManifest manifest = resolver.manifest();
+        return manifest != null && manifest.isResolved(manifestId)
+                ? manifest.switchFor(manifestId) : -1;
+    }
+
+    /**
+     * The Java-side liveness contract for the destroyed bit. While the host
+     * still holds this object (the probe holds a strong reference) the native
+     * handle is nonzero; a destroyed contents clears it. A host build without
+     * the interface method falls back to that handle observation.
+     */
+    private static Boolean javaIsDestroyed(Object webContents) {
+        try {
+            Method method = webContents.getClass().getMethod("isDestroyed");
+            if (method.getReturnType() == boolean.class) {
+                method.setAccessible(true);
+                return (Boolean) method.invoke(webContents);
+            }
+        } catch (NoSuchMethodException ignored) {
+            // fall through to the handle observation
+        } catch (Throwable t) {
+            Log.d(TAG, "CEM host probe: isDestroyed() threw: " + t);
+        }
+        return nativePointer(webContents) == 0;
     }
 
     /**

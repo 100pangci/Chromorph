@@ -26,6 +26,7 @@
 # that target for the generated header.
 
 import("//build/config/android/rules.gni")
+import("//engine/chromium/enginehost_build.gni")
 
 source_set("cem_enginehost_native") {
   sources = [ "engine_host_bridge.cc" ]
@@ -34,6 +35,7 @@ source_set("cem_enginehost_native") {
     "//base",
     "//chrome/android:chrome_jni_headers",
     "//chrome/browser/profiles:profile",
+    "//chrome/common:constants",
     "//content/public/browser",
     "//extensions/browser",
     "//extensions/common",
@@ -45,8 +47,16 @@ source_set("cem_enginehost_native") {
 # The caller allowlist that AuthPolicy reads as
 # assets/engine-host/acl.properties. Without it the service denies every
 # caller; the file must never be dropped from the APK silently.
+#
+# The acceptance variant adds exactly one test package (the self-contained
+# M3 IPC driver). It is selected only by the test build switch and never by
+# the productive args template; both files remain fail-closed allowlists.
 android_assets("cem_enginehost_assets") {
-  renaming_sources = [ "assets/engine-host/acl.properties" ]
+  if (cem_enginehost_acceptance) {
+    renaming_sources = [ "assets/engine-host/acl-acceptance.properties" ]
+  } else {
+    renaming_sources = [ "assets/engine-host/acl.properties" ]
+  }
   renaming_destinations = [ "engine-host/acl.properties" ]
   disable_compression = true
 }

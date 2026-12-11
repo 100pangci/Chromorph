@@ -24,5 +24,7 @@
                   android:exported="false"/>
         <activity android:name=".ManageActivity"
                   android:exported="false"/>
+        <activity android:name=".StorageActivity" android:exported="false"/>
+        <activity android:name=".CapabilitiesActivity" android:exported="false"/>
     </application>
 </manifest>

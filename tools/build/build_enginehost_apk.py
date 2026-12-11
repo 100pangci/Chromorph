@@ -99,7 +99,7 @@ def apk_signer_sha256(apk: Path) -> str:
     return match.group(1).lower()
 
 
-def build(*, gen_only: bool) -> tuple[Path, str]:
+def build(*, gen_only: bool, acceptance: bool = False) -> tuple[Path, str]:
     if not ARGS_TEMPLATE.exists():
         raise cc.CemError(f"missing args template {cc.rel(ARGS_TEMPLATE)}")
 
@@ -117,6 +117,12 @@ def build(*, gen_only: bool) -> tuple[Path, str]:
         "--abi", "arm64",
         "--out-name", OUT_NAME,
     ]
+    if acceptance:
+        # Device-owner authorized test variant: the only difference from the
+        # productive build is the ACL asset, which additionally admits the
+        # self-contained acceptance driver. The next production build without
+        # this flag replaces it; the flag is never part of the product args.
+        argv += ["--extra-args", "cem_enginehost_acceptance=true"]
     if gen_only:
         argv += ["--gen"]
     else:
@@ -148,19 +154,26 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gen-only", action="store_true",
                         help="run gn gen only (fast syntax/config check)")
+    parser.add_argument("--acceptance", action="store_true",
+                        help="test-only build: ship the acceptance ACL that "
+                             "also admits the self-contained M3 test driver")
     parser.add_argument("--install", action="store_true",
                         help="adb install -r the built APK")
     args = parser.parse_args(argv)
     try:
         if not be.check_host(strict=True):
             return 1
-        apk, digest = build(gen_only=args.gen_only)
+        apk, digest = build(gen_only=args.gen_only,
+                            acceptance=args.acceptance)
         if args.gen_only:
             return 0
         beh.write_pin(PIN, digest)
         cc.info("Rebuild the loader module against this host:")
         cc.info(f"  python tools/build/build_module.py --debug "
                 f"--engine-host-pin {cc.rel(PIN)}")
+        if args.acceptance:
+            cc.info("ACCEPTANCE BUILD: test ACL includes the M3 driver; "
+                     "rebuild without --acceptance after the run")
         if args.install:
             install(apk)
     except cc.CemError as exc:

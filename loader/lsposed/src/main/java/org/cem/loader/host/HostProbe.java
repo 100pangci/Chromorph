@@ -145,6 +145,21 @@ public final class HostProbe {
         return loadClass(className, primary, false);
     }
 
+    /**
+     * Resolves one host class through the supplied loader and then through the
+     * live Application's split-aware loader, without initialising it.
+     *
+     * <p>Bridges that anchor on split-hosted classes (TabImpl, GURL,
+     * JavascriptInjectorImpl, OriginMatcher) must use this instead of
+     * {@code Class.forName(..., lpparam.classLoader)}; that loader only sees
+     * base.apk and reports every split class as absent.
+     */
+    @Nullable
+    public static Class<?> hostClass(@NonNull String className,
+                                     @NonNull ClassLoader primary) {
+        return loadClass(className, primary, false);
+    }
+
     @Nullable
     private static Class<?> loadClass(@NonNull String className,
                                       @NonNull ClassLoader primary,

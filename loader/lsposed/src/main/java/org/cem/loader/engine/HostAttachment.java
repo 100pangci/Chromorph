@@ -14,15 +14,18 @@ import org.cem.loader.capability.CapabilityStatus;
 import org.cem.loader.capability.CompatibilityReport;
 import org.cem.loader.capability.HostIdentity;
 import org.cem.loader.capability.HostSession;
+import org.cem.loader.capability.provider.CdpProvider;
 import org.cem.loader.capability.provider.DexJavaProvider;
 import org.cem.loader.capability.provider.EngineIpcProvider;
 import org.cem.loader.capability.provider.JniZeroProvider;
 import org.cem.loader.compatibility.HostFingerprint;
 import org.cem.loader.host.HostCapabilityReport;
+import org.cem.loader.host.HostDexLiveProbe;
 import org.cem.loader.host.HostIdentityFactory;
 import org.cem.loader.host.HostInterfaceManifest;
 import org.cem.loader.host.HostInterfaceResolver;
 import org.cem.loader.ipc.IpcPeer;
+import org.cem.loader.nativebridge.HostNativeProbe;
 import org.cem.loader.nativebridge.NativeLoader;
 
 import java.io.File;
@@ -70,6 +73,14 @@ public final class HostAttachment {
             new CapabilityRequirement(CapabilityIds.ENGINE_HEALTH,
                     CapabilityStatus.AVAILABLE, true),
             new CapabilityRequirement(CapabilityIds.ENGINE_EXTENSION_LIST,
+                    CapabilityStatus.AVAILABLE, false),
+            new CapabilityRequirement(CapabilityIds.ENGINE_EVENT_BROADCAST,
+                    CapabilityStatus.AVAILABLE, false),
+            new CapabilityRequirement(CapabilityIds.ENGINE_RUNTIME_MESSAGE,
+                    CapabilityStatus.AVAILABLE, false),
+            new CapabilityRequirement(CapabilityIds.CDP_BROWSER,
+                    CapabilityStatus.AVAILABLE, false),
+            new CapabilityRequirement(CapabilityIds.CDP_TARGET,
                     CapabilityStatus.AVAILABLE, false));
 
     private static final ExecutorService EXECUTOR =
@@ -88,6 +99,10 @@ public final class HostAttachment {
     private static volatile EngineBridge sBridge;
     private static volatile HostIdentity sIdentity;
     private static volatile HostInterfaceManifest sManifest;
+    private static volatile Application sApp;
+    private static volatile HostSession sSession;
+    private static volatile IpcPeer sPeer;
+    private static volatile long sLastRefreshAt;
 
     private HostAttachment() {}
 
@@ -121,11 +136,33 @@ public final class HostAttachment {
 
         CapabilityRegistry registry = new CapabilityRegistry(null);
         CapabilityResolver resolver = new CapabilityResolver(registry);
-        // Validation needs a trusted live WebContents handle. Until that probe
-        // is wired, the JNI provider stops at RESOLVED instead of claiming the
-        // capability works from a switch number alone.
-        resolver.addProvider(new JniZeroProvider("jni-zero", interfaceResolver, null));
-        resolver.addProvider(new DexJavaProvider("dex-java", probeReport));
+        sApp = app;
+        // Validation needs a trusted live object. The JNI probe calls the real
+        // J/N mux entry on a live WebContents; the DEX probe calls the real
+        // BrowserStartupController, Profile factory and TabModel. Resolution
+        // alone cannot make either provider AVAILABLE.
+        JniZeroProvider.LiveProbe jniProbe = new JniZeroProvider.LiveProbe() {
+            @Override
+            public JniZeroProvider.Result probe(String capabilityId) {
+                HostNativeProbe.LiveRead read = HostNativeProbe.probeLive(
+                        app, fingerprint, capabilityId);
+                return new JniZeroProvider.Result(read.available, read.value,
+                        read.detail);
+            }
+        };
+        DexJavaProvider.LiveProbe dexProbe = new DexJavaProvider.LiveProbe() {
+            @Override
+            public DexJavaProvider.Result probe(String capabilityId) {
+                HostDexLiveProbe.Read read = HostDexLiveProbe.probe(app,
+                        capabilityId);
+                return new DexJavaProvider.Result(read.available, read.detail,
+                        read.facts);
+            }
+        };
+        resolver.addProvider(new JniZeroProvider("jni-zero", interfaceResolver,
+                jniProbe));
+        resolver.addProvider(new DexJavaProvider("dex-java", probeReport, dexProbe));
+        resolver.addProvider(new CdpProvider("cdp"));
 
         // Engine capabilities are registered even when no engine is installed,
         // so the report names the gap instead of omitting it.
@@ -219,6 +256,10 @@ public final class HostAttachment {
             public void onFailure(String reason) {
                 Log.w(TAG, "CEM engine attachment unavailable: " + reason
                         + " attempt=" + attempt);
+                // Both bridges stop sending immediately: a tab event or a page
+                // message must never be queued across a dead session.
+                org.cem.loader.host.HostTabBridge.onEngineDetached(reason);
+                org.cem.loader.host.HostPageBridge.onEngineDetached(reason);
                 try {
                     CapabilityResolver resolver = sResolver;
                     CapabilityRegistry registry = sRegistry;
@@ -288,9 +329,20 @@ public final class HostAttachment {
                     pin.engineBuildId, pin.protocolVersion, peer.generation());
             session.beginHandshake();
             session.activate();
+            sSession = session;
+            sPeer = peer;
             Log.i(TAG, "CEM engine attachment complete: session="
                     + peer.sessionId() + " caps=" + peer.peerCapabilities()
                     + " attempt=" + attempt);
+            // Start the host-event and page bridges on this session.
+            org.cem.loader.host.HostTabBridge.onEngineAttached(peer);
+            org.cem.loader.host.HostPageBridge.onEngineAttached(peer);
+            // DNR execution needs the engine's own matcher, so only start it
+            // when the peer advertised the evaluate operation as AVAILABLE.
+            if ("AVAILABLE".equals(
+                    peer.peerCapabilities().get(CapabilityIds.ENGINE_DNR_EVALUATE))) {
+                org.cem.loader.dnr.DnrFetchExecutor.onEngineAttached(peer);
+            }
             emitReport(resolver, registry, identity, session, peer, app);
         } catch (Throwable t) {
             // An exception here must not be fatal to the browser. Report the
@@ -390,6 +442,52 @@ public final class HostAttachment {
 
     public static CompatibilityReport report() {
         return sReport;
+    }
+
+    /**
+     * Re-runs provider validation once a live host object exists.
+     *
+     * <p>The attachment pipeline runs before Chrome has necessarily created a
+     * tab, so a JNI or DEX probe can legitimately answer "no live object" the
+     * first time. The late probe watch calls this when it has fresh evidence;
+     * the call is throttled and runs on the attachment executor, never on the
+     * UI thread. Already-AVAILABLE capabilities are left alone by each
+     * provider's own guard.
+     */
+    public static void refreshCapabilities() {
+        final Application app = sApp;
+        final CapabilityResolver resolver = sResolver;
+        final CapabilityRegistry registry = sRegistry;
+        final HostIdentity identity = sIdentity;
+        if (app == null || resolver == null || registry == null || identity == null) {
+            return;
+        }
+        synchronized (HostAttachment.class) {
+            long now = System.currentTimeMillis();
+            if (now - sLastRefreshAt < 5000) {
+                return;
+            }
+            sLastRefreshAt = now;
+        }
+        EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    for (org.cem.loader.capability.CapabilityProvider provider
+                            : resolver.providers()) {
+                        try {
+                            provider.validate(registry);
+                        } catch (Throwable t) {
+                            Log.w(TAG, "CEM capability revalidation failed for "
+                                    + provider.id(), t);
+                        }
+                    }
+                    emitReport(resolver, registry, identity, sSession, sPeer, app);
+                } catch (Throwable t) {
+                    Log.w(TAG, "CEM capability refresh failed", t);
+                }
+            }
+        });
     }
 
     public static HostIdentity identity() {

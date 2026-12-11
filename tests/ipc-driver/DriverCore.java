@@ -73,6 +73,10 @@ final class DriverCore {
     private static final int PROTOCOL_VERSION = 1;
     private static final long REQUEST_TIMEOUT_MS = 30000;
     private static final long CONNECT_TIMEOUT_MS = 15000;
+    /** How long the MV3 worker may take to start and observe events. */
+    private static final long WORKER_OBSERVATION_TIMEOUT_MS = 20000;
+    /** How long DNR static rulesets may take to load after install. */
+    private static final long DNR_LOAD_TIMEOUT_MS = 15000;
     private static final String ID_FILE = "m3-install-id.txt";
 
     private final Context context;
@@ -116,11 +120,16 @@ final class DriverCore {
                 created.startClient(ownIdentity(), new ArrayList<String>(Arrays.asList(
                         "engine.health",
                         "engine.extension.list",
+                        "engine.extension.get",
                         "engine.extension.install",
                         "engine.extension.uninstall",
                         "engine.extension.enable",
                         "engine.extension.disable",
-                        "engine.extension.reload")));
+                        "engine.extension.reload",
+                        "engine.extension.storage",
+                        "engine.extension.action",
+                        "engine.event.dispatch",
+                        "engine.dnr.evaluate")));
             } catch (Throwable t) {
                 connectFailure.set(t);
                 connected.countDown();
@@ -267,6 +276,404 @@ final class DriverCore {
             writeReport("manage", report);
         }
         return ok;
+    }
+
+    /**
+     * M4 phase: install the embedded fixture, exercise the engine storage
+     * surface (get/set/get/keys/remove/get), then uninstall. The marker is
+     * generated per run, so a stale report can never satisfy the assertions.
+     */
+    boolean runStorage() {
+        Map<String, Object> report = baseReport("storage");
+        List<Object> steps = new ArrayList<>();
+        report.put("steps", steps);
+        boolean ok = false;
+        String id = null;
+        String marker = "m4-" + System.currentTimeMillis();
+        report.put("marker", marker);
+        try {
+            connectAndWait(report);
+            Map<String, Object> installParams = new LinkedHashMap<>();
+            installParams.put("zip", FixtureData.ZIP_B64);
+            Map<String, Object> install = call("engine.extension.install",
+                    installParams);
+            ok = addStep(steps, install);
+            Object result = install.get("result");
+            if (result instanceof Map) {
+                Object rawId = ((Map<?, ?>) result).get("id");
+                if (rawId instanceof String) {
+                    id = (String) rawId;
+                }
+            }
+            report.put("id", id);
+            if (id == null) {
+                throw new IOException("install returned no id");
+            }
+
+            Map<String, Object> getBefore = storageParams("get", id);
+            getBefore.put("keys", Arrays.asList("marker"));
+            ok &= addStep(steps, call("engine.extension.storage", getBefore));
+
+            Map<String, Object> set = storageParams("set", id);
+            Map<String, Object> values = new LinkedHashMap<>();
+            values.put("marker", marker);
+            values.put("n", Integer.valueOf(1));
+            set.put("values", values);
+            ok &= addStep(steps, call("engine.extension.storage", set));
+
+            Map<String, Object> getAfter = storageParams("get", id);
+            getAfter.put("keys", Arrays.asList("marker", "n"));
+            ok &= addStep(steps, call("engine.extension.storage", getAfter));
+
+            Map<String, Object> keys = storageParams("keys", id);
+            ok &= addStep(steps, call("engine.extension.storage", keys));
+
+            Map<String, Object> remove = storageParams("remove", id);
+            remove.put("keys", Arrays.asList("marker"));
+            ok &= addStep(steps, call("engine.extension.storage", remove));
+
+            Map<String, Object> getRemoved = storageParams("get", id);
+            getRemoved.put("keys", Arrays.asList("marker"));
+            ok &= addStep(steps, call("engine.extension.storage", getRemoved));
+
+            ok &= addStep(steps, call("engine.extension.uninstall",
+                    idParams(id)));
+        } catch (Throwable t) {
+            report.put("error", String.valueOf(t));
+            Log.e(TAG, "CEMDRIVER storage phase failed", t);
+        } finally {
+            report.put("ok", Boolean.valueOf(ok));
+            closePeer();
+            writeReport("storage", report);
+        }
+        return ok;
+    }
+
+    private static Map<String, Object> storageParams(String op, String id) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("op", op);
+        params.put("id", id);
+        return params;
+    }
+
+    /**
+     * M4 phase: install the capabilities fixture, then exercise the engine's
+     * action, event and DNR surfaces against it.
+     *
+     * <ol>
+     *   <li>{@code engine.extension.action op=get} reads the real manifest
+     *       action;</li>
+     *   <li>{@code op=click} dispatches {@code action.onClicked} through the
+     *       event router;</li>
+     *   <li>{@code engine.event.dispatch} delivers {@code tabs.onActivated}
+     *       with a known tab id;</li>
+     *   <li>the worker's own storage writes are read back through
+     *       {@code engine.extension.storage};</li>
+     *   <li>{@code engine.dnr.evaluate} evaluates block, allow, redirect and
+     *       no-match requests against the static ruleset;</li>
+     *   <li>uninstall removes the fixture.</li>
+     * </ol>
+     *
+     * <p>MV3 worker start and static ruleset loading are asynchronous, so the
+     * event deliveries and DNR probes are retried until the observable or a
+     * deadline; the report records attempts so a slow start is visible.
+     */
+    boolean runCapabilities() {
+        Map<String, Object> report = baseReport("capabilities");
+        List<Object> steps = new ArrayList<>();
+        report.put("steps", steps);
+        boolean ok = false;
+        String id = null;
+        try {
+            connectAndWait(report);
+            Map<String, Object> installParams = new LinkedHashMap<>();
+            installParams.put("zip", FixtureData.CAPABILITIES_ZIP_B64);
+            Map<String, Object> install = call("engine.extension.install",
+                    installParams);
+            ok = addStep(steps, install);
+            Object result = install.get("result");
+            if (result instanceof Map) {
+                Object rawId = ((Map<?, ?>) result).get("id");
+                if (rawId instanceof String) {
+                    id = (String) rawId;
+                }
+            }
+            report.put("id", id);
+            if (id == null) {
+                throw new IOException("install returned no id");
+            }
+
+            Map<String, Object> actionGet = call("engine.extension.action",
+                    actionParams("get", id));
+            report.put("action", resultMap(actionGet));
+            ok &= addStep(steps, actionGet);
+
+            Map<String, Object> click = call("engine.extension.action",
+                    actionParams("click", id));
+            report.put("click", resultMap(click));
+            ok &= addStep(steps, click);
+
+            Map<String, Object> tabEvent = call("engine.event.dispatch",
+                    dispatchParams(id, "tabs.onActivated",
+                            tabActivatedArgs(424242, 1)));
+            report.put("tab_event", resultMap(tabEvent));
+            ok &= addStep(steps, tabEvent);
+
+            Map<String, Object> observed = waitForWorkerObservations(id);
+            steps.add(observed);
+            report.put("observed", resultMap(observed));
+            boolean sawClick = numberAtLeast(resultData(observed),
+                    "cem_action_clicks", 1);
+            boolean sawEvent = 424242 == numberValue(
+                    resultData(observed), "cem_event_tab_id", -1);
+            report.put("action_observed", Boolean.valueOf(sawClick));
+            report.put("event_observed", Boolean.valueOf(sawEvent));
+            ok &= sawClick && sawEvent;
+
+            Map<String, Object> blocked = evaluateDnr(id,
+                    "http://127.0.0.1/cem-blocked.txt", "block", 1, true);
+            report.put("dnr_block", blocked);
+            ok &= addExpectedStep(steps, blocked);
+
+            Map<String, Object> allowed = evaluateDnr(id,
+                    "http://127.0.0.1/cem-allowed.txt", "allow", 2, true);
+            report.put("dnr_allow", allowed);
+            ok &= addExpectedStep(steps, allowed);
+
+            Map<String, Object> redirected = evaluateDnr(id,
+                    "http://127.0.0.1/cem-redirect.txt", "redirect", 3, true);
+            report.put("dnr_redirect", redirected);
+            ok &= addExpectedStep(steps, redirected);
+
+            Map<String, Object> unmatched = evaluateDnr(id,
+                    "http://127.0.0.1/cem-unmatched.txt", null, -1, false);
+            report.put("dnr_none", unmatched);
+            ok &= addExpectedStep(steps, unmatched);
+
+            ok &= addStep(steps, call("engine.extension.uninstall",
+                    idParams(id)));
+        } catch (Throwable t) {
+            report.put("error", String.valueOf(t));
+            Log.e(TAG, "CEMDRIVER capabilities phase failed", t);
+        } finally {
+            report.put("ok", Boolean.valueOf(ok));
+            closePeer();
+            writeReport("capabilities", report);
+        }
+        return ok;
+    }
+
+    private static Map<String, Object> actionParams(String op, String id) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("op", op);
+        params.put("id", id);
+        return params;
+    }
+
+    private static Map<String, Object> dispatchParams(String id, String event,
+                                                      List<Object> args) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("id", id);
+        params.put("event", event);
+        params.put("args", args);
+        return params;
+    }
+
+    private static List<Object> tabActivatedArgs(int tabId, int windowId) {
+        Map<String, Object> info = new LinkedHashMap<>();
+        info.put("tabId", Integer.valueOf(tabId));
+        info.put("windowId", Integer.valueOf(windowId));
+        List<Object> args = new ArrayList<>();
+        args.add(info);
+        return args;
+    }
+
+    /**
+     * Polls the worker's own {@code chrome.storage.local} writes, re-sending
+     * the click and the tabs event while the MV3 worker is still starting.
+     * Every delivery before the listener registration is known is dropped by
+     * Chromium, so retrying is the only way to observe the delivery deadline
+     * without inventing a wake-up channel the extension API does not have.
+     */
+    private Map<String, Object> waitForWorkerObservations(String id) {
+        long deadline = System.currentTimeMillis() + WORKER_OBSERVATION_TIMEOUT_MS;
+        Map<String, Object> last = null;
+        int retries = 0;
+        while (System.currentTimeMillis() < deadline) {
+            last = callRaw("engine.extension.storage",
+                    storageGetParams(id, Arrays.asList(
+                            "cem_action_clicks", "cem_event_tab_id",
+                            "cem_event_name")));
+            Map<String, Object> data = resultData(last);
+            if (numberAtLeast(data, "cem_action_clicks", 1)
+                    && 424242 == numberValue(data, "cem_event_tab_id", -1)) {
+                break;
+            }
+            if (retries < 12) {
+                callRaw("engine.extension.action", actionParams("click", id));
+                callRaw("engine.event.dispatch",
+                        dispatchParams(id, "tabs.onActivated",
+                                tabActivatedArgs(424242, 1)));
+                retries++;
+            }
+            sleepQuietly(500);
+        }
+        Map<String, Object> step = new LinkedHashMap<>();
+        step.put("method", "engine.extension.storage");
+        step.put("ok", Boolean.valueOf(last != null
+                && Boolean.TRUE.equals(last.get("ok"))));
+        step.put("result", last == null ? null : last.get("result"));
+        step.put("retries", Integer.valueOf(retries));
+        return step;
+    }
+
+    private static Map<String, Object> storageGetParams(String id,
+                                                        List<String> keys) {
+        Map<String, Object> params = storageParams("get", id);
+        params.put("keys", keys);
+        return params;
+    }
+
+    /**
+     * Evaluates one request against the extension's static ruleset. While the
+     * ruleset is still loading the engine answers NO_RULESETS; that is
+     * retried, any other failure is decisive.
+     */
+    private Map<String, Object> evaluateDnr(String id, String url,
+                                            String expectedAction,
+                                            int expectedRuleId,
+                                            boolean expectMatch) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("id", id);
+        params.put("url", url);
+        params.put("type", "main_frame");
+        long deadline = System.currentTimeMillis() + DNR_LOAD_TIMEOUT_MS;
+        Map<String, Object> last = null;
+        int attempts = 0;
+        while (System.currentTimeMillis() < deadline) {
+            last = callRaw("engine.dnr.evaluate", params);
+            attempts++;
+            Map<String, Object> result = resultMap(last);
+            if (Boolean.TRUE.equals(last.get("ok"))) {
+                boolean matched = Boolean.TRUE.equals(result.get("matched"));
+                if (!expectMatch) {
+                    if (!matched) {
+                        break;
+                    }
+                } else {
+                    Map<String, Object> action = dict(result.get("action"));
+                    Object type = action.get("type");
+                    Object ruleId = action.get("rule_id");
+                    if (matched && expectedAction.equals(type)
+                            && ruleId instanceof Number
+                            && ((Number) ruleId).intValue() == expectedRuleId) {
+                        break;
+                    }
+                }
+            } else if (!String.valueOf(last.get("error"))
+                    .contains("NO_RULESETS")) {
+                break;
+            }
+            sleepQuietly(500);
+        }
+        Map<String, Object> step = new LinkedHashMap<>(
+                last == null ? new LinkedHashMap<String, Object>() : last);
+        step.put("expected_action", expectedAction);
+        step.put("expected_rule_id", Integer.valueOf(expectedRuleId));
+        step.put("expected_matched", Boolean.valueOf(expectMatch));
+        step.put("attempts", Integer.valueOf(attempts));
+        step.put("expected_satisfied",
+                Boolean.valueOf(dnrMatches(last, expectedAction,
+                        expectedRuleId, expectMatch)));
+        Log.i(TAG, "CEMDRIVER dnr " + url + " attempts=" + attempts
+                + " satisfied=" + step.get("expected_satisfied"));
+        return step;
+    }
+
+    private static boolean dnrMatches(Map<String, Object> step,
+                                      String expectedAction,
+                                      int expectedRuleId,
+                                      boolean expectMatch) {
+        if (step == null || !Boolean.TRUE.equals(step.get("ok"))) {
+            return false;
+        }
+        Map<String, Object> result = resultMap(step);
+        boolean matched = Boolean.TRUE.equals(result.get("matched"));
+        if (!expectMatch) {
+            return !matched;
+        }
+        if (!matched) {
+            return false;
+        }
+        Map<String, Object> action = dict(result.get("action"));
+        Object type = action.get("type");
+        Object ruleId = action.get("rule_id");
+        return expectedAction.equals(type) && ruleId instanceof Number
+                && ((Number) ruleId).intValue() == expectedRuleId;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> resultMap(Map<String, Object> step) {
+        Object raw = step == null ? null : step.get("result");
+        return raw instanceof Map ? (Map<String, Object>) raw
+                : new LinkedHashMap<String, Object>();
+    }
+
+    /** The storage operation's {@code data} object, if present. */
+    private static Map<String, Object> resultData(Map<String, Object> step) {
+        return dict(resultMap(step).get("data"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> dict(Object raw) {
+        return raw instanceof Map ? (Map<String, Object>) raw
+                : new LinkedHashMap<String, Object>();
+    }
+
+    private static boolean numberAtLeast(Map<String, Object> map, String key,
+                                         int minimum) {
+        Object value = map.get(key);
+        return value instanceof Number
+                && ((Number) value).intValue() >= minimum;
+    }
+
+    private static int numberValue(Map<String, Object> map, String key,
+                                   int fallback) {
+        Object value = map.get(key);
+        return value instanceof Number ? ((Number) value).intValue() : fallback;
+    }
+
+    private static boolean addExpectedStep(List<Object> steps,
+                                           Map<String, Object> step) {
+        steps.add(step);
+        return Boolean.TRUE.equals(step.get("expected_satisfied"));
+    }
+
+    /**
+     * Like {@link #call(String, Map)} but leaves the step out of the scripted
+     * report; used by the retry/poll paths whose intermediate answers are
+     * timing noise.
+     */
+    private Map<String, Object> callRaw(String method,
+                                        Map<String, Object> params) {
+        Map<String, Object> step = new LinkedHashMap<>();
+        step.put("method", method);
+        long started = System.currentTimeMillis();
+        try {
+            Map<String, Object> answer = peer.requestBlocking(method, params,
+                    REQUEST_TIMEOUT_MS);
+            step.put("ok", Boolean.TRUE);
+            step.put("result", answer);
+        } catch (Throwable t) {
+            step.put("ok", Boolean.FALSE);
+            step.put("error", String.valueOf(t));
+        }
+        step.put("duration_ms", Long.valueOf(
+                System.currentTimeMillis() - started));
+        Log.i(TAG, "CEMDRIVER probe " + method + " ok=" + step.get("ok")
+                + " ms=" + step.get("duration_ms")
+                + (step.containsKey("error") ? " error=" + step.get("error") : ""));
+        return step;
     }
 
     private Map<String, Object> baseReport(String phase) {
@@ -442,8 +849,16 @@ final class DriverCore {
 
     private void writeReport(String phase, Map<String, Object> report) {
         String json = Json.write(report);
-        File out = new File(context.getFilesDir(), "m3-report-" + phase + ".json");
-        File tmp = new File(context.getFilesDir(), "m3-report-" + phase + ".tmp");
+        String name;
+        if ("storage".equals(phase)) {
+            name = "m4-report-storage.json";
+        } else if ("capabilities".equals(phase)) {
+            name = "m4-report-capabilities.json";
+        } else {
+            name = "m3-report-" + phase + ".json";
+        }
+        File out = new File(context.getFilesDir(), name);
+        File tmp = new File(context.getFilesDir(), name + ".tmp");
         try (FileOutputStream fos = new FileOutputStream(tmp)) {
             fos.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             fos.getFD().sync();

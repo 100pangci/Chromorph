@@ -1,0 +1,219 @@
+{
+  "checks": [
+    {
+      "check": "storage-sequence",
+      "detail": "6 storage calls: ['get', 'set', 'get', 'keys', 'remove', 'get']",
+      "pass": true
+    },
+    {
+      "check": "storage-report-ok",
+      "detail": "every storage call succeeded",
+      "pass": true
+    },
+    {
+      "check": "storage-empty-before",
+      "detail": "data before set: {}",
+      "pass": true
+    },
+    {
+      "check": "storage-set-accepted",
+      "detail": "{\"id\": \"plodhbimlakfnmkgkbjomfjelbbheffa\", \"method\": \"engine.extension.storage\", \"ok\": true, \"op\": \"set\", \"state\": \"done\"}",
+      "pass": true
+    },
+    {
+      "check": "storage-get-after",
+      "detail": "{\"marker\": \"m4-1796970855972\", \"n\": 1}",
+      "pass": true
+    },
+    {
+      "check": "storage-keys",
+      "detail": "[\"marker\", \"n\"]",
+      "pass": true
+    },
+    {
+      "check": "storage-remove-accepted",
+      "detail": "{\"id\": \"plodhbimlakfnmkgkbjomfjelbbheffa\", \"method\": \"engine.extension.storage\", \"ok\": true, \"op\": \"remove\", \"state\": \"done\"}",
+      "pass": true
+    },
+    {
+      "check": "storage-gone-after-remove",
+      "detail": "{}",
+      "pass": true
+    },
+    {
+      "check": "storage-uninstalled",
+      "detail": "{\"blocked_count\": 0, \"disabled_count\": 0, \"enabled_count\": 2, \"extension\": null, \"extension_system_initialized\": true, \"extension_system_ready\": true, \"features_android_extension_enabled\": true, \"id\": \"plodhbimlakfnmkgkbjomfjelbbheffa\", \"installed_count\": 2, \"last_operation\": {\"id\": \"plodhbimlakfnmkgkbjomfjelbbheffa\", \"method\": \"engine.extension.uninstall\", \"ok\": true, \"state\": \"done\"}, \"ok\": true, \"operation_in_progress\": false, \"profile\": \"regular\", \"profile_attached\": true, \"storage_operation_in_progress\": false, \"terminated_count\": 0, \"unpacked_restores_in_progress\": 0}",
+      "pass": true
+    },
+    {
+      "check": "capability-storage-available",
+      "detail": "loader reported engine.extension.storage AVAILABLE",
+      "pass": true
+    }
+  ],
+  "elapsed_ms": 1867,
+  "failed": 0,
+  "log_out": "/home/ywpc/Project/Code/Chromorph/artifacts/official-chrome-m4-logcat.txt",
+  "marker": "m4-1796970855972",
+  "passed": 10,
+  "run_id": "20261211T063416Z",
+  "storage": {
+    "id": "plodhbimlakfnmkgkbjomfjelbbheffa",
+    "marker": "m4-1796970855972",
+    "ok": true,
+    "peer_capabilities": {
+      "engine.capabilities": "AVAILABLE",
+      "engine.dnr.evaluate": "UNSUPPORTED",
+      "engine.event.dispatch": "UNSUPPORTED",
+      "engine.extension.action": "UNSUPPORTED",
+      "engine.extension.disable": "AVAILABLE",
+      "engine.extension.enable": "AVAILABLE",
+      "engine.extension.get": "AVAILABLE",
+      "engine.extension.install": "AVAILABLE",
+      "engine.extension.list": "AVAILABLE",
+      "engine.extension.reload": "AVAILABLE",
+      "engine.extension.storage": "AVAILABLE",
+      "engine.extension.uninstall": "AVAILABLE",
+      "engine.health": "AVAILABLE",
+      "engine.runtime_state": "AVAILABLE"
+    },
+    "phase": "storage",
+    "schema": "cem.ipcdriver-m3/1",
+    "session_id": "7188023c-a474-4e86-960b-742c164bc045",
+    "steps": [
+      {
+        "duration_ms": 41,
+        "method": "engine.extension.install",
+        "ok": true,
+        "result": {
+          "extension": {
+            "enabled": true,
+            "id": "plodhbimlakfnmkgkbjomfjelbbheffa",
+            "location": "unpacked",
+            "name": "CEM Engine Management Fixture",
+            "type": "extension",
+            "version": "1.0.0"
+          },
+          "id": "plodhbimlakfnmkgkbjomfjelbbheffa",
+          "method": "engine.extension.install",
+          "name": "CEM Engine Management Fixture",
+          "ok": true,
+          "path": "/data/data/org.cem.enginehost/files/cem/extension-staging/unpacked-69939015-9cce93b",
+          "state": "INSTALLED",
+          "version": "1.0.0"
+        }
+      },
+      {
+        "duration_ms": 144,
+        "method": "engine.extension.storage",
+        "ok": true,
+        "result": {
+          "data": {},
+          "id": "plodhbimlakfnmkgkbjomfjelbbheffa",
+          "method": "engine.extension.storage",
+          "ok": true,
+          "op": "get",
+          "state": "done"
+        }
+      },
+      {
+        "duration_ms": 8,
+        "method": "engine.extension.storage",
+        "ok": true,
+        "result": {
+          "id": "plodhbimlakfnmkgkbjomfjelbbheffa",
+          "method": "engine.extension.storage",
+          "ok": true,
+          "op": "set",
+          "state": "done"
+        }
+      },
+      {
+        "duration_ms": 13,
+        "method": "engine.extension.storage",
+        "ok": true,
+        "result": {
+          "data": {
+            "marker": "m4-1796970855972",
+            "n": 1
+          },
+          "id": "plodhbimlakfnmkgkbjomfjelbbheffa",
+          "method": "engine.extension.storage",
+          "ok": true,
+          "op": "get",
+          "state": "done"
+        }
+      },
+      {
+        "duration_ms": 13,
+        "method": "engine.extension.storage",
+        "ok": true,
+        "result": {
+          "id": "plodhbimlakfnmkgkbjomfjelbbheffa",
+          "keys": [
+            "marker",
+            "n"
+          ],
+          "method": "engine.extension.storage",
+          "ok": true,
+          "op": "keys",
+          "state": "done"
+        }
+      },
+      {
+        "duration_ms": 12,
+        "method": "engine.extension.storage",
+        "ok": true,
+        "result": {
+          "id": "plodhbimlakfnmkgkbjomfjelbbheffa",
+          "method": "engine.extension.storage",
+          "ok": true,
+          "op": "remove",
+          "state": "done"
+        }
+      },
+      {
+        "duration_ms": 7,
+        "method": "engine.extension.storage",
+        "ok": true,
+        "result": {
+          "data": {},
+          "id": "plodhbimlakfnmkgkbjomfjelbbheffa",
+          "method": "engine.extension.storage",
+          "ok": true,
+          "op": "get",
+          "state": "done"
+        }
+      },
+      {
+        "duration_ms": 13,
+        "method": "engine.extension.uninstall",
+        "ok": true,
+        "result": {
+          "blocked_count": 0,
+          "disabled_count": 0,
+          "enabled_count": 2,
+          "extension": null,
+          "extension_system_initialized": true,
+          "extension_system_ready": true,
+          "features_android_extension_enabled": true,
+          "id": "plodhbimlakfnmkgkbjomfjelbbheffa",
+          "installed_count": 2,
+          "last_operation": {
+            "id": "plodhbimlakfnmkgkbjomfjelbbheffa",
+            "method": "engine.extension.uninstall",
+            "ok": true,
+            "state": "done"
+          },
+          "ok": true,
+          "operation_in_progress": false,
+          "profile": "regular",
+          "profile_attached": true,
+          "storage_operation_in_progress": false,
+          "terminated_count": 0,
+          "unpacked_restores_in_progress": 0
+        }
+      }
+    ]
+  }
+}

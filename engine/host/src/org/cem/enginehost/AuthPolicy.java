@@ -74,6 +74,12 @@ final class AuthPolicy {
             return cached.decision;
         }
         IpcPeer.Authenticator.Decision decision = decide(uid);
+        if (!decision.allowed) {
+            // A refusal must leave an audit trail. The reason names the uid
+            // and the deny class, never a certificate or another secret.
+            Log.w(TAG, "CEM engine host denied uid " + uid + ": "
+                    + decision.reason);
+        }
         if (cache.size() >= MAX_CACHE) {
             // The identities that matter are a handful of browsers; the map is
             // bounded so a fresh-UID flood cannot exhaust the process.

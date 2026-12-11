@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "CEM Engine Capabilities Fixture",
+  "version": "1.0.0",
+  "description": "Exercises the engine host's remaining M4 surfaces through real Chromium code: the manifest action (ExtensionAction state and action.onClicked routing), a tabs event listener reached through the EventRouter, and a static declarativeNetRequest ruleset evaluated by CompositeMatcher. Listeners are registered at the top level of the MV3 worker so Chromium can wake it for an event.",
+  "permissions": ["storage", "tabs", "declarativeNetRequestWithHostAccess"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": {
+    "service_worker": "service_worker.js"
+  },
+  "action": {
+    "default_title": "CEM capabilities fixture"
+  },
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "ruleset_1",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  }
+}
