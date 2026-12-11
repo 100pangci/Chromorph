@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "CEM host bridge fixture",
+  "version": "1.0.0",
+  "description": "Acceptance fixture for the official-Chrome host bridges. It records real chrome.tabs lifecycle events and answers runtime.onMessageExternal, forwarding every observation to the loopback evidence server used by the M6/M9 acceptance run. The fixed key gives the unpacked extension a stable id across the engine's staging path, so the run can name it in its checks.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiJSP0wQOuqmyQf1Hfu0UEgONXI1Ahc55Z9sxOaUd+V4eA6KYsrY1ZN6GgVT3HXRIa2HeT3GenPRoAAJjsbkY0nAK1+eTNcLq0ROMsav+iGpyMTEg9u4I42Pr9K0jcmRILw4BX9KGEcWgoKsrxCbhainrrZ4K76XtFGDz9iFxhhAEneaD/ZxEZTWgQnLUHb8lFyd8qHSmXi4lfkg7M7Qazi6o5uMlGzzAXALfW91/ZFO811dxPf5KARRckke3ufs4uVmBqt7t0iNHYWmYu+/4pMZBZA0oEdi9MZIo88RhvNv6fI6ghBW035TffSjDFiL+86YVie8StBqc36c4RwfP4wIDAQAB",
+  "permissions": ["tabs", "storage"],
+  "host_permissions": [
+    "http://127.0.0.1:8137/*"
+  ],
+  "background": {
+    "service_worker": "sw.js"
+  }
+}

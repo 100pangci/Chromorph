@@ -1,0 +1,779 @@
+{
+ "run_id": "20261211T112801Z",
+ "extension_id": "emijdpcibgpbhehbekcjkcemalikamom",
+ "resync_ids": [
+  67,
+  78,
+  84,
+  54,
+  75,
+  83,
+  80,
+  89,
+  81,
+  57,
+  65,
+  60,
+  53,
+  85,
+  2,
+  79,
+  88,
+  74,
+  50,
+  86,
+  76,
+  1,
+  56,
+  49,
+  52,
+  77,
+  87,
+  62,
+  55,
+  61,
+  82,
+  71,
+  2,
+  67,
+  71,
+  80,
+  55,
+  86,
+  87,
+  77,
+  57,
+  65,
+  79,
+  78,
+  81,
+  82,
+  50,
+  49,
+  84,
+  74,
+  89,
+  52,
+  88,
+  85,
+  54,
+  83,
+  60,
+  76,
+  62,
+  56,
+  53,
+  61,
+  75
+ ],
+ "opened_tab": {
+  "active": true,
+  "event": "created",
+  "incognito": false,
+  "status": "",
+  "t": 1796988486412.0,
+  "tabId": 91,
+  "title": "CEM M6 open",
+  "url": "http://127.0.0.1:8137/m6/open.html",
+  "windowId": -1,
+  "_key": "cem_tab_event_1796988486412_33"
+ },
+ "updated": {
+  "active": true,
+  "changeStatus": "",
+  "changeUrl": "http://127.0.0.1:8137/m6/nav.html",
+  "event": "updated",
+  "incognito": false,
+  "status": "",
+  "t": 1796988494487.0,
+  "tabId": 91,
+  "title": "CEM M6 nav",
+  "url": "http://127.0.0.1:8137/m6/nav.html",
+  "windowId": -1,
+  "_key": "cem_tab_event_1796988494487_35"
+ },
+ "removed": [
+  {
+   "event": "removed",
+   "isWindowClosing": false,
+   "t": 1796988504052.0,
+   "tabId": 92,
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988504052_38"
+  }
+ ],
+ "restart_resync": [
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509165.0,
+   "tabId": 50,
+   "title": "CEM m6 page",
+   "url": "http://127.0.0.1:8137/index.html?step=2",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509165_40"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509173.0,
+   "tabId": 74,
+   "title": "M9 poll-timeout nonce=p1796986932020 last={\"state\":\"pending\"}",
+   "url": "http://127.0.0.1:8137/m9.html?retry=1",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509173_41"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509178.0,
+   "tabId": 84,
+   "title": "CEM M8 blocked",
+   "url": "http://127.0.0.1:8139/m8/blocked",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509178_42"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509183.0,
+   "tabId": 1,
+   "title": "Example Domain",
+   "url": "https://example.com/",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509183_43"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509190.0,
+   "tabId": 65,
+   "title": "CEM M6 nav",
+   "url": "http://127.0.0.1:8137/m6/nav.html",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509190_44"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509196.0,
+   "tabId": 54,
+   "title": "M9 send-error TypeError: window.cemHost.send is not a function hello=hello-error TypeError: window.cemHost.hello is not a function",
+   "url": "http://127.0.0.1:8137/m9.html?retry=1",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509196_45"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509203.0,
+   "tabId": 86,
+   "title": "CEM M8 allowed",
+   "url": "http://127.0.0.1:8139/m8/allowed",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509203_46"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509205.0,
+   "tabId": 52,
+   "title": "M9 no-bridge nonce=p1796982345245",
+   "url": "http://127.0.0.1:8137/m9.html",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509205_47"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509207.0,
+   "tabId": 71,
+   "title": "CEM M6 nav",
+   "url": "http://127.0.0.1:8137/m6/nav.html",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509207_48"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509208.0,
+   "tabId": 81,
+   "title": "M9 no-bridge nonce=p1796988181297 attempt=12",
+   "url": "http://127.0.0.1:8138/m9.html?retry=12",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509208_49"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509210.0,
+   "tabId": 76,
+   "title": "M9 no-bridge nonce=p1796987073869",
+   "url": "http://127.0.0.1:8137/m9.html?retry=1",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509210_50"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509213.0,
+   "tabId": 87,
+   "title": "CEM M8 target",
+   "url": "http://127.0.0.1:8139/m8/redirect",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509213_51"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509215.0,
+   "tabId": 60,
+   "title": "CEM M6 nav",
+   "url": "http://127.0.0.1:8137/m6/nav.html",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509215_52"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509218.0,
+   "tabId": 78,
+   "title": "127.0.0.1",
+   "url": "http://127.0.0.1:8138/m9.html?retry=7",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509218_53"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509221.0,
+   "tabId": 83,
+   "title": "127.0.0.1",
+   "url": "http://127.0.0.1:8138/m9.html?retry=7",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509221_54"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509225.0,
+   "tabId": 56,
+   "title": "M9 nonce=p1796982898931 hello={\"ok\":true,\"origin\":\"http://127.0.0.1:8137\",\"tabId\":56,\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"protocol\":1} poll={\"state\":\"done\",\"ok\":false,\"code\":\"engine\",\"detail\":\"org.cem.loader.ipc.IpcException: engine binder died\"}",
+   "url": "http://127.0.0.1:8137/m9.html?retry=1",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509225_55"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509228.0,
+   "tabId": 77,
+   "title": "M9 poll-timeout nonce=p1796987349236 last={\"state\":\"pending\"}",
+   "url": "http://127.0.0.1:8137/m9.html?retry=1",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509228_56"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509231.0,
+   "tabId": 88,
+   "title": "CEM M8 plain",
+   "url": "http://127.0.0.1:8139/m8/plain.html",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509231_57"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509234.0,
+   "tabId": 53,
+   "title": "M9 no-bridge nonce=p1796982391713",
+   "url": "http://127.0.0.1:8137/m9.html?fresh=2",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509234_58"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509237.0,
+   "tabId": 79,
+   "title": "CEM m9 loading",
+   "url": "http://127.0.0.1:8137/m9.html?retry=2",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509237_59"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509239.0,
+   "tabId": 75,
+   "title": "M9 no-bridge nonce=p1796986965366",
+   "url": "http://127.0.0.1:8138/m9.html?retry=1",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509239_60"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509242.0,
+   "tabId": 62,
+   "title": "CEM M6 nav",
+   "url": "http://127.0.0.1:8137/m6/nav.html",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509242_61"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509247.0,
+   "tabId": 57,
+   "title": "M9 nonce=p1796983473313 hello={\"ok\":true,\"origin\":\"http://127.0.0.1:8137\",\"tabId\":57,\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"protocol\":1} poll={\"state\":\"done\",\"ok\":true,\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"elapsed_ms\":123,\"response_json\":\"{\\\"answer\\\":\\\"m9-pong\\\",\\\"nonce\\\":\\\"p1796983473313\\\",\\\"extension\\\":\\\"emijdpcibgpbhehbekcjkcemalikamom\\\",\\\"baseUrl\\\":\\\"chrome-extension://emijdpcibgpbhehbekcjkcemalikamom/\\\"}\",\"response\":{\"answer\":\"m9-pong\",\"baseUrl\":\"chrome-extension://emijdpcibgpbhehbekcjkcemalikamom/\",\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"nonce\":\"p1796983473313\"}}",
+   "url": "http://127.0.0.1:8137/m9.html?retry=1",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509247_62"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509249.0,
+   "tabId": 2,
+   "title": "Example Domain",
+   "url": "https://example.com/",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509249_63"
+  },
+  {
+   "active": true,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509251.0,
+   "tabId": 91,
+   "title": "CEM M6 nav",
+   "url": "http://127.0.0.1:8137/m6/nav.html",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509251_64"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509253.0,
+   "tabId": 80,
+   "title": "CEM m9 loading",
+   "url": "http://127.0.0.1:8137/m9.html?retry=1",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509253_65"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509255.0,
+   "tabId": 49,
+   "title": "CEM m6 page",
+   "url": "http://127.0.0.1:8137/index.html",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509255_66"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509257.0,
+   "tabId": 67,
+   "title": "127.0.0.1",
+   "url": "http://127.0.0.1:8137/m6/nav.html",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509257_67"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509259.0,
+   "tabId": 55,
+   "title": "M9 no-bridge nonce=p1796982889156",
+   "url": "http://127.0.0.1:8137/m9.html?retry=1",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509259_68"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509261.0,
+   "tabId": 85,
+   "title": "127.0.0.1",
+   "url": "http://127.0.0.1:8139/m8/blocked",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509261_69"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509265.0,
+   "tabId": 82,
+   "title": "M9 nonce=p1796988170096 hello={\"ok\":true,\"origin\":\"http://127.0.0.1:8137\",\"tabId\":82,\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"protocol\":1} poll={\"state\":\"done\",\"ok\":true,\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"elapsed_ms\":13,\"response_json\":\"{\\\"answer\\\":\\\"m9-pong\\\",\\\"nonce\\\":\\\"p1796988170096\\\",\\\"extension\\\":\\\"emijdpcibgpbhehbekcjkcemalikamom\\\",\\\"baseUrl\\\":\\\"chrome-extension://emijdpcibgpbhehbekcjkcemalikamom/\\\"}\",\"response\":{\"answer\":\"m9-pong\",\"baseUrl\":\"chrome-extension://emijdpcibgpbhehbekcjkcemalikamom/\",\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"nonce\":\"p1796988170096\"}}",
+   "url": "http://127.0.0.1:8137/m9.html?retry=1",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509265_70"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509267.0,
+   "tabId": 61,
+   "title": "CEM M6 nav",
+   "url": "http://127.0.0.1:8137/m6/nav.html",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509267_71"
+  },
+  {
+   "active": false,
+   "event": "created",
+   "incognito": false,
+   "status": "",
+   "t": 1796988509414.0,
+   "tabId": 89,
+   "title": "CEM M6 nav",
+   "url": "http://127.0.0.1:8137/m6/nav.html",
+   "windowId": -1,
+   "_key": "cem_tab_event_1796988509414_72"
+  }
+ ],
+ "observed": [
+  {
+   "event": "created",
+   "host": 50,
+   "logical": 1000,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 74,
+   "logical": 1002,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 84,
+   "logical": 1003,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 89,
+   "logical": 1004,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 1,
+   "logical": 1005,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 65,
+   "logical": 1006,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 54,
+   "logical": 1007,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 86,
+   "logical": 1008,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 52,
+   "logical": 1009,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 71,
+   "logical": 1010,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 81,
+   "logical": 1011,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 76,
+   "logical": 1012,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 87,
+   "logical": 1013,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 60,
+   "logical": 1014,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 78,
+   "logical": 1015,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 83,
+   "logical": 1016,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 56,
+   "logical": 1017,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 77,
+   "logical": 1018,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 88,
+   "logical": 1019,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 53,
+   "logical": 1020,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 79,
+   "logical": 1021,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 75,
+   "logical": 1022,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 62,
+   "logical": 1023,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 57,
+   "logical": 1024,
+   "generation": 1
+  },
+  {
+   "event": "removed",
+   "host": 89,
+   "logical": 1004,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 2,
+   "logical": 1025,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 91,
+   "logical": 1026,
+   "generation": 1
+  },
+  {
+   "event": "activated",
+   "host": 91,
+   "logical": 1026,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 80,
+   "logical": 1027,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 49,
+   "logical": 1028,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 67,
+   "logical": 1029,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 55,
+   "logical": 1030,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 85,
+   "logical": 1031,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 82,
+   "logical": 1032,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 61,
+   "logical": 1033,
+   "generation": 1
+  },
+  {
+   "event": "created",
+   "host": 89,
+   "logical": 1034,
+   "generation": 2
+  }
+ ],
+ "checks": [
+  {
+   "check": "fixture-staged",
+   "pass": true,
+   "detail": "staged through the engine's own unpacked record"
+  },
+  {
+   "check": "bridge-installed",
+   "pass": true,
+   "detail": "TabImpl hooks and the injector surface resolved"
+  },
+  {
+   "check": "resync-created",
+   "pass": true,
+   "detail": "63 restored tabs recorded; 32 onCreated dispatches after attach"
+  },
+  {
+   "check": "created-real-tab",
+   "pass": true,
+   "detail": "{\"active\": true, \"event\": \"created\", \"incognito\": false, \"status\": \"\", \"t\": 1796988486412.0, \"tabId\": 91, \"title\": \"CEM M6 open\", \"url\": \"http://127.0.0.1:8137/m6/open.html\", \"windowId\": -1, \"_key\": \"cem_tab_event_1796988486412_33\"}"
+  },
+  {
+   "check": "opened-page-url",
+   "pass": true,
+   "detail": "tabs.onCreated carried /m6/open.html for tab 91"
+  },
+  {
+   "check": "activated",
+   "pass": true,
+   "detail": "tabs.onActivated delivered for tab 91"
+  },
+  {
+   "check": "updated-real-url",
+   "pass": true,
+   "detail": "{\"active\": true, \"changeStatus\": \"\", \"changeUrl\": \"http://127.0.0.1:8137/m6/nav.html\", \"event\": \"updated\", \"incognito\": false, \"status\": \"\", \"t\": 1796988494487.0, \"tabId\": 91, \"title\": \"CEM M6 nav\", \"url\": \"http://127.0.0.1:8137/m6/nav.html\", \"windowId\": -1, \"_key\": \"cem_tab_event_1796988494487_35\"}"
+  },
+  {
+   "check": "removed",
+   "pass": true,
+   "detail": "tabs.onRemoved delivered for 1 live tabs; ids=[92]"
+  },
+  {
+   "check": "incognito-withheld",
+   "pass": true,
+   "detail": "SKIP: no --incognito-taps supplied; the withholding branch needs an incognito tab opened through this Chrome UI"
+  },
+  {
+   "check": "resync-no-duplicates",
+   "pass": true,
+   "detail": "resync ids=[50, 74, 84, 1, 65, 54, 86, 52, 71, 81, 76, 87, 60, 78, 83, 56, 77, 88, 53, 79, 75, 62, 57, 2, 91, 80, 49, 67, 55, 85, 82, 61, 89] duplicates=False"
+  },
+  {
+   "check": "identity-unique-per-process",
+   "pass": true,
+   "detail": "bridge created observations=34 logical ids=34 renumbered=False"
+  }
+ ],
+ "ok": true
+}

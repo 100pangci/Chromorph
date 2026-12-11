@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "CEM DNR Fetch Fixture",
+  "version": "1.0.0",
+  "description": "Static declarativeNetRequest ruleset used by the M8 acceptance run. The rules target main_frame navigations on the loopback origin the run serves; the decisions are made by the engine's real CompositeMatcher, and the loader applies them through the host's Fetch domain. The fixed key keeps the extension id stable across the engine's staging path so the run can name the extension in its evidence.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqF1C+54fHfImxWZT0OUO3Pho7Dml/Jfk9Bi6ebpQqw8dfxBBcTEFkWar+WYG4hes+ItIMjI3VBLu7QkeBlp8hkq1thjWT9a3yKKLvelmFJY3qT46vvXjCqt0N8fAmpaFTi8mC1DW2ZKGvhAjVUi2rCnbvh0Mv3GwvWVbplI6lPNoQeaTJL+v5JhbQHIGhRQuBblf+pXNzXxDiKQKpV/9btt5dxxaD3nd4VVVXp0BdgkvqM6t8e3IOxPxWEnMFeVxghFIMZTHDsCLp0dA+shu+1Pa/CNliVnlH4X0HAbc8/ovHqTjEbMBtV9JDbpGBCLwQtsysy9jr6wXs9LrG2u2wwIDAQAB",
+  "permissions": ["declarativeNetRequest"],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "m8_navigation",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  }
+}

@@ -1,0 +1,74 @@
+{
+ "run_id": "20261211T112539Z",
+ "extension_id": "cchinagccheacnebkpnajdbcjecddcho",
+ "ruleset_ready": "CEM DNR ruleset ready: extension=cchinagccheacnebkpnajdbcjecddcho",
+ "decisions": [
+  "CEM DNR block applied: url=http://127.0.0.1:8139/m8/blocked extension=cchinagccheacnebkpnajdbcjecddcho rule=1",
+  "CEM DNR allow applied: url=http://127.0.0.1:8139/m8/allowed extension=cchinagccheacnebkpnajdbcjecddcho rule=3",
+  "CEM DNR redirect applied: url=http://127.0.0.1:8139/m8/redirect -> http://127.0.0.1:8139/m8/target.html extension=cchinagccheacnebkpnajdbcjecddcho rule=4",
+  "CEM DNR continue (no match): url=http://127.0.0.1:8139/m8/plain.html"
+ ],
+ "checks": [
+  {
+   "check": "fixture-staged",
+   "pass": true,
+   "detail": "dnr-fetch staged through the engine's own unpacked record"
+  },
+  {
+   "check": "executor-attached",
+   "pass": true,
+   "detail": "CEM DNR executor ready: attached 1 page target"
+  },
+  {
+   "check": "ruleset-loaded",
+   "pass": true,
+   "detail": "engine answered a real evaluation for the DNR extension"
+  },
+  {
+   "check": "block-decision",
+   "pass": true,
+   "detail": "CEM DNR block applied: url=http://127.0.0.1:8139/m8/blocked extension=cchinagccheacnebkpnajdbcjecddcho rule=1"
+  },
+  {
+   "check": "block-not-rendered",
+   "pass": true,
+   "detail": "the blocked document never reached the renderer (error page mentions ERR_BLOCKED_BY_CLIENT)"
+  },
+  {
+   "check": "allow-decision",
+   "pass": true,
+   "detail": "CEM DNR allow applied: url=http://127.0.0.1:8139/m8/allowed extension=cchinagccheacnebkpnajdbcjecddcho rule=3"
+  },
+  {
+   "check": "allow-rendered",
+   "pass": true,
+   "detail": "the allowed navigation completed and rendered its page"
+  },
+  {
+   "check": "redirect-decision",
+   "pass": true,
+   "detail": "CEM DNR redirect applied: url=http://127.0.0.1:8139/m8/redirect -> http://127.0.0.1:8139/m8/target.html extension=cchinagccheacnebkpnajdbcjecddcho rule=4"
+  },
+  {
+   "check": "redirect-landed",
+   "pass": true,
+   "detail": "the navigation followed the rule's redirect target"
+  },
+  {
+   "check": "redirect-source-not-rendered",
+   "pass": true,
+   "detail": "the source document never rendered"
+  },
+  {
+   "check": "no-match-decision",
+   "pass": true,
+   "detail": "CEM DNR continue (no match): url=http://127.0.0.1:8139/m8/plain.html"
+  },
+  {
+   "check": "no-match-rendered",
+   "pass": true,
+   "detail": "an unmatched navigation continued and rendered normally"
+  }
+ ],
+ "ok": true
+}

@@ -1,0 +1,70 @@
+{
+ "run_id": "20261211T112245Z",
+ "extension_id": "emijdpcibgpbhehbekcjkcemalikamom",
+ "observation": "CEM page observed: origin=http://127.0.0.1:8137 tab=82 extension=emijdpcibgpbhehbekcjkcemalikamom m9-page nonce=p1796988170096 hello={\"ok\":true,\"origin\":\"http://127.0.0.1:8137\",\"tabId\":82,\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"protocol\":1} poll={\"state\":\"done\",\"ok\":true,\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"elapsed_ms\":13,\"response_json\":\"{\\\"answer\\\":\\\"m9-pong\\\",\\\"nonce\\\":\\\"p1796988170096\\\",\\\"extension\\\":\\\"emijdpcibgpbhehbekcjkcemalikamom\\\",\\\"baseUrl\\\":\\\"chrome-extension://emijdpcibgpbhehbekcjkcemalikamom/\\\"}\",\"response\":{\"answer\":\"m9-pong\",\"baseUrl\":\"chrome-extension://emijdpcibgpbhehbekcjkcemalikamom/\",\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"nonce\":\"p1796988170096\"}}",
+ "nonce": "p1796988170096",
+ "poll": "{\"state\":\"done\",\"ok\":true,\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"elapsed_ms\":13,\"response_json\":\"{\\\"answer\\\":\\\"m9-pong\\\",\\\"nonce\\\":\\\"p1796988170096\\\",\\\"extension\\\":\\\"emijdpcibgpbhehbekcjkcemalikamom\\\",\\\"baseUrl\\\":\\\"chrome-extension://emijdpcibgpbhehbekcjkcemalikamom/\\\"}\",\"response\":{\"answer\":\"m9-pong\",\"baseUrl\":\"chrome-extension://emijdpcibgpbhehbekcjkcemalikamom/\",\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"nonce\":\"p1796988170096\"}}",
+ "hello": "{\"ok\":true,\"origin\":\"http://127.0.0.1:8137\",\"tabId\":82,\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"protocol\":1}",
+ "worker_record": {
+  "baseUrl": "chrome-extension://emijdpcibgpbhehbekcjkcemalikamom/",
+  "event": "external-message",
+  "extension": "emijdpcibgpbhehbekcjkcemalikamom",
+  "hasTab": "false",
+  "message": "{\"type\":\"m9-ping\",\"nonce\":\"p1796988170096\"}",
+  "nonce": "p1796988170096",
+  "senderId": "",
+  "senderOrigin": "",
+  "senderUrl": "",
+  "t": 1796988170101.0,
+  "_key": "cem_m9_message_1796988170101_28"
+ },
+ "negative_nonce": "p1796988179234",
+ "checks": [
+  {
+   "check": "bridge-installed",
+   "pass": true,
+   "detail": "JavascriptInjectorImpl and OriginMatcher resolved"
+  },
+  {
+   "check": "page-bridge-injected",
+   "pass": true,
+   "detail": "injection log names the authorized origin"
+  },
+  {
+   "check": "page-hello",
+   "pass": true,
+   "detail": "{\"ok\":true,\"origin\":\"http://127.0.0.1:8137\",\"tabId\":82,\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"protocol\":1}"
+  },
+  {
+   "check": "page-received-answer",
+   "pass": true,
+   "detail": "{\"state\":\"done\",\"ok\":true,\"extension\":\"emijdpcibgpbhehbekcjkcemalikamom\",\"elapsed_ms\":13,\"response_json\":\"{\\\"answer\\\":\\\"m9-pong\\\",\\\"nonce\\\":\\\"p1796988170096\\\",\\\"extension\\\":\\\"emijdpcibgpbhehbekcjkcemalikamom\\\",\\\"baseUrl\\\":\\\"chrome-extension://emijdpcibgpbhehbekcjkcemalikamom/\\\"}\",\"response\":{\"answer\":\"m9-pong\",\"baseUrl\":\"chrome-extension://emijdpcibgpbhehbekcjkcemalikamom/\",\"extension\":\"emijdpcibg"
+  },
+  {
+   "check": "engine-reply-logged",
+   "pass": true,
+   "detail": "loader logged the engine's recorded answer"
+  },
+  {
+   "check": "worker-recorded-message",
+   "pass": true,
+   "detail": "{\"baseUrl\": \"chrome-extension://emijdpcibgpbhehbekcjkcemalikamom/\", \"event\": \"external-message\", \"extension\": \"emijdpcibgpbhehbekcjkcemalikamom\", \"hasTab\": \"false\", \"message\": \"{\\\"type\\\":\\\"m9-ping\\\",\\\"nonce\\\":\\\"p1796988170096\\\"}\", \"nonce\": \"p1796988170096\", \"senderId\": \"\", \"senderOrigin\": \"\", \"senderUrl\": \"\", \"t\": 1796988170101.0, \"_key\": \"cem_m9_message_1796988170101_28\"}"
+  },
+  {
+   "check": "worker-identity-and-endpoint",
+   "pass": true,
+   "detail": "{\"baseUrl\": \"chrome-extension://emijdpcibgpbhehbekcjkcemalikamom/\", \"event\": \"external-message\", \"extension\": \"emijdpcibgpbhehbekcjkcemalikamom\", \"hasTab\": \"false\", \"message\": \"{\\\"type\\\":\\\"m9-ping\\\",\\\"nonce\\\":\\\"p1796988170096\\\"}\", \"nonce\": \"p1796988170096\", \"senderId\": \"\", \"senderOrigin\": \"\", \"senderUrl\": \"\", \"t\": 1796988170101.0, \"_key\": \"cem_m9_message_1796988170101_28\"}"
+  },
+  {
+   "check": "negative-origin-not-injected",
+   "pass": true,
+   "detail": "negative page text contains no-bridge; injection lines=0"
+  },
+  {
+   "check": "negative-origin-no-worker-record",
+   "pass": true,
+   "detail": "nonce=p1796988179234 storage records=0"
+  }
+ ],
+ "ok": true
+}

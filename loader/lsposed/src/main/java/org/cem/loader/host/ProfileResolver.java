@@ -52,14 +52,20 @@ public final class ProfileResolver {
 
     private static final String TAG = "CEM";
 
-    /** The interface whose {@code ()J} accessor yields the BrowserContext pointer. */
+    /**
+     * The interface whose {@code ()J} accessor yields the BrowserContext
+     * pointer. These are binary class names, not JNI descriptors:
+     * {@link Class#forName} takes dotted names, so a descriptor-shaped string
+     * would fail for every loader and the resolver would silently report
+     * "not visible".
+     */
     static final String BROWSER_CONTEXT_HANDLE =
-            "Lorg/chromium/content_public/browser/BrowserContextHandle;";
+            "org.chromium.content_public.browser.BrowserContextHandle";
     /** The class that owns the regular-profile factory. */
     static final String PROFILE_MANAGER =
-            "Lorg/chromium/chrome/browser/profiles/ProfileManager;";
+            "org.chromium.chrome.browser.profiles.ProfileManager";
     /** The profile class itself; recorded for the diagnosis. */
-    static final String PROFILE = "Lorg/chromium/chrome/browser/profiles/Profile;";
+    static final String PROFILE = "org.chromium.chrome.browser.profiles.Profile";
 
     private ProfileResolver() {}
 
