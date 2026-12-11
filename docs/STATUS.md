@@ -1,6 +1,6 @@
 # CEM 2.0 状态报告
 
-**日期**：2026-12-10
+**日期**：2026-12-11
 **目标宿主**：`com.android.chrome` 159.0.8154.58（锁定）
 **实测宿主**：**`com.android.chrome` 158.0.8127.107**（实测设备，Android 17/SDK 37）
 **Chromium**：`159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`
@@ -11,6 +11,8 @@
 本报告只记录**已经发生并被验证**的事实。未完成项明确标注，不以推测代替。
 
 **Phase 6.0（2026-12-10）补充**：能力框架、宿主身份完整性、生产 IPC（自定义帧 + Binder 传输 + 每事务 UID/签名鉴权）、宿主挂载流水线与独立引擎宿主 App 已实现并通过构建与 JVM 测试；DEX 解析在真实 Chrome 158 APK 上复核。引擎宿主尚未嵌入原生扩展运行时，扩展能力如实为 UNSUPPORTED。真机挂载证据待设备解锁后补齐，详见 §11。
+
+**Phase 7.0 M3–M9（2026-12-11）真机闭环**：M3 扩展管理、M4 storage/action/event/DNR、M5 六项宿主能力、M6 真实标签事件进入 MV3 SW、M7 进程内 CDP、M8 原生 DNR 决策经 CDP Fetch 真实 block/allow/redirect、M9 官方 Chrome 页面 ↔ 引擎 MV3 SW 双向消息，全部在官方 Chrome 158.0.8127.107 上通过验收。期间修复了一个双向同步 Binder 事务死锁（两个进程都在持锁状态下调用对方回调），根因与修复见 §12.10。M10–M12 仍未开始，边界见 §12.12。
 
 **当前结论（2026-12-09 Phase 5.0）**：正式架构确定为**方案 B**（独立 Chromium 扩展运行时 + 版本化 IPC + 官方 Chrome 宿主嫁接层 + 上游同步），边界与分工见 `docs/architecture/engine-host-graft.md`，逐能力源码分类见 `docs/ENGINE_CAPABILITY_MATRIX.md`。扩展运行时的能力已在参考 APK `org.cem.reference` 上完成真机验收：**Seeded、Registered、Running 三级全部通过**（45/45 required checks + 1 informational），DNR 与 `chrome.tabs` 两个运行时 PoC 通过（§8.3）。这证明上游 M159 扩展系统在本仓库的补丁构建中真实工作；它**不**证明官方 Chrome 已获得扩展能力——官方 Chrome 仍不编译扩展系统、`libchrome.so` 仍无 C++ 导出，方案 B 的生产 IPC 与官方宿主嫁接层尚未实现，引擎 `.so` 仍未进入官方 Chrome 进程。本轮 Linux 构建主机凭据缺失，无法重编参考 APK/引擎/上游补丁，因此参考 APK 内嵌夹具仍是旧版，验收通过 `run-as` 刷新（报告记录刷新前后哈希，不隐藏差异）。
 
@@ -46,7 +48,7 @@
 | Phase 4 | Native Runtime Bootstrap | **部分成立（2026-12-06 修正）** | C++ 面仍否决：0 个 C++ 导出。**JNI 面成立**：经 `J/N` mux 入口读到了真实 `WebContentsImpl` 的 `isIncognito`，普通页 `false`、隐身页 `true`，VM 调用与直接指针调用一致。见 §3.5 |
 | Phase 5 | Chrome Integration | **独立 .so 形态不可能；方案 B 已采纳** | 参考运行时扩展验收跑到 Running（§8.2）；官方 Chrome 侧 IPC/宿主嫁接未实现（`docs/architecture/engine-host-graft.md`） |
 | Phase 6 | Upstream Update Verification | **完成（制品侧）+ 工具就绪（源码侧）** | 真实版本切换实验通过（§3.7）；`gen_lock.py` 可执行一次版本迁移 |
-| Phase 7 | 官方 Chrome × 原生扩展引擎（方案 B） | **M1/M2 真机通过（2026-12-10）；M3 引擎侧实现完成，真机验收待测试 ACL 授权** | 独立 EngineHost 真正启动 Chromium 浏览器进程与扩展系统；`engine.health`/`capabilities`/`runtime_state`/`extension.list`/`get` 五项 AVAILABLE，见 §12 与 `artifacts/official-chrome-m2.json`；M3 管理方法已接入真实 `UnpackedInstaller`/`ExtensionRegistrar` 并有持久恢复，但验收驱动需要一份**测试专用** ACL 构建的明确授权，见 §12.4 |
+| Phase 7 | 官方 Chrome × 原生扩展引擎（方案 B） | **M1–M9 真机通过（2026-12-10/11）；M10–M12 未开始** | 独立 EngineHost 真正启动 Chromium 浏览器进程与扩展系统；M3 管理、M4 storage/action/event/DNR、M5 宿主能力、M6 tabs、M7 CDP、M8 DNR 执行、M9 页面↔SW 消息均已在官方 Chrome 158 上验收，证据见 `artifacts/official-chrome-m{2..9}*.json` 与 §12.3–§12.11 |
 
 ---
 
@@ -898,7 +900,7 @@ Chrome 进程内通过版本化 framed IPC（`CEMI`，protocol 1，Binder 传输
   （`host.browser_process`、`webcontents.is_destroyed`）停在 RESOLVED，
   与引擎无关；它们是后续宿主侧探针里程碑。
 
-### 12.4 M3 实现：真实扩展管理（引擎侧完成，真机验收待授权）
+### 12.4 M3 实现：真实扩展管理（2026-12-11 真机验收通过）
 
 M3 把 `engine.extension.install/uninstall/enable/disable/reload` 接到
 真实上游对象，没有任何 JS API 模拟器：
@@ -951,13 +953,143 @@ NOT_FOUND，并断言能力行与恢复日志）。
   command` 0 处），已覆盖安装到设备并 force-stop Chrome。
 - `python3 tests/run_tests.py`：0 failure，4 skipped（缺可选分析输入）。
 
-**尚未完成**：M3 真机验收。它被 ACL 授权和测试构建所需的用户明确同意
-阻塞；在获得授权前不宣称管理能力已在官方 Chrome 上达到 AVAILABLE。
+**真机验收（2026-12-11，授权仅限本次本地验收）**：
+`run_m3_management.py` 12/12 通过（`artifacts/official-chrome-m3.json`、
+`-compatibility.json`、`-logcat.txt`）：真实 `UnpackedInstaller` 接受夹具
+（id `bkenlinhgpcmbdpjpcnnkinfjfojfpkj`），registry 行
+`location=unpacked/enabled=true`；`disable → enable → reload → uninstall`
+的 enabled 后置条件为 `[False, True, True, None]`；全进程重启后按
+`cem-ipc-unpacked.txt` 恢复同一 id；loader 能力日志把五个管理方法标为
+AVAILABLE。验收使用 `cem_enginehost_acceptance=true` 测试 ACL（Chrome +
+`dev.cem.ipcdriver`），驱动不出现在生产构建中。
 
-### 12.5 边界与下一步
+随后立即恢复生产 ACL、重建并重装引擎宿主：
+`artifacts/official-chrome-acl-production.json` 4/4 通过——打包 ACL 仅列
+官方 Chrome，测试驱动在 callback registration 被拒，宿主记录
+`denied uid 10216: ... not in the engine host ACL`。测试 ACL 资产与
+`--acceptance` 开关不进发行产物（`.gitignore` 明确排除该资产）。
 
-- 管理方法已实现；storage/action/事件/DNR 仍未实现，能力表保持
-  UNSUPPORTED。
-- 官方 Chrome 仍无扩展 UI；扩展菜单与 popup 需要宿主侧嫁接。
-- 后续（M4–M12）：storage/action/event/DNR、CDP provider、第三方扩展
-  （uBlock Origin Lite / AdGuard）、跨版本适配、L0–L10 官方 Chrome 验收。
+### 12.5 M4：storage / action / event / DNR 引擎侧真机验收
+
+- **storage**（`run_m4_storage.py`，`artifacts/official-chrome-m4.json`）：
+  `get → set → get → keys → remove → get` 六步全部成功，写前为空、
+  写入 `{marker, n}` 读回一致、删除后为空；worker 与 LevelDB 路径由真实
+  `StorageFrontend` 驱动。
+- **action/event/DNR**（`run_m4_capabilities.py`，
+  `artifacts/official-chrome-m4-capabilities.json`）：
+  `engine.extension.action` 返回真实 `ExtensionAction`（title/visible）；
+  `action.onClicked` 与 `tabs.onActivated` 经 `EventRouter` 派发到真实
+  SW（worker 记录 `cem_action_clicks=1`、`cem_event_tab_id=424242`）；
+  `engine.dnr.evaluate` 由上游 `CompositeMatcher` 对 block / 高优先级
+  allow / redirect / no-match 四类请求给出真实动作（含
+  `index_priority`、`rule_id`、`redirect_url`）。
+
+### 12.6 M5：宿主能力从 RESOLVED 到 AVAILABLE
+
+`run_m5_host_capabilities.py` 14/14 通过
+（`artifacts/official-chrome-m5-host-capabilities.json`）：
+
+- 六项能力 `host.browser_process`、`webcontents.is_destroyed`、
+  `webcontents.is_incognito`、`tabs.model_list`、`tabs.model_active`、
+  `profile.regular` 全部 AVAILABLE，`requirements-satisfied`、
+  `report ok=True`。
+- `BrowserStartupController` 经结构化工厂扫描找到真实实例；启动状态
+  访问器被 R8 改名后，按“唯一无参 boolean（排除
+  `shouldStartGpuProcessOnBrowserStartup`）”的签名形状解析为 `f()`。
+- `profile.regular` 之前一直 “not visible” 的真实原因是
+  `Class.forName` 收到了 JNI 描述符（`Lorg/...;`），改为二进制名后生效。
+- 不存在时输出一次结构化诊断（含方法形状转储），不反复刷日志。
+
+### 12.7 M6：官方 Chrome 标签事件进入真实 MV3 SW
+
+`run_m6_tabs.py` 11/11 通过（`artifacts/official-chrome-m6-tabs.json`）：
+
+- 挂接 `TabImpl` 构造器与 JNI getter；挂接时对既有标签做一次 resync，
+  以 `tabs.onCreated`（`(resync)`）送入 SW：本轮恢复 63 个标签、挂接后
+  32 次 created 派发。
+- 真实打开、激活、导航、关闭：created 携带 `m6/open.html`，
+  activated 送达，updated 的 `changeUrl` 为 `m6/nav.html`，removed 为
+  存活标签 ids。无痕 withheld 分支需要人工在 UI 打开无痕标签，本轮自动化
+  以 SKIP 记录；此前人工验证中无痕标签 host 73 未被派发、0 泄漏。
+- resync 不重复（ids 无重复）；同进程内 host id ↔ logical id 唯一，
+  host id 被 Chrome 复用（先 removed 再 created）时生成新的
+  logical id/generation，不算 renumbering。
+- 关闭单个标签不能使用 `KEYCODE_BACK`（在 Chrome 上会直接退出并销毁
+  全部标签）；验收改用标签页切换器卡片的 `action_button`
+  （content-desc `关闭"<title>"标签页`）。
+
+### 12.8 M7：生产 CDP Provider
+
+`run_m7_cdp.py` 5/5 通过（`artifacts/official-chrome-m7-cdp.json`）：
+进程内经 abstract socket `chrome_devtools_remote` 连接，`HTTP
+/json/version` 取得 `webSocketDebuggerUrl`（实测路径
+`/devtools/browser`），完成 RFC6455 握手；`Browser.getVersion`、
+`Target.getTargets` 真实应答，`cdp.browser` / `cdp.target` AVAILABLE。
+
+### 12.9 M8：官方 Chrome 经原生 DNR 引擎真实 block/allow/redirect
+
+`run_m8_dnr.py` 12/12 通过（`artifacts/official-chrome-m8-dnr.json`）：
+
+- 引擎加载 `dnr-fetch` 的静态规则集（id
+  `cchinagccheacnebkpnajdbcjecddcho`），loader 的 `DnrFetchExecutor`
+  通过 CDP `Target.setDiscoverTargets` + `Target.attachToTarget(flatten)`
+  + `Fetch.enable(urlPattern=http://127.0.0.1:*/*)` 附加页面 target。
+- 每个暂停请求交给 `engine.dnr.evaluate`（上游 `CompositeMatcher`），
+  再以 `Fetch.failRequest(BlockedByClient)` / `continueRequest` /
+  `continueRequest(url=redirect)` 施加：block rule=1（页面不渲染，
+  `ERR_BLOCKED_BY_CLIENT`）、priority-2 allow rule=3、redirect rule=4
+  （落到 target.html，源文档不渲染）、未匹配 URL 正常放行。
+- 两个真实缺陷在本轮修复：Android Chrome 的常规标签也带非空
+  `browserContextId`，不能用“非空即无痕”过滤，改用
+  `Target.getBrowserContexts` 返回的显式上下文集合判定；没有
+  `declarativeNetRequest` 的扩展会回答 `NO_RULESETS`，决策循环必须跳过
+  该扩展继续询问其他扩展，而不是把整次求值当失败。
+
+### 12.10 M9：官方 Chrome 页面 ↔ 引擎 MV3 SW 双向闭环
+
+`run_m9_page_bridge.py` 9/9 通过（`artifacts/official-chrome-m9-page-bridge.json`）：
+
+- loader 经真实 `JavascriptInjectorImpl` + `OriginMatcher`，只对持有
+  host permission 的 origin 注入 `cemHost`（Java `@JavascriptInterface`）；
+  未授权 origin（8138）不注入、无 SW 记录。
+- 页面 `send` → `engine.runtime.message` → 引擎
+  `MessageService::OpenChannelToExtension`（native app endpoint）→ SW
+  `runtime.onMessageExternal` → `sendResponse`；页面经 `poll` 取得答案。
+  实测端到端 13–116 ms，答案 nonce 与页面生成的一致。
+- SW 自己的 storage 记录 `cem_m9_message_*` 证明真实身份：
+  `extension=emijdpcibgpbhehbekcjkcemalikamom`、
+  `baseUrl=chrome-extension://.../`、`hasTab=false`（无 tab 的 native app
+  发送者，排除 content script 冒充）。
+- 根因修复（双向同步 Binder 死锁）：两个进程都在**持有自己 IPC 锁**时
+  发起对另一进程的同步 Binder 事务；一方的投递回调需要同一把锁，于是
+  形成环，`engine.runtime.message` 永远发不出去。修复在 `IpcPeer`：
+  出站帧只入队，由每连接唯一的 writer 线程在**不持锁**的情况下执行
+  `transport.send`；顺序即入队顺序，队列有上限，close 最多等待 500 ms
+  刷出解释性帧后停止。JVM 测试同步更新（显式 `flushOutbound`）。
+
+### 12.11 限制清单（已实测）
+
+- `windowId` 恒为 `-1`（Android 无多窗口语义），`isWindowClosing`
+  恒为 `false`。
+- 页面桥只在新文档/下一次注入轮询时出现；已打开页面需要 reload 才能
+  获得 `cemHost`。
+- resync 的 tab 行不会穿透宿主 `tabs` API 的全部字段（例如
+  `pendingUrl`、`groupId`）；事件路径与真实 URL/title/active 已验证。
+- DNR 执行范围目前限定 loopback URL（`Fetch` pattern），规则决策仍是
+  引擎真实结果；多扩展同时有匹配规则时取首个匹配动作（单规则集场景
+  精确，多规则集是已记录的限制）。
+- 无痕 withheld 分支需要人工在 Chrome UI 打开无痕标签，自动化脚本以
+  SKIP 记录，不得当作通过。
+- 冷启动期引擎 UI 线程繁忙：`engine.extension.list` 可能超过 5 s；
+  页面桥使用 10 s 超时 + 3 s 失败退避。
+- 仓库中的验收脚本会留下大量标签（resync 数量随运行增长），这是测试
+  噪声，不是产品行为。
+
+### 12.12 边界与下一步
+
+- M1–M9 已闭环；官方 Chrome 仍无扩展菜单 / popup / chrome://extensions
+  UI，`extensions.menu` 如实 UNSUPPORTED。
+- 第三方扩展（uBlock Origin Lite / AdGuard / 等）尚未验收；当前证据
+  只覆盖内置夹具与机制级 PoC。
+- 后续 M10–M12：Chrome 内扩展菜单与 popup 嫁接、第三方扩展验收、
+  跨版本适配（159/162 及 ChromePublic/Titanium 变体）。

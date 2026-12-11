@@ -62,18 +62,67 @@ software at present.
   reloads); uninstall drops the record and only deletes directories under the
   engine's own `cem/extension-staging/`. The Java runtime accepts a base64
   zip or an existing directory, with entry-count, total-size and path-escape
-  caps. Device acceptance is pending explicit authorization for a test-only
-  ACL build (`cem_enginehost_acceptance=true` admits the self-contained
-  `dev.cem.ipcdriver`); the productive ACL still admits official Chrome
-  alone.
+  caps. Device acceptance passed on 2026-12-11 with a test-only ACL build
+  (`cem_enginehost_acceptance=true` admits the self-contained
+  `dev.cem.ipcdriver`); the acceptance ACL asset and switch are excluded
+  from release products. Immediately afterwards the productive ACL was
+  restored, the host rebuilt and reinstalled, and the driver was proven
+  refused at callback registration with a `denied uid` audit line
+  (`artifacts/official-chrome-acl-production.json`).
 - `tests/ipc-driver/` builds the non-exported, input-free M3 acceptance
   client from the loader's real framed-protocol classes;
   `tests/official-chrome-acceptance/run_m3_management.py` drives it and
   asserts install, restart restoration, disable/enable/reload/uninstall
   transitions, NOT_FOUND and the capability rows.
+- Phase 7 M4–M9 acceptance on official Chrome 158.0.8127.107:
+  - M4: `engine.extension.storage` (`get/set/keys/remove`),
+    `engine.extension.action`, `engine.event.dispatch` and
+    `engine.dnr.evaluate` verified against the real
+    `StorageFrontend`, `EventRouter` and `CompositeMatcher`;
+  - M5: `host.browser_process`, `webcontents.is_destroyed`,
+    `webcontents.is_incognito`, `tabs.model_list`, `tabs.model_active` and
+    `profile.regular` become AVAILABLE from live host objects;
+  - M6: real `tabs` lifecycle events from official Chrome reach a real MV3
+    service worker (created/activated/updated/removed, resync without
+    duplicates, incognito withheld, stable host↔logical identity);
+  - M7: `cdp.browser` / `cdp.target` AVAILABLE through an in-process
+    `chrome_devtools_remote` WebSocket (`Browser.getVersion`,
+    `Target.getTargets`);
+  - M8: `DnrFetchExecutor` applies the engine's real DNR decisions to
+    official Chrome loopback traffic through CDP Fetch — block
+    (`ERR_BLOCKED_BY_CLIENT`), priority allow, redirect, no-match;
+  - M9: an authorized page calls the engine MV3 worker through
+    `runtime.onMessageExternal` over a native-app `MessageService` channel
+    and receives its answer; a page without the host permission gets
+    neither the bridge nor a worker record.
+
+  Evidence: `artifacts/official-chrome-m4.json`,
+  `-m4-capabilities.json`, `-m5-host-capabilities.json`,
+  `-m6-tabs.json`, `-m7-cdp.json`, `-m8-dnr.json`,
+  `-m9-page-bridge.json` and the matching logcat files.
 
 ### Changed
 
+- `IpcPeer` now writes frames from a single per-connection writer thread
+  instead of calling the transport while holding the peer lock. The lock
+  only orders the outbound queue; `transport.send` (a synchronous Binder
+  transaction) runs with no lock held, so a slow or busy peer can no longer
+  stall the frame-delivery path behind it. A bounded queue drops with a
+  counted warning instead of growing without limit, and `close()` flushes
+  the frames that explain the close for at most 500 ms. `flushOutbound` is
+  the explicit test hook the JVM suites use to keep frame order observable.
+- `DnrFetchExecutor` treats browser contexts by membership in
+  `Target.getBrowserContexts` rather than "non-empty `browserContextId`":
+  Android Chrome puts a non-empty context id on regular tabs too. Targets in
+  an explicitly created (incognito) context are still never attached.
+- DNR decision evaluation skips an extension that answers `NO_RULESETS` and
+  continues with the next enabled extension; the target page is attached
+  after `Target.setDiscoverTargets` settles (up to 5 s) so a cold browser's
+  empty first `Target.getTargets` no longer produces an `attached 0` ready
+  line.
+- `HostPageBridge` authorization refresh uses a 10 s list timeout, advances
+  its cache timestamp only on success, and backs off 3 s on failure; the
+  message reply window is 16 s with a 15 s worker deadline.
 - The module no longer loads `libcem_engine.so` into the official Chrome
   process. `BrowserProcessHook` starts the attachment pipeline instead;
   engine capabilities come only from a real IPC session.
@@ -97,6 +146,29 @@ software at present.
 
 ### Fixed
 
+- Cross-process deadlock between the loader and the engine host. Both sides
+  called the other's synchronous Binder endpoint while holding their own
+  IPC lock; the delivery callback needed that same lock, so the two
+  transactions waited on each other forever. The first symptom was
+  `engine.runtime.message` never leaving the loader, with every other IPC
+  caller (authorization refresh, DNR warm-up, tab events) blocked behind the
+  lock. Fixed by the outbound-writer change above; verified by the full M9
+  round trip and by updated JVM tests.
+- `profile.regular` never became visible because `Class.forName` was given
+  JNI descriptors (`Lorg/...;`) instead of binary class names.
+- `host.browser_process` resolution: the startup accessor is renamed by R8;
+  it is now resolved by name first, then by the unique no-argument boolean
+  method shape (excluding `shouldStartGpuProcessOnBrowserStartup`), with a
+  one-time structured diagnostic that includes the method shape dump.
+- Acceptance bookkeeping: M6 identity checks allow a host tab id to bind a
+  new logical id only after its previous binding was observed removed;
+  Chrome reuses numeric tab ids. M6 closes a single tab through the tab
+  switcher card (content-desc `关闭"<title>"标签页`) because `KEYCODE_BACK`
+  exits Chrome and destroys every tab. M9's negative-origin check matches
+  the injection log line instead of any `for http://127.0.0.1:8138`
+  substring (which DNR evaluation logs also contain).
+- `run_m9_page_bridge.py` no longer emits a `SyntaxWarning` from `\d` in
+  the JavaScript retry regex.
 - CI on Windows: the engine-ladder behaviour probe no longer includes the
   host C++ standard library. A runner pairing an older clang with a newer
   MSVC STL fails with STL1000 before the probe is parsed; the probe now uses

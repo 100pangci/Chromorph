@@ -192,6 +192,24 @@ JNI Zero 的 mux 方案把 JNI 面压缩成 `J/N` 一个类：
 | `artifacts/official-chrome-m2.json` | `cem.official-chrome-m2/1`：官方 Chrome → 引擎宿主的 run id、result、附着耗时、五项引擎能力状态与逐项 check | `tests/official-chrome-acceptance/run_m2_attachment.py` |
 | `artifacts/official-chrome-m2-compatibility.json` | 删减后的兼容性报告：requirements 与 `engine.*` 能力行；不含 host 身份哈希、ABI、设备标识 | 同上 |
 | `artifacts/official-chrome-m2-logcat.txt` | `CEM`/`CEMIPC`/`CEMEngine` 原始 logcat（`adb logcat -d` 直接落盘） | 同上 |
+| `artifacts/official-chrome-m3.json` | M3 扩展管理：install、registry 行、12 步管理序列、重启恢复、能力行 | `run_m3_management.py`（测试 ACL 构建） |
+| `artifacts/official-chrome-m3-compatibility.json` | M3 兼容性报告（能力行与 engine build id） | 同上 |
+| `artifacts/official-chrome-m3-logcat.txt` | M3 原始 logcat | 同上 |
+| `artifacts/official-chrome-acl-production.json` | 生产 ACL 恢复：只列官方 Chrome、测试驱动被拒、`denied uid` 审计行 | 恢复构建后的 ACL 验证 |
+| `artifacts/official-chrome-m4.json` | storage `get/set/keys/remove` 六步与前后内容 | `run_m4_storage.py` |
+| `artifacts/official-chrome-m4-logcat.txt` | M4 storage 原始 logcat | 同上 |
+| `artifacts/official-chrome-m4-capabilities.json` | action/event.dispatch/DNR 求值结果与 SW 观测 | `run_m4_capabilities.py` |
+| `artifacts/official-chrome-m4-capabilities-logcat.txt` | 同上原始 logcat | 同上 |
+| `artifacts/official-chrome-m5-host-capabilities.json` | 六项宿主能力、JNI/DEX 证据与兼容性报告 | `run_m5_host_capabilities.py` |
+| `artifacts/official-chrome-m5-host-capabilities-logcat.txt` | M5 原始 logcat | 同上 |
+| `artifacts/official-chrome-m6-tabs.json` | tabs created/activated/updated/removed、resync、身份映射与无痕 withheld | `run_m6_tabs.py` |
+| `artifacts/official-chrome-m6-tabs-logcat.txt` | M6 原始 logcat | 同上 |
+| `artifacts/official-chrome-m7-cdp.json` | CDP 握手与 `Browser.getVersion`/`Target.getTargets` | `run_m7_cdp.py` |
+| `artifacts/official-chrome-m7-cdp-logcat.txt` | M7 原始 logcat | 同上 |
+| `artifacts/official-chrome-m8-dnr.json` | DNR 规则集、执行器附加、block/allow/redirect/no-match 决策与页面结果 | `run_m8_dnr.py` |
+| `artifacts/official-chrome-m8-dnr-logcat.txt` | M8 原始 logcat | 同上 |
+| `artifacts/official-chrome-m9-page-bridge.json` | 页面桥注入、hello、请求/应答、SW storage 记录、负向 origin | `run_m9_page_bridge.py` |
+| `artifacts/official-chrome-m9-page-bridge-logcat.txt` | M9 原始 logcat | 同上 |
 
 紧凑摘要**有意省略**设备 model 与 ABI；这两项只保留在被 gitignore 的完整报告中。保留 Android release、APK SHA-256、夹具哈希与全部 check 结果，足以判断可复现性。
 
@@ -212,4 +230,11 @@ JNI Zero 的 mux 方案把 JNI 面压缩成 `J/N` 一个类：
   `org.cem.enginehost`（`cem-enginehost-native-159`）建立会话；五项引擎能力
   AVAILABLE，registry 真实探针通过；14/14 checks，`result=pass`。摘要与 logcat
   已按 9.1 落盘。
+- Phase 7 M3–M9（2026-12-11，官方 Chrome 158.0.8127.107）：M3 run
+  `20261211T062645Z`（12/12）、生产 ACL 恢复 run `20261211T065520Z`（4/4）、
+  M4 storage run `20261211T063416Z`、M4 action/event/DNR run
+  `20261211T065346Z`、M5 run `20261211T112621Z`、M6 run
+  `20261211T112801Z`、M7 run `20261211T112844Z`、M8 run
+  `20261211T112539Z`、M9 run `20261211T112245Z`，全部 `result=pass`；
+  摘要与 logcat 已按 9.1 落盘。
 - 说明与边界：`docs/STATUS.md` §8.2、§8.3、§10、§12；能力矩阵：`docs/ENGINE_CAPABILITY_MATRIX.md`。

@@ -4,6 +4,17 @@
 **方法**：逐 API 族读上游源码，定位“数据/决策在哪、必须执行在哪、宿主缺什么”，再与真机参考运行时已有的运行时证据对齐。除“运行时验证”一列外，本文条目均为源码级结论；源码级结论**不等于**已在官方 Chrome 上验证。
 **配套文档**：`docs/architecture/engine-host-graft.md`（边界规则）、`docs/NATIVE_FEASIBILITY.md`（路线判定）。
 
+**Phase 7.0 真机补充（2026-12-11）**：官方 Chrome `158.0.8127.107` +
+独立引擎 `org.cem.enginehost`（Chromium M159）已完成 M3–M9 验收：
+storage / action / event.dispatch / DNR 求值在引擎侧真实运行（M4），
+`host.browser_process`、`webcontents.*`、`tabs.model_*`、`profile.regular`
+六项宿主能力活体 AVAILABLE（M5），官方 Chrome 的 tabs 事件进入 MV3 SW
+（M6），进程内 CDP 可用（M7），DNR 决策经 CDP Fetch 在官方 Chrome 的
+loopback 请求上真实 block/allow/redirect（M8），页面经 native-app
+`MessageService` 通道与 SW 双向通信（M9）。证据见
+`artifacts/official-chrome-m{3..9}*.json`。菜单/popup/WebUI 与第三方扩展
+仍未验证，下表相应行保持原判定。
+
 分类词表：
 
 | 分类 | 含义 |
@@ -23,7 +34,7 @@
 |---|---|---|---|
 | `chrome.storage.local`（storage area + LevelDB 路径派生） | `engine-only` | `extensions/browser/api/storage/storage_frontend.cc:231-255`；`storage_frontend.cc:246-249`；`chrome/browser/extensions/chrome_extension_system.cc:124-125`；`components/value_store/value_store_factory_impl.cc:20-31`；路径 `<profile>/Local Extension Settings/<id>`（`extensions/common/constants.h:119-126`） | **已验证**：参考运行时夹具写入 `cem_run_id`、SW 启动时间戳并读回 |
 | `chrome.runtime` messaging（sendMessage/onMessage/connect） | `host-renderer` | `extensions/browser/api/messaging/message_service.cc:1319-1370`；`message_service.h:66-115`；`extensions/browser/event_router.cc:1454-1583`；`service_worker_task_queue.cc:331-391` | **已验证**：content script 经 `sendMessage` callback 收到 SW echo（`channel/type/run/storage/echo/from`） |
-| `chrome.action`（setBadge/Title、popup、onClicked） | 数据模型 `engine-only`；呈现与点击 `host-action` | `extensions/browser/extension_action.h:274-282`；`chrome/browser/extensions/api/extension_action/extension_action_api.cc:80-98,521-574`；`extension_action_dispatcher.cc:85-125`；Android 仅有 `chrome/browser/ui/android/extensions/extension_actions_bridge.cc:30-82`（无工具栏 action 面） | 未验证 |
+| `chrome.action`（setBadge/Title、popup、onClicked） | 数据模型 `engine-only`；呈现与点击 `host-action` | `extensions/browser/extension_action.h:274-282`；`chrome/browser/extensions/api/extension_action/extension_action_api.cc:80-98,521-574`；`extension_action_dispatcher.cc:85-125`；Android 仅有 `chrome/browser/ui/android/extensions/extension_actions_bridge.cc:30-82`（无工具栏 action 面） | 数据模型与 `onClicked` 派发**已验证（M4）**；官方 Chrome 内的呈现/点击未实现 |
 | `chrome.contextMenus`（create/update/remove/onClicked） | 数据模型 `engine-only`；菜单呈现与点击 `host-action` | `chrome/browser/extensions/menu_manager.h:290,323,329,371`；`menu_manager.cc:693-898`；`context_menus_api.cc:35-67` | 未验证 |
 | `chrome.notifications`（create/clear） | 权限判定与 helper 链 `engine-only`；物理展示 `host-action` | `chrome/browser/extensions/api/notifications/notifications_api.cc:534-570`；`extension_notification_display_helper*.cc`；`notification_display_service_impl.cc:219-252`；`notification_platform_bridge_android.cc:21,37` | 未验证 |
 | MV3 service worker 生命周期（注册、唤醒、keepalive、idle stop） | `host-renderer` | `service_worker_task_queue.cc:331-438,645-649,1436-1440`；`extension_util.cc:285-317`；`service_worker_keepalive.cc:60-61`；`content/browser/service_worker/service_worker_version.cc:3452-3459` | **已验证**：SW target 存在、事件监听器可见、冷重启后 storage 保留 |
@@ -40,7 +51,7 @@
 | 动作施加：`WebRequestEventRouter` + `WebRequestProxyingURLLoaderFactory` 代理链 | `host-network`（扩展代理存在时） | `extension_web_request_event_router.cc:965,1039,1054-1098,1260-1316`；`web_request_proxying_url_loader_factory.cc:319,343`；`web_request_api.cc:781,836,906`；安装点 `chrome_content_browser_client.cc:6986-7004` | 参考运行时内生效（真实 `fetch` 被阻断/重定向） |
 | WebSocket 握手的 DNR/webRequest 拦截 | `host-network` | `web_request_proxying_websocket.cc:104,139` | 未单独验证 |
 | 官方 Chrome 的扩展代理 seam | `host-lacks` | `chrome_content_browser_client.cc:6986` 整段被 `ENABLE_EXTENSIONS_CORE` 编译掉；`buildflags.gni:48,52-53,73-74`；`engine/src/cem_engine.cc:444` fail-closed | 官方 Chrome 上无此 seam |
-| 官方 Chrome 现存唯一可选网络执行 seam：CDP Fetch | 执行 `host-action`；会话形态 `host-renderer` | `content/browser/devtools/protocol/fetch_handler.cc:179,194,344,427,461,498`；`devtools_instrumentation.cc:2025`；`render_frame_host_impl.cc:13504,14957`；`navigation_url_loader_impl.cc:1305,2382`；`download_manager_impl.cc:407`；`Fetch.pdl:89,97,119`；`Network.pdl:60` | 未在官方 Chrome 上实现 |
+| 官方 Chrome 现存唯一可选网络执行 seam：CDP Fetch | 执行 `host-action`；会话形态 `host-renderer` | `content/browser/devtools/protocol/fetch_handler.cc:179,194,344,427,461,498`；`devtools_instrumentation.cc:2025`；`render_frame_host_impl.cc:13504,14957`；`navigation_url_loader_impl.cc:1305,2382`；`download_manager_impl.cc:407`；`Fetch.pdl:89,97,119`；`Network.pdl:60` | **已验证（M8）**：官方 Chrome 上 block/allow/redirect/no-match 四向生效，仅限 loopback pattern |
 | DNR 编译/权限门控 | `engine-only` | `declarative_net_request/BUILD.gn:7`、`extensions/browser/BUILD.gn:17` 的 `assert(enable_extensions_core)`；`_permission_features.json:204-215`（stable、`extension_types=['extension']`、无平台限制）；`_api_features.json:167-188`（`privileged_extension`，`unpacked` 可满足） | 参考运行时内由补丁打开 |
 
 **DNR 五问结论**：

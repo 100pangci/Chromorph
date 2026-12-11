@@ -1,6 +1,6 @@
 # 方案 B：扩展运行时与官方 Chrome 宿主嫁接
 
-**状态**：架构方向已确定；参考运行时侧已在真机跑到 Running 级验收。Phase 6 已实现官方 Chrome 侧的能力框架、带鉴权的生产 IPC 传输、宿主挂载流水线与独立引擎宿主 App（`org.cem.enginehost`）；M2 在真机验证了官方 Chrome → 引擎宿主的 Binder 握手、真实 Chromium 浏览器进程启动与五项 registry 读取能力（session ACTIVE）。M3 已把五个扩展管理方法接到真实 `UnpackedInstaller`/`ExtensionRegistrar` 并实现重启后的 unpacked 恢复；其真机验收需要一个仅测试构建启用的 ACL（额外放行自包含驱动），等待用户授权，见 `docs/STATUS.md` §12.4。
+**状态**：架构方向已确定；参考运行时侧已在真机跑到 Running 级验收。Phase 6 已实现官方 Chrome 侧的能力框架、带鉴权的生产 IPC 传输、宿主挂载流水线与独立引擎宿主 App（`org.cem.enginehost`）；M1–M9 已在官方 Chrome 158 真机闭环：Binder 握手与真实 Chromium 浏览器进程/扩展系统、扩展管理与持久恢复、storage/action/event/DNR 求值、六项宿主能力、官方 Chrome tabs 事件进入 MV3 SW、进程内 CDP、官方 Chrome 流量上的真实 DNR block/allow/redirect、页面 ↔ SW 双向消息。详细证据与限制见 `docs/STATUS.md` §12.4–§12.12。
 **证据基线**：Chromium `159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`（本仓库 `upstream/chromium/src`）。
 **相关文档**：`docs/ENGINE_CAPABILITY_MATRIX.md`（逐能力分类与源码行号）、`docs/NATIVE_FEASIBILITY.md`（为什么独立 .so 路线被否决）、`docs/STATUS.md`（实测记录）。
 
@@ -63,7 +63,13 @@ JNI 面（`J/N` mux、`ArtMethod` 函数指针、`BrowserContextHandle` 的 `()J
 - 改 URL 是浏览器进程内客户端重定向，不是 HTTP 302，跳转后的新请求要重新评估；
 - 决策必须由引擎（规则 → 动作）完成，CDP 只是执行体，不能把匹配逻辑下沉到宿主。
 
-**状态**：源码级可行性与约束已确认（证据行号在能力矩阵中）；官方 Chrome 侧未实现、未构建、未接入。用 VPN、全局代理或单独 DNS 过滤冒充 DNR 属于禁止做法，本设计不使用。
+**状态（M8，2026-12-11）**：已在官方 Chrome 上实现并真机验收。
+`DnrFetchExecutor` 通过进程内 CDP 附加页面 target、对 loopback 请求启用
+`Fetch`，每个暂停请求交给 `engine.dnr.evaluate`（上游 `CompositeMatcher`），
+再施加 `failRequest(BlockedByClient)` / `continueRequest` /
+`continueRequest(url)`；block/allow/redirect/no-match 四向均通过。当前
+`Fetch.enable` 的 pattern 限定 `http://127.0.0.1:*/*`，规则决策仍是引擎的
+真实结果。用 VPN、全局代理或单独 DNS 过滤冒充 DNR 属于禁止做法，本设计不使用。
 
 ## 5. 事件与 tab/window 身份的传递
 
@@ -113,6 +119,12 @@ JNI 面（`J/N` mux、`ArtMethod` 函数指针、`BrowserContextHandle` 的 `()J
   `assets/engine-host/acl.properties`；无 ACL 时拒绝一切调用者。
 - **请求生命周期**：请求/响应关联、超时、CANCEL、入站/出站背压、每连接速率上限、
   取消令牌；传输死亡或客户端 Binder 死亡会让同连接上的挂起请求明确失败。
+- **出站线程**：每连接一个 writer 线程执行 `transport.send`，业务线程只把帧
+  入队；**任何线程都不在持有 IPC 状态锁时发起同步 Binder 事务**。M9 的根因
+  就是双方都在持锁状态下调用对方回调：宿主的投递回调需要同一把锁，两个同步
+  事务互相等待，整条 IPC（消息、授权刷新、DNR warm-up、tab 事件）一起冻结。
+  队列有上限（1024 帧），溢出计数并丢弃；`close()` 最多等 500 ms 刷出解释性
+  帧后停止 writer，不因对端无响应而挂住关闭路径。
 - **会话恢复**：resume token 仅在身份、协议与引擎 build 全部匹配时复用
   session/generation；否则新建会话。
 
@@ -191,10 +203,11 @@ M2 起由 `org.cem.enginehost.NativeEngineRuntime` 实现（旧的
 
 ### 9.3 未实现（不冒充完成）
 
-- M3 管理方法的真机验收：实现与验收脚本已就绪，但测试 ACL 构建需要用户
-  明确授权；生产 ACL 仍只允许官方 Chrome；
-- 官方 Chrome 侧 CDP（T1）provider 与 DevTools 生产客户端；
-- DNR/网络闭合、renderer 嫁接、扩展 UI/action/popup；
-- 第三方扩展验收、跨版本发现矩阵；
+- 扩展菜单 / popup / chrome://extensions UI：`extensions.menu` 在官方 Chrome
+  上仍为 UNSUPPORTED；
+- DNR 执行范围仍限定 loopback；多扩展同时匹配时取首个动作，未实现 Chromium
+  的全局规则优先级合并；
+- renderer 侧 content script 生命周期与 `chrome.scripting` 的完整宿主同步；
+- 第三方扩展验收、跨版本发现矩阵（M10–M12）；
 - `cem_profile_create` 仍接收宿主 `BrowserContext*`：彻底改为引擎自有 Profile
   需要独立引擎进程的真实构建与设备验证，当前只修正了就绪判定与线程约束。

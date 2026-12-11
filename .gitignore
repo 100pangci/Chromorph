@@ -27,6 +27,26 @@ artifacts/*
 !artifacts/reference-acceptance-logcat.txt
 # Phase 7 M2: official Chrome attached to the native engine host.
 !artifacts/official-chrome-m2-logcat.txt
+# Phase 7 M3–M9: management, storage/action/event/DNR, host capabilities,
+# tabs, CDP, DNR execution and the page bridge, all on official Chrome.
+# Each file is a direct `adb logcat -d` capture; never hand-edit or
+# synthesize it.
+!artifacts/official-chrome-m3-logcat.txt
+!artifacts/official-chrome-m4-logcat.txt
+!artifacts/official-chrome-m4-capabilities-logcat.txt
+!artifacts/official-chrome-m5-host-capabilities-logcat.txt
+!artifacts/official-chrome-m6-tabs-logcat.txt
+!artifacts/official-chrome-m7-cdp-logcat.txt
+!artifacts/official-chrome-m8-dnr-logcat.txt
+!artifacts/official-chrome-m9-page-bridge-logcat.txt
+
+# Test-only engine host ACL variant. Selected by cem_enginehost_acceptance=true
+# and generated during the acceptance build; it must never enter a release
+# product or this repository.
+engine/chromium/assets/engine-host/acl-acceptance.properties
+
+# Local dependency cache used by the analysis/build helpers.
+.deps/
 # Large evidence stays out even when it matches the extensions above.
 artifacts/cft-versions.json
 artifacts/elf/fde_starts.json

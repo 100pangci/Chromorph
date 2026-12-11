@@ -4,7 +4,7 @@
 
 Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩展框架，而是把上游 Chromium、Thorium 的扩展组件接进宿主进程。上游扩展源码保持完整，本仓库只维护嫁接层。
 
-> **状态：研究阶段，未完成。** 扩展系统本身无法在手机上运行——宿主官方构建里没有编译进去。本仓库的核心产物是一套**可复现的实测结论**和**已经真机验证过的宿主接入层**，不是可用的扩展浏览器。详见 [`docs/STATUS.md`](docs/STATUS.md)。
+> **状态：研究原型，M1–M9 已在真机闭环。** 官方 Chrome 本身不含扩展系统；独立引擎宿主 `org.cem.enginehost`（Chromium 159 最小扩展栈）提供真实运行时，LSPosed 模块把官方 Chrome 的标签、网络与页面桥接进去。已经真机验证：扩展管理、storage/action/event/DNR、宿主能力、tabs 事件、进程内 CDP、官方 Chrome 流量的 DNR block/allow/redirect、页面 ↔ MV3 service worker 双向消息。**仍是研究原型**：没有 Chrome 内扩展 UI，第三方扩展未验收。详见 [`docs/STATUS.md`](docs/STATUS.md) §12。
 
 ## 这个项目证明了什么
 
@@ -15,6 +15,8 @@ Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩�
 | 经 JNI 面**可以**从原生代码拿到真实宿主对象 | `WebContentsImpl.isIncognito` 普通页 `false`、无痕页 `true`，VM 调用与直接指针调用一致 |
 | switch 号**必须运行时解析，不能写死** | 官方 158：`isIncognito=ZJ#133`、`isDestroyed=ZJ#130`；ChromePublic 159 已无 `isIncognito`、`isDestroyed=ZJ#128`；Titanium 158 `isDestroyed=ZJ#132`。`HostDex` 从安装包字节码读出，测试按构建断言 |
 | 同版本号**不等于**同一二进制 | 官方 158 与 Titanium 158 版本相同，签名、build-id、J/N 表均不同；三者 C++ 动态导出都是 0 |
+| 官方 Chrome 的流量可以服从引擎的真实 DNR 决策 | M8 真机：`CompositeMatcher` 决策经 CDP Fetch 施加，block 页面出现 `ERR_BLOCKED_BY_CLIENT`，allow/redirect/no-match 各按规则落地 |
+| 官方 Chrome 的页面可以与引擎的真实 MV3 service worker 双向消息 | M9 真机：`runtime.onMessageExternal` 端到端 13–116 ms；SW 自己的 storage 记录同一 nonce 与 `hasTab=false` |
 
 这些结论都有工具在测试里锁住，改坏会直接失败。
 
@@ -71,10 +73,11 @@ python chromorph.py build-module
 
 ## 已知限制
 
-- 扩展系统在官方手机 Chrome 中不存在，引擎无法在未打补丁的宿主上初始化；
-- 参考引擎已针对打了补丁的 Chromium 159 在 Linux 主机上构建成功（`libcem_engine.so`，27 个 C ABI 导出，sha256 `dd0177ca…577ba`，见 `docs/STATUS.md` §7），并在一个独立的 Android 冒烟宿主中完成过 `dlopen` 与初始化（§7.5）；但它**从未进入官方 Chrome 进程**——官方 Chrome 不导出引擎所需的 C++ 符号，独立 .so 接入已被实测否决。方案 B 已确定为正式架构（`docs/architecture/engine-host-graft.md`），但其生产 IPC 与官方 Chrome 宿主嫁接层尚未实现；
-- 当前两个 `HostAdapter`（`Chrome159StableAdapter`、`GenericChromeAdapter`）的 `engineLibraryPath()` 都硬编码返回 `null`，因此模块在官方 Chrome 上的 `NativeLoader.load()` 会在第一道门禁返回 `false`，模块内的扩展验收（`AcceptanceHarness`）不会被调度。这是尚未接通的官方宿主嫁接链路。设备上的扩展验收目前由独立的参考运行时驱动（`tests/reference-acceptance/`），已验证到 Running 级，但它跑的是参考 APK，不是官方 Chrome；
-- 模块 APK 只有在构建前 staging 了引擎产物与清单时才会打包 `libcem_engine.so`（`tools/build/build_module.py --engine-dir` / `builds/engine/asset`）；默认不打包时不冒充已打包；
+- 扩展系统在官方手机 Chrome 中不存在；生产路线是独立引擎宿主 + IPC（方案 B，`docs/architecture/engine-host-graft.md`），不是把引擎 `.so` 塞进 Chrome。官方 Chrome 不导出引擎所需的 C++ 符号，独立 .so 接入已被实测否决；
+- 官方 Chrome 上**没有扩展菜单 / popup / chrome://extensions UI**（`extensions.menu` 如实 UNSUPPORTED）；
+- 第三方扩展（uBlock Origin Lite、AdGuard、Stylus、Tampermonkey、Bitwarden 等）**全部未验收**；已通过的只有仓库内置夹具与机制级 PoC（`docs/COMPATIBILITY.md`）；
+- `windowId` 恒为 `-1`、`isWindowClosing` 恒为 `false`；页面桥只对新文档注入（已打开页面需 reload）；DNR 执行范围目前限定 loopback URL；多扩展同时匹配时取首个动作；
+- 模块 APK 只有在构建前 staging 了引擎产物与清单时才会打包 `libcem_engine.so`（`tools/build/build_module.py --engine-dir` / `builds/engine/asset`）；默认不打包时不冒充已打包。生产引擎能力只来自独立引擎宿主的 IPC 会话；
 - Windows 上只能构建 LSPosed 模块与原生 loader；
 - 按 GPL-3.0-or-later 分发，**不提供任何担保**。
 

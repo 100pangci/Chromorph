@@ -46,7 +46,31 @@
 | 引擎 `.so` 加载进官方 Chrome | ❌（已放弃；改为独立引擎宿主 + IPC） |
 | 浏览器原生扩展 UI/registry | ❌（158 实测全部缺失） |
 | 能力框架（身份/状态/证据/报告） | ✅ 已实现并构建（JVM 108 断言） |
-| `webcontents.is_incognito` / `is_destroyed` provider | ✅ DEX 常量已用 baksmali/dexdump 在 158 上复核；未接活体 WebContents 探针，状态停在 RESOLVED，不冒充 AVAILABLE |
-| 生产 IPC 客户端（Binder + 帧协议） | ✅ 真机握手成功（2026-12-10，session `0ef2b195…`，协议 1，14 项引擎能力） |
-| 独立引擎宿主传输 | ✅ 真机 bind/HELLO/HELLO_ACK 全链路；原生运行时未嵌入：engine.health/runtime_state DEGRADED，扩展能力如实 UNSUPPORTED |
-| 方案 B 宿主嫁接（扩展能力） | ❌ 仍依赖引擎运行时嵌入 |
+| `webcontents.is_incognito` / `is_destroyed` provider | ✅ 活体 WebContents 探针通过，真机 AVAILABLE（M5，2026-12-11）；DEX 常量在 158 上复核 |
+| 生产 IPC 客户端（Binder + 帧协议） | ✅ 真机握手成功（2026-12-10/11，协议 1，16 项引擎能力） |
+| 独立引擎宿主传输 | ✅ 真机 bind/HELLO/HELLO_ACK 全链路；真实 `NativeEngineRuntime` 启动 Chromium 浏览器进程，扩展系统 READY |
+| 方案 B 宿主嫁接（扩展能力） | **✅ M3–M9 真机闭环（2026-12-11，官方 Chrome 158）**：管理、storage/action/event/DNR、tabs 事件、CDP、DNR 执行、页面↔SW 消息；范围与限制见 §5 |
+
+## 5. 官方 Chrome 嫁接验收（2026-12-11，M3–M9）
+
+以下每一项都由官方 Chrome `158.0.8127.107` 真机验收，决策与状态来自独立
+引擎 `org.cem.enginehost` 中的真实 Chromium 159 扩展栈；loader 只做宿主侧
+嫁接，没有 JS API 模拟器。
+
+| 能力 | 官方 Chrome 上的状态 | 证据 |
+|---|---|---|
+| 扩展管理（install/uninstall/enable/disable/reload） | ✅ 真实 `UnpackedInstaller`/`ExtensionRegistrar`，重启后恢复 | `artifacts/official-chrome-m3.json` |
+| 生产 ACL 恢复 | ✅ 仅官方 Chrome；测试驱动被拒 | `artifacts/official-chrome-acl-production.json` |
+| storage（get/set/keys/remove） | ✅ | `artifacts/official-chrome-m4.json` |
+| action / event.dispatch / dnr.evaluate | ✅ 真实 `ExtensionAction`、`EventRouter`、`CompositeMatcher` | `artifacts/official-chrome-m4-capabilities.json` |
+| 六项宿主能力 | ✅ AVAILABLE（`host.browser_process`、`webcontents.*`、`tabs.model_*`、`profile.regular`） | `artifacts/official-chrome-m5-host-capabilities.json` |
+| tabs 事件 → MV3 SW | ✅ created/activated/updated/removed、resync、无痕 withheld | `artifacts/official-chrome-m6-tabs.json` |
+| CDP Provider | ✅ `Browser.getVersion`、`Target.getTargets` | `artifacts/official-chrome-m7-cdp.json` |
+| DNR 执行（block/allow/redirect/no-match） | ✅ 经 CDP Fetch，错误页 `ERR_BLOCKED_BY_CLIENT` | `artifacts/official-chrome-m8-dnr.json` |
+| 页面 ↔ SW 双向消息 | ✅ `runtime.onMessageExternal`，13–116 ms | `artifacts/official-chrome-m9-page-bridge.json` |
+| 扩展菜单 / popup / chrome://extensions UI | ❌ 未实现（`extensions.menu` UNSUPPORTED） | — |
+| 第三方扩展 | ❌ 未验收 | — |
+
+**限制**：`windowId` 恒 `-1`；`isWindowClosing` 恒 `false`；页面桥只在新
+文档注入（已打开页面需 reload）；DNR 执行范围目前为 loopback URL；多扩展
+同时匹配时取首个动作；无痕 withheld 的自动化验收需人工打开无痕标签。
