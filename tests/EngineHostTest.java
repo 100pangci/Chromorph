@@ -142,6 +142,19 @@ public final class EngineHostTest {
             return;
         }
 
+        // Frames are written by the peer's outbound thread, so the in-memory
+        // link delivers the handshake a moment after startClient returns.
+        long deadline = System.currentTimeMillis() + 5000;
+        while (!client.isActive() && System.currentTimeMillis() < deadline) {
+            try {
+                Thread.sleep(5);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        check(client.isActive(), "handshake completed");
+
         Map<String, String> caps = client.peerCapabilities();
         check("DEGRADED".equals(caps.get(CapabilityIds.ENGINE_HEALTH)),
                 "engine.health is DEGRADED when the runtime is absent");

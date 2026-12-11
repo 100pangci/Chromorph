@@ -7,6 +7,7 @@ import org.cem.loader.capability.HostIdentity;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -212,6 +213,26 @@ public final class IpcPeer {
     }
 
     private final Object lock = new Object();
+
+    /**
+     * Outbound frames waiting for the connection's single writer thread.
+     *
+     * <p>{@link IpcTransport#send} is a synchronous Binder transaction against
+     * another process. Calling it while holding {@link #lock} let one slow
+     * frame block every inbound frame (the delivery path needs the same lock),
+     * which deadlocked the whole association: the engine host waited for a
+     * client callback while holding its own lock, and the client waited for
+     * the engine's binder thread while holding its lock. The queue is ordered
+     * here and the writer performs the transaction with no lock held.
+     */
+    private final ArrayDeque<byte[]> outbound = new ArrayDeque<>();
+    private final Object outboundLock = new Object();
+    private Thread outboundWriter;
+    private boolean outboundStopped;
+    private boolean outboundBusy;
+    private long outboundDropped;
+    private static final int MAX_OUTBOUND_FRAMES = 1024;
+
     private State state = State.NEW;
     private String sessionId = "";
     private long generation;
@@ -1081,11 +1102,129 @@ public final class IpcPeer {
     }
 
     private void sendFrame(int type, long requestId, Map<String, Object> body) {
-        byte[] frame = Wire.encodeJson(type, requestId, body);
-        try {
-            transport.send(frame);
-        } catch (IOException e) {
-            onTransportClosed("send failed: " + e.getMessage());
+        enqueueFrame(Wire.encodeJson(type, requestId, body));
+    }
+
+    /**
+     * Queues one encoded frame; the writer thread performs the transport call.
+     *
+     * <p>Never blocks on the peer, so a caller that holds {@link #lock} cannot
+     * stall the frame reader behind a slow synchronous transport. Order is the
+     * enqueue order, which is the order the lock-holding callers produced.
+     */
+    private void enqueueFrame(byte[] frame) {
+        synchronized (outboundLock) {
+            if (outboundStopped) {
+                return;
+            }
+            if (outbound.size() >= MAX_OUTBOUND_FRAMES) {
+                outboundDropped++;
+                if (outboundDropped == 1 || (outboundDropped & (outboundDropped - 1)) == 0) {
+                    logWarn("outbound frame dropped: queue full ("
+                            + MAX_OUTBOUND_FRAMES + "); dropped=" + outboundDropped);
+                }
+                return;
+            }
+            outbound.add(frame);
+            if (outboundWriter == null) {
+                Thread writer = new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        drainOutbound();
+                    }
+                }, "cem-ipc-writer");
+                writer.setDaemon(true);
+                outboundWriter = writer;
+                writer.start();
+            }
+            outboundLock.notifyAll();
+        }
+    }
+
+    private void drainOutbound() {
+        while (true) {
+            byte[] frame;
+            synchronized (outboundLock) {
+                while (outbound.isEmpty() && !outboundStopped) {
+                    try {
+                        outboundLock.wait();
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+                if (outboundStopped && outbound.isEmpty()) {
+                    return;
+                }
+                frame = outbound.poll();
+                outboundBusy = true;
+            }
+            try {
+                transport.send(frame);
+            } catch (IOException e) {
+                synchronized (outboundLock) {
+                    outboundBusy = false;
+                    outboundLock.notifyAll();
+                }
+                stopOutboundWriter();
+                onTransportClosed("send failed: " + e.getMessage());
+                return;
+            }
+            synchronized (outboundLock) {
+                outboundBusy = false;
+                outboundLock.notifyAll();
+            }
+        }
+    }
+
+    /**
+     * Waits until every queued frame has been handed to the transport.
+     *
+     * <p>Tests and acceptance probes use this to make frame order observable
+     * after a call that only enqueues; production code never waits here.
+     */
+    public void flushOutbound(long timeoutMs) {
+        long deadline = System.currentTimeMillis() + Math.max(1, timeoutMs);
+        synchronized (outboundLock) {
+            while (!outboundStopped && (!outbound.isEmpty() || outboundBusy)) {
+                long remaining = deadline - System.currentTimeMillis();
+                if (remaining <= 0) {
+                    return;
+                }
+                try {
+                    outboundLock.wait(remaining);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }
+    }
+
+    /** Stops the writer; queued frames that were not sent are discarded. */
+    private void stopOutboundWriter() {
+        synchronized (outboundLock) {
+            outboundStopped = true;
+            outbound.clear();
+            outboundLock.notifyAll();
+        }
+    }
+
+    /** Waits up to {@code timeoutMs} for the queue to drain; used by close. */
+    private void awaitOutboundIdle(long timeoutMs) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        synchronized (outboundLock) {
+            while (!outbound.isEmpty()) {
+                long remaining = deadline - System.currentTimeMillis();
+                if (remaining <= 0) {
+                    return;
+                }
+                try {
+                    outboundLock.wait(remaining);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
         }
     }
 
@@ -1182,6 +1321,7 @@ public final class IpcPeer {
             p.callback.onFailure(new IpcException(IpcException.Code.PEER_DIED,
                     reason == null ? "peer died" : reason));
         }
+        stopOutboundWriter();
         transport.close();
         notifyClosed(reason == null ? "peer died" : reason);
     }
@@ -1189,6 +1329,7 @@ public final class IpcPeer {
     /** Closes the association; idempotent. */
     public void close(String reason) {
         List<Pending> failed = new ArrayList<>();
+        byte[] closeFrame = null;
         synchronized (lock) {
             if (state == State.CLOSED) {
                 return;
@@ -1204,13 +1345,17 @@ public final class IpcPeer {
             if (wasActive) {
                 Map<String, Object> body = new LinkedHashMap<>();
                 body.put("reason", reason == null ? "" : reason);
-                byte[] frame = Wire.encodeJson(Wire.Type.CLOSE, 0, body);
-                try {
-                    transport.send(frame);
-                } catch (IOException ignored) {
-                }
+                closeFrame = Wire.encodeJson(Wire.Type.CLOSE, 0, body);
             }
         }
+        if (closeFrame != null) {
+            enqueueFrame(closeFrame);
+        }
+        // Let the writer flush the frames that explain the close (an ERROR
+        // queued before this call is the peer's only notice); an unresponsive
+        // peer must not keep close() waiting.
+        awaitOutboundIdle(500);
+        stopOutboundWriter();
         transport.close();
         for (Pending p : failed) {
             if (p.timeout != null) {

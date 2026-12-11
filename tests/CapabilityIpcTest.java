@@ -624,7 +624,9 @@ public final class CapabilityIpcTest {
 
         void shake(HostIdentity identity) throws Exception {
             client.startClient(identity, Collections.singletonList(CapabilityIds.ENGINE_HEALTH));
+            client.flushOutbound(2000);
             deliver(clientTransport, server);
+            server.flushOutbound(2000);
             deliver(serverTransport, client);
             check(handshake.await(2, TimeUnit.SECONDS), "handshake completed");
             deliver(clientTransport, server);
@@ -643,7 +645,9 @@ public final class CapabilityIpcTest {
 
         Fixture denied = new Fixture("engine-1", "engine-1", false);
         denied.client.startClient(identity, Collections.<String>emptyList());
+        denied.client.flushOutbound(2000);
         deliver(denied.clientTransport, denied.server);
+        denied.server.flushOutbound(2000);
         deliver(denied.serverTransport, denied.client);
         check(denied.handshake.await(2, TimeUnit.SECONDS), "denied handshake returns");
         eq("AUTH_DENIED", denied.failure.get(), "server without authenticator denies");
@@ -651,7 +655,9 @@ public final class CapabilityIpcTest {
 
         Fixture mismatch = new Fixture("engine-1", "engine-2", true);
         mismatch.client.startClient(identity, Collections.<String>emptyList());
+        mismatch.client.flushOutbound(2000);
         deliver(mismatch.clientTransport, mismatch.server);
+        mismatch.server.flushOutbound(2000);
         deliver(mismatch.serverTransport, mismatch.client);
         check(mismatch.handshake.await(2, TimeUnit.SECONDS), "mismatch handshake returns");
         eq("BUILD_MISMATCH", mismatch.failure.get(), "engine build mismatch rejected");
@@ -712,7 +718,9 @@ public final class CapabilityIpcTest {
                 error.set(failure.code.name());
             }
         });
+        fixture.client.flushOutbound(2000);
         deliver(fixture.clientTransport, fixture.server);
+        fixture.server.flushOutbound(2000);
         deliver(fixture.serverTransport, fixture.client);
         eq("echo", response.get() == null ? null : response.get().get("method"),
                 "request/response round trip");
@@ -733,7 +741,9 @@ public final class CapabilityIpcTest {
                         error.set(failure.code.name());
                     }
                 });
+        fixture.client.flushOutbound(2000);
         deliver(fixture.clientTransport, fixture.server);
+        fixture.server.flushOutbound(2000);
         deliver(fixture.serverTransport, fixture.client);
         eq("UNKNOWN_METHOD", error.get(), "unknown method typed");
 
@@ -753,12 +763,15 @@ public final class CapabilityIpcTest {
                 eventLatch.countDown();
             }
         });
+        fixture.client.flushOutbound(2000);
         deliver(fixture.clientTransport, fixture.server);
+        fixture.server.flushOutbound(2000);
         deliver(fixture.serverTransport, fixture.client);
         check(fixture.server.publishEvent("tabs.created", Collections.<String, Object>singletonMap(
                 "tab", Long.valueOf(1))), "subscribed event published");
         check(!fixture.server.publishEvent("tabs.removed", Collections.<String, Object>emptyMap()),
                 "unsubscribed event not published");
+        fixture.server.flushOutbound(2000);
         deliver(fixture.serverTransport, fixture.client);
         check(eventLatch.await(2, TimeUnit.SECONDS), "event delivered");
         eq(Long.valueOf(1), event.get().get("tab"), "event payload");
@@ -798,6 +811,7 @@ public final class CapabilityIpcTest {
             @Override public void onResponse(Map<String, Object> result) { }
             @Override public void onFailure(IpcException failure) { }
         });
+        fixture.client.flushOutbound(2000);
         deliver(fixture.clientTransport, fixture.server);
         check(handlerRunning.await(2, TimeUnit.SECONDS), "handler started");
 
@@ -809,7 +823,9 @@ public final class CapabilityIpcTest {
                 secondError.set(failure.code.name());
             }
         });
+        fixture.client.flushOutbound(2000);
         deliver(fixture.clientTransport, fixture.server);
+        fixture.server.flushOutbound(2000);
         deliver(fixture.serverTransport, fixture.client);
         eq("BACKPRESSURE", secondError.get(), "inbound concurrency bound");
         release.countDown();
@@ -869,7 +885,9 @@ public final class CapabilityIpcTest {
             }
         });
         client.startClient(completeIdentity("engine-1"), Collections.<String>emptyList());
+        client.flushOutbound(2000);
         deliver(ct, server);
+        server.flushOutbound(2000);
         deliver(st, client);
         check(handshaken.await(2, TimeUnit.SECONDS), "fake-scheduler handshake");
 
@@ -882,6 +900,7 @@ public final class CapabilityIpcTest {
             }
         });
         fake.runAll();
+        client.flushOutbound(2000);
         eq("TIMEOUT", timeoutError.get(), "request timeout");
         boolean cancelSent = false;
         for (byte[] bytes : ct.drain()) {
