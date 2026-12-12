@@ -1,0 +1,14 @@
+diff --git a/chrome/test/data/webui/cr_components/composebox/BUILD.gn b/chrome/test/data/webui/cr_components/composebox/BUILD.gn
+--- a/chrome/test/data/webui/cr_components/composebox/BUILD.gn
++++ b/chrome/test/data/webui/cr_components/composebox/BUILD.gn
+@@ -4,7 +4,9 @@
+ 
+ import("//chrome/test/data/webui/build_webui_tests.gni")
+ 
+-assert(!is_android || is_desktop_android)
++# CEM: Thorium phone config counts as desktop Android here (was is_desktop_android).
++# assert(!is_android || is_desktop_android)
++assert(!is_android || is_desktop_android_thorium)
+ assert(!is_ios)
+ 
+ build_webui_tests("build") {

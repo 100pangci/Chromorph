@@ -25,7 +25,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.build import jrun  # noqa: E402
+from tools.build.gn_args import write_args  # noqa: E402,F401  (re-export)
+from tools.build.patch_state import verify_applied, verify_chromium_pin  # noqa: E402
 from tools.lib import cem_common as cc  # noqa: E402
+
+ENGINE_STACK = "chromorph-engine-build"
 
 CHROMIUM_DIR = cc.UPSTREAM_DIR / "chromium"
 SRC = CHROMIUM_DIR / "src"
@@ -56,61 +60,6 @@ def check_host(*, strict: bool = True) -> bool:
         print("  python chromorph.py build-engine -- --build --abi arm64")
         return not strict
     return True
-
-
-def write_args(out_dir: Path, *, abi: str, debug: bool,
-               template: Path | None = None,
-               extra_args: list[str] | None = None) -> Path:
-    text = (template or ARGS_TEMPLATE).read_text(encoding="utf-8")
-    # target_cpu follows --abi. is_debug follows --debug. is_official_build is
-    # NOT forced: a template that says `is_official_build = false` must keep
-    # it. Forcing it from --debug silently rewrote the reference-APK template
-    # to official=true, and `debuggable_apks = enable_wrap_sh &&
-    # !is_official_build` then evaluated false -- the APK lost
-    # android:debuggable and the non-root run-as acceptance route could not
-    # work. A template that omits is_official_build still gets the
-    # engine-build default (official in release).
-    overrides = [
-        f'target_cpu = "{abi}"',
-        f'v8_target_cpu = "{abi}"',
-        f"is_debug = {'true' if debug else 'false'}",
-    ]
-    # Check non-comment lines: a template that merely *mentions*
-    # is_official_build in a comment has not set it.
-    template_sets_official = any(
-        ln.strip().split("=", 1)[0].strip() == "is_official_build"
-        for ln in text.splitlines()
-        if ln.strip() and not ln.strip().startswith("#"))
-    if not template_sets_official:
-        overrides.append(f"is_official_build = {'false' if debug else 'true'}")
-    # Strip comments, then apply overrides on top of the template's values.
-    # GN rejects a duplicated assignment in args.gn, and the template itself
-    # lists dcheck_always_on twice, so the last definition of each key wins.
-    values: dict[str, str] = {}
-    for line in text.splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        key = stripped.split("=", 1)[0].strip()
-        values[key] = stripped
-    for override in overrides:
-        key = override.split("=", 1)[0].strip()
-        values[key] = override
-    # Callers may add or replace individual GN args (for example the
-    # engine-host acceptance ACL switch) without duplicating a whole
-    # template.
-    for extra in extra_args or []:
-        stripped = extra.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        key = stripped.split("=", 1)[0].strip()
-        values[key] = stripped
-    lines = list(values.values())
-    out_dir.mkdir(parents=True, exist_ok=True)
-    args_file = out_dir / "args.gn"
-    args_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    cc.ok(f"wrote {cc.rel(args_file)}")
-    return args_file
 
 
 def stage_sources() -> None:
@@ -159,174 +108,6 @@ def stage_sources() -> None:
                 fh.write("# CEM staging (build_engine.py)\n")
                 for line in needed:
                     fh.write(line + "\n")
-
-    allow_engine_exec_script()
-    ensure_root_target()
-    gate_webui_test_targets()
-    gate_manifest_verification()
-
-
-EXEC_SCRIPT_MARKER = "# Chromorph: the engine build reads its identity at gn-gen time"
-
-
-def allow_engine_exec_script() -> None:
-    """Admits //engine/BUILD.gn to the exec_script allowlist.
-
-    The engine build id comes from //chrome/VERSION and //build/util/LASTCHANGE,
-    read by //engine/gen_identity.py at gn-gen time: a literal would silently
-    name a different revision than the tree actually contains. GN requires
-    every exec_script caller to be listed in //.gn; without this entry `gn gen`
-    fails the moment //engine/BUILD.gn is evaluated (which the root `default`
-    group below guarantees). Idempotent and exact (whole-line insertion).
-    """
-    dot_gn = SRC / ".gn"
-    if not dot_gn.exists():
-        return
-    text = dot_gn.read_text(encoding="utf-8", errors="replace")
-    if EXEC_SCRIPT_MARKER in text:
-        return
-    anchor = '      "//build_overrides/build.gni",\n'
-    if anchor not in text:
-        cc.warn(f"exec_script allowlist anchor not found in {cc.rel(dot_gn)}; "
-                "leaving it (gn gen will report the omission)")
-        return
-    text = text.replace(
-        anchor,
-        anchor + f"\n      {EXEC_SCRIPT_MARKER}.\n"
-        '      "//engine/BUILD.gn",\n',
-        1,
-    )
-    dot_gn.write_text(text, encoding="utf-8", newline="\n")
-    cc.ok("allowed //engine/BUILD.gn to run exec_script at gn-gen time")
-
-
-ROOT_TARGET_MARKER = "# CEM engine reference build root target"
-
-
-def ensure_root_target() -> None:
-    """Make //engine:cem_engine_all the GN root target.
-
-    Chromium's BUILD.gn has no `group("default")`, so every target declared in
-    it is evaluated by `gn gen`, including the test targets the engine never
-    links. A `default` group keeps the ninja entry point at the engine, and
-    documents intent for anyone running `ninja -C out` without a target.
-    Idempotent; the block only exists in the staged checkout.
-    """
-    build_gn = SRC / "BUILD.gn"
-    if not build_gn.exists():
-        return
-    text = build_gn.read_text(encoding="utf-8", errors="replace")
-    if ROOT_TARGET_MARKER in text:
-        return
-    block = f"""
-
-{ROOT_TARGET_MARKER}.
-# The default target is the engine; `autoninja -C out` builds it directly.
-group("default") {{
-  deps = [ "//engine:cem_engine_all" ]
-}}
-"""
-    with build_gn.open("a", encoding="utf-8", newline="\n") as fh:
-        fh.write(block)
-    cc.ok("declared //:default -> //engine:cem_engine_all")
-
-
-WEBUI_GATE_MARKER = "# CEM: Thorium phone config counts as desktop Android here"
-
-
-def gate_webui_test_targets() -> None:
-    """Admit is_desktop_android_thorium to two webui test Android asserts.
-
-    GN evaluates every target in a BUILD.gn file, so `gn gen` for the engine
-    parses //chrome/test/data/webui even though the engine links no webui test.
-    M159 added `assert(!is_android || is_desktop_android)` to
-    cr_components/searchbox and cr_components/composebox, reached through
-    new_tab_page's build_ts deps. In the Thorium phone configuration
-    is_desktop_android is deliberately false and is_desktop_android_thorium is
-    the switch that is on, so the asserts fire.
-
-    Gating the targets off is not an option: the same template invocation
-    produces build_grdp, which //chrome/test/data/webui:build_grd needs for
-    chrome://extensions resources. Widening the assert is what Thorium does
-    elsewhere in the tree (`is_desktop_android` -> `is_desktop_android_thorium`
-    at every site it touched). This is the same substitution, applied only to
-    files that would otherwise block `gn gen`. Idempotent and exact (whole-line
-    match), so it cannot corrupt an unrelated assert.
-    """
-    files = [
-        SRC / "chrome" / "test" / "data" / "webui" / "cr_components" / "searchbox" / "BUILD.gn",
-        SRC / "chrome" / "test" / "data" / "webui" / "cr_components" / "composebox" / "BUILD.gn",
-    ]
-    changed = 0
-    for build_gn in files:
-        if not build_gn.exists():
-            continue
-        text = build_gn.read_text(encoding="utf-8", errors="replace")
-        if WEBUI_GATE_MARKER in text:
-            continue
-        old = "assert(!is_android || is_desktop_android)\n"
-        if old not in text:
-            cc.warn(f"expected assert not found in {cc.rel(build_gn)}; leaving it")
-            continue
-        text = text.replace(
-            old,
-            f"{WEBUI_GATE_MARKER} (was is_desktop_android).\n"
-            "# assert(!is_android || is_desktop_android)\n"
-            "assert(!is_android || is_desktop_android_thorium)\n",
-            1,
-        )
-        build_gn.write_text(text, encoding="utf-8", newline="\n")
-        changed += 1
-    if changed:
-        cc.ok(f"widened webui test Android asserts in {changed} file(s)")
-
-
-MANIFEST_GATE_MARKER = "# CEM: manifest expectation checks are official-only"
-
-
-def gate_manifest_verification() -> None:
-    """Restore the missing is_official_build gate on manifest verification.
-
-    chrome/android/expectations/expectations.gni computes
-    enable_manifest_verification from channel, CPU and coverage state -- but,
-    unlike enable_libs_and_assets_verification directly above it, not from
-    is_official_build. The checks compare against expected manifests checked
-    in for Google's official artifacts, so every expected_* field is passed
-    only by the official bundle targets; for a non-official arm64 stable build
-    the targets are never generated while //chrome/android:validate_expectations
-    still lists them, and gn gen fails with "Unresolved dependencies"
-    (observed on the reference-APK build: chrome_public_32_bundle and
-    android_webview system_webview *_validate_android_manifest and
-    *_validate_proguard_config). Skipping the checks there loses no signal:
-    the reference host has a different package name and android:debuggable,
-    so its manifest could never match the checked-in expectations anyway.
-    Idempotent, and a no-op for is_official_build=true (the engine build).
-    """
-    gni = SRC / "chrome" / "android" / "expectations" / "expectations.gni"
-    if not gni.exists():
-        return
-    text = gni.read_text(encoding="utf-8", errors="replace")
-    if MANIFEST_GATE_MARKER in text:
-        return
-    old = ('enable_manifest_verification =\n'
-           '    !is_java_debug && !enable_chrome_android_internal && '
-           '!use_jacoco_coverage &&\n')
-    if old not in text:
-        cc.warn(f"expected enable_manifest_verification formula not found in "
-                f"{cc.rel(gni)}; leaving it (a changing upstream may fix it)")
-        return
-    text = text.replace(
-        old,
-        f"{MANIFEST_GATE_MARKER}.\n"
-        "# Matches the gate enable_libs_and_assets_verification already has:\n"
-        "# the expected manifests belong to official artifacts.\n"
-        "enable_manifest_verification =\n"
-        "    is_official_build && !is_java_debug &&\n"
-        "    !enable_chrome_android_internal && !use_jacoco_coverage &&\n",
-        1,
-    )
-    gni.write_text(text, encoding="utf-8", newline="\n")
-    cc.ok("gated enable_manifest_verification on is_official_build")
 
 
 def gen(out_dir: Path) -> None:
@@ -410,6 +191,11 @@ def main(argv=None) -> int:
             return 0 if check_host(strict=True) else 1
         if not check_host(strict=True):
             return 1
+        # This entry compiles a Chromium product (the Phase 7 reference engine).
+        # The tree must be exactly the pinned commit plus the declared stack;
+        # the build never edits upstream sources itself.
+        verify_chromium_pin(SRC)
+        verify_applied(ENGINE_STACK)
         out_name = args.out_name or f"{args.abi}-{'debug' if args.debug else 'release'}"
         out_dir = OUT_ROOT / out_name
         write_args(out_dir, abi=args.abi, debug=args.debug,

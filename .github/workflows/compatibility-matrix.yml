@@ -1,0 +1,117 @@
+name: Compatibility matrix
+
+# Weekly evidence refresh plus an optional real-device probe. The matrix reads
+# the produced artifact and real source; it does not accept logs or static
+# inference as a substitute for either.
+
+on:
+  schedule:
+    - cron: "43 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      device:
+        description: Run the optional connected-device probe
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compatibility-matrix
+  cancel-in-progress: false
+
+jobs:
+  matrix:
+    name: GN closure, ELF, manifest, IPC, host interface
+    runs-on: [self-hosted, linux, x64, chromorph-chromium]
+    timeout-minutes: 720
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Declared tree and archive gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/sync/verify_upstream.py
+          python tools/sync/apply_patches.py --verify-applied --stack chromorph-production
+          python tools/analysis/architecture_gates.py --strict
+
+      - name: Build the artifact the matrix describes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/build/build_extension_apk.py --jobs 8
+
+      - name: Produce compatibility matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          python tools/analysis/compatibility_matrix.py \
+            --json artifacts/compatibility-matrix.json
+          python - <<'EOF'
+          import json, pathlib, os
+          report = json.loads(pathlib.Path("artifacts/compatibility-matrix.json").read_text())
+          lines = ["## Compatibility matrix", "", "| Check | Result | Detail |", "| --- | --- | --- |"]
+          for row in report["rows"]:
+              lines.append(f"| {row['check']} | {'PASS' if row['ok'] else 'FAIL'} | {row['detail']} |")
+          lines.append("")
+          pathlib.Path("artifacts/compatibility-matrix.md").write_text("\n".join(lines))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              out.write("\n".join(lines) + "\n")
+          EOF
+
+      - name: Contract and degradation tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tests/run_tests.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compatibility-matrix-${{ github.sha }}
+          path: artifacts/compatibility-matrix.*
+          if-no-files-found: error
+          retention-days: 90
+
+  device:
+    name: Optional real-device host probe
+    if: ${{ inputs.device }}
+    runs-on: [self-hosted, linux, android-device]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Require an authorized device
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb wait-for-device
+          test -n "$(adb devices | awk 'NR>1 && $2=="device"')"
+
+      - name: Probe host interface and version degradation
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          python tools/analysis/device_probe.py \
+            --package com.android.chrome \
+            --json artifacts/device-probe.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-probe-${{ github.sha }}
+          path: artifacts/device-probe.json
+          if-no-files-found: error
+          retention-days: 90

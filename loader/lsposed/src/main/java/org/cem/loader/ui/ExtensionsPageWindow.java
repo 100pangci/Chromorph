@@ -5,13 +5,7 @@ package org.cem.loader.ui;
 
 import android.app.Activity;
 import android.content.Context;
-import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
-import android.os.Build;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.Log;
-import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
@@ -19,8 +13,8 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
-import android.widget.PopupWindow;
 import android.widget.Toast;
 
 import org.cem.loader.R;
@@ -28,9 +22,6 @@ import org.cem.loader.annotations.NonNull;
 import org.cem.loader.annotations.Nullable;
 import org.cem.loader.engine.HostAttachment;
 import org.cem.loader.ipc.binder.BinderIpcTransport;
-
-import android.window.OnBackInvokedCallback;
-import android.window.OnBackInvokedDispatcher;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -40,16 +31,21 @@ import java.util.concurrent.ThreadFactory;
  * Official Chrome half of the upstream chrome://extensions management page.
  *
  * <p>The page itself is a real WebContents in the independent extension
- * runtime, served at chrome://extensions by the runtime's port of the
- * upstream Thorium ExtensionsUI data source. This window only hosts it inside
- * the official Chrome Activity: a full-screen {@link SurfaceView} supplies
- * the output Surface, and touch/key events cross the authenticated Binder
- * session into the runtime's real {@code EventForwarder}, exactly like the
- * action popup. There is no WebView, no local page copy and no reimplemented
+ * runtime, served at chrome://extensions by the runtime's port of the upstream
+ * Thorium ExtensionsUI data source. This class hosts its pixels in the host
+ * tab's content area: a {@link SurfaceView} is attached as a child of the
+ * Activity's own content view, directly below Chrome's toolbar. It is not a
+ * {@code PopupWindow} and not a second window, so opening the omnibox, a Chrome
+ * menu, or any other focus-taking surface no longer dismisses the management
+ * page. The address bar, history and back stack remain Chrome's.
+ *
+ * <p>Touch and key events are forwarded over the authenticated Binder session
+ * into the runtime's real {@code EventForwarder}, exactly like the action
+ * popup. There is no WebView, no local page copy and no reimplemented
  * management UI.
  */
-final class ExtensionsPageWindow implements PopupWindow.OnDismissListener,
-        SurfaceHolder.Callback, View.OnKeyListener {
+final class ExtensionsPageWindow implements SurfaceHolder.Callback,
+        View.OnKeyListener {
 
     private static final String TAG = "CEM";
 
@@ -72,21 +68,22 @@ final class ExtensionsPageWindow implements PopupWindow.OnDismissListener,
     private final Context mUi;
     private final ExtensionsDataSource mSource;
     private final String mPageUrl;
-    private final Handler mHandler = new Handler(Looper.getMainLooper());
 
-    /** The window currently hosting a page, if any. Main thread only. */
+    /** The page currently hosted in the activity, if any. Main thread only. */
     private static volatile ExtensionsPageWindow sCurrent;
     /** The window with a runtime open request in flight, if any. Main thread only. */
-    private static ExtensionsPageWindow sOpening;
+    private static volatile ExtensionsPageWindow sOpening;
 
     private final boolean mRequireHostUrl;
     private ExtensionsDataSource.Page mPage;
-    private PopupWindow mWindow;
-    private SurfaceView mSurfaceView;
     private FrameLayout mRoot;
+    private SurfaceView mSurfaceView;
+    private ViewGroup mHostContent;
+    private ViewTreeObserver mObserver;
+    private ViewTreeObserver.OnGlobalLayoutListener mLayoutListener;
     private boolean mClosed;
-    /** True only when a back gesture/key was the cause of this close. */
-    private boolean mBackHandled;
+    /** True while this class removes its own view, so detach does not recurse. */
+    private boolean mRemoving;
 
     private ExtensionsPageWindow(@NonNull Activity activity, @NonNull Context ui,
                                  @NonNull ExtensionsDataSource source,
@@ -99,7 +96,7 @@ final class ExtensionsPageWindow implements PopupWindow.OnDismissListener,
     }
 
     /**
-     * Opens the page; the window appears only after the runtime has a live
+     * Opens the page; the surface appears only after the runtime has a live
      * page. {@code pageUrl} is the full chrome://extensions URL, optionally
      * carrying the page router's {@code ?id=} details deep link.
      *
@@ -120,11 +117,11 @@ final class ExtensionsPageWindow implements PopupWindow.OnDismissListener,
         window.requestOpen();
     }
 
-    /** True while a page window is live; main thread only. */
+    /** True while a page is live; main thread only. */
     static boolean isShowing() {
         ExtensionsPageWindow window = sCurrent;
-        return window != null && !window.mClosed && window.mWindow != null
-                && window.mWindow.isShowing();
+        return window != null && !window.mClosed && window.mRoot != null
+                && window.mRoot.isAttachedToWindow();
     }
 
     /** True while a runtime open request has not resolved yet; main thread only. */
@@ -143,10 +140,10 @@ final class ExtensionsPageWindow implements PopupWindow.OnDismissListener,
     }
 
     /**
-     * Closes the live page window or cancels an in-flight open. Main thread
-     * only. Cancelling matters when the host tab navigates away while the
-     * runtime page is still being created: the late result is then closed
-     * instead of being shown over the new page.
+     * Closes the live page or cancels an in-flight open. Main thread only.
+     * Cancelling matters when the host tab navigates away while the runtime
+     * page is still being created: the late result is then closed instead of
+     * being shown over the new page.
      */
     static void dismissCurrent() {
         ExtensionsPageWindow opening = sOpening;
@@ -167,7 +164,7 @@ final class ExtensionsPageWindow implements PopupWindow.OnDismissListener,
                     sOpening = null;
                 }
                 if (mClosed) {
-                    // The host left the page (or the window was dismissed)
+                    // The host left the page (or the view was dismissed)
                     // while the runtime was still opening it.
                     if (page != null) {
                         mSource.closePage(page.pageId);
@@ -190,24 +187,29 @@ final class ExtensionsPageWindow implements PopupWindow.OnDismissListener,
                     return;
                 }
                 mPage = page;
-                buildWindow();
-                showWindow();
+                buildHostView();
+                attachToHost();
             }
         });
     }
 
-    private void buildWindow() {
+    private void buildHostView() {
         mRoot = new FrameLayout(mUi);
-        // Match the host theme until the page's first frame; the page paints
-        // its own background from the vendored chrome://theme colors.
-        android.util.TypedValue background = new android.util.TypedValue();
-        mUi.getTheme().resolveAttribute(android.R.attr.colorBackground, background, true);
-        mRoot.setBackgroundColor(background.data);
+        // Deliberately transparent. The root spans the whole content view and
+        // the inset is implemented as padding, so an opaque background would
+        // paint over Chrome's toolbar as well. The page surface itself paints
+        // the chrome://theme background once the first frame arrives.
         mRoot.setFocusable(true);
         mRoot.setFocusableInTouchMode(true);
         mRoot.setOnKeyListener(this);
+        mRoot.setContentDescription("Chromorph extensions page");
 
         mSurfaceView = new SurfaceView(mUi);
+        // The host tab content is drawn by Chrome's own SurfaceView. A media
+        // overlay surface is composited above it while staying inside this
+        // window's view hierarchy; the page therefore covers the invalid
+        // chrome://extensions error page without becoming a separate window.
+        mSurfaceView.setZOrderMediaOverlay(true);
         mSurfaceView.getHolder().addCallback(this);
         mSurfaceView.setOnTouchListener(new View.OnTouchListener() {
             @Override
@@ -220,46 +222,74 @@ final class ExtensionsPageWindow implements PopupWindow.OnDismissListener,
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
-        PopupWindow window = new PopupWindow(mRoot,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT);
-        window.setBackgroundDrawable(new ColorDrawable(Color.WHITE));
-        window.setFocusable(true);
-        window.setTouchable(true);
-        window.setOutsideTouchable(false);
-        window.setOnDismissListener(this);
-        mWindow = window;
+        mRoot.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+                updateInset();
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                if (!mRemoving) {
+                    // Chrome replaced its content view (activity recreation)
+                    // or removed the host hierarchy. Close the runtime page;
+                    // ChromeExtensionsEntry reopens it on the new activity.
+                    Log.i(TAG, "CEM extensions page host detached");
+                    close();
+                }
+            }
+        });
     }
 
-    private void showWindow() {
-        if (mClosed || mWindow == null) {
+    private void attachToHost() {
+        if (mClosed || mRoot == null) {
             return;
         }
         if (mActivity.isFinishing() || mActivity.isDestroyed()) {
             close();
             return;
         }
-        try {
-            View decor = mActivity.getWindow().getDecorView();
-            // Keep Chrome's own toolbar and omnibox visible: the official host
-            // navigated a real tab to chrome://extensions, and the address bar
-            // shows that URL. Only the tab's content area is covered by the
-            // runtime page.
-            int top = HostToolbarAnchor.contentTopPx(mActivity);
-            int available = decor.getHeight() - top;
-            if (top > 0 && available > 0) {
-                mWindow.setWidth(ViewGroup.LayoutParams.MATCH_PARENT);
-                mWindow.setHeight(available);
-                mWindow.showAtLocation(decor, Gravity.TOP | Gravity.START, 0, top);
-            } else {
-                mWindow.showAtLocation(decor, Gravity.FILL, 0, 0);
-            }
-            sCurrent = this;
-            mRoot.requestFocus();
-            registerBackCallback();
-        } catch (Throwable t) {
-            Log.w(TAG, "CEM extensions page cannot show: " + t);
+        View content = mActivity.findViewById(android.R.id.content);
+        if (!(content instanceof ViewGroup)) {
+            Log.w(TAG, "CEM extensions page host content unavailable");
             close();
+            return;
+        }
+        mHostContent = (ViewGroup) content;
+        if (mRoot.getParent() != null) {
+            ((ViewGroup) mRoot.getParent()).removeView(mRoot);
+        }
+        mHostContent.addView(mRoot, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        mObserver = mRoot.getViewTreeObserver();
+        mLayoutListener = this::updateInset;
+        mObserver.addOnGlobalLayoutListener(mLayoutListener);
+        updateInset();
+        mRoot.requestFocus();
+        sCurrent = this;
+        Log.i(TAG, "CEM extensions page hosted in tab content area");
+    }
+
+    /**
+     * Keeps the page below Chrome's toolbar as the toolbar moves (the omnibox
+     * grows when focused). The content view fills the window; the toolbar's
+     * bottom edge is measured in screen coordinates because the two may live
+     * in different parents.
+     */
+    private void updateInset() {
+        if (mClosed || mRoot == null || mHostContent == null) {
+            return;
+        }
+        int toolbarBottom = HostToolbarAnchor.toolbarBottomOnScreen(mActivity);
+        int[] contentLocation = new int[2];
+        mHostContent.getLocationOnScreen(contentLocation);
+        int inset = 0;
+        if (toolbarBottom > contentLocation[1]) {
+            inset = toolbarBottom - contentLocation[1];
+        }
+        if (inset != mRoot.getPaddingTop()) {
+            mRoot.setPadding(0, inset, 0, 0);
         }
     }
 
@@ -357,12 +387,11 @@ final class ExtensionsPageWindow implements PopupWindow.OnDismissListener,
 
     @Override
     public boolean onKey(View v, int keyCode, KeyEvent event) {
-        // Back/Escape close the page and belong to the host window.
+        // The content view only receives keys while it owns focus. Back and
+        // Escape are left to Chrome: with no PopupWindow there is no overlay
+        // window to dismiss, and Chrome's tab history remains authoritative.
         if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) {
-            if (event.getAction() == KeyEvent.ACTION_UP) {
-                handleBack();
-            }
-            return true;
+            return false;
         }
         final ExtensionsDataSource.Page page = mPage;
         if (page == null) {
@@ -385,65 +414,6 @@ final class ExtensionsPageWindow implements PopupWindow.OnDismissListener,
     // Lifecycle
     // ------------------------------------------------------------------
 
-    /** A real back key/gesture: close and hand the key back to Chrome. */
-    private void handleBack() {
-        mBackHandled = true;
-        Log.i(TAG, "CEM extensions page back");
-        close();
-        // The host tab still sits on its committed chrome://extensions entry.
-        // Hand the key back to Chrome after the overlay is gone so its own
-        // history/back stack stays authoritative.
-        postBackToHost();
-    }
-
-    private void postBackToHost() {
-        mHandler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                if (!mActivity.isFinishing() && !mActivity.isDestroyed()) {
-                    mActivity.onBackPressed();
-                }
-            }
-        }, 80);
-    }
-
-    /**
-     * Registers a back callback on the page's own window. A focusable
-     * PopupWindow otherwise owns back; register at overlay priority so the
-     * page sees the gesture before the window's default dismiss handler and
-     * can tell a real back from a dismissal caused by focus loss (for
-     * example when a Chrome menu opens on top).
-     */
-    private void registerBackCallback() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            return;
-        }
-        try {
-            BackCallbackApi33.register(this);
-        } catch (Throwable t) {
-            Log.w(TAG, "CEM extensions page back callback unavailable: " + t);
-        }
-    }
-
-    /** API 33+ types live in their own class so API 31/32 never resolve them. */
-    private static final class BackCallbackApi33 {
-        static void register(@NonNull final ExtensionsPageWindow window) {
-            OnBackInvokedDispatcher dispatcher =
-                    window.mRoot.findOnBackInvokedDispatcher();
-            if (dispatcher == null) {
-                return;
-            }
-            dispatcher.registerOnBackInvokedCallback(
-                    OnBackInvokedDispatcher.PRIORITY_OVERLAY,
-                    new OnBackInvokedCallback() {
-                        @Override
-                        public void onBackInvoked() {
-                            window.handleBack();
-                        }
-                    });
-        }
-    }
-
     private void close() {
         if (mClosed) {
             return;
@@ -455,46 +425,22 @@ final class ExtensionsPageWindow implements PopupWindow.OnDismissListener,
         if (sCurrent == this) {
             sCurrent = null;
         }
-        final ExtensionsDataSource.Page page = mPage;
-        if (mWindow != null) {
-            mWindow.dismiss();
-            mWindow = null;
+        if (mObserver != null && mObserver.isAlive() && mLayoutListener != null) {
+            mObserver.removeOnGlobalLayoutListener(mLayoutListener);
         }
+        mObserver = null;
+        mLayoutListener = null;
+        if (mRoot != null && mRoot.getParent() instanceof ViewGroup) {
+            mRemoving = true;
+            ((ViewGroup) mRoot.getParent()).removeView(mRoot);
+            mRemoving = false;
+        }
+        final ExtensionsDataSource.Page page = mPage;
         if (page != null) {
             mSource.closePage(page.pageId);
         }
-    }
-
-    @Override
-    public void onDismiss() {
-        // Dismissal can also come from the system back dispatcher (predictive
-        // back dismisses the PopupWindow without going through onKey) or from
-        // the Activity going away. Route it through the same close path so the
-        // runtime page never leaks.
-        final boolean systemDismiss = !mClosed;
-        Log.i(TAG, "CEM extensions page dismissed: system=" + systemDismiss
-                + " back=" + mBackHandled);
-        if (sCurrent == this) {
-            sCurrent = null;
-        }
-        if (!mClosed) {
-            mClosed = true;
-            if (mPage != null) {
-                mSource.closePage(mPage.pageId);
-            }
-        }
-        if (!systemDismiss) {
-            return;
-        }
-        if (mBackHandled && ChromeExtensionsEntry.currentTabOnPage()) {
-            // A back dismissal leaves Chrome's tab on its committed
-            // chrome://extensions entry; hand the key back so Chrome's own
-            // history resolves it.
-            postBackToHost();
-        }
-        // Any other dismissal (a Chrome menu taking focus, the activity
-        // going away) is not a navigation: leave Chrome's URL untouched. The
-        // toolbar entry reopens the page; a back press is handled by Chrome
-        // itself once the overlay is gone.
+        mRoot = null;
+        mSurfaceView = null;
+        mHostContent = null;
     }
 }

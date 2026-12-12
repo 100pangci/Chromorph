@@ -1,0 +1,15 @@
+diff --git a/extensions/renderer/BUILD.gn b/extensions/renderer/BUILD.gn
+--- a/extensions/renderer/BUILD.gn
++++ b/extensions/renderer/BUILD.gn
+@@ -251,7 +251,10 @@
+   deps = [
+     "//build:android_buildflags",
+     "//build:chromeos_buildflags",
+-    "//chrome:resources",
++    # Chromorph: no target under extensions/renderer includes a chrome/
++    # header. //chrome:resources would drag //chrome/browser resources into
++    # the extension runtime closure, whose assert_no_deps forbids browser
++    # product targets.
+     "//components/crx_file",
+     "//components/guest_view/buildflags",
+     "//components/url_formatter",

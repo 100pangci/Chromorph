@@ -18,6 +18,21 @@
 - 禁止：完整 EngineHost 作为生产依赖、第二套完整浏览器、WebView 模拟扩展页面、仅文档不实验、以自绘 UI 替代上游扩展 UI。
 - 官方 Chrome 与扩展运行时各自负责 allocator、FeatureList、Mojo、对象销毁和进程生命周期；跨进程只交换经过鉴权的逻辑 ID、代次和结构化数据。
 
+## 永久架构门禁
+
+以下门禁由 `tools/analysis/architecture_gates.py`、`tests/run_tests.py` 和 `.github/workflows/` 自动执行，不得以“临时需要”为由绕过：
+
+1. 官方 Chrome 是唯一完整浏览器；生产制品不得包含启动浏览器 Activity、第二套完整浏览器或 WebView 模拟的扩展页面。
+2. 生产 GN 闭包中浏览器产品目标数量必须为 0（`//chrome/android`、`//chrome/browser`、`//chrome/test`、`//content/shell`、`//headless` 等）。
+3. 构建脚本不得直接修改上游已有源文件，也不得自行调用 `git apply`／`patch`；上游修改只能来自 `patches/` 中声明、可逆、可复现的补丁栈。
+4. 每个上游修改都必须在补丁栈清单中声明；`chromorph-production` 只包含生产闭包真正需要的补丁，浏览器产品专用补丁与历史 EngineHost／reference 补丁不得进入。
+5. 生产运行时 APK 不得 `debuggable`，调用方 ACL 只能包含官方 Chrome 包名及其签名摘要；验收 APK 必须单独构建、单独命名、不得发布。
+6. 扩展 API、权限、DNR、消息与生命周期必须使用真实上游对象；不得以假 API、夹具分支或降低安全校验的方式“兼容”单个扩展。
+7. 跨进程只允许逻辑 ID、代次和结构化数据；禁止传递裸 C++ 指针、对象地址或依赖进程内对象身份。
+8. 宿主 hook 必须基于反射、方法签名或特征匹配；禁止硬编码混淆类名、方法序号、偏移或 Chrome 版本。
+9. 上游派生组件必须有机器可读的来源记录（`provenance/upstream-provenance.json`）：上游仓库／提交、原始路径、blob 与文件哈希、派生规则及适配补丁。
+10. 上游同步必须经 `upstream-watch.yml` → `upstream-sync.yml` → PR 流程；同步工具不得直接推送 `main`，冲突时保留原锁文件并输出冲突报告。
+
 ## 验收纪律
 
 - 每个门禁必须有真实构建产物、静态检查和真机证据；不得以日志、模拟器或静态推断代替真机结论。
@@ -39,4 +54,6 @@
 - Phase 8 架构、门禁与复现：`docs/architecture/phase8-extension-runtime.md`
 - Phase 7 历史基线与 M1–M9：`docs/architecture/engine-host-graft.md`
 - 兼容性矩阵：`docs/COMPATIBILITY.md`
+- 上游来源与派生清单：`provenance/upstream-provenance.json`
+- 自动上游监视／同步／构建／矩阵：`.github/workflows/upstream-watch.yml`、`upstream-sync.yml`、`runtime-build.yml`、`compatibility-matrix.yml`
 - 变更记录：`CHANGELOG.md`

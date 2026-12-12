@@ -1,0 +1,782 @@
+{
+  "components": [
+    {
+      "derivation": "adapted-copy",
+      "id": "extension_action_api",
+      "local": [
+        {
+          "bytes": 14045,
+          "path": "engine/extension_apk/extension_action_api.cc",
+          "sha256": "46800e58e1d51dff0429eb522890b95926e0a0dc6f77df82c533a52261eb0cb9"
+        },
+        {
+          "bytes": 5640,
+          "path": "engine/extension_apk/extension_action_api.h",
+          "sha256": "6ebd7fac9f47ab95b730f82b09f3ef585c49026b3c6cbdfd8801e73a18912ba9"
+        }
+      ],
+      "notes": [
+        "API semantics (argument validation, badge size, colour parsing, tab-specific state) are the upstream implementations.",
+        "Host seams replaced: browser-tab resolution, in-process UI notification, and openPopup/getUserSettings registration."
+      ],
+      "upstream": [
+        {
+          "blob": "6a06fde237a5d63279ee4b49d8f8fb2883302274",
+          "bytes": 25234,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/extension_action/extension_action_api.cc",
+          "sha256": "57b072a833d3249d3841c922c4e39c6b51b5c5145a644d9bd868ed91b7d169c2"
+        },
+        {
+          "blob": "6e0395ba699fb369aa1dd0b2702d75ba9aa71eab",
+          "bytes": 15743,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/extension_action/extension_action_api.h",
+          "sha256": "8317707f9eeae9c25e69bd6e4e7553f23df16653c6831fac139ace34fb19050f"
+        },
+        {
+          "blob": "47efaf855f3bbc3e70b2297ff96fd58197ab2d7b",
+          "bytes": 10653,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/extension_action.cc",
+          "sha256": "cb6943b27b7ce823e5746cf4948d4c684c952ceebf6aa2b2afa124813975c5eb"
+        },
+        {
+          "blob": "50f62b482b34a57ae33a263a44cc0c7dbdd6af49",
+          "bytes": 12948,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/extension_action.h",
+          "sha256": "54e03f6a6ebafcee740b9119f6baa1b090197a14023269d9a374fee8e845a81a"
+        },
+        {
+          "blob": "8becd445249b53b13e9038ac9305f05bcb606107",
+          "bytes": 4368,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/extension_action_manager.cc",
+          "sha256": "76e79db32ca8a6ea67f0ddaafa19ba4f9cee678a40302136674bb38391192da5"
+        },
+        {
+          "blob": "268b3afd9633a463b1324fde5ebe4dbd73b543f3",
+          "bytes": 2806,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/extension_action_manager.h",
+          "sha256": "22d6d926c95c76151e6d0615d441145d36046d45b4b9b7efbd0fc37d54b33b33"
+        }
+      ]
+    },
+    {
+      "derivation": "adapted-copy",
+      "id": "developer_private",
+      "local": [
+        {
+          "bytes": 23569,
+          "path": "engine/extension_apk/chromorph_developer_private.cc",
+          "sha256": "c1d2225b4b2847c5e44cbf728ef44eb0a4c1e26a3df7a5bbda89d8bbe9e9f38c"
+        },
+        {
+          "bytes": 1214,
+          "path": "engine/extension_apk/chromorph_developer_private.h",
+          "sha256": "c5fdfae683b7e1aa37fdf23ef0cd994a027e4886b12c17020818bf3598787006"
+        },
+        {
+          "bytes": 877,
+          "path": "engine/extension_apk/chromorph_developer_prefs.h",
+          "sha256": "79dcb3403e521ea9502536163b87d73bc27a1e1ddd703beb47e791b21e995581"
+        },
+        {
+          "bytes": 1632,
+          "path": "engine/extension_apk/chromorph_profile_info.cc",
+          "sha256": "0f594e56c49347854924d14227e2c198435c315056880b1eebba6f39fc29f563"
+        },
+        {
+          "bytes": 1286,
+          "path": "engine/extension_apk/chromorph_profile_info.h",
+          "sha256": "c23e2d921527448f2a27b45bc39daae04d5eacd87517621ad5438bc03e9b3a5b"
+        }
+      ],
+      "notes": [
+        "Functions used by the upstream chrome://extensions page are registered against the runtime's real ExtensionRegistry, ExtensionPrefs and ExtensionRegistrar.",
+        "Browser-window, dialog and Profile-bound seams fail closed or are provided by the host."
+      ],
+      "upstream": [
+        {
+          "blob": "4947930ac3329e9b7c1b26fdd9749de87b106ae6",
+          "bytes": 7566,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/developer_private/developer_private_api.cc",
+          "sha256": "fda92d341cc2974186ebffd04d97a82f7977790a6df9b7d0532efe712c21e896"
+        },
+        {
+          "blob": "7a3dc30fd78cbe8207c3d1db691d0d4dee04014e",
+          "bytes": 5533,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/developer_private/developer_private_api.h",
+          "sha256": "f7721d16b05723defa799a92e700b7b5bfbcab22d59fbb43c9c9188c76506e81"
+        },
+        {
+          "blob": "163b6cc69e7c32501cd40a15f29bfef07e48a0e5",
+          "bytes": 101148,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/developer_private/developer_private_functions.cc",
+          "sha256": "80c883a65e8ed973d4fdd4ca0c04682c3b1598c47f68fd3cf3bbd7886626b0ad"
+        },
+        {
+          "blob": "a8d9dbd8745eaf6675a69a8caf210c24d5346494",
+          "bytes": 33113,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/developer_private/developer_private_functions.h",
+          "sha256": "3e296a80d12d17c874fc8196f1807d3b0a9596b8eb9b97e26620e668b47e3c9c"
+        },
+        {
+          "blob": "42d6b20224ba5d6c572920104f1e8c7915b7c6ca",
+          "bytes": 1944,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/developer_private/profile_info_generator.cc",
+          "sha256": "020099daf0ea0cb31c7b17a3c56c8e055cf6c613dd6d8d9ae0801c4462f8afbe"
+        },
+        {
+          "blob": "f18559d3aab5f19d084b4d3bffdfd0897a5fc9ba",
+          "bytes": 731,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/developer_private/profile_info_generator.h",
+          "sha256": "1007ad12cb25a97129b9887763e148332ba6b03aa59bd275a586f0688f23e70e"
+        }
+      ]
+    },
+    {
+      "derivation": "adapted-copy",
+      "id": "extension_info_generator",
+      "local": [
+        {
+          "bytes": 26543,
+          "path": "engine/extension_apk/chromorph_extension_info_generator.cc",
+          "sha256": "5d8ea271e911e595f0270f8ce745f898d74f0dc2fd80aeaf27655f21deabac7d"
+        },
+        {
+          "bytes": 3837,
+          "path": "engine/extension_apk/chromorph_extension_info_generator.h",
+          "sha256": "f9cbfe94f22835614cb6d320e1ef1c3a491b5169895e3e5c422ff0027ebaabdf"
+        }
+      ],
+      "notes": [
+        "Generates developer_private::ExtensionInfo from the real Extension, PermissionSet, ImageLoader and ManagementPolicy.",
+        "Views, commands and safety-check state have no browser UI in this process and are returned as the upstream empty values."
+      ],
+      "upstream": [
+        {
+          "blob": "71a1a3e558502b59b9a4438ac2eeac72e2c2f332",
+          "bytes": 39120,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/allow_manifest_v2_extensions.patch",
+              "sha256": "fa4a01bdaa1294c076533375e562ad0b75e1573f03479ba3d505a1e8b0a9519d"
+            }
+          ],
+          "path": "chrome/browser/extensions/api/developer_private/extension_info_generator.cc",
+          "sha256": "f62a09358425989953b7121886dbc5418b99816104ce555a6bcb9dc0f23453d5"
+        },
+        {
+          "blob": "de2fe30f49daf4260f21b6fd01ebb11d33714192",
+          "bytes": 4889,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/developer_private/extension_info_generator.h",
+          "sha256": "348ccdae02dac723a9d8c8ac17ead6cf8b34cb75bed4517e62be54fcffa3e9ac"
+        }
+      ]
+    },
+    {
+      "derivation": "adapted-copy",
+      "id": "extensions_ui",
+      "local": [
+        {
+          "bytes": 32736,
+          "path": "engine/extension_apk/chromorph_extensions_ui.cc",
+          "sha256": "53f9c2cd2122d3a10e711708342b2c70d55e01e9555b67cab80ec2158de5c00f"
+        },
+        {
+          "bytes": 2314,
+          "path": "engine/extension_apk/chromorph_extensions_ui.h",
+          "sha256": "afab6988275b70c22c0cdc8b3d25a19e0d0c48b00ae59ac7ef71be89cf08099b"
+        },
+        {
+          "bytes": 4718,
+          "path": "engine/extension_apk/chromorph_theme_source.cc",
+          "sha256": "0a11e99780fae112bae1a5e88d51a19ca671fa90e55a652d90db328f2e8fc382"
+        },
+        {
+          "bytes": 1990,
+          "path": "engine/extension_apk/chromorph_theme_source.h",
+          "sha256": "dcaf8301dedb69e2f1381a4447f70328278115252a73913646dd157b59ad472e"
+        }
+      ],
+      "notes": [
+        "Registers a real WebUIConfig for chrome://extensions and recreates the upstream data source. The page itself is the vendored upstream build product (see extensions_webui_resources).",
+        "chrome://theme/colors.css and the channel logo are served from captured reference responses instead of linking browser products."
+      ],
+      "upstream": [
+        {
+          "blob": "94c66bc85e205ca14e282acaf66fb54745f6d9f9",
+          "bytes": 32260,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/allow_manifest_v2_extensions.patch",
+              "sha256": "fa4a01bdaa1294c076533375e562ad0b75e1573f03479ba3d505a1e8b0a9519d"
+            },
+            {
+              "patch": "patches/vendor/thorium/android-extensions-opt-in-ui.patch",
+              "sha256": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9"
+            }
+          ],
+          "path": "chrome/browser/ui/webui/extensions/extensions_ui.cc",
+          "sha256": "297d57631f31756833e451512586818387234ca9aedc25d2c42f3e4abe9aff92"
+        },
+        {
+          "blob": "f7442cc5d7a76cc7bd371b3ee36f259332be84a5",
+          "bytes": 1521,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/webui/extensions/extensions_ui.h",
+          "sha256": "7cc943e5420ac3d6343093721feae702294742b636625066601f108901cb1d85"
+        },
+        {
+          "blob": "aab48570153375e5d1ea8bac6723af29d4767600",
+          "bytes": 730,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/webui/extensions/extensions_ui_prefs.cc",
+          "sha256": "07d0a10470c176c7cfa89124ffe20aa0a6a9f489f80c2f2a1013e730c0974846"
+        },
+        {
+          "blob": "0368e0941929c02003bc9a8279624393218e2ffd",
+          "bytes": 542,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/webui/extensions/extensions_ui_prefs.h",
+          "sha256": "efa0d7db83b43ecf77a7a83c49f6f42baac2aa218eacb66f7b33650082701431"
+        },
+        {
+          "blob": "4cdcbbd47faf50e922ca233fb4ae458b78e1e916",
+          "bytes": 21810,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/webui/theme_source.cc",
+          "sha256": "ac51ea1a04fb3c83bfc44e6f31b6836098d67f33804f37216f2eb5ac49411cb4"
+        },
+        {
+          "blob": "d64a4568d2573d6ef4246824cd811151a549d864",
+          "bytes": 4060,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/webui/theme_source.h",
+          "sha256": "236b06b8deef8229ab23cb9e3850aaec6a75bbaa3f26bba5d63a77eaf9e4f56e"
+        },
+        {
+          "blob": "70f983e5c683eece6224751679d7b58e2cc13ac3",
+          "bytes": 1187,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-support.patch",
+              "sha256": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+            }
+          ],
+          "path": "chrome/browser/ui/webui/current_channel_logo.cc",
+          "sha256": "0cd5d86d87f2c7208e97f507a7c56698766910cd4a29b934a0cb6143f3b06fec"
+        },
+        {
+          "blob": "8f109b4d2320dbf91765d027bd68af5edc5e7cb5",
+          "bytes": 451,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/webui/current_channel_logo.h",
+          "sha256": "02011a0327031c58af080a829c0d5228d52756352facb370e20d7788f68f86e4"
+        }
+      ]
+    },
+    {
+      "derivation": "adapted-copy",
+      "id": "developer_private_event_router",
+      "local": [
+        {
+          "bytes": 7068,
+          "path": "engine/extension_apk/chromorph_developer_private_event_router.cc",
+          "sha256": "9b10c4b7bd5827cb3a01bed980da74c5fcdfba616880c26972fe65e43fbd8cea"
+        },
+        {
+          "bytes": 5613,
+          "path": "engine/extension_apk/chromorph_developer_private_event_router.h",
+          "sha256": "2bf400bbc96fae86db4d86481022dd78598cb9b4ff509a1d405626ca1a6619f7"
+        }
+      ],
+      "notes": [
+        "Observes the runtime's ExtensionRegistry, ExtensionPrefs, PermissionsManager and WarningService and emits upstream onItemStateChanged / onProfileStateChanged events."
+      ],
+      "upstream": [
+        {
+          "blob": "cf742eade611794b63b850c3cbab1d096d48d7c3",
+          "bytes": 15632,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/developer_private/developer_private_event_router.cc",
+          "sha256": "8bfe7c6ac06e2bcb2c364486b6cbf90805f2dd144219189fb99bf1366bc30b33"
+        },
+        {
+          "blob": "b2e70f2a55350f8307425c87674a6f6a104f807b",
+          "bytes": 10166,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/developer_private/developer_private_event_router.h",
+          "sha256": "703951048af578caa70d6b6b7a8cb9afa50d0fb185c9c516d2a4c2d4dd384f5b"
+        }
+      ]
+    },
+    {
+      "derivation": "adapted-port",
+      "id": "extension_action_popup",
+      "local": [
+        {
+          "bytes": 8950,
+          "path": "engine/extension_apk/chromorph_popup.cc",
+          "sha256": "d089a0232d453a7d9ae26924121495e5635efbb618a8607c4f2d7514da92ef65"
+        },
+        {
+          "bytes": 6165,
+          "path": "engine/extension_apk/chromorph_popup.h",
+          "sha256": "e01fa2581559cbf42c2feceb70522bffa8361df903f68778fa952303490946ef"
+        },
+        {
+          "bytes": 14460,
+          "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionPopupController.java",
+          "sha256": "f1bb19f5a5ff3b6bc628dd0363aa6ed8efdb85cf25866a5a2f5872a123cdc5f9"
+        },
+        {
+          "bytes": 18605,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPopupWindow.java",
+          "sha256": "b7ecd08f208961601d1aa475f6b80a15f3e139b37e2e11abf8c8d8ed54da577b"
+        }
+      ],
+      "notes": [
+        "The runtime hosts a real WebContents for the action popup and composites its cc::slim tree into a Surface passed to the host; the upstream popup contents/controller are the working reference."
+      ],
+      "upstream": [
+        {
+          "blob": "d26cb84ce48cc9aee3effd248d5a6a3745aa0d3a",
+          "bytes": 6140,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/android/extensions/extension_action_popup_contents.cc",
+          "sha256": "f4a7c700e095795660a9cd0c8a6c9f6efdfbed28094b3c6dffe3ab7325947782"
+        },
+        {
+          "blob": "83130402d0d8bafa90f390831627e5c4ee4fbcd9",
+          "bytes": 3332,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/android/extensions/extension_action_popup_contents.h",
+          "sha256": "67657598ccc487719bcaff61ff026359d6aa5ecec77230e3a8667fbae8fe841a"
+        },
+        {
+          "blob": "980475e9fdc043036218d8f852f3906d09c78267",
+          "bytes": 5253,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionActionPopupContents.java",
+          "sha256": "d937376223fa142800978352dba199dbfc6f90d5e3d3c6a4957b686b854d9ff7"
+        },
+        {
+          "blob": "157f6a21a919023ea9aa73819c28218a28bbef4e",
+          "bytes": 12611,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionActionPopup.java",
+          "sha256": "5e0fff578f3ae1cbe4a8013aae3fefbb5c38f40242058baa98407bf91ababfeb"
+        },
+        {
+          "blob": "be3944ca440dae6ea46fd2e39a678a1b4233dd21",
+          "bytes": 15088,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/views/extensions/extension_popup.cc",
+          "sha256": "eba669442b0fe2ebc50b6913ec25d27eed848adb8e9fc42f94d9af36b35ab176"
+        },
+        {
+          "blob": "642dfef01b6d2b9dbefdcbe874cf76549940f95c",
+          "bytes": 7080,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/views/extensions/extension_popup.h",
+          "sha256": "8bc8dbd470c52db7138c4c04c5e92d189fb60badc933f46c21c533be728b0e4c"
+        }
+      ]
+    },
+    {
+      "derivation": "host-adapter",
+      "id": "extensions_menu_toolbar",
+      "local": [
+        {
+          "bytes": 9634,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ChromeExtensionsEntry.java",
+          "sha256": "10e0d08829d4b3ea7f8fa937b7842d3642b9f0fb683e64cba0e54138523cb009"
+        },
+        {
+          "bytes": 20280,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionActionButtons.java",
+          "sha256": "95aa47bce20e44ad0ecd3518201f428699c2e6fc89535e04b3e975d7fcafa54f"
+        },
+        {
+          "bytes": 13947,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionToolbarInjector.java",
+          "sha256": "28ca13667f58b7ff8ab892a2244b3b17667a1e7849b53a0ee36342f5bd031d35"
+        },
+        {
+          "bytes": 14127,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuPopup.java",
+          "sha256": "8c5a1fb3b4c1159ddb27b5f6e1863233a2989ad547b8c69ffb56404070171db0"
+        },
+        {
+          "bytes": 8119,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/HostToolbarAnchor.java",
+          "sha256": "040c94f65349b433496c67201022cf9ce9c591fc1cb89d05d7fa787065498bd3"
+        }
+      ],
+      "notes": [
+        "The official Chrome APK is the only full browser and is never rebuilt, so the host injects the action buttons and menu into Chrome's live view tree. Upstream Android extension UI is the behavioural reference; no upstream file is linked."
+      ],
+      "upstream": [
+        {
+          "blob": "22ae6198e896902b009223f6d38ccca226377efc",
+          "bytes": 13678,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionsToolbarBridge.java",
+          "sha256": "ea6749782bb5e7c74dccb2ba0d202be6c2d4bd131284e167a0bc3daa02a5733e"
+        },
+        {
+          "blob": "240817ca174a179764776f20387b9356e2309c19",
+          "bytes": 15365,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionsMenuBridge.java",
+          "sha256": "1bc1f103af7f24c4fe3e41539e7d6598b86f1c611bb3ead9859db23d9eb706fd"
+        },
+        {
+          "blob": "3452712141f267f8fcbb69c3c3951f9cb695a250",
+          "bytes": 23527,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-support.patch",
+              "sha256": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+            },
+            {
+              "patch": "patches/vendor/thorium/android-extensions-opt-in-ui.patch",
+              "sha256": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9"
+            }
+          ],
+          "path": "chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionsMenuCoordinator.java",
+          "sha256": "0af323f36a0dbe703cb8c5817a6bfb34211c2b23748816d11d0e4fa87c3a5908"
+        },
+        {
+          "blob": "da03f2af9890d720c06e442c5a61ffcf4820bdc3",
+          "bytes": 37113,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionActionListMediator.java",
+          "sha256": "86ec64b5ee006bca102baa513c7d80100998ef82691768a0579bda5de656d402"
+        },
+        {
+          "blob": "348709b581dc786f7096f26c80ee91705d934c9c",
+          "bytes": 11262,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionActionListCoordinator.java",
+          "sha256": "78035f5272cff087c68c9f6e899bb941ba516fd93188cd56dbfaa4b6fd5973b5"
+        },
+        {
+          "blob": "af88e7b8d65992b714f8739ebd2593b6272e80ad",
+          "bytes": 6138,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/views/extensions/extensions_menu_coordinator.cc",
+          "sha256": "d57652522f9693a358d70e3c7dfc8ee5d8c78ec66c4f4c6908dd2c18c4fffc10"
+        },
+        {
+          "blob": "d21ef5ab22f570e0f5010ea657291ffb44ef6e2b",
+          "bytes": 29936,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/views/extensions/extensions_menu_main_page_view.cc",
+          "sha256": "a28f3e342f7dd878bf95a4a6a6386ccb9c090029caaeb767d77ddd4e0dffc789"
+        },
+        {
+          "blob": "3bbfbd1bdd47710e61712141dfff08f916864c3c",
+          "bytes": 22423,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/views/extensions/extensions_menu_view.cc",
+          "sha256": "66d8475d52190d508b6628016447ef653a8b43f96a78f354d98cd020a0e8539f"
+        },
+        {
+          "blob": "95169af333b507f43ba9e55a546f9eabd1dee9bc",
+          "bytes": 1286,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/views/extensions/extensions_toolbar_coordinator.cc",
+          "sha256": "b7b4379fa3e48edcf489466aace5593ed5095eb79653c8741ba7202b96e19729"
+        },
+        {
+          "blob": "f2cd1d7b8abd1a122199281919939bd7ff4a18ab",
+          "bytes": 49678,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc",
+          "sha256": "a4c7c8cceccdc192a365582060e260ed0cf816eef7a9b5fe9a585d1e58f1a5bd"
+        }
+      ]
+    },
+    {
+      "derivation": "vendored-build-output",
+      "id": "extensions_webui_resources",
+      "local": [
+        {
+          "bytes": 1593,
+          "path": "engine/extension_apk/resources/extensions_ui/extensions.html",
+          "sha256": "3aedc7e0b33b9d302d95c26faa94df537d40a049e3d6e29b739b0975bc8f39dc"
+        },
+        {
+          "bytes": 620151,
+          "path": "engine/extension_apk/resources/extensions_ui/extensions.js",
+          "sha256": "df9183d55b972ae6baeb8ff21775361b2125411d93eececeb458c8d341da25ec"
+        },
+        {
+          "bytes": 83323,
+          "path": "engine/extension_apk/resources/extensions_ui/colors_light.css",
+          "sha256": "3ad359d3bb1517ed1af5383692c9c19ccc39f6c69f62888b6ab65acc6b8a6ff1"
+        },
+        {
+          "bytes": 83323,
+          "path": "engine/extension_apk/resources/extensions_ui/colors_dark.css",
+          "sha256": "d2f728f95234952fc26ed3d6041ccd13cd0abdf97abb09e404df303fb2c71f68"
+        },
+        {
+          "bytes": 1378,
+          "path": "engine/extension_apk/resources/extensions_ui/current_channel_logo.png",
+          "sha256": "2711376485b2feef8f42cad0a6f48d4a708056a07c9dcf105bd4bc71aa6e7728"
+        },
+        {
+          "bytes": 1452,
+          "path": "engine/extension_apk/resources/extensions_ui/extensions_ui_resources.grd",
+          "sha256": "381b09283a7ed46251edc03333edc816bf45ce158784252ddf1538aebe791694"
+        },
+        {
+          "bytes": 726,
+          "path": "engine/extension_apk/resources/extensions_ui/resource_ids.spec",
+          "sha256": "2cde9acac7d6052d5eafa2b4e0352ea39ced908c039d0190479ed1c86c618d20"
+        },
+        {
+          "bytes": 1700,
+          "path": "engine/extension_apk/resources/extensions_ui/PROVENANCE.md",
+          "sha256": "0ca72107b3d159e5ade9ba1a0918f1839dd7597a5f71ac62c1e2793cc3f4d0ba"
+        }
+      ],
+      "notes": [
+        "extensions.html/js are the real rollup build products extracted from the pinned Thorium M159 extensions_resources pak.",
+        "colors_*.css and current_channel_logo.png are the reference build's chrome://theme responses; Chromium is not modified.",
+        "extensions_ui_resources.grd and resource_ids.spec are the Chromorph middle-layer packaging, not upstream copies."
+      ],
+      "upstream": [
+        {
+          "blob": "2a7fa645db32b242ddf9b2d482ff7e6a169fd3ec",
+          "bytes": 5364,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-opt-in-ui.patch",
+              "sha256": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9"
+            }
+          ],
+          "path": "chrome/browser/resources/extensions/BUILD.gn",
+          "sha256": "cf1d233e8d5a97ef9e02d8a7c42a8e6ab3560f98e7f58b70d64e70c423b18c92"
+        },
+        {
+          "blob": "ac398cfc332d7965ff19bc0a2353bfbaf1180ad9",
+          "bytes": 1474,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-support.patch",
+              "sha256": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+            },
+            {
+              "patch": "patches/vendor/thorium/android-extensions-opt-in-ui.patch",
+              "sha256": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9"
+            }
+          ],
+          "path": "chrome/browser/resources/extensions/extensions.html",
+          "sha256": "356a86c1be21cb265d65021df2563048af7722ee1a7446fd7932f58980a42d5b"
+        },
+        {
+          "blob": "12032e33269dbfee6ac1af64cbb0976a9429ca8e",
+          "bytes": 4312,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-opt-in-ui.patch",
+              "sha256": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9"
+            }
+          ],
+          "path": "chrome/browser/resources/extensions/extensions.ts",
+          "sha256": "fa5675cc773722fcdb0960894620b49848ee3d48efc78fd65d50465473b2009a"
+        },
+        {
+          "blob": null,
+          "origin": "added-by-patch",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-opt-in-ui.patch",
+              "sha256": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9"
+            }
+          ],
+          "path": "chrome/browser/resources/extensions/app.html.ts",
+          "sha256": null
+        },
+        {
+          "blob": null,
+          "origin": "added-by-patch",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-opt-in-ui.patch",
+              "sha256": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9"
+            }
+          ],
+          "path": "chrome/browser/resources/extensions/app.ts",
+          "sha256": null
+        },
+        {
+          "blob": null,
+          "origin": "added-by-patch",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-opt-in-ui.patch",
+              "sha256": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9"
+            }
+          ],
+          "path": "chrome/browser/resources/extensions/app.css",
+          "sha256": null
+        },
+        {
+          "blob": "94c66bc85e205ca14e282acaf66fb54745f6d9f9",
+          "bytes": 32260,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/allow_manifest_v2_extensions.patch",
+              "sha256": "fa4a01bdaa1294c076533375e562ad0b75e1573f03479ba3d505a1e8b0a9519d"
+            },
+            {
+              "patch": "patches/vendor/thorium/android-extensions-opt-in-ui.patch",
+              "sha256": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9"
+            }
+          ],
+          "path": "chrome/browser/ui/webui/extensions/extensions_ui.cc",
+          "sha256": "297d57631f31756833e451512586818387234ca9aedc25d2c42f3e4abe9aff92"
+        },
+        {
+          "blob": "4cdcbbd47faf50e922ca233fb4ae458b78e1e916",
+          "bytes": 21810,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/webui/theme_source.cc",
+          "sha256": "ac51ea1a04fb3c83bfc44e6f31b6836098d67f33804f37216f2eb5ac49411cb4"
+        },
+        {
+          "blob": "70f983e5c683eece6224751679d7b58e2cc13ac3",
+          "bytes": 1187,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-support.patch",
+              "sha256": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+            }
+          ],
+          "path": "chrome/browser/ui/webui/current_channel_logo.cc",
+          "sha256": "0cd5d86d87f2c7208e97f507a7c56698766910cd4a29b934a0cb6143f3b06fec"
+        }
+      ]
+    }
+  ],
+  "generated_by": "tools/sync/gen_provenance.py",
+  "pinned": {
+    "chromium": {
+      "commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+      "repo": "https://chromium.googlesource.com/chromium/src.git",
+      "tag": "159.0.8154.58"
+    },
+    "thorium": {
+      "commit": "95f35c9152e0f8ee83f9d9d795a6aa59663377e4",
+      "repo": "https://github.com/Alex313031/thorium.git",
+      "role": "android-extension-patches"
+    }
+  },
+  "policy": {
+    "forbidden": [
+      "hand-copied upstream source without a provenance entry",
+      "a build script editing a tracked upstream file",
+      "a browser product target in the production GN closure"
+    ],
+    "production_stack": "chromorph-production"
+  },
+  "production_stack": [
+    {
+      "patch": "patches/vendor/thorium/android-extensions-support.patch",
+      "required_for": "production",
+      "sha256": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+    },
+    {
+      "patch": "patches/vendor/thorium/allow_manifest_v2_extensions.patch",
+      "required_for": "production",
+      "sha256": "fa4a01bdaa1294c076533375e562ad0b75e1573f03479ba3d505a1e8b0a9519d"
+    },
+    {
+      "patch": "patches/vendor/thorium/android-extensions-opt-in-ui.patch",
+      "required_for": "production",
+      "sha256": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9"
+    },
+    {
+      "patch": "patches/chromorph/core/0001-gn-allow-engine-exec-script.patch",
+      "required_for": "production",
+      "sha256": "4ba7fd77e798830c1e0046735494cd95c9dea5e655b51937e7e9ed7aecdcac11"
+    },
+    {
+      "patch": "patches/chromorph/core/0002-extension-renderer-no-chrome-resources.patch",
+      "required_for": "production",
+      "sha256": "df07b37c1053ee88a06551f838831ed594193873dc0261beea37e5ce2ba89fbf"
+    },
+    {
+      "patch": "patches/chromorph/core/0003-webui-searchbox-thorium-assert.patch",
+      "required_for": "production",
+      "sha256": "6b4534dab8cc264b6725c6b0710dab48aa22b7d30168e7c5491d0982ce1f5372"
+    },
+    {
+      "patch": "patches/chromorph/core/0004-webui-composebox-thorium-assert.patch",
+      "required_for": "production",
+      "sha256": "8613248ce6b7c5e7f702a52b7c39d18c2d1587991eae979bdc454f2d88d38c7d"
+    }
+  ],
+  "schema_version": 1
+}

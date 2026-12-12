@@ -1,0 +1,14 @@
+diff --git a/chrome/test/data/webui/cr_components/searchbox/BUILD.gn b/chrome/test/data/webui/cr_components/searchbox/BUILD.gn
+--- a/chrome/test/data/webui/cr_components/searchbox/BUILD.gn
++++ b/chrome/test/data/webui/cr_components/searchbox/BUILD.gn
+@@ -5,7 +5,9 @@
+ import("//chrome/test/data/webui/build_webui_tests.gni")
+ 
+ # TODO(crbug.com/513275771): Enable for Android.
+-assert(!is_android || is_desktop_android)
++# CEM: Thorium phone config counts as desktop Android here (was is_desktop_android).
++# assert(!is_android || is_desktop_android)
++assert(!is_android || is_desktop_android_thorium)
+ assert(!is_ios)
+ 
+ build_webui_tests("build") {

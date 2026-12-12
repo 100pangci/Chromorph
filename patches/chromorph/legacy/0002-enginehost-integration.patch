@@ -1,0 +1,245 @@
+diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
+index 48aebf3..2962eb2 100644
+--- a/chrome/android/BUILD.gn
++++ b/chrome/android/BUILD.gn
+@@ -10,6 +10,14 @@ import("//chrome/android/chrome_common_shared_library.gni")
+ import("//chrome/android/modules/chrome_feature_module_tmpl.gni")
+ import("//components/supervised_user/buildflags.gni")
+ 
++# CEM-ENGINEHOST-RUNTIME begin.
++# Engine host sources are compiled into chrome_java only in the productive
++# engine host build; the source list and the build switch are declared next to
++# the native bridge in //engine/chromium.
++import("//engine/chromium/cem_enginehost_java_sources.gni")
++import("//engine/chromium/enginehost_build.gni")
++# CEM-ENGINEHOST-RUNTIME end.
++
+ assert(!is_cronet_build)
+ assert(enable_supervised_users)
+ 
+@@ -900,6 +908,17 @@ if (_is_default_toolchain) {
+ 
+     srcjar_deps += [ ":chrome_jni_headers" ]
+ 
++    # CEM-ENGINEHOST-RUNTIME begin.
++    # The IPC service, the runtime seam, the native runtime and the framed
++    # protocol are part of the engine host APK. The JNI holder class comes
++    # from :chrome_jni_headers, which EngineHostBridge.java joins below; a
++    # separate generate_jni target would add a second placeholder GEN_JNI to
++    # this Java compilation and turbine rejects the duplicate class.
++    if (cem_enginehost_build) {
++      sources += cem_enginehost_java_sources
++    }
++    # CEM-ENGINEHOST-RUNTIME end.
++
+     resources_package = "org.chromium.chrome"
+ 
+     # TODO(crbug.com/40106499): Instead of adding source files, add it as a
+@@ -1884,6 +1903,13 @@ if (_is_default_toolchain) {
+       "//chrome/android:cem_reference_assets",
+       # CEM-REFERENCE-RUNTIME end.
+     ]
++    # CEM-ENGINEHOST-RUNTIME begin.
++    # The caller ACL ships inside the APK; AuthPolicy reads it from assets and
++    # denies every caller when it is absent.
++    if (cem_enginehost_build) {
++      deps += [ "//engine/chromium:cem_enginehost_assets" ]
++    }
++    # CEM-ENGINEHOST-RUNTIME end.
+   }
+ 
+   jinja_template_resources("chrome_public_apk_template_resources") {
+@@ -3011,6 +3037,14 @@ if (_is_default_toolchain) {
+       "java/src/org/chromium/chrome/browser/webapps/WebappRegistry.java",
+       "java/src/org/chromium/chrome/browser/xr/scenecore/XrModuleBridge.java",
+     ]
++    # CEM-ENGINEHOST-RUNTIME begin.
++    # EngineHostBridge.java joins the one jni_zero srcjar chrome_java already
++    # compiles. See the chrome_java block above: a second generate_jni srcjar
++    # in the same Java compilation emits a duplicate org/jni_zero/GEN_JNI.java.
++    if (cem_enginehost_build) {
++      sources += [ "//engine/chromium/java/src/org/cem/enginehost/EngineHostBridge.java" ]
++    }
++    # CEM-ENGINEHOST-RUNTIME end.
+ 
+     if (enable_printing) {
+       sources += [
+diff --git a/chrome/android/java/AndroidManifest.xml b/chrome/android/java/AndroidManifest.xml
+index 06db309..25ebd1a 100644
+--- a/chrome/android/java/AndroidManifest.xml
++++ b/chrome/android/java/AndroidManifest.xml
+@@ -240,6 +240,21 @@ by a child template that "extends" this file.
+         android:enableOnBackInvokedCallback="true"
+         android:zygotePreloadNativeLib="lib{{ library_name }}.so"
+         {% block extra_application_attributes %}{% endblock %}>
++        {# CEM-ENGINEHOST-RUNTIME begin. #}
++        {% if manifest_package == 'org.cem.enginehost' %}
++        <!-- Productive engine host IPC endpoint. AuthPolicy resolves the
++             Binder calling UID to a package and signing certificate and
++             compares both with assets/engine-host/acl.properties; being
++             exported only makes the endpoint reachable, not usable. -->
++        <service
++            android:name="org.cem.enginehost.EngineIpcService"
++            android:exported="true">
++            <intent-filter>
++                <action android:name="org.cem.enginehost.IPC" />
++            </intent-filter>
++        </service>
++        {% endif %}
++        {# CEM-ENGINEHOST-RUNTIME end. #}
+ 
+         {% if channel in ['canary', 'dev', 'default'] %}
+         <profileable android:shell="true"/>
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/base/SplitCompatApplication.java b/chrome/android/java/src/org/chromium/chrome/browser/base/SplitCompatApplication.java
+index 7df55d5..3d6dd6c 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/base/SplitCompatApplication.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/base/SplitCompatApplication.java
+@@ -225,6 +225,13 @@ public class SplitCompatApplication extends Application {
+             // (see ChildProcessService.java).
+             CommandLineInitUtil.initCommandLine(
+                     COMMAND_LINE_FILE, SplitCompatApplication::shouldUseDebugFlags);
++            // CEM-ENGINEHOST-RUNTIME begin.
++            // Appended after initCommandLine for the same reason as the
++            // reference-runtime bootstrap: CommandLine.init() resets the
++            // switch map, so these flags must join the initialized command
++            // line. The helper is a no-op outside org.cem.enginehost.
++            seedEngineHostCommandLineAndExtensions(this);
++            // CEM-ENGINEHOST-RUNTIME end.
+             // CEM-REFERENCE-RUNTIME begin.
+             // Appended after initCommandLine: CommandLine.init() resets the
+             // switch map and CommandLineInitUtil asserts !isInitialized(), so
+@@ -526,6 +533,78 @@ public class SplitCompatApplication extends Application {
+         file.delete();
+     }
+     // CEM-REFERENCE-RUNTIME end.
++    // CEM-ENGINEHOST-RUNTIME begin.
++    private static final String ENGINEHOST_FLAGS_FILE = "cem-enginehost-flags.txt";
++    private static final String ENGINEHOST_EXTENSIONS_DIR = "cem/extensions";
++
++    /**
++     * Appends the engine host's switches after initCommandLine has run.
++     *
++     * <p>Runs only in the productive engine host package. The extension
++     * feature is always enabled: this APK exists to run the native Android
++     * extension system, and an engine host without it could not serve a
++     * single extension request. Optional flags and unpacked extensions live
++     * in the app's own data directory, so no device permission or SELinux
++     * change is involved.
++     *
++     * <p>The flags file is read line by line; blank lines and # comments are
++     * ignored. A --enable-features line is extended with
++     * EnableExtensionsAndroid instead of adding a second --enable-features
++     * switch, which would overwrite the first one.
++     */
++    private static void seedEngineHostCommandLineAndExtensions(
++            android.content.Context context) {
++        if (!"org.cem.enginehost".equals(context.getPackageName())) {
++            return;
++        }
++        try {
++            java.util.ArrayList<String> args = new java.util.ArrayList<>();
++            boolean enableFeaturesSeen = false;
++            java.io.File flagsFile =
++                    new java.io.File(context.getFilesDir(), ENGINEHOST_FLAGS_FILE);
++            if (flagsFile.isFile()) {
++                try (java.io.BufferedReader reader = new java.io.BufferedReader(
++                        new java.io.FileReader(flagsFile))) {
++                    String line;
++                    while ((line = reader.readLine()) != null) {
++                        line = line.trim();
++                        if (line.isEmpty() || line.startsWith("#")) {
++                            continue;
++                        }
++                        if (line.startsWith("--enable-features=")) {
++                            enableFeaturesSeen = true;
++                            if (!line.contains("EnableExtensionsAndroid")) {
++                                line = line + ",EnableExtensionsAndroid";
++                            }
++                        }
++                        args.add(line);
++                    }
++                }
++            }
++            if (!enableFeaturesSeen) {
++                args.add("--enable-features=EnableExtensionsAndroid");
++            }
++            java.io.File extensionRoot =
++                    new java.io.File(context.getFilesDir(), ENGINEHOST_EXTENSIONS_DIR);
++            java.io.File[] dirs = extensionRoot.listFiles();
++            if (dirs != null) {
++                java.util.Arrays.sort(dirs);
++                for (java.io.File dir : dirs) {
++                    if (dir.isDirectory()
++                            && new java.io.File(dir, "manifest.json").isFile()) {
++                        args.add("--load-extension=" + dir.getAbsolutePath());
++                    }
++                }
++            }
++            org.chromium.base.CommandLine.getInstance()
++                    .appendSwitchesAndArguments(args.toArray(new String[0]));
++            Log.i("CEM", "engine host bootstrap: "
++                    + args.size() + " switch(es) appended");
++        } catch (Throwable t) {
++            Log.e("CEM", "engine host bootstrap failed", t);
++        }
++    }
++    // CEM-ENGINEHOST-RUNTIME end.
+     private static Boolean shouldUseDebugFlags() {
+         return ChromeFeatureList.sCommandLineOnNonRooted.isEnabled();
+     }
+diff --git a/chrome/android/proguard/main.flags b/chrome/android/proguard/main.flags
+index 3b26152..bcce4d5 100644
+--- a/chrome/android/proguard/main.flags
++++ b/chrome/android/proguard/main.flags
+@@ -39,4 +39,17 @@
+ 
+ # Test APK targets do not include the XR bundle code, but do include XrModule.java,
+ # which references XrModuleProvider via an @IdentifierNameString.
+--dontwarn org.chromium.chrome.browser.xr.scenecore.XrModuleProviderImpl
+\ No newline at end of file
++-dontwarn org.chromium.chrome.browser.xr.scenecore.XrModuleProviderImpl
++
++# CEM-ENGINEHOST-RUNTIME begin.
++# The transport shell selects NativeEngineRuntime by binary name at runtime;
++# R8 rewrites the Class.forName string along with the class, but would also
++# rename its @NativeMethods holder's JNI-visible members.
++-keep class org.cem.enginehost.NativeEngineRuntime {
++  public static *** create(android.content.Context);
++}
++# jni_zero registers native methods on these classes by their binary names and
++# method names; renaming either makes registration point at nothing.
++-keep class org.cem.enginehost.EngineHostBridge { *; }
++-keep interface org.cem.enginehost.EngineHostBridge$Natives { *; }
++# CEM-ENGINEHOST-RUNTIME end.
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+index 6d11e24..5430dc2 100644
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -28,6 +28,10 @@ import("//components/optimization_guide/features.gni")
+ import("//components/spellcheck/spellcheck_build_features.gni")
+ import("//content/public/common/features.gni")
+ import("//crypto/features.gni")
++
++# CEM-ENGINEHOST-RUNTIME begin.
++import("//engine/chromium/enginehost_build.gni")
++# CEM-ENGINEHOST-RUNTIME end.
+ import("//device/vr/buildflags/buildflags.gni")
+ import("//extensions/buildflags/buildflags.gni")
+ import("//media/gpu/args.gni")
+@@ -2270,6 +2274,16 @@ source_set("browser") {
+   # chrome_browser_main_win.obj (which pulls in delayimp.lib).
+   public_deps += [ ":core" ]
+ 
++  # CEM-ENGINEHOST-RUNTIME begin.
++  # The JNI bridge reads the real extensions::ExtensionRegistry through the
++  # profile browser startup created. Linked only into the engine host build.
++  # public_deps, not deps: the target's deps list is assigned further down and
++  # GN has no implicit zero value, so `deps +=` here would be undefined.
++  if (cem_enginehost_build) {
++    public_deps += [ "//engine/chromium:cem_enginehost_native" ]
++  }
++  # CEM-ENGINEHOST-RUNTIME end.
++
+   deps = [
+     ":bad_message",
+     ":browser_process",

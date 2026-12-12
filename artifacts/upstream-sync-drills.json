@@ -1,0 +1,33 @@
+{
+  "generated_by": "tools/sync/run_sync_drills.py",
+  "ok": true,
+  "results": [
+    {
+      "apply_status": "failed",
+      "detail": "a conflicting hunk is rejected and the file is untouched",
+      "name": "patch-context-conflict",
+      "ok": true,
+      "probe_status": "conflict",
+      "tree_unchanged": true
+    },
+    {
+      "candidate_chromium": "160.0.8195.35",
+      "candidate_chromium_commit": "a0dd112bd0c97c7a7e6a330c33856bd93c33c089",
+      "candidate_thorium_commit": "6ccaf073b2d8f7a5d8265355651e1c0ac429124a",
+      "detail": "candidate resolves and passes gen_lock's milestone check; upstream.lock is not modified",
+      "milestone": 160,
+      "name": "upstream-update-candidate",
+      "ok": true,
+      "pinned_chromium": "159.0.8154.58",
+      "wrote_lock": false
+    },
+    {
+      "components": 8,
+      "detail": "in-memory regeneration matches the committed manifest",
+      "name": "provenance-regeneration",
+      "ok": true,
+      "upstream_files": 49
+    }
+  ],
+  "schema_version": 1
+}

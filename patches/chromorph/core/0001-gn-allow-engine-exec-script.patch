@@ -1,0 +1,13 @@
+diff --git a/.gn b/.gn
+--- a/.gn
++++ b/.gn
+@@ -446,6 +446,9 @@
+       # in the Chromium repo outside of //build.
+       "//build_overrides/build.gni",
+ 
++      # Chromorph: the engine build reads its identity at gn-gen time.
++      "//engine/BUILD.gn",
++
+       "//chrome/version.gni",
+ 
+       "//google_apis/BUILD.gn",

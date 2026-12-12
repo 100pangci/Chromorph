@@ -7,6 +7,18 @@ import("//tools/grit/grit_rule.gni")
 import("//tools/grit/repack.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 
+declare_args() {
+  # Test-only. Production artifacts must never be debuggable: `adb run-as`
+  # must not reach the extension profile, and an attacker with the APK must
+  # not be able to attach to the runtime. Acceptance builds opt in explicitly.
+  chromorph_extension_runtime_debuggable = false
+}
+
+_debuggable_value = "false"
+if (chromorph_extension_runtime_debuggable) {
+  _debuggable_value = "true"
+}
+
 # Production browser targets must never leak into the extension runtime. The
 # official Chrome APK remains the only complete browser in the product.
 _browser_product_targets = [
@@ -323,6 +335,7 @@ jinja_template("chromorph_extension_runtime_manifest") {
     # The app zygote and the native child process service load the APK's
     # shared library by name; it must match shared_libraries below.
     "library_name=chromorph_extension_runtime_apk",
+    "debuggable=$_debuggable_value",
   ]
 }
 

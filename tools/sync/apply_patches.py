@@ -41,16 +41,58 @@ STACKS_DIR = cc.PATCHES_DIR
 # ---------------------------------------------------------------------------
 
 
-def load_stack(name: str) -> dict:
-    """Load a stack manifest (json) from patches/<name>.stack.json."""
-    for candidate in (STACKS_DIR / f"{name}.stack.json", STACKS_DIR / "android-extensions" / f"{name}.stack.json"):
-        if candidate.exists():
-            return cc.load_json(candidate)
-    raise cc.CemError(f"stack not found: {name}")
+def _raw_stack(name: str) -> dict:
+    """Load one stack manifest by name, from any patches/** directory.
+
+    Stacks live beside their patches (patches/android-extensions/... for the
+    vendored Thorium series, patches/chromorph/... for Chromorph's own
+    patches). Searching recursively keeps the layout free to grow without
+    teaching every caller a new hard-coded directory.
+    """
+    candidates = sorted(STACKS_DIR.rglob(f"{name}.stack.json"))
+    if not candidates:
+        raise cc.CemError(f"stack not found: {name}")
+    # A shallower path is the canonical one; keep the choice deterministic.
+    return cc.load_json(sorted(candidates, key=lambda p: (len(p.parts), str(p)))[0])
+
+
+def load_stack(name: str, _seen: set[str] | None = None) -> dict:
+    """Load a stack and flatten its includes.
+
+    An included stack's entries are materialised in order and carry the
+    absolute base directory they were declared with. That lets a Chromorph
+    stack compose the generated Thorium series without copying its entries
+    (and without the two lists drifting apart).
+    """
+    seen = set(_seen or ())
+    if name in seen:
+        raise cc.CemError(f"stack include cycle: {name}")
+    seen.add(name)
+    stack = _raw_stack(name)
+    base = Path(stack.get("base_dir", "."))
+    if not base.is_absolute():
+        base = (cc.REPO_ROOT / base).resolve()
+    entries: list[dict] = []
+    conditions: dict = {}
+    for included in stack.get("includes", []):
+        child = load_stack(included, seen)
+        entries.extend(child["patches"])
+        for key, value in child.get("conditions", {}).items():
+            conditions.setdefault(key, value)
+    for entry in stack.get("patches", []):
+        materialised = dict(entry)
+        materialised["_base"] = str(base)
+        entries.append(materialised)
+    for key, value in stack.get("conditions", {}).items():
+        conditions.setdefault(key, value)
+    flattened = dict(stack)
+    flattened["patches"] = entries
+    flattened["conditions"] = conditions
+    return flattened
 
 
 def resolve_entry_path(entry: dict, stack: dict) -> Path:
-    base = Path(stack.get("base_dir", "."))
+    base = Path(entry["_base"]) if entry.get("_base") else Path(stack.get("base_dir", "."))
     if not base.is_absolute():
         base = cc.REPO_ROOT / base
     return (base / entry["patch"]).resolve()
@@ -520,6 +562,52 @@ def cmd_apply(stack_name: str, *, dry_run: bool, reverse: bool) -> int:
     return 0
 
 
+def cmd_verify_applied(stack_name: str) -> int:
+    """Assert every patch in a stack is already applied, without mutating.
+
+    Build scripts call this before gn gen. A build must never repair the
+    checkout silently: the tree it compiles has to be the declared upstream
+    commit plus a declared patch stack, or the artifact's provenance is
+    unknown.
+    """
+    stack = load_stack(stack_name)
+    failures = []
+    checked = 0
+    for index, entry in enumerate(stack["patches"]):
+        if entry.get("condition") and not cc.patch_condition_enabled(
+                entry["condition"], stack.get("conditions", {})):
+            continue
+        path = resolve_entry_path(entry, stack)
+        checked += 1
+        if not path.exists():
+            failures.append((entry["patch"], "patch file missing"))
+            continue
+        root = entry.get("root") or ""
+        cwd = SRC / root if root else SRC
+        strip = entry.get("strip", 1)
+        back = _run_git_apply(cwd, path, strip, check=True, reverse=True)
+        if back.returncode == 0:
+            continue
+        # Content fallback: a later patch in the same stack may have rewritten
+        # the context while this patch's effect is still present.
+        later = _later_removed_for(stack, index)
+        if patch_present(cwd, path, later):
+            continue
+        failures.append((entry["patch"], "not applied"))
+    if failures:
+        cc.error(f"stack {stack_name} is not applied to {cc.rel(SRC)}:")
+        for patch, reason in failures:
+            cc.error(f"  - {patch}: {reason}")
+        cc.error(
+            f"apply it with: python tools/sync/apply_patches.py --apply "
+            f"--stack {stack_name}\n"
+            f"starting from the pinned commit in upstream.lock"
+        )
+        return 1
+    cc.ok(f"stack {stack_name}: {checked} patches applied")
+    return 0
+
+
 def cmd_check() -> int:
     """Verify the Chromium tree matches the journal's applied patch set."""
     if not (SRC / ".git").exists():
@@ -559,6 +647,8 @@ def main(argv=None) -> int:
     group.add_argument("--apply", action="store_true")
     group.add_argument("--revert", action="store_true")
     group.add_argument("--check", action="store_true")
+    group.add_argument("--verify-applied", action="store_true",
+                       help="assert the stack is applied without mutating")
     parser.add_argument("--stack", default="cem-minimal-extensions")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
@@ -574,6 +664,8 @@ def main(argv=None) -> int:
             return cmd_apply(args.stack, dry_run=args.dry_run, reverse=True)
         if args.check:
             return cmd_check()
+        if args.verify_applied:
+            return cmd_verify_applied(args.stack)
     except cc.CemError as exc:
         cc.error(str(exc))
         return 1

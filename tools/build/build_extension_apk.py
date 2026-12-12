@@ -19,8 +19,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.build import build_module as bm  # noqa: E402
 from tools.build import jrun  # noqa: E402
-from tools.build.build_engine import write_args  # noqa: E402
+from tools.build.gn_args import write_args  # noqa: E402
+from tools.build.patch_state import verify_applied, verify_chromium_pin  # noqa: E402
 from tools.lib import cem_common as cc  # noqa: E402
+
+PRODUCTION_STACK = "chromorph-production"
 
 TARGET_DIR = "engine/extension_apk"
 APK_TARGET = "chromorph_extension_runtime_apk"
@@ -134,63 +137,52 @@ def chromium_commit(source: Path) -> str:
     return revision.stdout.strip()
 
 
-RENDERER_RESOURCES_MARKER = (
-    "# Chromorph: the extension renderer does not include chrome/ headers"
-)
+EXPECTED_EXPORTED_COMPONENT = (
+    "org.chromorph.extension_runtime.ExtensionRuntimeService")
+PRODUCTION_ACL_PACKAGE = "com.android.chrome"
 
 
-def gate_renderer_chrome_resources(source: Path) -> None:
-    """Drop //chrome:resources from the extensions renderer deps.
+def exported_components(manifest_tree: str) -> list[dict]:
+    """Return named manifest elements with android:exported=true.
 
-    extensions::Renderer is the renderer half of the extracted subsystem and
-    must be linked into the runtime APK, but its upstream BUILD.gn declares a
-    dependency on //chrome:resources. That group reaches
-    //chrome/browser:resources and //chrome/browser:resources_grit, so the
-    extension APK's assert_no_deps gate would (correctly) reject the whole
-    browser product subtree. No source under extensions/renderer/ includes a
-    chrome/ header or uses IDR_CHROME_*; the pak is only there for historical
-    convenience. Chrome's own //chrome/renderer:renderer keeps its direct
-    //chrome:resources dependency, so dropping this one cannot change the
-    packaged official Chrome resources.
-
-    Idempotent and exact: the anchor is a single deps entry line, and the
-    marker prevents a second edit.
+    aapt2's xmltree output nests attributes under their element; keeping the
+    element's indentation lets us attach name/exported to the right node
+    instead of reporting an anonymous attribute line.
     """
-    build_gn = source / "extensions/renderer/BUILD.gn"
-    if not build_gn.is_file():
-        raise cc.CemError(f"缺少上游构建文件：{cc.rel(build_gn)}")
-    text = build_gn.read_text(encoding="utf-8", errors="replace")
-    if RENDERER_RESOURCES_MARKER in text:
-        return
-    anchor = '    "//chrome:resources",\n'
-    if text.count(anchor) != 1:
-        raise cc.CemError(
-            "extensions/renderer/BUILD.gn 中 //chrome:resources 依赖锚点不唯一"
-        )
-    text = text.replace(
-        anchor,
-        f"    {RENDERER_RESOURCES_MARKER} (no chrome/ includes); the\n"
-        "    # closure gate below keeps //chrome/browser:resources out of the\n"
-        "    # extension APK.\n",
-        1,
-    )
-    build_gn.write_text(text, encoding="utf-8", newline="\n")
-    cc.ok("已在 extensions/renderer 中去掉 //chrome:resources 依赖")
+    stack: list[tuple[int, dict]] = []
+    found: list[dict] = []
+    for line in manifest_tree.splitlines():
+        stripped = line.strip()
+        indent = len(line) - len(line.lstrip())
+        match = re.match(r"E: (\w+) \(line=\d+\)$", stripped)
+        if match:
+            while stack and stack[-1][0] >= indent:
+                stack.pop()
+            entry = {"tag": match.group(1), "name": None, "exported": False}
+            stack.append((indent, entry))
+            found.append(entry)
+            continue
+        if not stack:
+            continue
+        name = re.search(r'android:name\(0x01010003\)="([^"]+)"', stripped)
+        if name and stack[-1][1]["name"] is None:
+            stack[-1][1]["name"] = name.group(1)
+        if re.search(r"android:exported\(0x[0-9a-f]+\)=true", stripped):
+            stack[-1][1]["exported"] = True
+    return [entry for entry in found if entry["exported"]]
 
 
-def verify_renderer_resources_gate(source: Path) -> None:
-    build_gn = source / "extensions/renderer/BUILD.gn"
-    text = build_gn.read_text(encoding="utf-8", errors="replace")
-    if RENDERER_RESOURCES_MARKER not in text:
-        raise cc.CemError(
-            "extensions/renderer/BUILD.gn 未应用 Chromorph 资源依赖门禁"
-        )
+def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
+                      allow_debuggable: bool = False) -> dict:
+    """不依赖设备的 APK 结构校验，作为制品证据写入 manifest。
 
-
-def apk_static_checks(apk: Path, source: Path) -> dict:
-    """不依赖设备的 APK 结构校验，作为制品证据写入 manifest。"""
+    Fail-closed: aapt2 is required. An absent tool used to leave the manifest
+    strings empty, which made the debuggable check pass by accident.
+    """
     with zipfile.ZipFile(apk) as archive:
         names = archive.namelist()
+        acl = archive.read("assets/engine-host/acl.properties").decode(
+            "utf-8", errors="replace") if "assets/engine-host/acl.properties" in names else ""
     expected_assets = (
         "assets/chromorph_extension_runtime.pak",
         "assets/icudtl.dat",
@@ -199,18 +191,21 @@ def apk_static_checks(apk: Path, source: Path) -> dict:
     native_library = f"lib/arm64-v8a/{LIBRARY}"
     aapt2 = (source / "third_party/android_sdk/public/build-tools/37.0.0"
              / "aapt2")
-    badging = ""
-    manifest_tree = ""
-    if aapt2.is_file():
-        badging = subprocess.run(
-            [str(aapt2), "dump", "badging", str(apk)],
-            capture_output=True, text=True, timeout=120, check=False
-        ).stdout
-        manifest_tree = subprocess.run(
-            [str(aapt2), "dump", "xmltree", "--file", "AndroidManifest.xml",
-             str(apk)],
-            capture_output=True, text=True, timeout=120, check=False
-        ).stdout
+    if not aapt2.is_file():
+        raise cc.CemError(f"APK 静态校验缺少 aapt2: {cc.rel(aapt2)}")
+    badging = subprocess.run(
+        [str(aapt2), "dump", "badging", str(apk)],
+        capture_output=True, text=True, timeout=120, check=False
+    ).stdout
+    manifest_tree = subprocess.run(
+        [str(aapt2), "dump", "xmltree", "--file", "AndroidManifest.xml",
+         str(apk)],
+        capture_output=True, text=True, timeout=120, check=False
+    ).stdout
+    acl_packages = sorted(set(re.findall(
+        r"^allow\.\d+\.package=(.+)$", acl, re.MULTILINE)))
+    acl_signers = sorted(set(re.findall(
+        r"^allow\.\d+\.signer_sha256=([0-9a-f]{64})$", acl, re.MULTILINE)))
     checks = {
         "package": next(
             (line.removeprefix("package: name='").split("'")[0]
@@ -218,24 +213,57 @@ def apk_static_checks(apk: Path, source: Path) -> dict:
             None,
         ),
         "launchable_activity": "launchable-activity:" in badging,
+        "debuggable": bool(re.search(
+            r"android:debuggable\(0x[0-9a-f]+\)=true", manifest_tree)),
         "native_library": native_library in names,
         "assets": {name: name in names for name in expected_assets},
         "acl_asset": "assets/engine-host/acl.properties" in names,
+        "acl_packages": acl_packages,
+        "acl_signer_count": len(acl_signers),
+        "test_caller_acl": "dev.cem.ipcdriver" in acl,
         "ipc_action": "org.chromorph.extension_runtime.IPC" in manifest_tree,
+        "exported_components": exported_components(manifest_tree),
         "lib_entries": sorted(name for name in names if name.startswith("lib/")),
     }
-    if (checks["package"] != "org.chromorph.extension_runtime"
-            or checks["launchable_activity"]
-            or not checks["native_library"]
-            or not all(checks["assets"].values())
-            or not checks["acl_asset"]
-            or not checks["ipc_action"]):
-        raise cc.CemError(f"APK 静态校验失败: {json.dumps(checks, ensure_ascii=False)}")
+    problems = []
+    if checks["package"] != "org.chromorph.extension_runtime":
+        problems.append("package")
+    if checks["launchable_activity"]:
+        problems.append("launchable_activity")
+    if not checks["native_library"]:
+        problems.append("native_library")
+    if not all(checks["assets"].values()):
+        problems.append("assets")
+    if not checks["acl_asset"]:
+        problems.append("acl_asset")
+    if not checks["ipc_action"]:
+        problems.append("ipc_action")
+    exported_names = [entry["name"] for entry in checks["exported_components"]]
+    if exported_names != [EXPECTED_EXPORTED_COMPONENT]:
+        problems.append("unexpected_exported_components")
+    if not acceptance:
+        if acl_packages != [PRODUCTION_ACL_PACKAGE]:
+            problems.append("production_acl_package")
+        if checks["acl_signer_count"] != 1:
+            problems.append("production_acl_signer")
+    # Production safety gates. The acceptance ACL and a debuggable manifest
+    # belong to test builds only; a production APK must carry neither.
+    if not allow_debuggable and checks["debuggable"]:
+        problems.append("production_apk_is_debuggable")
+    if not acceptance and checks["test_caller_acl"]:
+        problems.append("production_apk_has_test_caller_acl")
+    if acceptance and not checks["test_caller_acl"]:
+        problems.append("acceptance_apk_lacks_test_caller_acl")
+    if problems:
+        raise cc.CemError(
+            f"APK 静态校验失败 {problems}: "
+            f"{json.dumps(checks, ensure_ascii=False)}")
     return checks
 
 
 def write_artifact_manifest(out: Path, source: Path,
-                            acceptance: bool = False) -> None:
+                            acceptance: bool = False,
+                            allow_debuggable: bool = False) -> None:
     apk = out / "apks" / APK_NAME
     readelf = source / "third_party/llvm-build/Release+Asserts/bin/llvm-readelf"
     elf = cc.run([str(readelf), "-n", str(out / LIBRARY)], quiet=True).stdout
@@ -263,7 +291,9 @@ def write_artifact_manifest(out: Path, source: Path,
         "gn_args_sha256": cc.sha256_file(out / "args.gn"),
         "apk_package": "org.chromorph.extension_runtime",
         "acceptance_acl": acceptance,
-        "apk_static": apk_static_checks(apk, source),
+        "debuggable": allow_debuggable,
+        "apk_static": apk_static_checks(apk, source, acceptance,
+                                        allow_debuggable),
         "host_pin": {
             "name": PIN_NAME,
             "sha256": cc.sha256_file(pin),
@@ -294,7 +324,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--acceptance",
         action="store_true",
-        help="pack the test-only caller ACL (official Chrome + dev.cem.ipcdriver)",
+        help="test build: pack the test-only caller ACL "
+             "(official Chrome + dev.cem.ipcdriver) and mark the APK debuggable "
+             "so the on-device smoke driver can use run-as",
+    )
+    parser.add_argument(
+        "--debuggable",
+        action="store_true",
+        help="test-only: mark the APK debuggable; production refuses this",
     )
     args = parser.parse_args(argv)
     source, out = args.source.resolve(), args.out.resolve()
@@ -305,21 +342,21 @@ def main(argv: list[str] | None = None) -> int:
     if not gn.is_file() or not ninja.is_file():
         parser.error("需要已同步依赖的 Linux Chromium checkout")
     try:
-        expected = cc.load_lock()["upstreams"]["chromium"]["commit"]
-        actual = chromium_commit(source)
-        if actual != expected:
-            raise cc.CemError(
-                f"Chromium 提交 {actual} 与 upstream.lock 的 {expected} 不一致"
-            )
+        verify_chromium_pin(source)
+        verify_applied(PRODUCTION_STACK)
+        test_build = args.acceptance or args.debuggable
         if args.manifest_only:
-            write_artifact_manifest(out, source, args.acceptance)
+            write_artifact_manifest(out, source, args.acceptance, test_build)
             cc.ok(f"扩展运行时 APK 清单已重新生成，位置 {cc.rel(out)}")
             return 0
         stage_apk_sources(source)
         stage_shared_sources(source, args.acceptance)
-        gate_renderer_chrome_resources(source)
-        verify_renderer_resources_gate(source)
-        write_args(out, abi="arm64", debug=False, template=ARGS_TEMPLATE)
+        # The renderer //chrome:resources removal is a declared patch
+        # (patches/chromorph/core), not something this build edits in place.
+        extra_args = (["chromorph_extension_runtime_debuggable=true"]
+                      if test_build else [])
+        write_args(out, abi="arm64", debug=False, template=ARGS_TEMPLATE,
+                   extra_args=extra_args)
         cc.run(
             [
                 str(gn),
@@ -345,7 +382,7 @@ def main(argv: list[str] | None = None) -> int:
         if result.returncode:
             cc.error(f"Ninja 退出码 {result.returncode}，日志 {cc.rel(build_log)}")
             return result.returncode
-        write_artifact_manifest(out, source, args.acceptance)
+        write_artifact_manifest(out, source, args.acceptance, test_build)
     except (OSError, cc.CemError) as error:
         cc.error(str(error))
         return 1

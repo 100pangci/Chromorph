@@ -1,0 +1,36 @@
+{
+  "name": "chromorph-core",
+  "description": "Chromorph's own upstream edits, shared by every declared build. Each entry is an explicit, minimal, reversible patch generated from the pinned tree; no build script edits upstream files.",
+  "base_dir": ".",
+  "chromium_tag": "159.0.8154.58",
+  "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+  "thorium_commit": "95f35c9152e0f8ee83f9d9d795a6aa59663377e4",
+  "includes": [],
+  "patches": [
+    {
+      "patch": "patches/chromorph/core/0001-gn-allow-engine-exec-script.patch",
+      "source": "chromorph",
+      "required_for": "production",
+      "note": "GN requires every exec_script caller to be in //.gn; //engine/BUILD.gn reads the build identity at gn-gen time."
+    },
+    {
+      "patch": "patches/chromorph/core/0002-extension-renderer-no-chrome-resources.patch",
+      "source": "chromorph",
+      "required_for": "production",
+      "note": "The extracted extensions renderer does not include chrome/ headers; its upstream //chrome:resources dep would pull browser product targets into the runtime closure."
+    },
+    {
+      "patch": "patches/chromorph/core/0003-webui-searchbox-thorium-assert.patch",
+      "source": "chromorph",
+      "required_for": "production",
+      "note": "gn gen parses every BUILD.gn in the source tree before evaluating the root target, so the M159 webui test assert fails even though no extension-runtime target depends on it. Relaxing the assert adds no dependency and keeps the closure unchanged."
+    },
+    {
+      "patch": "patches/chromorph/core/0004-webui-composebox-thorium-assert.patch",
+      "source": "chromorph",
+      "required_for": "production",
+      "note": "Same as 0003: a tree-wide gn parse-time assert, unrelated to the production dependency closure."
+    }
+  ],
+  "conditions": {}
+}

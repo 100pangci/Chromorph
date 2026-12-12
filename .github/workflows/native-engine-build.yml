@@ -1,5 +1,11 @@
-name: native engine build
+name: native engine reference build (archived)
 
+# ARCHIVED reference path. Production artifacts are built by runtime-build.yml
+# (service-only extension runtime APK + LSPosed loader). This workflow exists
+# only to reproduce the Phase 7 engine/reference targets from the pinned
+# checkout; a `cem_engine*.so` or a full Chrome APK produced here is not a
+# production dependency and must not be shipped as the extension runtime.
+#
 # Heavy, manual-only. The default CI (ci.yml) never triggers this workflow:
 # a normal push or PR runs the fast test matrix and nothing else. These jobs
 # need a Linux builder with depot_tools, tens of GiB of disk, and hours of
@@ -246,8 +252,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python chromorph.py apply-patches -- --apply --stack cem-minimal-extensions
-          python chromorph.py apply-patches -- --check --stack cem-minimal-extensions
+          python chromorph.py apply-patches -- --apply --stack chromorph-engine-build
+          python chromorph.py apply-patches -- --verify-applied --stack chromorph-engine-build
 
       - name: Enforce the engine-input policy
         shell: bash
@@ -362,6 +368,13 @@ jobs:
           set -euo pipefail
           python chromorph.py sync-upstream -- --chromium-full
           python tools/sync/verify_upstream.py
+
+      - name: Apply the reference patch stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          python chromorph.py apply-patches -- --apply --stack chromorph-engine-build
+          python chromorph.py apply-patches -- --verify-applied --stack chromorph-engine-build
 
       - name: Build the reference target
         shell: bash

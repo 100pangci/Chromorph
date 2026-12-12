@@ -1,0 +1,38 @@
+{
+  "generated_by": "tools/analysis/architecture_gates.py",
+  "ok": true,
+  "results": [
+    {
+      "detail": "",
+      "gate": "no build script applies patches",
+      "ok": true
+    },
+    {
+      "detail": "277 modified tracked files, all covered by stack manifests",
+      "gate": "upstream modifications are declared",
+      "ok": true
+    },
+    {
+      "detail": "7 patches",
+      "gate": "production stack excludes legacy and test entries",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "gate": "production safety defaults",
+      "ok": true
+    },
+    {
+      "detail": "17831 targets, 0 browser product targets",
+      "gate": "production GN closure has no browser product target",
+      "ok": true
+    },
+    {
+      "detail": "8 components",
+      "gate": "provenance manifest is current",
+      "ok": true
+    }
+  ],
+  "schema_version": 1,
+  "strict": true
+}

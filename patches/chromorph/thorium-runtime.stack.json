@@ -1,0 +1,30 @@
+{
+  "name": "thorium-runtime",
+  "description": "The only Thorium patches the service-only extension runtime needs. Verified by rebuilding the production APK with the other seven patches of cem-minimal-extensions absent: gn gen and the arm64 link/package steps pass, and the runtime still serves the upstream chrome://extensions page. The seven excluded patches only touch browser-product UI/branding code outside the runtime GN closure, or patches the reference product build needs. This is not a fork of Thorium: the three entries are upstream patch files, unchanged.",
+  "base_dir": "patches",
+  "chromium_tag": "159.0.8154.58",
+  "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+  "thorium_commit": "95f35c9152e0f8ee83f9d9d795a6aa59663377e4",
+  "includes": [],
+  "patches": [
+    {
+      "patch": "vendor/thorium/android-extensions-support.patch",
+      "source": "thorium",
+      "required_for": "production",
+      "note": "Thorium's Android extension enablement: the is_desktop_android_thorium build flags, base/device support and the extension build graph the runtime compiles."
+    },
+    {
+      "patch": "vendor/thorium/allow_manifest_v2_extensions.patch",
+      "source": "thorium",
+      "required_for": "production",
+      "note": "Keeps MV2 enabled in extensions/browser/manifest_v2_handler.cc and removes the unpacked-MV2 warning in extensions/common/extension.cc. The other two files it touches are browser UI sources outside the runtime closure."
+    },
+    {
+      "patch": "vendor/thorium/android-extensions-opt-in-ui.patch",
+      "source": "thorium",
+      "required_for": "production",
+      "note": "Adds the IDS_EXTENSIONS_ANDROID_DISABLED_* strings that the runtime's ExtensionsUI data source reads (compilation fails without them) and the upstream opt-in page sources the vendored page was built from."
+    }
+  ],
+  "conditions": {}
+}

@@ -1,0 +1,177 @@
+name: Runtime build
+
+# Builds the two production artifacts from a clean pinned checkout:
+#   * org.chromorph.extension_runtime (service-only extension runtime APK)
+#   * the LSPosed loader APK, bound to the runtime through host.properties
+#
+# Requires a self-hosted Linux x64 builder with the Chromium M159 checkout and
+# Android SDK/NDK already synced under upstream/chromium, labelled with
+# `chromorph-chromium`. The runner is large because a Chromium checkout and its
+# object cache cannot fit on a hosted runner.
+#
+# Production and acceptance are separate jobs and separate artifacts. The
+# acceptance job is opt-in and its APK is debuggable with the test-only caller
+# ACL; it is never used by a release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_acceptance:
+        description: Also build the test-only acceptance APK (debuggable)
+        type: boolean
+        default: false
+      jobs:
+        description: Ninja parallelism
+        type: string
+        default: "8"
+  workflow_call:
+    inputs:
+      build_acceptance:
+        type: boolean
+        default: false
+      jobs:
+        type: string
+        default: "8"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  production:
+    name: Production runtime + loader
+    runs-on: [self-hosted, linux, x64, chromorph-chromium]
+    timeout-minutes: 720
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Verify pinned upstream and declared patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/sync/verify_upstream.py
+          python tools/sync/apply_patches.py --verify-applied --stack chromorph-production
+          python tools/analysis/architecture_gates.py --strict
+
+      - name: Build service-only extension runtime APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/build/build_extension_apk.py --jobs "${{ inputs.jobs || '8' }}"
+
+      - name: Production isolation gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'EOF'
+          import json, pathlib, sys, zipfile
+          out = pathlib.Path("builds/engine/extension-apk-arm64")
+          manifest = json.loads((out / "extension-apk-manifest.json").read_text())
+          problems = []
+          if manifest["debuggable"]:
+              problems.append("debuggable")
+          if manifest["acceptance_acl"]:
+              problems.append("acceptance ACL")
+          stat = manifest["apk_static"]
+          if stat["acl_packages"] != ["com.android.chrome"]:
+              problems.append(f"ACL packages {stat['acl_packages']}")
+          if stat["test_caller_acl"]:
+              problems.append("test caller in ACL")
+          if stat["exported_components"] != [{"tag": "service",
+                                              "name": "org.chromorph.extension_runtime.ExtensionRuntimeService",
+                                              "exported": True}]:
+              problems.append(f"exported components {stat['exported_components']}")
+          with zipfile.ZipFile(out / "apks/ChromorphExtensionRuntime.apk") as apk:
+              names = apk.namelist()
+          if any("enginehost" in n.lower() for n in names):
+              problems.append("EngineHost payload in production APK")
+          if problems:
+              sys.exit("production isolation failed: " + ", ".join(problems))
+          print("production isolation gates passed")
+          EOF
+
+      - name: Build release loader APK bound to the runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/build/build_module.py --release \
+            --engine-host-pin builds/engine/extension-apk-arm64/host.properties
+
+      - name: Stage release artifacts and hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/runtime-release
+          cp builds/engine/extension-apk-arm64/apks/ChromorphExtensionRuntime.apk artifacts/runtime-release/
+          cp builds/engine/extension-apk-arm64/extension-apk-manifest.json artifacts/runtime-release/
+          cp builds/engine/extension-apk-arm64/host.properties artifacts/runtime-release/
+          mkdir -p artifacts/loader-release
+          cp builds/cem-module/cem-loader-*-release.apk artifacts/loader-release/
+          (cd artifacts/runtime-release && sha256sum * > SHA256SUMS)
+          (cd artifacts/loader-release && sha256sum * > SHA256SUMS)
+          cat artifacts/runtime-release/SHA256SUMS artifacts/loader-release/SHA256SUMS \
+            >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chromorph-production-${{ github.sha }}
+          path: artifacts/runtime-release
+          if-no-files-found: error
+          retention-days: 90
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chromorph-loader-release-${{ github.sha }}
+          path: artifacts/loader-release
+          if-no-files-found: error
+          retention-days: 90
+
+  acceptance:
+    name: Acceptance runtime (test-only, debuggable)
+    if: ${{ inputs.build_acceptance }}
+    runs-on: [self-hosted, linux, x64, chromorph-chromium]
+    timeout-minutes: 720
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Build acceptance APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/sync/apply_patches.py --verify-applied --stack chromorph-production
+          python tools/build/build_extension_apk.py --acceptance \
+            --out builds/engine/extension-apk-arm64-acceptance \
+            --jobs "${{ inputs.jobs || '8' }}"
+
+      - name: Verify this is the acceptance artifact, not production
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'EOF'
+          import json, pathlib
+          manifest = json.loads(pathlib.Path(
+              "builds/engine/extension-apk-arm64-acceptance/extension-apk-manifest.json"
+          ).read_text())
+          assert manifest["debuggable"] is True, "acceptance APK must be debuggable"
+          assert manifest["acceptance_acl"] is True, "acceptance ACL missing"
+          assert manifest["apk_static"]["test_caller_acl"] is True
+          print("acceptance artifact identified; TEST-ONLY, do not release")
+          EOF
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chromorph-acceptance-${{ github.sha }}
+          path: builds/engine/extension-apk-arm64-acceptance/apks/ChromorphExtensionRuntime.apk
+          if-no-files-found: error
+          retention-days: 14

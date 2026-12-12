@@ -1,0 +1,70 @@
+name: Upstream watch
+
+on:
+  schedule:
+    # Daily, off the hour to avoid the top-of-hour runner spike.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: upstream-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Compare pinned upstreams with live stable
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Resolve live upstream state
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          python tools/sync/upstream_watch.py \
+            --json artifacts/upstream-watch.json \
+            --github-summary | tee artifacts/upstream-watch.md
+          cat artifacts/upstream-watch.md >> "$GITHUB_STEP_SUMMARY"
+          python - <<'EOF'
+          import json, os, pathlib
+          report = json.loads(pathlib.Path("artifacts/upstream-watch.json").read_text())
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"status={report['status']}\n")
+              out.write(f"milestone={report['latest']['chromium'].get('milestone')}\n")
+          EOF
+        id: report
+
+      - name: Open or update one drift issue
+        if: steps.report.outputs.status == 'drift'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          title="Upstream drift: Chromium ${{ steps.report.outputs.milestone }} is available"
+          existing="$(gh issue list --state open --search "Upstream drift in:title" \
+            --json number --jq '.[0].number' )"
+          if [ -z "$existing" ] || [ "$existing" = "null" ]; then
+            gh issue create --title "$title" --body-file artifacts/upstream-watch.md
+          else
+            gh issue comment "$existing" --body-file artifacts/upstream-watch.md
+          fi
+
+      - name: Upload watch report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-watch
+          path: artifacts/upstream-watch.*
+          if-no-files-found: error
+          retention-days: 30

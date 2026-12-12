@@ -2,6 +2,11 @@
 target_os = "android"
 is_debug = false
 is_official_build = false
+# Production safety: the runtime service is reachable by official Chrome and
+# must never be attachable or `run-as`-able. debuggable_apks is derived as
+# `enable_wrap_sh && !is_official_build` upstream, which is true here; pin it
+# off. Acceptance builds opt in through chromorph_extension_runtime_debuggable.
+debuggable_apks = false
 is_component_build = false
 symbol_level = 1
 strip_debug_info = false

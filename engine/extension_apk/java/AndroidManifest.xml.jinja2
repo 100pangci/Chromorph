@@ -38,7 +38,9 @@ found in the LICENSE file.
     -->
     <application
         android:name="org.chromorph.extension_runtime.ExtensionRuntimeApplication"
+        {% if debuggable == "true" %}
         android:debuggable="true"
+        {% endif %}
         android:label="Chromorph Extension Runtime"
         android:usesCleartextTraffic="false"
         android:zygotePreloadName="org.chromium.content_public.app.ZygotePreload"

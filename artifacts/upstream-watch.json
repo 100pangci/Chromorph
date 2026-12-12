@@ -1,0 +1,28 @@
+{
+  "drift": {
+    "chromium": true,
+    "milestone_changed": true,
+    "thorium": true
+  },
+  "generated_by": "tools/sync/upstream_watch.py",
+  "latest": {
+    "chromium": {
+      "channel": "Stable",
+      "main_branch_position": 1758256,
+      "milestone": 160,
+      "revision": "a0dd112bd0c97c7a7e6a330c33856bd93c33c089",
+      "version": "160.0.8195.35"
+    },
+    "thorium": {
+      "branch": "main",
+      "commit": "6ccaf073b2d8f7a5d8265355651e1c0ac429124a"
+    }
+  },
+  "pinned": {
+    "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+    "chromium_tag": "159.0.8154.58",
+    "thorium_commit": "95f35c9152e0f8ee83f9d9d795a6aa59663377e4"
+  },
+  "schema_version": 1,
+  "status": "drift"
+}

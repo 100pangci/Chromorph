@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import shutil
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -69,9 +70,15 @@ class Toolchain:
 # ---------------------------------------------------------------------------
 
 
-def java_sources() -> list[Path]:
+# Test-only Java and assets. Production packaging must not compile or ship
+# them: the acceptance harness writes a fixture extension into the profile and
+# the fixture has no place in a module a user installs.
+def java_sources(*, release: bool) -> list[Path]:
     src_root = MODULE_DIR / "src" / "main" / "java"
     sources = sorted(src_root.rglob("*.java"))
+    if release:
+        sources = [p for p in sources if not str(p).replace("\\", "/").endswith(
+            "/org/cem/loader/acceptance/AcceptanceHarness.java")]
     if not sources:
         raise cc.CemError(f"no java sources under {src_root}")
     return sources
@@ -131,7 +138,7 @@ def step_compile_resources(tc: Toolchain, out: Path) -> Path:
 def step_compile_java(tc: Toolchain, out: Path, *, release: bool) -> Path:
     classes = out / "classes"
     classes.mkdir(parents=True, exist_ok=True)
-    sources = java_sources()
+    sources = java_sources(release=release)
     gen_src = out / "gen"
     if gen_src.exists():
         sources += sorted(gen_src.rglob("*.java"))
@@ -250,10 +257,14 @@ def step_package(out: Path, resources_apk: Path, dex_dir: Path, classes: Path,
         assets = MODULE_DIR / "src" / "main" / "assets"
         if assets.exists():
             for f in assets.rglob("*"):
-                if f.is_file():
-                    # as_posix(): a Windows relative path would otherwise write
-                    # backslashes into the zip entry and Android would not find it.
-                    zf.write(f, "assets/" + f.relative_to(assets).as_posix())
+                if not f.is_file():
+                    continue
+                entry = f.relative_to(assets).as_posix()
+                if not debug and entry.startswith("acceptance/"):
+                    continue
+                # as_posix(): a Windows relative path would otherwise write
+                # backslashes into the zip entry and Android would not find it.
+                zf.write(f, "assets/" + entry)
 
         # Engine host pin. Only staged when the operator built the engine host
         # and passed its generated host.properties; the module never guesses a
@@ -380,6 +391,29 @@ def step_sign(tc: Toolchain, aligned: Path, final: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
+def verify_apk(tc: Toolchain, apk: Path, *, debug: bool) -> None:
+    """Static production gates for the built module APK.
+
+    The module runs inside official Chrome. It must never be debuggable, and a
+    production build must not carry the acceptance fixture or harness. These
+    are checked on the artifact, not on build inputs, so a packaging mistake
+    cannot pass silently.
+    """
+    with zipfile.ZipFile(apk) as archive:
+        names = archive.namelist()
+    if "assets/xposed_init" not in names:
+        raise cc.CemError("module APK lacks assets/xposed_init")
+    if not debug and any(n.startswith("assets/acceptance/") for n in names):
+        raise cc.CemError("release module APK contains the acceptance fixture")
+    tree = subprocess.run(
+        [str(tc.aapt2), "dump", "xmltree", "--file", "AndroidManifest.xml",
+         str(apk)],
+        capture_output=True, text=True, timeout=120, check=False).stdout
+    if "android:debuggable(0x0101000f)=true" in tree:
+        raise cc.CemError("module APK is debuggable; production must not be")
+    cc.ok("module APK static gates passed")
+
+
 def build(debug: bool, engine_dir: str | None = None,
           host_pin: str | None = None) -> Path:
     if not XPOSED_JAR.exists():
@@ -402,6 +436,7 @@ def build(debug: bool, engine_dir: str | None = None,
     aligned = step_align(tc, out, unsigned)
     final = BUILD_ROOT / f"cem-loader-{VERSION}-{'debug' if debug else 'release'}.apk"
     step_sign(tc, aligned, final)
+    verify_apk(tc, final, debug=debug)
 
     size = final.stat().st_size
     cc.ok(f"APK ready: {cc.rel(final)} ({cc.human_size(size)})")
@@ -418,8 +453,11 @@ def clean() -> None:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Build the CEM LSPosed module")
-    parser.add_argument("--debug", action="store_true", help="debug build (default)")
-    parser.add_argument("--release", action="store_true", help="release build")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--debug", action="store_true",
+                      help="debug build (opt-in; never a production artifact)")
+    mode.add_argument("--release", action="store_true",
+                      help="release build (default)")
     parser.add_argument("--clean", action="store_true")
     parser.add_argument("--engine-dir", default=None,
                         help="directory holding manifest.properties and the "
@@ -436,7 +474,7 @@ def main(argv=None) -> int:
         if args.clean:
             clean()
             return 0
-        debug = not args.release
+        debug = args.debug
         build(debug=debug, engine_dir=args.engine_dir,
               host_pin=args.engine_host_pin)
     except cc.CemError as exc:
@@ -447,7 +485,7 @@ def main(argv=None) -> int:
         # nothing" debugging session against a binary that never contained it.
         # Remove the APK of the *kind that was being built*: a failed debug
         # build must not delete the release artifact (and vice versa).
-        _remove_stale_apk(args.release)
+        _remove_stale_apk(not args.debug)
         return 1
     finally:
         # Belt and braces: never leave a JVM behind.

@@ -136,6 +136,10 @@ TESTS = [
     ("tests/fixtures/crx/build_crx3.py", ["--self-test"], need_cryptography),
     ("tools/analysis/api_contract.py", [], None),
     ("tools/analysis/verify_hook_strategy.py", [], None),
+    # AGENTS.md's permanent architecture gates: stack coverage, no build-script
+    # patch application, production safety defaults, 0 browser product targets
+    # in the runtime closure, and a current provenance manifest.
+    ("tools/analysis/architecture_gates.py", [], None),
     ("tools/build/syntax_check_native.py", [], need_ndk),
     # Native-integration phase 2. Three claims the rest of the docs depend on,
     # each of which a later edit could silently invalidate:

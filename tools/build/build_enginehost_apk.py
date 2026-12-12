@@ -1,7 +1,7 @@
 # Copyright 2026 The Chromorph Authors
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Build the productive engine host APK from the patched Chromium checkout.
+"""ARCHIVED: build the Phase 7 engine-host APK (not a production artifact).
 
 The result is a real Chromium APK (org.cem.enginehost) with the Android
 extension system compiled in, the IPC service in the manifest, the native
@@ -35,7 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.build import apply_enginehost_patch as patch  # noqa: E402
+from tools.build.patch_state import verify_applied  # noqa: E402
 from tools.build import build_engine as be  # noqa: E402
 from tools.build import build_engine_host as beh  # noqa: E402
 from tools.build import build_module as bm  # noqa: E402
@@ -103,11 +103,12 @@ def build(*, gen_only: bool, acceptance: bool = False) -> tuple[Path, str]:
     if not ARGS_TEMPLATE.exists():
         raise cc.CemError(f"missing args template {cc.rel(ARGS_TEMPLATE)}")
 
-    # The patch checker requires //engine/chromium to exist in the checkout.
+    # //engine/chromium must exist in the checkout for GN; staging it is a
+    # build input copy (new files), never an upstream source edit.
     be.stage_sources()
-    if patch.apply(check_only=True) != 0:
-        if patch.apply() != 0:
-            raise cc.CemError("cannot apply the engine-host patch")
+    # Archived Phase 7 product build: the same tree must carry the declared
+    # legacy stack, applied by tools/sync/apply_patches.py.
+    verify_applied("chromorph-legacy")
 
     preserve_reference_apk()
     stage_keystore()

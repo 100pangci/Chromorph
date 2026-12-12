@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "generated_by": "tools/sync/apply_patches.py",
+  "verified_on": "2026-12-13",
+  "method": "clean pinned Chromium checkout -> apply chromorph-legacy (18 declared patches) -> SHA-256 every canonical path",
+  "pinned": {
+    "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+    "thorium_commit": "95f35c9152e0f8ee83f9d9d795a6aa59663377e4"
+  },
+  "stacks": {
+    "chromorph-legacy": 18,
+    "chromorph-production": 7
+  },
+  "canonical_manifest_sha256": "4db70821b0b42e797d43df8968a30be8cb52ef3088668145c5a7cf2fc54de309",
+  "files_verified": 333,
+  "failures": 0,
+  "tree_restored_to": "chromorph-production",
+  "ok": true
+}

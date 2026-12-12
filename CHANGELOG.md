@@ -7,7 +7,56 @@ software at present.
 
 ## [Unreleased]
 
-### Added
+### Added (2026-12-13)
+
+- Machine-readable upstream provenance: `provenance/upstream-provenance.json`
+  records repo, pinned commit, original path, git blob id, SHA-256, derivation
+  rule and adaptation patch for eight upstream-derived components (49 files).
+  `tools/sync/gen_provenance.py --check` fails CI when the manifest is stale.
+- Permanent architecture gates in `tools/analysis/architecture_gates.py`,
+  wired into `tests/run_tests.py` and CI: stack coverage of every tracked
+  upstream modification, no build-script patch application, production safety
+  defaults, zero browser-product targets in the runtime GN closure, and current
+  provenance.
+- Upstream automation: daily `upstream-watch.yml`, manual `upstream-sync.yml`
+  (probe before lock write; PR branch only, never `main`), production/acceptance
+  `runtime-build.yml`, and weekly `compatibility-matrix.yml`. Supporting tools
+  `upstream_watch.py`, `upstream_sync.py`, `run_sync_drills.py` and
+  `compatibility_matrix.py` are locally runnable.
+- Evidence for the clean-tree reconstruction (333 files byte-identical after
+  18 declared patches), upstream drift at Chromium 160, conflict/update
+  drills, architecture gates and the compatibility matrix under `artifacts/`.
+
+### Changed
+
+- Patch ownership is explicit: `chromorph-production` now contains only the
+  three Thorium patches the runtime closure needs plus four Chromorph patches;
+  the full ten-patch Thorium series remains in `chromorph-engine-build` and
+  `chromorph-legacy`. A real arm64 build proved the runtime compiles, links and
+  packages with the seven browser-product-only Thorium patches absent.
+- Build scripts (`build_engine`, `build_extension_apk`,
+  `build_extension_runtime`, `build_enginehost_apk`) no longer edit upstream
+  files or apply patches. They verify the declared stack before building; the
+  only mutating entry is `tools/sync/apply_patches.py`.
+- `chrome://extensions` hosting moved from a focus-losing `PopupWindow`
+  overlay to a same-window `SurfaceView` under `android.R.id.content`, inset to
+  the toolbar bottom. The real upstream page, Chrome toolbar and address bar
+  remain; Back/Escape stay with Chrome. Device re-verification is pending.
+- `native-engine-build.yml` is archived as a reference-only path; production
+  artifacts come from `runtime-build.yml` and never bundle EngineHost.
+
+### Fixed
+
+- Production extension-runtime APK is no longer debuggable: `debuggable_apks`
+  is pinned false and the manifest only emits `android:debuggable` for the
+  explicit acceptance GN arg. The production ACL contains only
+  `com.android.chrome`; the test driver package exists only in the acceptance
+  ACL.
+- Loader packaging defaults to release and strips `assets/acceptance/**` and
+  `AcceptanceHarness`; a static APK gate rejects debuggable or test-bearing
+  release output.
+
+### Added (earlier phases)
 
 - Phase 8 foundation separates the Android ARM64 `chromorph_extension_runtime`
   target from the full Chromium reference and EngineHost builds. The native

@@ -1,6 +1,6 @@
 # CEM 2.0 状态报告
 
-**日期**：2026-12-12
+**日期**：2026-12-13
 **目标宿主**：`com.android.chrome` 159.0.8154.58（锁定）
 **实测宿主**：**`com.android.chrome` 158.0.8127.107**（实测设备，Android 17/SDK 37）
 **Chromium**：`159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`
@@ -9,6 +9,18 @@
 > 设备上的 Chrome 是 158，锁定的检查树是 159。两者在扩展编译开关上结论一致；具体类名/方法名保留情况以 158 实测为准。这是已记录的不一致。
 
 本报告只记录**已经发生并被验证**的事实。未完成项明确标注，不以推测代替。
+
+**架构固化与上游自动同步专项（2026-12-13，无真机）**：上游源码所有权、补丁栈和生产安全已完成整改，设备已于夜间断开，**本节所有结论均为构建、静态或代码级证据，不代表新的真机验收**。
+
+- **补丁栈收敛**：生产栈从 10 个 Thorium 补丁收敛为 3 个（`android-extensions-support`、`allow_manifest_v2_extensions`、`android-extensions-opt-in-ui`）+ 4 个 Chromorph 补丁。逐补丁移除实验在干净树上进行：去掉 opt-in UI 后 `chromorph_extensions_ui.cc` 因缺少 `IDS_EXTENSIONS_ANDROID_DISABLED_*` 编译失败，其余 7 个浏览器产品 UI／品牌补丁移除后 arm64 编译、链接与 APK 打包通过。完整 Thorium 系列仍保留在 `chromorph-engine-build`／`chromorph-legacy` 供历史 reference 构建。
+- **构建脚本只读上游**：`build_engine.py`、`build_extension_apk.py`、`build_extension_runtime.py`、`build_enginehost_apk.py` 以及两个 `apply_*_patch.py` 不再修改上游；构建前只做 `--verify-applied`。唯一变更入口为 `tools/sync/apply_patches.py`。
+- **可复现性**：干净 pinned 树应用 18 个 legacy 补丁后，333 个规范文件的 SHA-256 全部一致（0 失败），随后恢复生产 7 补丁树。 [clean-reconstruction.json](../artifacts/clean-reconstruction.json)
+- **生产安全**：生产 runtime APK 已用新配置重建，`debuggable=false`、ACL 仅 `com.android.chrome`、唯一 exported 组件为 `ExtensionRuntimeService`、无 launcher Activity；loader release 默认剥离验收夹具与 `AcceptanceHarness`。[architecture-gates.json](../artifacts/architecture-gates.json)
+- **GN 闭包**：生产 APK 闭包 17,831 个目标，`//chrome/android`、`//chrome/browser`、`//chrome/test`、`//content/shell`、`//headless` 命中 0。
+- **来源清单**：新增 `provenance/upstream-provenance.json`，覆盖 8 个上游派生组件、49 个上游文件（repo/commit/path/blob/sha256/派生规则/补丁），`gen_provenance.py --check` 可复验。
+- **自动同步**：新增每日 `upstream-watch.yml`、手动 `upstream-sync.yml`、生产 `runtime-build.yml`、每周 `compatibility-matrix.yml`；`native-engine-build.yml` 标记为 archived reference-only。监视演练发现上游已到 Chromium 160.0.8195.35 / Thorium main `6ccaf073`；冲突演练、候选锁生成与 provenance 重建均通过。[upstream-watch.json](../artifacts/upstream-watch.json) · [upstream-sync-drills.json](../artifacts/upstream-sync-drills.json) · [compatibility-matrix.json](../artifacts/compatibility-matrix.json)
+- **G7 承载重构**：`chrome://extensions` 从 `PopupWindow` 覆盖层改为同窗口 `android.R.id.content` 下的 `SurfaceView`，保持真实上游页面与 Chrome 工具栏；Back/Escape 交还 Chrome。构建和静态门禁通过，**焦点保持与 Activity 重建行为待真机复验**。
+- **未覆盖**：本轮无真机，G1–G8 的既有真机结论未被重新验证；上游 160 升级未执行；`upstream-sync.yml` 的 self-hosted 全量 checkout 步骤尚未在 GitHub Actions 上实际运行；安装确认 UI、真实第三方扩展与 CWS 后端仍冻结。
 
 **Phase 8.0 基础阶段（2026-12-11）**：独立 `chromorph_extension_runtime` 已在 Android ARM64 完成真实编译与链接。`.so` 为 4,895,960 B，Build ID `4156909961f36555`。真机 8/8 检查验证了 Chromium manifest、扩展 ID、权限解析及拒绝路径。GN 闭包包含 7,461 个传递目标，完整浏览器产品目标命中数为 0。下一阶段为独立 Content embedder、真实 BrowserContext 和 ExtensionSystem。Phase 7 M1–M9 的验证仍属于完整 EngineHost 基线。 [Phase 8 架构与复现](architecture/phase8-extension-runtime.md) · [制品清单](../artifacts/phase8-extension-runtime-build.json) · [真机记录](../artifacts/phase8-extension-runtime-smoke.json)
 

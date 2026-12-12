@@ -1,0 +1,24 @@
+{
+  "name": "chromorph-engine-build",
+  "description": "Full Thorium M159 Android extension series plus the shared Chromorph patches and the two patches only a Chromium product/reference build needs: the manifest verification gate and the GN default root target. Archived reference builds use this stack; the production extension runtime does not.",
+  "base_dir": ".",
+  "chromium_tag": "159.0.8154.58",
+  "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+  "thorium_commit": "95f35c9152e0f8ee83f9d9d795a6aa59663377e4",
+  "includes": ["cem-minimal-extensions", "chromorph-core"],
+  "patches": [
+    {
+      "patch": "patches/chromorph/engine/0003-manifest-verification-official-only.patch",
+      "source": "chromorph",
+      "required_for": "engine-build",
+      "note": "Manifest expectations are checked in for official artifacts; a non-official arm64 reference build otherwise fails gn gen with unresolved validate targets."
+    },
+    {
+      "patch": "patches/chromorph/engine/0004-root-default-target.patch",
+      "source": "chromorph",
+      "required_for": "engine-build",
+      "note": "Declares //:default -> //engine:cem_engine_all so a bare ninja invocation builds the engine instead of every root target."
+    }
+  ],
+  "conditions": {}
+}

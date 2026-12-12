@@ -1,0 +1,16 @@
+diff --git a/BUILD.gn b/BUILD.gn
+--- a/BUILD.gn
++++ b/BUILD.gn
+@@ -1674,3 +1674,12 @@
+          ] + build_gn_logs
+ 
+ write_file("$root_build_dir/gn_logs.txt", _lines)
++
++
++# CEM engine reference build root target.
++# Declaring //:default restricts  to the engine dependency graph;
++# without it every test target in this file is a root target and gn parses the
++# whole tree, which trips unrelated Android asserts in test-only BUILD.gn files.
++group("default") {
++  deps = [ "//engine:cem_engine_all" ]
++}

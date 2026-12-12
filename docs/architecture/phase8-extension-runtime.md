@@ -207,21 +207,77 @@ Popup 采用「宿主窗口 + 运行时 renderer」的分工，保持官方 Chro
 
 - **真实宿主导航**：`HostTabBridge` 在原有 TabImpl 构造函数/JNI getter 表面之外，按结构形状解析 `TabImpl.loadUrl`（单参数，参数简单名 `LoadUrlParams`；Chrome 158 保留 `(int,GURL)`/`(String,int)`/`(GURL)` 三种构造形状，按形状选择，不硬编码混淆名、方法序号或偏移；本轮实测选中 `(int,GURL)`），并以 `LoadUrlParams` 构造真实导航，因此 omnibox、历史与错误页流水线都是 Chrome 自己的。
 - **活动标签 URL 流**：轮询状态 diff 复用 500 ms 节奏，`loadUrl` 钩子额外提供 60 ms 低延迟触发；每个活动常规标签的 URL 变化通过主线程监听器送出，供入口使用。
-- **页面承载**：`ChromeExtensionsEntry` 观察到活动标签进入 `chrome://extensions` 后，让运行时以真实 WebContents 打开上游 Thorium M159 管理页（真实 `ExtensionRegistry`／`developerPrivate`）；`ExtensionsPageWindow` 用资源条目名 `control_container`／`toolbar_container`／`toolbar` 特征匹配计算工具栏底边，把 `PopupWindow` 精确放在标签内容区，Chrome 工具栏与地址栏保持可见可交互。引擎 Binder 会话未附着时按 700 ms 退避重试（上限 10 次），覆盖 Chrome 启动恢复标签早于会话的场景。
+- **页面承载**：`ChromeExtensionsEntry` 观察到活动标签进入 `chrome://extensions` 后，让运行时以真实 WebContents 打开上游 Thorium M159 管理页（真实 `ExtensionRegistry`／`developerPrivate`）。`ExtensionsPageWindow` 不再创建 `PopupWindow` 覆盖层，而是在 `android.R.id.content` 下插入 `FrameLayout` + `SurfaceView`（`setZOrderMediaOverlay(true)`），用 `HostToolbarAnchor.toolbarBottomOnScreen` 按资源条目名 `control_container`／`toolbar_container`／`toolbar` 特征匹配工具栏底边并设置顶部内边距，占据 Chrome 标签内容区域；Chrome 工具栏与地址栏保持可见可交互。因为它是同一 Activity 窗口内的视图而非独立窗口，Chrome 工具栏、菜单与标签切换造成的焦点移动不会让管理页因 overlay 失焦而消失；Activity 重建后入口会重新打开。引擎 Binder 会话未附着时按 700 ms 退避重试（上限 10 次），覆盖 Chrome 启动恢复标签早于会话的场景。
 - **菜单入口与详情**：扩展菜单「管理扩展程序」调用同一入口，经真实 `TabImpl.loadUrl` 把 `chrome://extensions/` 写进地址栏；行菜单「管理此扩展程序」导航 `chrome://extensions/?id=<id>`，由页面自己的路由（extensions.js `GetCurrentPage`）渲染上游详情视图。loader 原先自造的「详情」BottomSheet 已删除，不再有第二套管理 UI。
 - **并发与打开语义**：页面打开请求有进程级 in-flight 去重，URL 流、菜单入口与兜底计时器不会重复创建运行时页面；异步结果返回时若宿主导航目标已离开，页面被关闭而不是显示。非活动标签会清除其 URL 通知记录，切回同一 `chrome://extensions` URL 时仍会重开。
-- **返回语义**：预测性返回由页面自己窗口的 `OnBackInvokedCallback`（API 33+，overlay 优先级）标记并处理，session 关闭后把 back 交还 Activity，由 Chrome 的 back stack 回到上一页；Chrome 菜单等抢走焦点导致的关闭不再被误判为返回，只收起覆盖层，地址栏 URL 与 Chrome 历史不变。URL 已离开时则由 URL 流关闭覆盖层。
-- **验收**：真机 4/4（地址栏输入、返回、菜单管理、`?id=` 深链）+ 复核回归 2/2（标签切回重开、焦点丢失不回退），截图与日志见 [入口证据](../../artifacts/phase8-chrome-extensions-entry/README.md)。边界：页面内 `history.replaceState` 路由不回写 Chrome 地址栏；聚焦 PopupWindow 在 Chrome 菜单获得焦点时会被收起，需从入口重开；卸载确认仍属 G8 后续。
+- **返回语义**：Back／Escape 完全交给 Chrome 自己的返回栈；页面视图不再注册 overlay 级 `OnBackInvokedCallback`，也不劫持 Activity 的返回。URL 已离开 `chrome://extensions` 时由 URL 流关闭页面视图，地址栏 URL 与 Chrome 历史保持不变。
+- **验收**：旧 `PopupWindow` 覆盖层曾在真机通过 4/4（地址栏输入、返回、菜单管理、`?id=` 深链）+ 复核回归 2/2，截图与日志见 [入口证据](../../artifacts/phase8-chrome-extensions-entry/README.md)。2026-12-13 的承载方式重构改为同窗口内容区 `SurfaceView`，已完成代码、构建与静态门禁验证；设备已断开，**新的焦点保持与 Activity 重建行为尚待真机复验**。边界：页面内 `history.replaceState` 路由不回写 Chrome 地址栏；触摸与硬件按键经既有通道转发，软键盘 IME 与无障碍节点尚未接入 Surface 内容；卸载确认仍属 G8 后续。
 
 ### G8 签名 CRX3 安装、运行与重启恢复
 
 G8 把安装路径从 unpacked 目录扩展到真实 CRX3：运行时经上游 `CrxInstaller::CreateSilent`（`OffStoreInstallAllowedFromSettingsPage`）安装，CRX3 头解析、RSA 签名校验、扩展 ID 派生和 `SandboxedUnpacker` 全部由上游完成；unzip 在 utility 进程执行，运行时新增 `ChromorphContentUtilityClient` 注册 `unzip::UnzipperImpl`，并打包 `components_strings` 资源。安装目录为 `Extensions/<id>/<version>`，location 为 `kInternal`；成功回调先 `PrefService::CommitPendingWrite` 再发布 IPC 结果，保证 force-stop 后 `RestoreInstalledCrx` 能从 prefs 重建扩展；manifest 缺失时回退读取安装目录的 `manifest.json`，统一经 `extensions::Extension::Create` 重建（不依赖仅测试可用的 blocking scope）。卸载与启用/禁用成功后同样提交 prefs。sandbox 错误按 `CrxInstallError::type()` 选择 `sandbox_failure_detail()`，不再对 sandbox 错误调用仅适用于非 sandbox 的 `detail()`。
 
-验收（`run_g8_crx_install.py` + `CrxInstallActivity`/`CrxRestoreActivity`，真机 19/19）：签名 CRX3 安装、ID/name/version 与 registry 一致、MV3 worker 经真实 `MessageService` 回应外部消息、worker 写 `storage.local` 并经 `StorageFrontend` 读回、篡改包被 `CRX_SIGNATURE_VERIFICATION_FAILED`（`sandbox_failure_detail=18`）拒绝且不破坏有效安装、重启后从 prefs 恢复为 enabled、卸载后 `NOT_FOUND`。同一构建回归 M2–M9 102/102 + M3b 5/5 + G6 action/badge 17/17；静态 15/15；GN 闭包 17,771 边／15,965 目标／浏览器产品目标 0；生产 ACL 拒绝验收驱动 4/4，生产 APK 上 M9 9/9。边界：夹具由测试密钥签名，不是 CWS 包；安装确认 UI、CWS 下载/更新后端、Popup 与管理页仍未覆盖。 [G8 验收](../../artifacts/phase8-extension-g8-crx-install.json) · [构建清单](../../artifacts/phase8-extension-g8-build.json) · [静态证据](../../artifacts/phase8-extension-g8-static.json) · [生产静态](../../artifacts/phase8-extension-g8-production-static.json) · [生产 M9](../../artifacts/phase8-extension-g8-production-m9.json)
+验收（`run_g8_crx_install.py` + `CrxInstallActivity`/`CrxRestoreActivity`，真机 19/19）：签名 CRX3 安装、ID/name/version 与 registry 一致、MV3 worker 经真实 `MessageService` 回应外部消息、worker 写 `storage.local` 并经 `StorageFrontend` 读回、篡改包被 `CRX_SIGNATURE_VERIFICATION_FAILED`（`sandbox_failure_detail=18`）拒绝且不破坏有效安装、重启后从 prefs 恢复为 enabled、卸载后 `NOT_FOUND`。同一构建回归 M2–M9 102/102 + M3b 5/5 + G6 action/badge 17/17；静态 15/15；GN 闭包 17,771 边／15,965 目标／浏览器产品目标 0；生产 ACL 拒绝验收驱动 4/4，生产 APK 上 M9 9/9。边界：夹具由测试密钥签名，不是 CWS 包；安装确认 UI、CWS 下载/更新后端仍未覆盖。Popup 与管理页已在 G7 实现（管理页新承载方式的真机复验待设备接回）。 [G8 验收](../../artifacts/phase8-extension-g8-crx-install.json) · [构建清单](../../artifacts/phase8-extension-g8-build.json) · [静态证据](../../artifacts/phase8-extension-g8-static.json) · [生产静态](../../artifacts/phase8-extension-g8-production-static.json) · [生产 M9](../../artifacts/phase8-extension-g8-production-m9.json)
+
+## 架构固化与上游自动同步（2026-12-13）
+
+### 源码所有权划分
+
+| 所有权 | 位置 | 规则 |
+| --- | --- | --- |
+| 上游 Chromium | `upstream/chromium/src` | 只读取；任何修改必须来自声明补丁栈 |
+| Thorium 扩展补丁 | `patches/vendor/thorium` | 上游补丁文件原样保留，sha256 固定 |
+| 派生／生成源码 | `engine/` 暂存目录、`provenance/`、GRIT 产物 | 构建时从本仓库复制或生成，不手改上游 |
+| Chromorph 补丁 | `patches/chromorph` | 显式、最小、可逆、可复现 |
+| 嫁接层 | `loader/`、`engine/extension_apk` 适配器 | 只做宿主适配、委派和跨版本发现 |
+
+### 补丁栈
+
+- `chromorph-production`（7）：`thorium-runtime`（3）+ `chromorph-core`（4）。
+  - Thorium 仅保留 `android-extensions-support`、`allow_manifest_v2_extensions`、`android-extensions-opt-in-ui`。审计时在干净树上逐一移除其余 7 个补丁并重新构建：`gn gen` 通过，但缺少 opt-in UI 的 `IDS_EXTENSIONS_ANDROID_DISABLED_*` 字符串时 `chromorph_extensions_ui.cc` 编译失败；补齐这 3 个后，arm64 编译、链接与 APK 打包全部通过。其余 7 个只改浏览器产品 UI／品牌／DevTools 文件，不在生产闭包内。
+  - `chromorph-core`：`.gn` exec_script 允许项、扩展 renderer 移除 `//chrome:resources` 依赖，以及 M159 全树 `gn gen` 会解析的两个 webui test assert。
+- `chromorph-engine-build`（16）：完整 `cem-minimal-extensions`（10）+ `chromorph-core`（4）+ manifest 校验与 `//:default` 两个 reference-only 补丁。
+- `chromorph-legacy`（18）：历史 reference runtime／EngineHost 集成，仅用于复现 Phase 7 制品，不得进入生产依赖。
+
+构建脚本不再修改上游：`tools/build/*.py` 只暂存本仓库源码、写输出目录的 `args.gn`，并在构建前用 `--verify-applied` 校验补丁状态。唯一允许修改上游的入口是 `tools/sync/apply_patches.py`，它提供 journal、dry-run、冲突检测、幂等保护和干净树重建。
+
+### 可复现性证据
+
+在干净 pinned checkout 上应用 `chromorph-legacy` 的 18 个补丁后，333 个应修改文件的 SHA-256 与规范清单逐一一致（`fail=0`），随后恢复为 `chromorph-production` 的 7 补丁树。该结果写入 [clean-reconstruction.json](../../artifacts/clean-reconstruction.json)。生产 APK 的静态门禁同时验证：非 debuggable、ACL 仅官方 Chrome、唯一 exported 组件为鉴权 Service、0 浏览器产品目标。
+
+### 上游监视、同步与构建工作流
+
+| 工作流 | 触发 | 行为 |
+| --- | --- | --- |
+| `upstream-watch.yml` | 每日／手动 | 只读比较锁与 Chromium Android stable、Thorium main；漂移时更新单个 issue，不写锁 |
+| `upstream-sync.yml` | 手动 | 在 self-hosted 大机器检出候选 tag，探测全部补丁栈；全部 clean 才写锁、更新栈 pin、重生成 provenance，并在 `upstream-sync/<tag>` 分支开 PR；冲突时不写锁、不推 main |
+| `runtime-build.yml` | 手动／复用 | 从干净 pinned 树构建生产 runtime APK 与 release loader APK，校验 host pin／哈希／隔离门禁；acceptance 为独立可选 job 与独立制品 |
+| `compatibility-matrix.yml` | 每周／手动 | 重新构建后输出 GN 闭包、ELF、manifest、IPC、安全、宿主接口与未知版本降级证据；可选真机 host probe |
+| `native-engine-build.yml` | 手动 | 已归档为 reference-only；其 `cem_engine` 或完整 Chrome APK 不再作为生产制品 |
+
+`synchronize` 流程永不直接推 `main`；`tools/sync/run_sync_drills.py` 对冲突检测、候选锁生成与 provenance 重建做有界演练，证据见 [upstream-sync-drills.json](../../artifacts/upstream-sync-drills.json)。
+
+### 生产安全
+
+- 运行时 APK 默认 `debuggable=false`；`debuggable_apks=false` 显式固定，acceptance 通过 GN 参数临时开启并单独输出。
+- 生产 ACL 只含 `com.android.chrome`；`dev.cem.ipcdriver` 仅存在于 acceptance ACL。
+- loader 默认 release：不打包 `assets/acceptance/**`、不编译 `AcceptanceHarness`，并对 APK 做静态门禁。
+- 生产制品不包含 EngineHost 负载；`runtime-build.yml` 会显式检查 APK 条目中无 `enginehost`。
 
 ## 构建与复现
 
 使用当前 Chromium checkout 和其固定 GN、Ninja、Clang、Android SDK／NDK。对于新环境，先按项目上游同步流程准备源码和补丁。正式构建入口使用单独输出目录，原有 EngineHost 与 Reference APK 构建入口继续为历史基线服务。
+
+当前生产构建（补丁栈必须已应用）：
+
+```bash
+python tools/sync/apply_patches.py --verify-applied --stack chromorph-production
+python tools/build/build_extension_apk.py --jobs 8
+python tools/build/build_module.py --release \
+  --engine-host-pin builds/engine/extension-apk-arm64/host.properties
+python tools/analysis/architecture_gates.py --strict
+```
+
 
 ```bash
 python tools/build/build_extension_runtime.py --gen-only --with-smoke
@@ -311,7 +367,7 @@ python tools/analysis/extension_runtime_closure.py \
 | G4 | 安装、存储、MV3 SW、静态 DNR 与重启持久化真机 19/19 通过；多扩展隔离与 `LocalFrameHost` 已按上游接线，待 G5 夹具 | 扩展上下文间消息、动态规则、事件唤醒、多扩展与页面承载在 G5–G7 验收 |
 | G5 | 生产运行时接入完成：官方 Chrome M2–M9 102/102 + M3b 5/5 通过（2026-12-12），生产 ACL 拒绝验收驱动 4/4；管理/storage/action/event、宿主能力、tabs、CDP、DNR 执行与页面↔SW 消息均在 `org.chromorph.extension_runtime` 上重跑 | G6–G9：上游 UI 移植、Popup/管理页、CRX3/CWS、多版本与审计；动态 DNR 与 incognito UI 分支仍待覆盖 |
 | G6 | 工具栏入口与菜单管理切片真机 12/12、action 按钮与 badge 17/17 通过（2026-12-12）：官方 Chrome `toolbar_buttons` 条内呈现上游 `chrome_extension` 图标入口与真实 action 按钮，菜单以 M159 `extensions_menu` 结构移植并经 `engine.extension.list` 读取真实 registry，行内开关经 `engine.extension.enable/disable` 完成禁用→刷新→恢复，action badge/icon/click 经 `engine.extension.action` 贯通 | `ExtensionsMenuMediator`/coordinator 完整移植、管理入口；Popup 与 `chrome://extensions` 归 G7 |
-| G7 | action popup 跨进程承载真机 9/9、工具栏 action 溢出与菜单执行真机通过（2026-12-12）：运行时真实 `WebContents` 渲染 manifest popup 到宿主 Surface，触摸/auto-resize/`window.close` 与 storage 贯通；工具栏按宿主实测宽度内联 action，溢出 action 由扩展菜单行执行真实 popup/`action.onClicked` | 固定/取消固定与拖拽顺序、popup 内链接、IME/无障碍、`chrome://extensions`、Content Script 隔离世界与消息通道 |
+| G7 | action popup 跨进程承载真机 9/9、工具栏 action 溢出与菜单执行真机通过（2026-12-12）；`chrome://extensions` 入口真机 4/4，2026-12-13 将页面承载从 `PopupWindow` 改为同窗口标签内容区 `SurfaceView`，构建与静态门禁通过，焦点保持行为待真机复验 | 固定/取消固定与拖拽顺序、popup 内链接、IME/无障碍、新承载方式真机复验、Content Script 隔离世界与消息通道 |
 | G8 | 签名 CRX3 安装、运行与重启恢复真机 19/19 通过（2026-12-12）：上游 `CrxInstaller` 校验 CRX3 签名与 ID，MV3 SW 外部消息/storage、typed 签名拒绝、prefs 重建与卸载均通过；同构建 M2–M9 102/102 + M3b 5/5 + G6 action/badge 17/17，生产 ACL 4/4、生产 M9 9/9 | CWS 安装确认 UI、CWS 下载/更新后端与真实第三方扩展（G9）；动态 DNR 仍待覆盖 |
 | G9 | 当前 manifest 目标已通过生产 GN 产品依赖门禁 | 应用清单、组件、进程、资源及 A/B/C 性能审计 |
 

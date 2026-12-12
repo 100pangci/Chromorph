@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "generated_by": "production static evidence",
+  "verified_on": "2026-12-13",
+  "runtime": {
+    "apk": "builds/engine/extension-apk-arm64/apks/ChromorphExtensionRuntime.apk",
+    "size": 211711523,
+    "sha256": "2b49622cac95618fa8561be417a56ec717d71500ec97c8d14430bdda98b8c2c9",
+    "debuggable": false,
+    "acceptance_acl": false,
+    "apk_static": {
+      "package": "org.chromorph.extension_runtime",
+      "launchable_activity": false,
+      "debuggable": false,
+      "native_library": true,
+      "assets": {
+        "assets/chromorph_extension_runtime.pak": true,
+        "assets/icudtl.dat": true,
+        "assets/snapshot_blob_64.bin": true
+      },
+      "acl_asset": true,
+      "acl_packages": [
+        "com.android.chrome"
+      ],
+      "acl_signer_count": 1,
+      "test_caller_acl": false,
+      "ipc_action": true,
+      "exported_components": [
+        {
+          "tag": "service",
+          "name": "org.chromorph.extension_runtime.ExtensionRuntimeService",
+          "exported": true
+        }
+      ],
+      "lib_entries": [
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so"
+      ]
+    },
+    "elf_build_id": "248602fa1bbc457c"
+  },
+  "loader": {
+    "apk": "builds/cem-module/cem-loader-2.0.0-alpha1-release.apk",
+    "size": 582884,
+    "sha256": "acae926bc6cec489d6f42e3388f8d258aaac1dbf54b5c8ad42e86b0b459fc495",
+    "debuggable": false,
+    "acceptance_assets": [],
+    "host_pin_embedded": true,
+    "xposed_init": true,
+    "dex_entries": [
+      "classes.dex"
+    ]
+  },
+  "release_strips_test_paths": true,
+  "ok": true
+}

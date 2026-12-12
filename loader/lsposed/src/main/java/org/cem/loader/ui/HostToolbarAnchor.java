@@ -79,16 +79,12 @@ public final class HostToolbarAnchor {
     }
 
     /**
-     * Top of the host tab content area in decor coordinates: the bottom of the
-     * toolbar container that carries the omnibox.
-     *
-     * <p>The entry names are host resource ids referenced by Chrome's own
-     * layout code (and therefore kept by resource shrinking); the search walks
-     * the live view tree, exactly like {@link #find(Activity)}. Returns 0 when
-     * no toolbar is present, in which case the caller falls back to the full
-     * decor area.
+     * The host toolbar's bottom edge in screen coordinates, or 0 when no
+     * toolbar can be identified. The management page is placed directly below
+     * this line, inside the activity's own view hierarchy, so the address bar
+     * stays Chrome's and the page is not a separate window that loses focus.
      */
-    public static int contentTopPx(@NonNull Activity activity) {
+    public static int toolbarBottomOnScreen(@NonNull Activity activity) {
         View decor = activity.getWindow() == null
                 ? null : activity.getWindow().peekDecorView();
         if (decor == null) {
@@ -102,11 +98,9 @@ public final class HostToolbarAnchor {
             }
             int[] location = new int[2];
             toolbar.getLocationOnScreen(location);
-            int[] decorLocation = new int[2];
-            decor.getLocationOnScreen(decorLocation);
-            int top = location[1] + toolbar.getHeight() - decorLocation[1];
-            if (top > 0 && top < decor.getHeight()) {
-                return top;
+            int bottom = location[1] + toolbar.getHeight();
+            if (bottom > 0) {
+                return bottom;
             }
         }
         return 0;

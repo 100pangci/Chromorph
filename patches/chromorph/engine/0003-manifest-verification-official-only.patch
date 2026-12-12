@@ -1,0 +1,16 @@
+diff --git a/chrome/android/expectations/expectations.gni b/chrome/android/expectations/expectations.gni
+--- a/chrome/android/expectations/expectations.gni
++++ b/chrome/android/expectations/expectations.gni
+@@ -16,7 +16,11 @@
+ # use_jacoco_coverage: Adds proguard flags.
+ # android_channel: Manifest entries vary based on channel.
+ # target_cpu: android:versionCode varies.
++# CEM: manifest expectation checks are official-only.
++# Matches the gate enable_libs_and_assets_verification already has:
++# the expected manifests belong to official artifacts.
+ enable_manifest_verification =
+-    !is_java_debug && !enable_chrome_android_internal && !use_jacoco_coverage &&
++    is_official_build && !is_java_debug &&
++    !enable_chrome_android_internal && !use_jacoco_coverage &&
+     ((target_cpu == "arm64" || target_cpu == "x64") &&
+      android_channel == "stable")

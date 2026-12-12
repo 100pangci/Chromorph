@@ -4,7 +4,7 @@
 
 Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩展框架，而是把上游 Chromium、Thorium 的扩展组件接进宿主进程。上游扩展源码保持完整，本仓库只维护嫁接层。
 
-> **状态：研究原型，Phase 7 M1–M9 与 Phase 8 G3–G8 已在真机闭环。** 官方 Chrome 本身不含扩展系统；Phase 8 的独立扩展运行时 `org.chromorph.extension_runtime`（Chromium 159 扩展栈）提供真实运行时，LSPosed 模块把官方 Chrome 的标签、网络、页面以及扩展工具栏入口、菜单与 action 按钮接进去。已经真机验证：扩展管理、storage/action/event/DNR、宿主能力、tabs 事件、进程内 CDP、官方 Chrome 流量的 DNR block/allow/redirect、页面 ↔ MV3 service worker 双向消息、Chrome 工具栏内的扩展入口、菜单与真实 action badge/icon/click，以及签名 CRX3 安装、运行与重启恢复。**仍是研究原型**：Popup、`chrome://extensions`、安装确认 UI 与真实第三方扩展未验收。详见 [`docs/STATUS.md`](docs/STATUS.md)。
+> **状态：研究原型，Phase 7 M1–M9 与 Phase 8 G3–G8 已在真机闭环。** 官方 Chrome 本身不含扩展系统；Phase 8 的独立扩展运行时 `org.chromorph.extension_runtime`（Chromium 159 扩展栈）提供真实运行时，LSPosed 模块把官方 Chrome 的标签、网络、页面以及扩展工具栏入口、菜单与 action 按钮接进去。已经真机验证：扩展管理、storage/action/event/DNR、宿主能力、tabs 事件、进程内 CDP、官方 Chrome 流量的 DNR block/allow/redirect、页面 ↔ MV3 service worker 双向消息、Chrome 工具栏内的扩展入口、菜单与真实 action badge/icon/click，以及签名 CRX3 安装、运行与重启恢复。G7 的 action Popup 与 `chrome://extensions` 已改为在 Chrome 标签内容区域承载真实上游页面；构建、静态门禁与宿主代码已完成，真机复验等待设备接回。**仍是研究原型**：安装确认 UI 与真实第三方扩展未验收。详见 [`docs/STATUS.md`](docs/STATUS.md)。
 
 ## 这个项目证明了什么
 
@@ -19,6 +19,8 @@ Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩�
 | 官方 Chrome 的页面可以与引擎的真实 MV3 service worker 双向消息 | M9 真机：`runtime.onMessageExternal` 端到端 13–116 ms；SW 自己的 storage 记录同一 nonce 与 `hasTab=false` |
 | 官方 Chrome 内可以呈现上游扩展工具栏入口、菜单与 action 按钮 | G6 真机 12/12 + action 17/17：`toolbar_buttons` 特征匹配注入、菜单行数与真实 registry 一致、行内开关完成禁用→刷新→恢复、真实 icon/badge 点击闭环到 `action.onClicked` |
 | 签名 CRX3 可以安装、运行并跨进程重启恢复 | G8 真机 19/19：上游 `CrxInstaller` 校验签名与 ID、SW 外部消息/storage、typed 签名拒绝、prefs 重建 |
+| 生产运行时可以从干净上游 + 声明补丁重建 | `artifacts/clean-reconstruction.json`：18 个 `chromorph-legacy` 补丁应用后 333 个文件 SHA-256 全部一致；生产栈只需 3 个 Thorium 补丁 + 4 个 Chromorph 补丁 |
+| 生产 GN 闭包不含浏览器产品目标 | `tools/analysis/architecture_gates.py` 实测 17831 个目标中 0 个 `//chrome/android`、`//chrome/browser`、`//chrome/test`、`//content/shell`、`//headless` |
 
 这些结论都有工具在测试里锁住，改坏会直接失败。
 
@@ -33,11 +35,14 @@ loader/
   native/             原生 loader 与宿主探针（NDK）
 patches/
   vendor/thorium/     从 Thorium 引入的补丁（sha256 固定）
-  android-extensions/ 补丁栈清单
+  android-extensions/ 完整 Thorium 补丁栈（reference／engine build）
+  chromorph/          Chromorph 自有补丁与生产补丁栈
+provenance/           上游派生组件机器可读来源清单
 licenses/             许可证正文与来源索引
 docs/                 实测记录与可行性研究
 tools/                sync / build / analysis 工具链
 tests/                测试入口
+.github/workflows/    watch / sync / runtime-build / compatibility-matrix / CI
 ```
 
 `artifacts/` 下只有少量人工整理的结论文件（`*.json` / `*.md`）在仓库里；分析中间产物（APK、dex 反汇编、`libchrome.so`）、`builds/`（APK 与签名密钥）、`upstream/`（上游检出）都不入库，按需生成。
@@ -53,10 +58,18 @@ python chromorph.py sync-upstream
 # 2. 跑测试（不需要设备、不需要 Chromium）
 python tests/run_tests.py
 
-# 3. 构建 LSPosed 模块（Windows/Linux 均可）
+# 3. 构建生产扩展运行时 APK（Linux + 完整 Chromium checkout + Android SDK）
+python tools/build/build_extension_apk.py --jobs 8
+
+# 4. 构建绑定该运行时的 release LSPosed 模块
 export ANDROID_SDK_ROOT=/path/to/android-sdk
 export JAVA_HOME=/path/to/jdk-21
-python chromorph.py build-module
+python tools/build/build_module.py --release \
+  --engine-host-pin builds/engine/extension-apk-arm64/host.properties
+
+# 5. 架构门禁与上游来源检查
+python tools/analysis/architecture_gates.py --strict
+python tools/sync/gen_provenance.py --check
 ```
 
 工具链路径只从环境变量读取，不在仓库里写死。NDK 用于原生 loader。
@@ -76,7 +89,7 @@ python chromorph.py build-module
 ## 已知限制
 
 - 扩展系统在官方手机 Chrome 中不存在；生产路线是独立扩展运行时 + 鉴权 IPC（Phase 8；Phase 7 的 EngineHost 方案 B 为历史基线），不是把引擎 `.so` 塞进 Chrome。官方 Chrome 不导出引擎所需的 C++ 符号，独立 .so 接入已被实测否决；
-- 官方 Chrome 上已有扩展工具栏入口、扩展菜单与 action 按钮/badge（G6），但**没有 Popup / `chrome://extensions` UI**；安装确认 UI 尚未移植，CRX 安装当前由鉴权 IPC 触发上游 settings-page silent 路径；
+- 官方 Chrome 上已有扩展工具栏入口、扩展菜单与 action 按钮/badge（G6）；action Popup 与 `chrome://extensions` 由独立运行时渲染真实上游页面，像素与输入经 Surface/事件通道接入 Chrome 标签内容区域（G7）。该承载方式的真机复验待设备接回；Back 键保持 Chrome 自身行为，不额外劫持。安装确认 UI 尚未移植，CRX 安装当前由鉴权 IPC 触发上游 settings-page silent 路径；
 - 第三方扩展（uBlock Origin Lite、AdGuard、Stylus、Tampermonkey、Bitwarden 等）**全部未验收**；已通过的只有仓库内置夹具与机制级 PoC（含 G8 测试密钥签名的 CRX3，`docs/COMPATIBILITY.md`）；
 - `windowId` 恒为 `-1`、`isWindowClosing` 恒为 `false`；页面桥只对新文档注入（已打开页面需 reload）；DNR 执行范围目前限定 loopback URL；多扩展同时匹配时取首个动作；
 - 模块 APK 只有在构建前 staging 了引擎产物与清单时才会打包 `libcem_engine.so`（`tools/build/build_module.py --engine-dir` / `builds/engine/asset`）；默认不打包时不冒充已打包。生产扩展能力来自独立扩展运行时 `org.chromorph.extension_runtime` 的鉴权 IPC 会话（Phase 7 的 EngineHost 为历史基线）；

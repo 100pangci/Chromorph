@@ -46,6 +46,26 @@ jobs:
           print("license texts present for every source")
           EOF
 
+      - name: Provenance manifest is present and well formed
+        shell: bash
+        run: |
+          python - <<'EOF'
+          import json, pathlib
+          path = pathlib.Path("provenance/upstream-provenance.json")
+          manifest = json.loads(path.read_text(encoding="utf-8"))
+          assert manifest["schema_version"] == 1
+          assert manifest["pinned"]["chromium"]["commit"]
+          assert manifest["components"], "no provenance components"
+          ids = [c["id"] for c in manifest["components"]]
+          assert len(ids) == len(set(ids)), "duplicate component id"
+          for component in manifest["components"]:
+              assert component["upstream"] and component["local"], component["id"]
+              for entry in component["upstream"]:
+                  if entry["origin"] == "upstream":
+                      assert entry["blob"] and entry["sha256"], entry["path"]
+          print(f"provenance manifest ok: {len(ids)} components")
+          EOF
+
       - name: No committed secrets, build output, or bulk artifacts
         shell: bash
         run: |
@@ -67,19 +87,38 @@ jobs:
             exit 1
           fi
 
-          # 2. Bulk analysis output and any upstream checkout. Artifacts are
-          #    allow-listed rather than deny-listed: only curated result files
-          #    directly under artifacts/ may be tracked. Curated evidence may
-          #    be JSON, Markdown, or a raw device log (logcat), so all three
-          #    extensions are accepted; anything nested under artifacts/ or
-          #    under upstream/ still fails.
-          bulk=$(printf '%s\n' "$files" | grep -E '^upstream/' || true)
-          unexpected=$(printf '%s\n' "$files" | grep -E '^artifacts/' \
-            | grep -vE '^artifacts/[^/]+\.(json|md|txt)$' \
-            || true)
-          if [ -n "$bulk" ] || [ -n "$unexpected" ]; then
-            echo "::error::committed bulk artifact or upstream tree:"
-            printf '%s\n' "$bulk" "$unexpected"
+          # 2. Bulk analysis output and any upstream checkout. Curated
+          #    evidence may live at any depth under artifacts/ and may include
+          #    screenshots and raw device logs, so the gate is by extension and
+          #    size rather than by depth. Large analysis products (dex dumps,
+          #    .so files, multi-GB tool output) are still rejected, as is the
+          #    upstream checkout and the build tree.
+          bulk=$(printf '%s\n' "$files" | grep -E '^(upstream|builds)/' || true)
+          if [ -n "$bulk" ]; then
+            echo "::error::committed upstream tree or build output:"
+            printf '%s\n' "$bulk"
+            exit 1
+          fi
+          bad_ext=""
+          too_big=""
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              artifacts/*)
+                case "$f" in
+                  *.json|*.md|*.txt|*.log|*.csv|*.png|*.jpg|*.jpeg|*.webp) ;;
+                  *) bad_ext="${bad_ext}${f}\n" ;;
+                esac
+                size=$(wc -c < "$f")
+                if [ "$size" -gt $((4 * 1024 * 1024)) ]; then
+                  too_big="${too_big}${f} (${size} bytes)\n"
+                fi
+                ;;
+            esac
+          done <<< "$files"
+          if [ -n "$bad_ext" ] || [ -n "$too_big" ]; then
+            echo "::error::uncurated or oversized committed evidence:"
+            printf '%b' "$bad_ext" "$too_big"
             exit 1
           fi
 

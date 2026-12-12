@@ -16,7 +16,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.build import jrun  # noqa: E402
-from tools.build.build_engine import write_args  # noqa: E402
+from tools.build.gn_args import write_args  # noqa: E402
+from tools.build.patch_state import verify_applied, verify_chromium_pin  # noqa: E402
 from tools.lib import cem_common as cc  # noqa: E402
 
 TARGET_DIR = "engine/extension_runtime"
@@ -59,7 +60,7 @@ def write_artifact_manifest(out: Path, source: Path, *, smoke: bool) -> None:
         path = out / name
         artifacts[name] = {"size": path.stat().st_size, "sha256": cc.sha256_file(path)}
     build = {
-        "role": "PRODUCTION_EXTENSION_RUNTIME",
+        "role": "REFERENCE_EXTENSION_RUNTIME_ELF",
         "scope": "manifest_core",
         "chromium_commit": chromium_commit(source),
         "elf_build_id": build_id.group(1),
@@ -88,10 +89,8 @@ def main(argv: list[str] | None = None) -> int:
     if not gn.is_file() or not ninja.is_file():
         parser.error("需要已同步依赖的 Linux Chromium checkout")
     try:
-        expected = cc.load_lock()["upstreams"]["chromium"]["commit"]
-        actual = chromium_commit(source)
-        if actual != expected:
-            raise cc.CemError(f"Chromium 提交 {actual} 与 upstream.lock 的 {expected} 不一致")
+        verify_chromium_pin(source)
+        verify_applied("chromorph-production")
         stage_runtime(source)
         write_args(out, abi="arm64", debug=False, template=ARGS_TEMPLATE)
         recipe_targets = [RUNTIME_TARGET]

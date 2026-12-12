@@ -1,0 +1,136 @@
+name: Upstream sync
+
+# Deliberate, manual upstream update. It checks out the candidate Chromium tag
+# on a self-hosted builder, probes every declared patch stack, and only then
+# writes the lock and opens a PR. main is never pushed to from this workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      chromium_tag:
+        description: Chromium Android stable tag (e.g. 160.0.8195.35)
+        required: true
+        type: string
+      thorium_branch:
+        description: Thorium branch matching that milestone
+        default: main
+        type: string
+      vanadium_tag:
+        description: Vanadium tag to record (defaults to the current pin)
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Probe candidate and open PR
+    runs-on: [self-hosted, linux, x64, chromorph-chromium]
+    timeout-minutes: 720
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CHROMIUM_TAG: ${{ inputs.chromium_tag }}
+      THORIUM_BRANCH: ${{ inputs.thorium_branch }}
+      VANADIUM_TAG: ${{ inputs.vanadium_tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Check out candidate Chromium tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v gclient >/dev/null || {
+            echo "::error::gclient not on PATH; install depot_tools on the builder"
+            exit 1
+          }
+          src=upstream/chromium/src
+          test -d "$src/.git" || {
+            echo "::error::no Chromium checkout at $src"
+            exit 1
+          }
+          git -C "$src" fetch --depth=1 origin "refs/tags/${CHROMIUM_TAG}:refs/tags/${CHROMIUM_TAG}"
+          git -C "$src" checkout -f "refs/tags/${CHROMIUM_TAG}"
+          (cd upstream/chromium && gclient sync -D --force --reset \
+            --with_branch_heads --with_tags --nohooks)
+          git -C "$src" checkout -f "refs/tags/${CHROMIUM_TAG}"
+          (cd upstream/chromium && gclient runhooks)
+          git -C "$src" rev-parse HEAD
+
+      - name: Validate stacks and write candidate lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          args=(--chromium-tag "$CHROMIUM_TAG" --thorium-branch "$THORIUM_BRANCH"
+                --json artifacts/upstream-sync.json)
+          if [ -n "${VANADIUM_TAG:-}" ]; then
+            args+=(--vanadium-tag "$VANADIUM_TAG")
+          fi
+          python tools/sync/upstream_sync.py "${args[@]}" --write-lock
+          python tools/sync/gen_provenance.py
+
+      - name: Upload sync report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-sync-failure-${{ github.sha }}
+          path: artifacts/upstream-sync.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Commit candidate on a branch and open a PR
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch="upstream-sync/${CHROMIUM_TAG}"
+          git config user.name "chromorph-upstream-sync"
+          git config user.email "upstream-sync@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add upstream.lock patches provenance artifacts/upstream-sync.json
+          if git diff --cached --quiet; then
+            echo "No candidate changes were produced; nothing to open."
+            exit 0
+          fi
+          git commit -m "Upstream sync: Chromium ${CHROMIUM_TAG}"
+          # The remote branch is owned by this workflow; force-with-lease keeps
+          # a concurrent manual push from being overwritten silently.
+          git push --force-with-lease origin "$branch"
+          cat > artifacts/upstream-sync-pr.md <<EOF
+          Candidate upstream update to Chromium ${CHROMIUM_TAG}.
+
+          - Thorium branch: ${THORIUM_BRANCH}
+          - Patch stacks probed: chromorph-production, chromorph-engine-build, chromorph-legacy
+          - Lock, stack pins and provenance regenerated and committed
+          - This PR was produced by \`.github/workflows/upstream-sync.yml\`
+
+          The production build and real-device acceptance must pass before merge.
+          EOF
+          existing="$(gh pr list --head "$branch" --json number --jq '.[0].number')"
+          if [ -z "$existing" ] || [ "$existing" = "null" ]; then
+            gh pr create --base main --head "$branch" \
+              --title "Upstream sync: Chromium ${CHROMIUM_TAG}" \
+              --body-file artifacts/upstream-sync-pr.md
+          else
+            gh pr edit "$existing" --body-file artifacts/upstream-sync-pr.md
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upstream-sync-report-${{ github.sha }}
+          path: artifacts/upstream-sync.json
+          if-no-files-found: warn
+          retention-days: 30

@@ -1,0 +1,24 @@
+{
+  "name": "chromorph-legacy",
+  "description": "Historical reference-runtime and full EngineHost integration. Archived: it exists to reproduce Phase 7 artifacts from the same pinned upstream, and must never be a dependency of the production extension runtime or the LSPosed loader.",
+  "base_dir": ".",
+  "chromium_tag": "159.0.8154.58",
+  "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+  "thorium_commit": "95f35c9152e0f8ee83f9d9d795a6aa59663377e4",
+  "includes": ["chromorph-engine-build"],
+  "patches": [
+    {
+      "patch": "patches/chromorph/legacy/0001-reference-runtime-bootstrap.patch",
+      "source": "chromorph",
+      "required_for": "legacy-reference-runtime",
+      "note": "Seeds the command line and the bundled test extension for org.cem.reference. Test-only."
+    },
+    {
+      "patch": "patches/chromorph/legacy/0002-enginehost-integration.patch",
+      "source": "chromorph",
+      "required_for": "legacy-engine-host",
+      "note": "Wires the full EngineHost APK (IPC service, JNI bridge, Java sources, proguard keep rules). Superseded by the service-only extension runtime."
+    }
+  ],
+  "conditions": {}
+}
