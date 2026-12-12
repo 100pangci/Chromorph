@@ -60,4 +60,18 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
         android:focusable="false" />
+
+    <!-- Upstream extensions_menu_item.xml places a ListMenuButton here; the
+         host ListMenu infrastructure is not linkable, so a standard
+         ImageButton opens the ported row menu (details/permissions, reload,
+         uninstall) through a framework PopupMenu. -->
+    <ImageButton
+        android:id="@+id/extensions_menu_item_context_menu"
+        android:layout_width="40dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="4dp"
+        android:background="@null"
+        android:contentDescription="@string/cem_extensions_menu_more_description"
+        android:scaleType="center"
+        android:src="@drawable/ic_more_vert" />
 </LinearLayout>

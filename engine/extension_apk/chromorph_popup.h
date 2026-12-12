@@ -53,10 +53,15 @@ class ChromorphPopup : public content::WebContentsObserver,
                        public content::WebContentsDelegate,
                        public content::CompositorClient {
  public:
+  // `extension` may be null: the same WebContents+Compositor host also carries
+  // the chrome://extensions management page, which is not an extension popup.
+  // `auto_resize` is disabled for that page, whose size follows the host
+  // window instead of the document's preferred size.
   ChromorphPopup(content::BrowserContext* context,
                  const extensions::Extension* extension,
                  const GURL& url,
-                 ui::WindowAndroid* window_android);
+                 ui::WindowAndroid* window_android,
+                 bool auto_resize = true);
   ChromorphPopup(const ChromorphPopup&) = delete;
   ChromorphPopup& operator=(const ChromorphPopup&) = delete;
   ~ChromorphPopup() override;
@@ -132,6 +137,7 @@ class ChromorphPopup : public content::WebContentsObserver,
   base::android::ScopedJavaGlobalRef<jobject> surface_ref_;
   gfx::Size surface_size_;
   gfx::Size preferred_size_ = gfx::Size(25, 25);
+  bool auto_resize_enabled_ = true;
   bool attached_ = false;
   bool loaded_ = false;
   bool closed_ = false;

@@ -30,11 +30,13 @@ constexpr gfx::Size kMaxSize = gfx::Size(800, 600);
 ChromorphPopup::ChromorphPopup(content::BrowserContext* context,
                                const extensions::Extension* extension,
                                const GURL& url,
-                               ui::WindowAndroid* window_android)
+                               ui::WindowAndroid* window_android,
+                               bool auto_resize)
     : context_(context),
-      extension_id_(extension->id()),
+      extension_id_(extension ? extension->id() : std::string()),
       url_(url),
-      window_android_(window_android) {
+      window_android_(window_android),
+      auto_resize_enabled_(auto_resize) {
   content::WebContents::CreateParams params(context_);
   params.initially_hidden = false;
   web_contents_ = content::WebContents::Create(params);
@@ -203,7 +205,7 @@ void ChromorphPopup::RenderFrameCreated(
     content::RenderFrameHost* render_frame_host) {
   // Only the initial main frame, not speculative ones (upstream
   // ExtensionActionPopupContents::RenderFrameCreated).
-  if (!web_contents_ ||
+  if (!auto_resize_enabled_ || !web_contents_ ||
       render_frame_host != web_contents_->GetPrimaryMainFrame()) {
     return;
   }
@@ -213,7 +215,8 @@ void ChromorphPopup::RenderFrameCreated(
 void ChromorphPopup::RenderFrameHostChanged(
     content::RenderFrameHost* old_host,
     content::RenderFrameHost* new_host) {
-  if (!web_contents_ || new_host != web_contents_->GetPrimaryMainFrame()) {
+  if (!auto_resize_enabled_ || !web_contents_ ||
+      new_host != web_contents_->GetPrimaryMainFrame()) {
     return;
   }
   // The initial main frame host is swapped in before it has a renderer

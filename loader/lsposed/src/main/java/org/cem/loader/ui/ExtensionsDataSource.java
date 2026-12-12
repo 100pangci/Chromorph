@@ -31,15 +31,22 @@ public interface ExtensionsDataSource {
         public final boolean hasAction;
         /** Executing that action opens its manifest popup. */
         public final boolean hasPopup;
+        /** Active API permissions as reported by PermissionsData. */
+        public final List<String> apiPermissions;
+        /** Active explicit host permissions as reported by PermissionsData. */
+        public final List<String> hostPermissions;
 
         public Entry(String id, String name, String version, boolean enabled,
-                     boolean hasAction, boolean hasPopup) {
+                     boolean hasAction, boolean hasPopup,
+                     List<String> apiPermissions, List<String> hostPermissions) {
             this.id = id;
             this.name = name;
             this.version = version;
             this.enabled = enabled;
             this.hasAction = hasAction;
             this.hasPopup = hasPopup;
+            this.apiPermissions = apiPermissions;
+            this.hostPermissions = hostPermissions;
         }
     }
 
@@ -128,10 +135,61 @@ public interface ExtensionsDataSource {
                       String error);
     }
 
+    /**
+     * The live chrome://extensions management page hosted by the runtime.
+     *
+     * <p>{@code pageId} is the same popup id the surface/input transactions
+     * use; the page is a real WebContents navigated to chrome://extensions and
+     * served by the runtime's upstream Thorium page data source.
+     */
+    final class Page {
+        public final String pageId;
+        public final String url;
+
+        public Page(String pageId, String url) {
+            this.pageId = pageId;
+            this.url = url;
+        }
+    }
+
+    /** Result of opening the management page, delivered on the main thread. */
+    interface PageCallback {
+        void onResult(Page page, String error);
+    }
+
+    /**
+     * Opens the upstream chrome://extensions page inside the runtime through
+     * {@code engine.extensions.page op=open}. {@code pageUrl} is the full
+     * chrome://extensions URL, including the page router's {@code ?id=} /
+     * {@code ?activity=} / {@code ?options=} deep links; the router
+     * (extensions.js GetCurrentPage) owns those views, so the loader never
+     * draws a second management UI. Never blocks the calling thread.
+     */
+    void openExtensionsPage(@NonNull String pageUrl, @NonNull PageCallback callback);
+
+    /** Closes and destroys the management page. Never blocks the calling thread. */
+    void closePage(@NonNull String pageId);
+
     /** Result callback for toolbar actions, always delivered on the main thread. */
     interface ActionCallback {
         void onResult(@NonNull List<Action> actions, String error);
     }
+
+    /**
+     * Uninstalls the extension through the runtime's real uninstall path
+     * ({@code UNINSTALL_REASON_USER_INITIATED}, prefs commit, staging files
+     * removed).
+     */
+    void uninstall(@NonNull String id, @NonNull ToggleCallback callback);
+
+    /**
+     * Reloads the extension through the runtime's real ExtensionRegistrar.
+     * {@code expectEnabled} is the row's state before reload; upstream reload
+     * is asynchronous, so the callback fires only after the registry has
+     * settled back to that state (or the wait times out).
+     */
+    void reload(@NonNull String id, boolean expectEnabled,
+                @NonNull ToggleCallback callback);
 
     /** Requests the installed extension list. Never blocks the calling thread. */
     void list(@NonNull Callback callback);

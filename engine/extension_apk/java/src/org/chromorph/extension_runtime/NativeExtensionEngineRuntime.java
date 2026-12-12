@@ -208,6 +208,10 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
                 ready ? "real popup WebContents rendered by the runtime's"
                         + " extension renderer over a host Surface"
                         : unavailableReason));
+        rows.add(row(CapabilityIds.ENGINE_EXTENSIONS_PAGE, wiredStatus,
+                ready ? "upstream chrome://extensions WebUI served by the"
+                        + " runtime and rendered over the popup host"
+                        : unavailableReason));
         rows.add(row(CapabilityIds.ENGINE_EVENT_DISPATCH, wiredStatus,
                 ready ? "real EventRouter dispatch to extension listeners"
                         : unavailableReason));
@@ -327,6 +331,20 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
                 @Override
                 public String call() {
                     return mPopupController.handle(request);
+                }
+            }, method);
+        }
+        if (CapabilityIds.ENGINE_EXTENSIONS_PAGE.equals(method)) {
+            requireReady(method);
+            // open has no id (the page is not an extension); state/close name
+            // the live page by popup_id, which the controller validates per
+            // op just like the popup request.
+            checkCancelled(method, token);
+            final String request = Json.write(params);
+            return readNativeMap(new Callable<String>() {
+                @Override
+                public String call() {
+                    return mPopupController.handlePage(request);
                 }
             }, method);
         }

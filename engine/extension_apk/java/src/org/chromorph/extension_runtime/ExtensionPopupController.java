@@ -112,6 +112,78 @@ final class ExtensionPopupController {
         return error("unknown popup op: " + op);
     }
 
+    /**
+     * Handles an {@code engine.extensions.page} request. Runs on the UI
+     * thread; the chrome://extensions management page shares this popup host
+     * (same WebContents+Compositor delegates, same Surface/input transfer),
+     * and only the create path differs: no extension id and no auto-resize.
+     * {@code state}/{@code close} address the page by popup id and reuse the
+     * popup handlers unchanged.
+     */
+    String handlePage(String requestJson) {
+        Map<String, Object> request;
+        try {
+            request = Json.parseObject(requestJson);
+        } catch (Throwable t) {
+            return error("page request is not valid JSON: " + t.getMessage());
+        }
+        Object rawOp = request.get("op");
+        String op = rawOp instanceof String ? (String) rawOp : "";
+        if ("open".equals(op)) {
+            Object rawUrl = request.get("url");
+            String url = rawUrl instanceof String ? (String) rawUrl
+                    : "chrome://extensions/";
+            return openPage(url);
+        }
+        return handle(requestJson);
+    }
+
+    private String openPage(String url) {
+        String pageId = UUID.randomUUID().toString();
+        WindowAndroid windowAndroid = null;
+        try {
+            windowAndroid = new WindowAndroid(mContext, /* occlusionTrackingAllowed= */ false);
+            String created = ExtensionRuntimeServiceJni.get()
+                    .nativePopupCreatePage(pageId, windowAndroid, url);
+            Map<String, Object> answer;
+            try {
+                answer = Json.parseObject(created);
+            } catch (Throwable t) {
+                throw new IllegalStateException(
+                        "native page create returned unparseable JSON", t);
+            }
+            if (!Boolean.TRUE.equals(answer.get("ok"))) {
+                return created;
+            }
+            WebContents webContents = ExtensionRuntimeServiceJni.get()
+                    .nativePopupWebContents(pageId);
+            if (webContents == null) {
+                throw new IllegalStateException("native page has no WebContents");
+            }
+            FrameLayout containerView = new FrameLayout(mContext);
+            webContents.setDelegates(
+                    VersionInfo.getProductVersion(),
+                    ViewAndroidDelegate.createBasicDelegate(containerView),
+                    /* accessDelegate= */ null,
+                    windowAndroid,
+                    WebContents.createDefaultInternalsHolder());
+            Popup page = new Popup(pageId, windowAndroid, containerView);
+            page.webContents = webContents;
+            mPopups.put(pageId, page);
+            if (!ExtensionRuntimeServiceJni.get().nativePopupLoad(pageId)) {
+                throw new IllegalStateException("native page did not start loading");
+            }
+            return created;
+        } catch (Throwable t) {
+            Log.e(TAG, "extensions page open failed", t);
+            ExtensionRuntimeServiceJni.get().nativePopupDestroy(pageId);
+            if (windowAndroid != null) {
+                windowAndroid.destroy();
+            }
+            return error("extensions page open failed: " + t);
+        }
+    }
+
     private String open(Map<String, Object> request) {
         String extensionId = stringField(request, "id");
         if (extensionId.isEmpty()) {

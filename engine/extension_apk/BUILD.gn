@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 import("//build/config/android/rules.gni")
+import("//tools/grit/grit_rule.gni")
 import("//tools/grit/repack.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 
@@ -20,6 +21,22 @@ _browser_product_targets = [
 generate_jni("extension_runtime_jni_headers") {
   sources =
       [ "java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java" ]
+}
+
+# The upstream chrome://extensions build products, vendored byte-for-byte from
+# the reference Thorium M159 (resources/extensions_ui/PROVENANCE.md).
+#
+# Chromium sources stay unmodified: grit() points at a middle-layer
+# resource_ids.spec through its "resource_ids" argument, and the first id lies
+# above every id the upstream spec assigns, so this pak merges with upstream
+# paks without collisions.
+grit("extensions_ui_resources") {
+  source = "resources/extensions_ui/extensions_ui_resources.grd"
+  resource_ids = "resources/extensions_ui/resource_ids.spec"
+  outputs = [
+    "grit/extensions_ui_resources.h",
+    "extensions_ui_resources.pak",
+  ]
 }
 
 android_library("extension_runtime_java") {
@@ -84,6 +101,22 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     "chromorph_content_renderer_client.h",
     "chromorph_content_utility_client.cc",
     "chromorph_content_utility_client.h",
+    # chrome.developerPrivate: the middle-layer port of the functions the
+    # upstream chrome://extensions page calls (chrome/browser/... cannot be
+    # linked here).
+    "chromorph_developer_prefs.h",
+    "chromorph_developer_private.cc",
+    "chromorph_developer_private.h",
+    # Fans runtime registry/prefs/permission changes out to the page as
+    # developerPrivate onItemStateChanged/onProfileStateChanged events.
+    "chromorph_developer_private_event_router.cc",
+    "chromorph_developer_private_event_router.h",
+    # developer_private ExtensionInfo/ProfileInfo generation against the
+    # runtime's real ExtensionRegistry/PermissionSet/ImageLoader.
+    "chromorph_extension_info_generator.cc",
+    "chromorph_extension_info_generator.h",
+    "chromorph_profile_info.cc",
+    "chromorph_profile_info.h",
     "chromorph_extension_loader.cc",
     "chromorph_extension_loader.h",
     "chromorph_extension_system.cc",
@@ -94,8 +127,20 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     "chromorph_extensions_browser_client.h",
     "chromorph_extensions_renderer_client.cc",
     "chromorph_extensions_renderer_client.h",
+    "chromorph_extensions_ui.cc",
+    "chromorph_extensions_ui.h",
+    # chrome.management delegate: enable/disable/uninstall run through the real
+    # ExtensionRegistrar; consent paths fail closed.
+    "chromorph_management_api_delegate.cc",
+    "chromorph_management_api_delegate.h",
     "chromorph_popup.cc",
     "chromorph_popup.h",
+    "chromorph_theme_source.cc",
+    "chromorph_theme_source.h",
+    # Host-owned uninstall confirmation seam (fails closed until the loader
+    # dialog is connected).
+    "chromorph_uninstall_confirmation.cc",
+    "chromorph_uninstall_confirmation.h",
     "extension_action_api.cc",
     "extension_action_api.h",
     "extension_browser_client.cc",
@@ -113,14 +158,23 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
 
   deps = [
     ":extension_runtime_jni_headers",
+    ":extensions_ui_resources",
     "//base",
     "//base:i18n",
     # The popup compositor renders the WebContents' cc::slim layer tree into
     # the host surface, mirroring upstream ThinWebView's CompositorViewImpl.
     "//cc/slim",
     "//chrome/app:branded_strings",
+    # generated_resources carries the upstream chrome://extensions string table
+    # (IDS_EXTENSIONS_*, IDS_ADD, ...). It is a grit string target, not a
+    # browser-product target.
+    "//chrome/app:generated_resources",
     "//chrome/common:resources",
     "//chrome/common/extensions",
+    # The generated chrome.developerPrivate types (chrome/common/extensions/
+    # api/developer_private.webidl). Generated value types only; no browser
+    # product target.
+    "//chrome/common/extensions/api",
     "//components/crash/core/common:crash_key",
     # crx_file::id_util derives the id from the signed CRX3 header so the
     # installer callback can name the extension the archive declares.
@@ -144,6 +198,9 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     "//content/public/renderer",
     "//content/public/utility",
     "//extensions/browser",
+    # The upstream chrome.management API implementation. Its delegate is the
+    # middle-layer ChromorphManagementAPIDelegate.
+    "//extensions/browser/api/management:management",
     "//extensions/common",
     "//extensions/common:mojom",
     "//extensions/renderer:renderer",
@@ -158,6 +215,9 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     "//ui/gfx",
     "//ui/gfx/codec:codec",
     "//ui/resources",
+    # The management page is hosted through content's WebUI machinery:
+    # WebUIDataSource, MojoWebUIController and webui::SetupWebUIDataSource.
+    "//ui/webui",
     "//url",
   ]
 
@@ -177,11 +237,18 @@ repack("extension_runtime_pak") {
   sources = [
     "$root_gen_dir/chrome/branded_strings_en-US.pak",
     "$root_gen_dir/chrome/common_resources.pak",
+    # The upstream chrome://extensions string table (IDS_EXTENSIONS_*) that the
+    # management page's data source reads.
+    "$root_gen_dir/chrome/generated_resources_en-US.pak",
     # SandboxedUnpacker runs the out-of-process unzip service, whose display
     # name lives in components strings. Without this pak CRX3 install aborts
     # in ResourceBundle before verification can even run.
     "$root_gen_dir/components/strings/components_strings_en-US.pak",
     "$root_gen_dir/content/content_resources.pak",
+    # The vendored upstream chrome://extensions page (HTML, rollup JS, theme
+    # colors, channel logo). Kept in the middle layer so no upstream grd or
+    # resource_ids entry changes.
+    "$root_gen_dir/engine/extension_apk/extensions_ui_resources.pak",
     # ExtensionActionManager seeds every manifest action's IconImage with
     # ExtensionAction::FallbackIcon() (IDR_EXTENSIONS_FAVICON), so the
     # browser-side extension image pak is required for action creation.
@@ -197,9 +264,15 @@ repack("extension_runtime_pak") {
     "$root_gen_dir/ui/resources/ui_resources_100_percent.pak",
     "$root_gen_dir/ui/strings/app_locale_settings_en-US.pak",
     "$root_gen_dir/ui/strings/ui_strings_en-US.pak",
+    # chrome://resources serves the page's shared modules (lit rollup, load
+    # time data, cr.js, mojo bindings, md_colors.css, images). Content
+    # registers this data source for every BrowserContext automatically.
+    "$root_gen_dir/ui/webui/resources/webui_resources.pak",
   ]
   deps = [
+    ":extensions_ui_resources",
     "//chrome/app:branded_strings",
+    "//chrome/app:generated_resources",
     "//chrome/common:resources",
     "//components/strings:components_strings",
     "//content:content_resources",
@@ -214,6 +287,7 @@ repack("extension_runtime_pak") {
     "//third_party/blink/public/strings",
     "//ui/resources",
     "//ui/strings",
+    "//ui/webui/resources:resources",
   ]
   output = "$root_out_dir/chromorph_extension_runtime.pak"
 }

@@ -52,6 +52,29 @@
         android:divider="@null"
         android:dividerHeight="0dp" />
 
+    <View
+        android:id="@+id/extensions_menu_manage_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?android:attr/listDivider" />
+
+    <!--
+      Opens the upstream chrome://extensions page hosted by the runtime in a
+      full-screen window over the official Chrome Activity. Same label as
+      upstream's menu footer ("Manage extensions").
+    -->
+    <TextView
+        android:id="@+id/extensions_menu_manage"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?android:attr/selectableItemBackground"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp"
+        android:text="@string/cem_extensions_menu_manage"
+        android:textAppearance="?android:attr/textAppearanceMedium" />
+
     <TextView
         android:id="@+id/extensions_menu_zero_state"
         android:layout_width="match_parent"

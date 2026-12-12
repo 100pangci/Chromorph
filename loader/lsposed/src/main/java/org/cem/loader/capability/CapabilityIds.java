@@ -59,6 +59,17 @@ public final class CapabilityIds {
     public static final String ENGINE_EXTENSION_STORAGE = "engine.extension.storage";
     public static final String ENGINE_EXTENSION_ACTION = "engine.extension.action";
     public static final String ENGINE_EXTENSION_POPUP = "engine.extension.popup";
+    // The upstream chrome://extensions page hosted by the runtime. It shares
+    // the popup WebContents host; the surface/input transactions stay
+    // engine.extension.popup because they address a live popup id.
+    public static final String ENGINE_EXTENSIONS_PAGE = "engine.extensions.page";
+    // Resolves a hosting dialog decision back to the engine: the upstream
+    // uninstall paths require a user confirmation owned by the browser UI.
+    public static final String ENGINE_EXTENSIONS_CONFIRM = "engine.extensions.confirm";
+    // Event published by the engine to the attached host when the management
+    // page asks to uninstall and official Chrome must show the dialog.
+    public static final String EVENT_EXTENSION_UNINSTALL_CONFIRM =
+            "engine.extensions.uninstallConfirm";
     public static final String ENGINE_EVENT_DISPATCH = "engine.event.dispatch";
     public static final String ENGINE_EVENT_BROADCAST = "engine.event.broadcast";
     public static final String ENGINE_RUNTIME_MESSAGE = "engine.runtime.message";

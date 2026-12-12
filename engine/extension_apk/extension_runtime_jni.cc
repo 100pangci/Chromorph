@@ -58,6 +58,7 @@
 #include "engine/extension_apk/chromorph_extension_loader.h"
 #include "engine/extension_apk/chromorph_extension_system.h"
 #include "engine/extension_apk/chromorph_extensions_browser_client.h"
+#include "engine/extension_apk/chromorph_extensions_ui.h"
 #include "engine/extension_apk/chromorph_popup.h"
 #include "extensions/browser/api/declarative_net_request/composite_matcher.h"
 #include "extensions/browser/api/declarative_net_request/constants.h"
@@ -400,6 +401,14 @@ constexpr char kUnpackedRecordName[] = "cem-ipc-unpacked.txt";
 // It is set when an unpacked install is accepted, exactly like the Phase 7
 // bridge; official Chrome's profile is never touched.
 constexpr char kDeveloperModePref[] = "extensions.ui.developer_mode";
+
+// chrome/browser/ui/webui/extensions/extensions_ui_prefs.cc also registers
+// this preference (default true) for the chrome://extensions page's "pin new
+// extensions by default" toggle. It is the same persisted key
+// chrome/common/pref_names.h defines, so the runtime keeps the profile
+// compatible with Chrome.
+constexpr char kExtensionsPinnedByDefaultPref[] =
+    "extensions.pinned_by_default";
 
 base::FilePath UnpackedRecordPath(content::BrowserContext* context) {
   return context->GetPath().AppendASCII(kUnpackedRecordName);
@@ -1233,6 +1242,9 @@ std::string StartExtensionRuntime(const std::string& extension_dir_utf8,
   registry->RegisterBooleanPref(
       kDeveloperModePref, false,
       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+  registry->RegisterBooleanPref(
+      kExtensionsPinnedByDefaultPref, true,
+      user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
 
   PrefServiceFactory pref_service_factory;
   pref_service_factory.set_async(false);
@@ -1249,6 +1261,9 @@ std::string StartExtensionRuntime(const std::string& extension_dir_utf8,
   // the authenticated IPC surface is the developer-mode decision. Persist the
   // same key Chrome's developer-mode switch writes.
   state->prefs->SetBoolean(kDeveloperModePref, true);
+  // chrome://extensions reads the same preference for its developer-mode
+  // toolbar. Install it before the page can be created.
+  ::chromorph::SetExtensionsUIPrefs(state->prefs.get());
 
   // 2. BrowserContext + keyed service factories.
   state->context =
@@ -1288,6 +1303,12 @@ std::string StartExtensionRuntime(const std::string& extension_dir_utf8,
     return FailureStatus("keyed-services",
                          "extension keyed services are unavailable");
   }
+
+  // The upstream chrome://extensions page refreshes through
+  // developerPrivate events. The router observes the keyed services created
+  // above, so it starts only now; events broadcast before the page registers
+  // its listeners are simply not delivered.
+  extension_browser_client->StartDeveloperPrivateEventRouter();
 
   auto* extension_system =
       ::chromorph::ChromorphExtensionSystemFactory::GetInstance()
@@ -2744,6 +2765,49 @@ std::string JNI_ExtensionRuntimeService_NativePopupCreate(
   return StatusJson(std::move(dict));
 }
 
+std::string JNI_ExtensionRuntimeService_NativePopupCreatePage(
+    JNIEnv* env,
+    const std::string& popup_id,
+    ui::WindowAndroid* window_android,
+    const std::string& url) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  if (popup_id.empty()) {
+    return ErrorJson("page create needs a page id");
+  }
+  RuntimeState* state = GetRuntimeState();
+  if (!state->context) {
+    return ErrorJson("extension runtime is not started");
+  }
+  if (!window_android) {
+    return ErrorJson("page create needs a WindowAndroid");
+  }
+  // The management page is a real chrome://extensions WebContents served by
+  // ChromorphExtensionsUI (the upstream Thorium page/data source). It shares
+  // the popup host: the loader supplies a Surface and forwards input, and the
+  // runtime renders it through the same Compositor. Auto-resize stays off
+  // because the host window owns the page size.
+  //
+  // The page's own router reads ?id= / ?activity= / ?options= from the query
+  // (extensions.js GetCurrentPage), so the loader opens the upstream details
+  // view by deep-linking here instead of drawing a second management UI.
+  GURL page_url(url.empty() ? "chrome://extensions/" : url);
+  if (!page_url.is_valid() || !page_url.SchemeIs("chrome") ||
+      page_url.host() != "extensions") {
+    return ErrorJson("page url must be a chrome://extensions/ URL");
+  }
+  state->popups.erase(popup_id);
+  auto page = std::make_unique<::chromorph::ChromorphPopup>(
+      state->context.get(), /*extension=*/nullptr, page_url, window_android,
+      /*auto_resize=*/false);
+  state->popups.emplace(popup_id, std::move(page));
+
+  base::DictValue dict;
+  dict.Set("ok", true);
+  dict.Set("popup_id", popup_id);
+  dict.Set("url", page_url.spec());
+  return StatusJson(std::move(dict));
+}
+
 content::WebContents* JNI_ExtensionRuntimeService_NativePopupWebContents(
     JNIEnv* env,
     const std::string& popup_id) {
@@ -2869,6 +2933,8 @@ void JNI_ExtensionRuntimeService_NativeStop(JNIEnv* env) {
         ->ClearMainContext();
   }
   state->context.reset();
+  // The management page must never observe a destroyed PrefService.
+  ::chromorph::SetExtensionsUIPrefs(nullptr);
   state->prefs.reset();
   StoreStatus(R"({"ready":false,"stopped":true})");
 }

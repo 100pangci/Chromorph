@@ -66,6 +66,14 @@ artifacts/*
 !artifacts/g7-overflow-popup-grow.png
 !artifacts/g7-overflow-popup-closed.png
 !artifacts/g7-toolbar-overflow-logcat.txt
+# Phase 8 G7: chrome://extensions opened inside official Chrome from the real
+# host omnibox, with the grafted upstream management page rendered in the tab,
+# the menu entry and the ?id= deep link. The log is a direct `adb logcat -d -s
+# CEM` capture; screenshots are device frames from the same runs.
+!artifacts/phase8-chrome-extensions-entry/
+!artifacts/phase8-chrome-extensions-entry/*.md
+!artifacts/phase8-chrome-extensions-entry/*.txt
+!artifacts/phase8-chrome-extensions-entry/*.png
 
 # Test-only engine host ACL variant. Selected by cem_enginehost_acceptance=true
 # and generated during the acceptance build; it must never enter a release

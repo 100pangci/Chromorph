@@ -23,6 +23,7 @@ class ExtensionBrowserMainParts : public content::BrowserMainParts {
 
   // content::BrowserMainParts:
   int PreEarlyInitialization() override;
+  void PostCreateMainMessageLoop() override;
 };
 
 }  // namespace chromorph

@@ -27,6 +27,8 @@ class SafeBrowsingDelegate;
 
 namespace chromorph {
 
+class ChromorphDeveloperPrivateEventRouter;
+
 // Embedder implementation for the Chromium extensions subsystem hosted inside
 // the official Chrome process. There is exactly one on-the-record context and
 // no incognito/guest/system contexts, so most of the polymorphic surface
@@ -43,6 +45,11 @@ class ChromorphExtensionsBrowserClient
       const ChromorphExtensionsBrowserClient&) = delete;
 
   void SetMainContext(content::BrowserContext* context);
+
+  // Starts the developerPrivate event fan-out used by the upstream
+  // chrome://extensions page. Must run after CreateBrowserContextServices:
+  // the router observes ExtensionPrefs/PermissionsManager/WarningService.
+  void StartDeveloperPrivateEventRouter();
   // Must be called before the main context is destroyed: it drops the
   // CrxInstaller support objects that hold raw pointers into the context, so
   // no redirect keeps a dangling raw_ptr and a later start can publish a new
@@ -169,6 +176,8 @@ class ChromorphExtensionsBrowserClient
   // StorageFrontend calls ExtensionsAPIClient::Get() unconditionally. The
   // base implementation provides the defaults an extension runtime needs
   // (only local storage, no embedder-specific caches).
+  std::unique_ptr<ChromorphDeveloperPrivateEventRouter>
+      developer_private_event_router_;
   std::unique_ptr<extensions::ExtensionsAPIClient> api_client_;
   std::unique_ptr<extensions::NullExtensionCache> extension_cache_;
   std::unique_ptr<extensions::SafeBrowsingDelegate> safe_browsing_delegate_;

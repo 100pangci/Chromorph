@@ -1,0 +1,12 @@
+12-13 02:16:17.802 25747 25747 I CEM     : CEM host navigation resolved: org.chromium.chrome.browser.tab.TabImpl.j(org.chromium.content_public.browser.LoadUrlParams) params=(int,GURL,) (String,int,) (GURL,)  kind=4
+12-13 02:16:18.749 25747 25855 I CEM     : CEM engine attachment complete: session=9ed89470-b69c-48c6-a7dd-379e3c1e1762 caps={engine.health=AVAILABLE, engine.capabilities=AVAILABLE, engine.runtime_state=AVAILABLE, engine.extension.list=AVAILABLE, engine.extension.get=AVAILABLE, engine.extension.install=AVAILABLE, engine.extension.uninstall=AVAILABLE, engine.extension.enable=AVAILABLE, engine.extension.disable=AVAILABLE, engine.extension.reload=AVAILABLE, engine.extension.storage=AVAILABLE, engine.extension.action=AVAILABLE, engine.extension.popup=AVAILABLE, engine.extensions.page=AVAILABLE, engine.event.dispatch=AVAILABLE, engine.event.broadcast=AVAILABLE, engine.runtime.message=AVAILABLE, engine.dnr.evaluate=AVAILABLE} attempt=0
+12-13 02:16:42.602 25747 25747 I CEM     : CEM host navigation requested: chrome://extensions/
+12-13 02:16:45.689 25747 25747 I CEM     : CEM extensions page dismissed: system=true back=false
+12-13 02:17:06.615 25747 25747 I CEM     : CEM host navigation requested: chrome://extensions/
+12-13 02:17:07.318 25747 25747 I CEM     : CEM extensions page opens without a host URL transition: chrome://extensions/
+12-13 02:17:26.693 25747 25747 I CEM     : CEM extensions page dismissed: system=true back=false
+12-13 02:19:13.092 25747 25747 I CEM     : CEM extensions page back
+12-13 02:19:13.100 25747 25747 I CEM     : CEM extensions page dismissed: system=false back=true
+12-13 02:20:37.283 25747 25747 I CEM     : CEM host navigation requested: chrome://extensions/?id=cchinagccheacnebkpnajdbcjecddcho
+12-13 02:21:04.322 25747 25747 I CEM     : CEM extensions page back
+12-13 02:21:04.328 25747 25747 I CEM     : CEM extensions page dismissed: system=false back=true

@@ -45,6 +45,11 @@ public final class ExtensionToolbarInjector {
 
     private static final ExtensionsDataSource DATA_SOURCE = new IpcExtensionsDataSource();
 
+    /** The process-wide engine-backed data source (menu and page entry share it). */
+    static ExtensionsDataSource dataSource() {
+        return DATA_SOURCE;
+    }
+
     /** Activities already handled, weakly so a destroyed activity is collectable. */
     private static final Map<Activity, Boolean> sHandled =
             Collections.synchronizedMap(new WeakHashMap<Activity, Boolean>());
@@ -68,6 +73,11 @@ public final class ExtensionToolbarInjector {
      */
     public static void onActivityReady(@NonNull Activity activity) {
         final Activity target = activity;
+        try {
+            ChromeExtensionsEntry.onActivityReady(activity);
+        } catch (Throwable t) {
+            Log.w(TAG, "CEM chrome://extensions entry wiring failed: " + t);
+        }
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
             schedule(target, 0);
             return;
@@ -210,11 +220,12 @@ public final class ExtensionToolbarInjector {
     }
 
     /**
-     * The module's own package context inside the host process, or null when
-     * the package cannot be resolved. Cached for the process lifetime.
+     * The module's own package context inside the host process (also the
+     * module resource context for the page entry), or null when the package
+     * cannot be resolved. Cached for the process lifetime.
      */
     @Nullable
-    private static android.content.Context moduleContext(@NonNull Activity activity) {
+    static android.content.Context moduleContext(@NonNull Activity activity) {
         android.content.Context cached = sModuleContext;
         if (cached != null) {
             return cached;

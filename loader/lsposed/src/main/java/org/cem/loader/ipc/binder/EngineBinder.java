@@ -110,6 +110,15 @@ public final class EngineBinder extends Binder implements IpcTransport {
         this.popupSink = sink;
     }
 
+    /**
+     * The protocol peer bound to this session, or {@code null} before
+     * {@link #bind}. The service uses it to publish engine-to-host events
+     * (for example the uninstall confirmation request) to a subscribed host.
+     */
+    public synchronized IpcPeer peer() {
+        return peer;
+    }
+
     /** Attaches the protocol peer; this binder's transport is already the sink. */
     public void bind(IpcPeer peer) {
         if (peer == null) {
@@ -200,21 +209,8 @@ public final class EngineBinder extends Binder implements IpcTransport {
      * in the runtime draws into it.
      */
     private boolean onAttachSurface(int uid, Parcel data, Parcel reply) {
-        String popupId;
-        Surface surface;
-        int width;
-        int height;
-        try {
-            popupId = data.readString();
-            width = data.readInt();
-            height = data.readInt();
-            int hasSurface = data.readInt();
-            surface = hasSurface != 0 ? Surface.CREATOR.createFromParcel(data) : null;
-        } catch (RuntimeException e) {
-            reply.writeNoException();
-            reply.writeInt(STATUS_BAD_FRAME);
-            return true;
-        }
+        // Authenticate before materialising a Surface: every rejected
+        // transaction would otherwise leak a native Surface object.
         PopupSink sink;
         synchronized (this) {
             if (clientCallback == null || uid != clientUid) {
@@ -224,15 +220,38 @@ public final class EngineBinder extends Binder implements IpcTransport {
             }
             sink = popupSink;
         }
-        if (sink == null) {
+        String popupId;
+        Surface surface = null;
+        int width;
+        int height;
+        try {
+            popupId = data.readString();
+            width = data.readInt();
+            height = data.readInt();
+            int hasSurface = data.readInt();
+            if (hasSurface != 0) {
+                surface = Surface.CREATOR.createFromParcel(data);
+            }
+        } catch (RuntimeException e) {
+            if (surface != null) {
+                surface.release();
+            }
+            reply.writeNoException();
+            reply.writeInt(STATUS_BAD_FRAME);
+            return true;
+        }
+        if (sink == null || popupId == null) {
+            // Never handed to the runtime; whoever created it here owns it.
+            if (surface != null) {
+                surface.release();
+            }
             reply.writeNoException();
             reply.writeInt(STATUS_REJECTED);
             return true;
         }
         boolean accepted;
         try {
-            accepted = popupId != null && sink.attachPopupSurface(popupId,
-                    surface, width, height);
+            accepted = sink.attachPopupSurface(popupId, surface, width, height);
         } catch (RuntimeException e) {
             accepted = false;
         }
@@ -247,9 +266,20 @@ public final class EngineBinder extends Binder implements IpcTransport {
      * WebContents.
      */
     private boolean onPopupInput(int uid, Parcel data, Parcel reply) {
+        // Authenticate before materialising the event; rejected transactions
+        // must not leave native MotionEvent/KeyEvent objects behind.
+        PopupSink sink;
+        synchronized (this) {
+            if (clientCallback == null || uid != clientUid) {
+                reply.writeNoException();
+                reply.writeInt(STATUS_NOT_REGISTERED);
+                return true;
+            }
+            sink = popupSink;
+        }
         String popupId;
         int kind;
-        Parcelable event;
+        Parcelable event = null;
         try {
             popupId = data.readString();
             kind = data.readInt();
@@ -264,33 +294,36 @@ public final class EngineBinder extends Binder implements IpcTransport {
                 return true;
             }
         } catch (RuntimeException e) {
+            recycleEvent(event);
             reply.writeNoException();
             reply.writeInt(STATUS_BAD_FRAME);
             return true;
         }
-        PopupSink sink;
-        synchronized (this) {
-            if (clientCallback == null || uid != clientUid) {
-                reply.writeNoException();
-                reply.writeInt(STATUS_NOT_REGISTERED);
-                return true;
-            }
-            sink = popupSink;
-        }
-        if (sink == null) {
+        if (sink == null || popupId == null) {
+            // Never handed to the runtime; the caller owns the copy that was
+            // created from the parcel and must release it here.
+            recycleEvent(event);
             reply.writeNoException();
             reply.writeInt(STATUS_REJECTED);
             return true;
         }
         boolean accepted;
         try {
-            accepted = popupId != null && sink.popupInput(popupId, kind, event);
+            accepted = sink.popupInput(popupId, kind, event);
         } catch (RuntimeException e) {
             accepted = false;
         }
         reply.writeNoException();
         reply.writeInt(accepted ? STATUS_OK : STATUS_REJECTED);
         return true;
+    }
+
+    /** Releases a MotionEvent that was created from a rejected parcel. */
+    private static void recycleEvent(Parcelable event) {
+        if (event instanceof MotionEvent) {
+            ((MotionEvent) event).recycle();
+        }
+        // KeyEvent is a plain Java object with no native buffer to release.
     }
 
     private boolean onRegister(int uid, Parcel data, Parcel reply) {

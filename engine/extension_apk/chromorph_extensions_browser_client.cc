@@ -16,8 +16,11 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "engine/extension_apk/chromorph_developer_private.h"
+#include "engine/extension_apk/chromorph_developer_private_event_router.h"
 #include "engine/extension_apk/chromorph_extension_system.h"
 #include "engine/extension_apk/chromorph_extension_web_contents_observer.h"
+#include "engine/extension_apk/chromorph_management_api_delegate.h"
 #include "engine/extension_apk/extension_action_api.h"
 #include "extensions/browser/api/core_extensions_browser_api_provider.h"
 #include "extensions/browser/blocklist.h"
@@ -469,6 +472,22 @@ class ChromorphMessagingDelegate : public extensions::MessagingDelegate {
   }
 };
 
+// Registers the chrome.developerPrivate functions the upstream
+// chrome://extensions page calls. The implementations are the middle-layer
+// port in chromorph_developer_private.cc; the feature matches
+// developer_private.json's "contexts": ["webui"], so only chrome://extensions
+// pages can call them.
+class ChromorphDeveloperPrivateAPIProvider
+    : public extensions::ExtensionsBrowserAPIProvider {
+ public:
+  ChromorphDeveloperPrivateAPIProvider() = default;
+  ~ChromorphDeveloperPrivateAPIProvider() override = default;
+
+  void RegisterExtensionFunctions(ExtensionFunctionRegistry* registry) override {
+    RegisterDeveloperPrivateFunctions(registry);
+  }
+};
+
 class ChromorphExtensionsAPIClient : public extensions::ExtensionsAPIClient {
  public:
   ChromorphExtensionsAPIClient()
@@ -488,10 +507,24 @@ class ChromorphExtensionsAPIClient : public extensions::ExtensionsAPIClient {
     return messaging_delegate_.get();
   }
 
+  // ManagementAPI's constructor unconditionally dereferences the delegate
+  // returned here; the base-class default is nullptr and crashes on the first
+  // chrome.management call from the extensions page.
+  extensions::ManagementAPIDelegate* CreateManagementAPIDelegate()
+      const override {
+    if (!management_api_delegate_) {
+      management_api_delegate_ =
+          std::make_unique<ChromorphManagementAPIDelegate>();
+    }
+    return management_api_delegate_.get();
+  }
+
  private:
   std::unique_ptr<ChromorphWebstorePrivateAPIDelegate>
       webstore_private_api_delegate_;
   std::unique_ptr<extensions::MessagingDelegate> messaging_delegate_;
+  mutable std::unique_ptr<ChromorphManagementAPIDelegate>
+      management_api_delegate_;
 };
 
 // The standalone runtime has no enterprise policy or extension management
@@ -625,6 +658,7 @@ ChromorphExtensionsBrowserClient::ChromorphExtensionsBrowserClient()
       std::make_unique<extensions::CoreExtensionsBrowserAPIProvider>());
   AddAPIProvider(std::make_unique<ChromorphActionAPIProvider>());
   AddAPIProvider(std::make_unique<ChromorphWebstoreAPIProvider>());
+  AddAPIProvider(std::make_unique<ChromorphDeveloperPrivateAPIProvider>());
 }
 
 ChromorphExtensionsBrowserClient::~ChromorphExtensionsBrowserClient() =
@@ -639,12 +673,22 @@ void ChromorphExtensionsBrowserClient::SetMainContext(
 }
 
 void ChromorphExtensionsBrowserClient::ClearMainContext() {
+  // The router observes keyed services owned by the context; it must go first.
+  developer_private_event_router_.reset();
   // The trackers observe the ExtensionRegistry and the blocklist keeps a raw
   // pointer to the context; both must go before the profile is destroyed.
   install_stage_tracker_.reset();
   install_tracker_.reset();
   blocklist_.reset();
   main_context_ = nullptr;
+}
+
+void ChromorphExtensionsBrowserClient::StartDeveloperPrivateEventRouter() {
+  if (!main_context_ || developer_private_event_router_) {
+    return;
+  }
+  developer_private_event_router_ =
+      std::make_unique<ChromorphDeveloperPrivateEventRouter>(main_context_);
 }
 
 void ChromorphExtensionsBrowserClient::Init() {}

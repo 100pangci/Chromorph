@@ -236,6 +236,30 @@ software at present.
   [Overflow evidence](artifacts/phase8-extension-g7-toolbar-overflow.json) ·
   [Toolbar](artifacts/g7-toolbar-overflow.png) ·
   [Menu](artifacts/g7-extensions-overflow-menu.png)
+- Phase 8 G7 grafts a chrome://extensions entry into the unmodified official
+  Chrome. A tab navigated to `chrome://extensions/` commits an
+  `ERR_INVALID_URL` page, so the loader keeps Chrome's own navigation (the
+  omnibox and tab history retain the real URL), observes the active tab URL
+  through the JNI-locked `TabImpl.getUrl()` surface, and paints the runtime's
+  real upstream Thorium M159 management page (real `ExtensionRegistry` and
+  `developerPrivate`) over the tab's content area below Chrome's toolbar. No
+  second browser, WebView, or hand-drawn management UI is involved.
+  `HostTabBridge` resolves `TabImpl.loadUrl` by shape (a single parameter
+  whose simple name is `LoadUrlParams`; Chrome 158 keeps the `(String,int)`,
+  `(GURL)`, and `(int,GURL)` constructors), so the extensions menu's "Manage
+  extensions" performs a real host navigation and "Manage this extension"
+  deep-links `chrome://extensions/?id=<id>` into the page's own details view;
+  the loader's self-drawn details sheet is gone. The page window is placed
+  from the feature-matched `control_container`/`toolbar_container` bounds,
+  retries while the engine Binder session attaches, deduplicates in-flight
+  opens (a late result is closed when the host tab has left the page), and
+  reopens when a tab returns to the same `chrome://extensions` URL. Back is
+  attributed through the page window's own `OnBackInvokedCallback`; focus
+  loss to a Chrome menu only hides the overlay and never rewrites Chrome's
+  URL or history. Four on-device flows pass (manual omnibox entry, back,
+  menu entry, `?id=` deep link) plus two regression checks (tab return,
+  focus loss); screenshots and logs are in
+  [artifacts/phase8-chrome-extensions-entry](artifacts/phase8-chrome-extensions-entry/README.md).
 - Initial public source release under GPL-3.0-or-later.
 - Phase 6 capability framework: evidence-backed `CapabilityRegistry` (no
   AVAILABLE without validation, no provider stealing a validated contract),

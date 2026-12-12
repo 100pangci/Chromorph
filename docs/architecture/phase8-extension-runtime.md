@@ -156,7 +156,7 @@ Chromium M159 已有 Desktop Android 扩展 UI。其编译受 `enable_extensions
 | 图标、badge 与 pin | `ExtensionActionIconUtil` 显示图标；`IconWithBadgeImageSource` 在原生侧合成 badge；`ToolbarActionsModel` 与 `ExtensionPrefs` 管理 pin | 提供真实扩展状态及按 tab 区分的数据；保留上游模型和权限边界 |
 | Popup | Android `ExtensionActionPopup` 负责容器，`extension_action_popup_contents.cc` 负责扩展内容与生命周期 | 已按此分工在 G7 实现：宿主窗口持锚点与 Surface/输入，运行时真实 `WebContents` 渲染 manifest popup；已验证 Origin、触摸、auto-resize、`window.close` 与 storage，IME/无障碍仍待补 |
 | 安装确认 | `ExtensionInstallDialogBridge`、`extension_install_dialog_view_android.cc` 和 `extension_install_dialog.xml` | 宿主承载上游确认 UI，运行时保存经过签名、ID 与授权检查的结果 |
-| 管理页 | `chrome_web_ui_configs.cc` 注册控制器，`ExtensionsUI`、`developerPrivate` 和 `chrome/browser/resources/extensions` 联动 | 验证宿主内显示、真实 WebUI 生命周期、资源协议、权限和错误。Thorium `app.ts` 的 opt-in 引导作为独立补丁来源记录 |
+| 管理页 | `chrome_web_ui_configs.cc` 注册控制器，`ExtensionsUI`、`developerPrivate` 和 `chrome/browser/resources/extensions` 联动 | 已在中间层承载：运行时以真实 WebContents 提供上游 Thorium M159 页面与 `developerPrivate`，loader 让 Chrome 标签真实导航到 `chrome://extensions` 并把页面绘制在内容区；地址栏与历史保持 Chrome 原生。入口与深链见 G7 宿主入口小节。Thorium `app.ts` 的 opt-in 引导作为独立补丁来源记录 |
 
 上游 Java、布局和字符串适合按原路径进行来源追踪。上游 C++ 模型依赖 Profile、当前标签和 JNI，优先把依赖替换收束在数据访问边界。官方宿主界面的运行时分析和 UI 实际移植仍属 G6–G7。
 
@@ -200,6 +200,18 @@ Popup 采用「宿主窗口 + 运行时 renderer」的分工，保持官方 Chro
 - **验收**：4 个 action 夹具下 `capacity=1`、`hidden=3`；视图树中 URL `[271,616]`（345 px 可视）、home `[0,162]`、`+` `[616,792]`、扩展入口 `[792,954]`、内联 action `[954,1116]`、tab switcher `[1116,1278]`、menu `[1278,1440]`，无重叠；菜单 popup 行打开真实 popup 并经页面 GROW 放大、`window.close()` 关闭，observer 行返回 `ok=true`。 [G7 溢出证据](../../artifacts/phase8-extension-g7-toolbar-overflow.json) · [布局截图](../../artifacts/g7-toolbar-overflow.png) · [菜单截图](../../artifacts/g7-extensions-overflow-menu.png)
 
 尚未覆盖：action 的固定/取消固定与拖拽顺序（上游由 `ToolbarActionsModel`/`ExtensionPrefs` 管理，当前顺序取 registry 安装顺序）、溢出菜单的站点权限/页脚、`chrome://extensions` 管理页。
+
+### G7 chrome://extensions 宿主入口与上游管理页承载
+
+官方 Chrome 158 没有扩展 WebUI：标签导航到 `chrome://extensions/` 会提交 `ERR_INVALID_URL`，但 omnibox 与标签历史保留真实 URL。宿主入口以该事实为嫁接点，不重写 Chrome 的导航与 UI：
+
+- **真实宿主导航**：`HostTabBridge` 在原有 TabImpl 构造函数/JNI getter 表面之外，按结构形状解析 `TabImpl.loadUrl`（单参数，参数简单名 `LoadUrlParams`；Chrome 158 保留 `(int,GURL)`/`(String,int)`/`(GURL)` 三种构造形状，按形状选择，不硬编码混淆名、方法序号或偏移；本轮实测选中 `(int,GURL)`），并以 `LoadUrlParams` 构造真实导航，因此 omnibox、历史与错误页流水线都是 Chrome 自己的。
+- **活动标签 URL 流**：轮询状态 diff 复用 500 ms 节奏，`loadUrl` 钩子额外提供 60 ms 低延迟触发；每个活动常规标签的 URL 变化通过主线程监听器送出，供入口使用。
+- **页面承载**：`ChromeExtensionsEntry` 观察到活动标签进入 `chrome://extensions` 后，让运行时以真实 WebContents 打开上游 Thorium M159 管理页（真实 `ExtensionRegistry`／`developerPrivate`）；`ExtensionsPageWindow` 用资源条目名 `control_container`／`toolbar_container`／`toolbar` 特征匹配计算工具栏底边，把 `PopupWindow` 精确放在标签内容区，Chrome 工具栏与地址栏保持可见可交互。引擎 Binder 会话未附着时按 700 ms 退避重试（上限 10 次），覆盖 Chrome 启动恢复标签早于会话的场景。
+- **菜单入口与详情**：扩展菜单「管理扩展程序」调用同一入口，经真实 `TabImpl.loadUrl` 把 `chrome://extensions/` 写进地址栏；行菜单「管理此扩展程序」导航 `chrome://extensions/?id=<id>`，由页面自己的路由（extensions.js `GetCurrentPage`）渲染上游详情视图。loader 原先自造的「详情」BottomSheet 已删除，不再有第二套管理 UI。
+- **并发与打开语义**：页面打开请求有进程级 in-flight 去重，URL 流、菜单入口与兜底计时器不会重复创建运行时页面；异步结果返回时若宿主导航目标已离开，页面被关闭而不是显示。非活动标签会清除其 URL 通知记录，切回同一 `chrome://extensions` URL 时仍会重开。
+- **返回语义**：预测性返回由页面自己窗口的 `OnBackInvokedCallback`（API 33+，overlay 优先级）标记并处理，session 关闭后把 back 交还 Activity，由 Chrome 的 back stack 回到上一页；Chrome 菜单等抢走焦点导致的关闭不再被误判为返回，只收起覆盖层，地址栏 URL 与 Chrome 历史不变。URL 已离开时则由 URL 流关闭覆盖层。
+- **验收**：真机 4/4（地址栏输入、返回、菜单管理、`?id=` 深链）+ 复核回归 2/2（标签切回重开、焦点丢失不回退），截图与日志见 [入口证据](../../artifacts/phase8-chrome-extensions-entry/README.md)。边界：页面内 `history.replaceState` 路由不回写 Chrome 地址栏；聚焦 PopupWindow 在 Chrome 菜单获得焦点时会被收起，需从入口重开；卸载确认仍属 G8 后续。
 
 ### G8 签名 CRX3 安装、运行与重启恢复
 

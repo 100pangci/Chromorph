@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Upstream chrome://extensions page resources, byte-for-byte as built by the
+  reference Thorium M159 (see PROVENANCE.md). The extension runtime registers
+  this page at chrome://extensions and serves it through the same
+  WebUIDataSource machinery the browser uses upstream. No Chromium source file
+  is modified to host this page.
+-->
+<grit latest_public_release="0" current_release="1">
+  <outputs>
+    <output filename="grit/extensions_ui_resources.h" type="rc_header">
+      <!-- Override grit's Windows-only default include (<atlres.h>), exactly
+           like every upstream Chromium .grd does with an empty prepend emit. -->
+      <emit emit_type='prepend'></emit>
+    </output>
+    <output filename="extensions_ui_resources.pak" type="data_package" />
+  </outputs>
+  <release seq="1">
+    <includes>
+      <include name="IDR_EXTENSIONS_EXTENSIONS_HTML"
+          file="extensions.html" type="BINDATA" />
+      <include name="IDR_EXTENSIONS_EXTENSIONS_ROLLUP_JS"
+          file="extensions.js" type="BINDATA" />
+      <include name="IDR_CHROMORPH_EXTENSIONS_COLORS_LIGHT_CSS"
+          file="colors_light.css" type="BINDATA" />
+      <include name="IDR_CHROMORPH_EXTENSIONS_COLORS_DARK_CSS"
+          file="colors_dark.css" type="BINDATA" />
+      <include name="IDR_CHROMORPH_EXTENSIONS_CHANNEL_LOGO"
+          file="current_channel_logo.png" type="BINDATA" />
+    </includes>
+  </release>
+</grit>

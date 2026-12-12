@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -96,6 +97,33 @@ public final class HostTabBridge {
             this.tab = tab;
         }
     }
+
+    /**
+     * Receives every URL change of the active regular tab, on the main thread.
+     *
+     * <p>The host's chrome://extensions entry (manual omnibox navigation and
+     * the grafted menu's "Manage extensions") observes this stream; it must
+     * never throw into the host.
+     */
+    public interface TabUrlListener {
+        void onTabUrl(@NonNull TabView tab);
+    }
+
+    private static final List<TabUrlListener> URL_LISTENERS = new CopyOnWriteArrayList<>();
+    /** Last active URL delivered per tab; guarded by {@link #LOCK}. */
+    private static final Map<TabState, String> LAST_NOTIFIED = new WeakHashMap<>();
+
+    private static final int PARAMS_STRING = 0;
+    private static final int PARAMS_STRING_INT = 1;
+    private static final int PARAMS_GURL = 2;
+    private static final int PARAMS_GURL_INT = 3;
+    private static final int PARAMS_INT_GURL = 4;
+
+    private static ClassLoader sLoader;
+    private static Method sLoadUrl;
+    private static Constructor<?> sLoadUrlParamsCtor;
+    private static int sLoadUrlParamsKind = -1;
+    private static Constructor<?> sGurlStringCtor;
 
     private static final Object LOCK = new Object();
     private static final HostObjectRegistry REGISTRY = new HostObjectRegistry();
@@ -191,6 +219,8 @@ public final class HostTabBridge {
                 throw new ClassNotFoundException("org.chromium.url.GURL");
             }
             sGurlAccessors = stringAccessors(gurl);
+            sLoader = loader;
+            resolveHostNavigation(tabImpl, loader);
 
             XposedBridge.hookAllConstructors(tabImpl, new XC_MethodHook() {
                 @Override
@@ -434,6 +464,291 @@ public final class HostTabBridge {
                 }
             }
         }
+        notifyActiveUrls();
+    }
+
+    // ------------------------------------------------------------------
+    // Host navigation (chrome://extensions entry)
+    // ------------------------------------------------------------------
+
+    /**
+     * Resolves {@code TabImpl.loadUrl(LoadUrlParams)} by signature.
+     *
+     * <p>R8 renames the method; its single-parameter shape over the
+     * content_public {@code LoadUrlParams} class and the same class's
+     * one-String constructor are the stable structural match. The hook also
+     * gives the active-URL stream a low-latency trigger for omnibox entries,
+     * independent of the 500 ms poll.
+     */
+    private static void resolveHostNavigation(Class<?> tabImpl, ClassLoader loader) {
+        try {
+            // Match by shape, not by the class name lookup: R8 may relocate or
+            // merge the parameter class while keeping its simple name. The
+            // method is the one whose single parameter is named
+            // "LoadUrlParams"; the real Class object comes from the signature.
+            Method load = null;
+            Class<?> paramsClass = null;
+            for (Class<?> current = tabImpl; current != null && load == null;
+                 current = current.getSuperclass()) {
+                for (Method method : current.getDeclaredMethods()) {
+                    Class<?>[] p = method.getParameterTypes();
+                    if (p.length == 1 && "LoadUrlParams".equals(p[0].getSimpleName())) {
+                        load = method;
+                        paramsClass = p[0];
+                        break;
+                    }
+                }
+            }
+            if (load == null) {
+                StringBuilder seen = new StringBuilder();
+                for (Method method : tabImpl.getDeclaredMethods()) {
+                    if (method.getParameterCount() == 1) {
+                        seen.append(method.getParameterTypes()[0].getSimpleName())
+                                .append(' ');
+                    }
+                }
+                Log.i(TAG, "CEM host navigation unavailable: no LoadUrlParams shape; "
+                        + "one-arg params=" + seen);
+                return;
+            }
+            // R8 keeps the constructor shape that Chrome's own omnibox uses,
+            // but which shape that is can vary. Accept the upstream shapes:
+            // (String), (String,int), (GURL), (GURL,int), (int,GURL).
+            Constructor<?> ctor = null;
+            Class<?> gurlClass = null;
+            int kind = -1;
+            StringBuilder shapes = new StringBuilder();
+            for (Constructor<?> candidate : paramsClass.getDeclaredConstructors()) {
+                Class<?>[] p = candidate.getParameterTypes();
+                shapes.append('(');
+                for (Class<?> type : p) {
+                    shapes.append(type.getSimpleName()).append(',');
+                }
+                shapes.append(") ");
+                if (p.length == 1 && p[0] == String.class) {
+                    ctor = candidate;
+                    kind = PARAMS_STRING;
+                } else if (p.length == 2 && p[0] == String.class && p[1] == int.class) {
+                    if (kind < 0) {
+                        ctor = candidate;
+                        kind = PARAMS_STRING_INT;
+                    }
+                } else if (p.length == 1 && "GURL".equals(p[0].getSimpleName())) {
+                    if (kind < 0) {
+                        ctor = candidate;
+                        gurlClass = p[0];
+                        kind = PARAMS_GURL;
+                    }
+                } else if (p.length == 2 && "GURL".equals(p[0].getSimpleName())
+                        && p[1] == int.class) {
+                    if (kind < 0) {
+                        ctor = candidate;
+                        gurlClass = p[0];
+                        kind = PARAMS_GURL_INT;
+                    }
+                } else if (p.length == 2 && p[0] == int.class
+                        && "GURL".equals(p[1].getSimpleName())) {
+                    if (kind < 0) {
+                        ctor = candidate;
+                        gurlClass = p[1];
+                        kind = PARAMS_INT_GURL;
+                    }
+                }
+            }
+            if (ctor == null) {
+                Log.i(TAG, "CEM host navigation unavailable: "
+                        + paramsClass.getName() + " shapes=" + shapes);
+                return;
+            }
+            if (gurlClass == null && (kind == PARAMS_GURL || kind == PARAMS_GURL_INT
+                    || kind == PARAMS_INT_GURL)) {
+                gurlClass = HostProbe.hostClass("org.chromium.url.GURL", loader);
+            }
+            if (kind == PARAMS_GURL || kind == PARAMS_GURL_INT
+                    || kind == PARAMS_INT_GURL) {
+                if (gurlClass == null) {
+                    Log.i(TAG, "CEM host navigation unavailable: no GURL class");
+                    return;
+                }
+                Constructor<?> gurlCtor = null;
+                for (Constructor<?> candidate : gurlClass.getDeclaredConstructors()) {
+                    Class<?>[] p = candidate.getParameterTypes();
+                    if (p.length == 1 && p[0] == String.class) {
+                        gurlCtor = candidate;
+                        break;
+                    }
+                }
+                if (gurlCtor == null) {
+                    Log.i(TAG, "CEM host navigation unavailable: GURL has no String ctor");
+                    return;
+                }
+                gurlCtor.setAccessible(true);
+                sGurlStringCtor = gurlCtor;
+            }
+            ctor.setAccessible(true);
+            load.setAccessible(true);
+            sLoadUrlParamsCtor = ctor;
+            sLoadUrlParamsKind = kind;
+            sLoadUrl = load;
+            XposedBridge.hookMethod(load, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    MAIN.postDelayed(() -> {
+                        try {
+                            poll();
+                        } catch (Throwable ignored) {
+                            // The regular poll retries; never throw into the host.
+                        }
+                        notifyActiveUrls();
+                    }, 60);
+                }
+            });
+            Log.i(TAG, "CEM host navigation resolved: "
+                    + load.getDeclaringClass().getName() + "." + load.getName()
+                    + "(" + paramsClass.getName() + ") params=" + shapes
+                    + " kind=" + kind);
+        } catch (Throwable t) {
+            Log.i(TAG, "CEM host navigation unavailable: " + t);
+        }
+    }
+
+    /** Adds a main-thread active-tab URL listener and delivers the current URL. */
+    public static void addTabUrlListener(@NonNull TabUrlListener listener) {
+        if (!URL_LISTENERS.contains(listener)) {
+            URL_LISTENERS.add(listener);
+        }
+        MAIN.postDelayed(HostTabBridge::notifyActiveUrls, 0);
+    }
+
+    public static void removeTabUrlListener(@NonNull TabUrlListener listener) {
+        URL_LISTENERS.remove(listener);
+    }
+
+    /**
+     * Loads {@code url} in the active regular tab through Chrome's own
+     * {@code TabImpl.loadUrl}, so the omnibox, history and error-page pipeline
+     * all see a real host navigation. Returns false when the host surface was
+     * not resolvable; the caller then opens its own page host directly.
+     */
+    public static boolean loadUrl(@NonNull String url) {
+        Method load = sLoadUrl;
+        Constructor<?> ctor = sLoadUrlParamsCtor;
+        if (!sInstalled || load == null || ctor == null) {
+            return false;
+        }
+        Object tab = null;
+        synchronized (LOCK) {
+            for (TabState state : STATES.values()) {
+                if (state.removed || !state.active
+                        || state.profileId == HostObjectRegistry.INCOGNITO_PROFILE) {
+                    continue;
+                }
+                Object candidate = state.tab.get();
+                if (candidate != null) {
+                    tab = candidate;
+                    break;
+                }
+            }
+        }
+        if (tab == null) {
+            return false;
+        }
+        try {
+            Object params = newLoadUrlParams(url);
+            load.invoke(tab, params);
+            MAIN.postDelayed(() -> {
+                try {
+                    poll();
+                } catch (Throwable ignored) {
+                    // The regular poll retries.
+                }
+                notifyActiveUrls();
+            }, 120);
+            Log.i(TAG, "CEM host navigation requested: " + url);
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "CEM host navigation failed: " + url, t);
+            return false;
+        }
+    }
+
+    /** Builds a LoadUrlParams for {@code url} in whichever shape resolved. */
+    private static Object newLoadUrlParams(@NonNull String url) throws Exception {
+        Constructor<?> ctor = sLoadUrlParamsCtor;
+        switch (sLoadUrlParamsKind) {
+            case PARAMS_STRING:
+                return ctor.newInstance(url);
+            case PARAMS_STRING_INT:
+                // PageTransition.TYPED == 1 (NavigationController default for
+                // user-entered URLs).
+                return ctor.newInstance(url, 1);
+            case PARAMS_GURL: {
+                Object gurl = sGurlStringCtor.newInstance(url);
+                return ctor.newInstance(gurl);
+            }
+            case PARAMS_GURL_INT: {
+                Object gurl = sGurlStringCtor.newInstance(url);
+                return ctor.newInstance(gurl, 1);
+            }
+            case PARAMS_INT_GURL: {
+                Object gurl = sGurlStringCtor.newInstance(url);
+                return ctor.newInstance(1, gurl);
+            }
+            default:
+                throw new IllegalStateException("no LoadUrlParams shape");
+        }
+    }
+
+    /**
+     * Delivers the active regular tab's URL to listeners when it changes.
+     * Runs under {@link #LOCK} for the diff, then posts the callbacks to the
+     * main thread; listener exceptions are contained.
+     */
+    private static void notifyActiveUrls() {
+        List<TabView> changed = new ArrayList<>();
+        synchronized (LOCK) {
+            for (TabState state : STATES.values()) {
+                if (state.removed
+                        || state.profileId == HostObjectRegistry.INCOGNITO_PROFILE) {
+                    LAST_NOTIFIED.remove(state);
+                    continue;
+                }
+                Object tab = state.tab.get();
+                if (tab == null) {
+                    continue;
+                }
+                if (!state.active) {
+                    // Forget inactive tabs so switching back to a tab whose URL
+                    // did not change still delivers its URL. Without this, two
+                    // tabs both sitting on chrome://extensions would suppress
+                    // the reactivation transition that reopens the page.
+                    LAST_NOTIFIED.remove(state);
+                    continue;
+                }
+                String last = LAST_NOTIFIED.get(state);
+                if (state.url.equals(last)) {
+                    continue;
+                }
+                LAST_NOTIFIED.put(state, state.url);
+                changed.add(new TabView(state.profileId, state.hostTabId, state.logicalId,
+                        state.generation, state.url, state.title, state.active,
+                        state.webContents, tab));
+            }
+        }
+        if (changed.isEmpty()) {
+            return;
+        }
+        MAIN.post(() -> {
+            for (TabView view : changed) {
+                for (TabUrlListener listener : URL_LISTENERS) {
+                    try {
+                        listener.onTabUrl(view);
+                    } catch (Throwable t) {
+                        Log.w(TAG, "CEM tab url listener failed", t);
+                    }
+                }
+            }
+        });
     }
 
     /** Applies and broadcasts one activation for a live regular tab. */

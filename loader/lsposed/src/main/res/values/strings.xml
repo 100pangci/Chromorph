@@ -8,9 +8,17 @@
 <resources>
     <string name="cem_extensions_button_description">Extensions</string>
     <string name="cem_extensions_menu_title">Extensions</string>
+    <string name="cem_extensions_menu_manage">Manage extensions</string>
+    <string name="cem_extensions_page_failed">Couldn\'t open the extensions page: %1$s</string>
     <string name="cem_extensions_menu_loading">Loading…</string>
     <string name="cem_extensions_menu_empty">No extensions installed</string>
     <string name="cem_extensions_menu_enabled">Enabled</string>
     <string name="cem_extensions_menu_disabled">Disabled</string>
     <string name="cem_extensions_menu_count">%1$d installed</string>
+    <string name="cem_extensions_menu_more_description">More options</string>
+    <string name="cem_extensions_menu_manage_extension">Manage this extension</string>
+    <string name="cem_extensions_menu_uninstall">Remove from Chrome</string>
+    <string name="cem_extensions_menu_cancel">Cancel</string>
+    <string name="cem_extensions_menu_uninstall_confirm">Remove “%1$s” from Chrome?</string>
+    <string name="cem_extensions_menu_action_failed">%1$s failed: %2$s</string>
 </resources>

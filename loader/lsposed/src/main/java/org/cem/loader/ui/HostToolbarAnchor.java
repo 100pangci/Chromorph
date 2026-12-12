@@ -78,6 +78,40 @@ public final class HostToolbarAnchor {
         return null;
     }
 
+    /**
+     * Top of the host tab content area in decor coordinates: the bottom of the
+     * toolbar container that carries the omnibox.
+     *
+     * <p>The entry names are host resource ids referenced by Chrome's own
+     * layout code (and therefore kept by resource shrinking); the search walks
+     * the live view tree, exactly like {@link #find(Activity)}. Returns 0 when
+     * no toolbar is present, in which case the caller falls back to the full
+     * decor area.
+     */
+    public static int contentTopPx(@NonNull Activity activity) {
+        View decor = activity.getWindow() == null
+                ? null : activity.getWindow().peekDecorView();
+        if (decor == null) {
+            return 0;
+        }
+        String[] names = {"control_container", "toolbar_container", "toolbar"};
+        for (String name : names) {
+            View toolbar = findByEntryName(decor, name);
+            if (toolbar == null) {
+                continue;
+            }
+            int[] location = new int[2];
+            toolbar.getLocationOnScreen(location);
+            int[] decorLocation = new int[2];
+            decor.getLocationOnScreen(decorLocation);
+            int top = location[1] + toolbar.getHeight() - decorLocation[1];
+            if (top > 0 && top < decor.getHeight()) {
+                return top;
+            }
+        }
+        return 0;
+    }
+
     @Nullable
     private static View findByEntryName(@NonNull View view, @NonNull String name) {
         String entry = entryName(view);

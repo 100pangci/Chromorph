@@ -13,6 +13,7 @@ import android.os.RemoteException;
 import android.util.Log;
 import android.view.Surface;
 
+import org.cem.loader.capability.CapabilityIds;
 import org.cem.loader.ipc.IpcException;
 import org.cem.loader.ipc.IpcPeer;
 import org.cem.loader.ipc.binder.BinderIpcTransport;
@@ -214,11 +215,14 @@ public class EngineIpcService extends Service {
                 .setMaxRequestsPerSecond(100)
                 .setResumeStore(resumeStore)
                 .setHandshakeTimeoutMs(10000);
-        // Default deny for events until the runtime produces them.
+        // Default deny for events. The only host-facing event is the uninstall
+        // confirmation request: the runtime cannot draw a dialog itself, so
+        // the decision is made by official Chrome and returned through
+        // ENGINE_EXTENSIONS_CONFIRM on the authenticated session.
         peer.setSubscriptionPolicy(new IpcPeer.SubscriptionPolicy() {
             @Override
             public boolean canSubscribe(String event) {
-                return false;
+                return CapabilityIds.EVENT_EXTENSION_UNINSTALL_CONFIRM.equals(event);
             }
         });
         binder.bind(peer);
@@ -245,6 +249,35 @@ public class EngineIpcService extends Service {
             Log.e(TAG, "CEM engine IPC server cannot start", e);
         }
         return binder;
+    }
+
+    /**
+     * Publishes one engine-to-host event to every active session that
+     * subscribed to it. Returns whether at least one host received it; a
+     * runtime that requires a host decision fails closed when this is false.
+     *
+     * <p>Safe to call from any thread: {@link IpcPeer#publishEvent} is
+     * internally synchronized and only records an outbound frame.
+     */
+    public boolean publishEvent(String event, Map<String, Object> data) {
+        if (event == null || event.isEmpty()) {
+            return false;
+        }
+        boolean delivered = false;
+        EngineBinder[] current;
+        synchronized (this) {
+            if (closed || sessions.isEmpty()) {
+                return false;
+            }
+            current = sessions.values().toArray(new EngineBinder[0]);
+        }
+        for (EngineBinder binder : current) {
+            IpcPeer peer = binder.peer();
+            if (peer != null) {
+                delivered |= peer.publishEvent(event, data);
+            }
+        }
+        return delivered;
     }
 
     @Override

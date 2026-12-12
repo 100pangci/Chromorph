@@ -15,10 +15,13 @@ import android.view.Surface;
 
 import org.cem.enginehost.EngineIpcService;
 import org.cem.enginehost.EngineRuntime;
+import org.cem.loader.capability.CapabilityIds;
+import org.cem.loader.ipc.Json;
 import org.chromium.base.library_loader.LibraryProcessType;
 import org.chromium.content_public.browser.BrowserStartupController;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
+import org.jni_zero.CalledByNative;
 import org.jni_zero.JniType;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.NativeMethods;
@@ -30,6 +33,8 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Service-only process anchor for the Chromium extension subsystem.
@@ -66,12 +71,17 @@ public class ExtensionRuntimeService extends EngineIpcService {
     private boolean mNativeStartRequested;
     private NativeExtensionEngineRuntime mExtensionRuntime;
 
+    // Native enters the service process through @CalledByNative statics, which
+    // cannot receive `this`; the service is a singleton in its process.
+    private static volatile ExtensionRuntimeService sInstance;
+
     @Override
     public void onCreate() {
         // EngineIpcService.onCreate creates the runtime through createRuntime()
         // before this method starts the browser process below. The adapter only
         // reads native state, so it is safe to construct first.
         super.onCreate();
+        sInstance = this;
 
         try {
             BrowserStartupController.getInstance()
@@ -179,9 +189,38 @@ public class ExtensionRuntimeService extends EngineIpcService {
 
     @Override
     public void onDestroy() {
+        sInstance = null;
         ExtensionRuntimeServiceJni.get().nativeStop();
         Log.i(TAG, "nativeStop");
         super.onDestroy();
+    }
+
+    /**
+     * Native half of the uninstall confirmation seam. The upstream page asks
+     * for an uninstall; the runtime cannot draw the browser-owned dialog, so
+     * the request is published to official Chrome, which answers through
+     * {@code engine.extensions.confirm op=resolve}. Returns whether a host
+     * session received the request; when no host is subscribed the native
+     * path fails closed to "cancelled".
+     */
+    @CalledByNative
+    private static boolean onUninstallConfirmRequest(
+            @JniType("std::string") String requestId,
+            @JniType("std::string") String itemsJson) {
+        ExtensionRuntimeService service = sInstance;
+        if (service == null || requestId == null || requestId.isEmpty()) {
+            return false;
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("request_id", requestId);
+        try {
+            data.put("items", Json.parse(itemsJson == null ? "[]" : itemsJson));
+        } catch (Throwable t) {
+            Log.w(TAG, "uninstall confirm request carried unparseable items", t);
+            data.put("items", Json.parseArray("[]"));
+        }
+        return service.publishEvent(
+                CapabilityIds.EVENT_EXTENSION_UNINSTALL_CONFIRM, data);
     }
 
     @Override
@@ -367,6 +406,16 @@ public class ExtensionRuntimeService extends EngineIpcService {
                 @JniType("std::string") String popupId,
                 @JniType("std::string") String extensionId,
                 @JniType("ui::WindowAndroid*") WindowAndroid windowAndroid);
+
+        // Creates the chrome://extensions management page in this runtime.
+        // It shares the popup WebContents+Compositor host (surface/input
+        // transfer uses the same transactions) but has no extension id and
+        // no document auto-resize.
+        @JniType("std::string")
+        String nativePopupCreatePage(
+                @JniType("std::string") String popupId,
+                @JniType("ui::WindowAndroid*") WindowAndroid windowAndroid,
+                @JniType("std::string") String url);
 
         @JniType("content::WebContents*")
         WebContents nativePopupWebContents(@JniType("std::string") String popupId);

@@ -4,16 +4,22 @@
 package org.cem.loader.ui;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.text.TextUtils;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.ImageButton;
 import android.widget.ListView;
+import android.widget.PopupMenu;
 import android.widget.PopupWindow;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.cem.loader.annotations.NonNull;
 
@@ -62,6 +68,8 @@ public final class ExtensionsMenuPopup {
         list.setAdapter(adapter);
         zeroState.setText(ui.getString(R.string.cem_extensions_menu_loading));
         zeroState.setVisibility(View.VISIBLE);
+        content.findViewById(R.id.extensions_menu_manage)
+                .setOnClickListener(v -> openManagementPage());
 
         int width = Math.round(MENU_WIDTH_DP
                 * activity.getResources().getDisplayMetrics().density);
@@ -84,6 +92,16 @@ public final class ExtensionsMenuPopup {
         int dx = anchor.getWidth() - width;
         menu.popup.showAsDropDown(anchor, dx, 0);
         Log.i(TAG, "CEM extensions menu opened under " + HostToolbarAnchor.describe(anchor));
+    }
+
+    /**
+     * Opens the real chrome://extensions page hosted by the extension
+     * runtime. The menu closes first: the page replaces the screen, and its
+     * own back key closes it.
+     */
+    private void openManagementPage() {
+        popup.dismiss();
+        ChromeExtensionsEntry.open(activity, ui, source, "chrome://extensions/");
     }
 
     private void refresh() {
@@ -127,6 +145,76 @@ public final class ExtensionsMenuPopup {
         Log.i(TAG, "CEM extensions menu rows=" + entries.size()
                 + " enabled=" + enabledCount
                 + (empty ? "" : " first=" + entries.get(0).id));
+    }
+
+    /**
+     * Ported row menu: upstream's {@code ExtensionsMenuMediator} exposes
+     * manage/remove through a row context menu. The official host has no
+     * ListMenu infrastructure, so the same entries run through a framework
+     * PopupMenu; both entries end in upstream code - "Manage extension"
+     * deep-links the real chrome://extensions details view, remove runs the
+     * runtime's real UNINSTALL_REASON_USER_INITIATED path.
+     */
+    private void showRowMenu(@NonNull View anchor, @NonNull ExtensionsDataSource.Entry entry) {
+        PopupMenu menu = new PopupMenu(activity, anchor);
+        menu.getMenu().add(0, 1, 0,
+                ui.getString(R.string.cem_extensions_menu_manage_extension));
+        menu.getMenu().add(0, 2, 1, ui.getString(R.string.cem_extensions_menu_uninstall));
+        menu.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
+                case 1:
+                    // Upstream extension_context_menu_model.cc MANAGE_EXTENSIONS:
+                    // navigate to chrome://extensions/?id=<id>. The page's own
+                    // router opens its native details view.
+                    Log.i(TAG, "CEM extensions menu manage id=" + entry.id);
+                    popup.dismiss();
+                    ChromeExtensionsEntry.open(activity, ui, source,
+                            "chrome://extensions/?id="
+                                    + android.net.Uri.encode(entry.id));
+                    return true;
+                case 2:
+                    confirmUninstall(entry);
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        menu.show();
+    }
+
+    private void confirmUninstall(@NonNull ExtensionsDataSource.Entry entry) {
+        new AlertDialog.Builder(activity)
+                .setTitle(entry.name)
+                .setMessage(ui.getString(
+                        R.string.cem_extensions_menu_uninstall_confirm, entry.name))
+                // Dialog buttons are inflated by the *host* activity context,
+                // so module resource IDs would throw
+                // Resources$NotFoundException here. Resolve every module string
+                // through the module context first.
+                .setNegativeButton(ui.getString(
+                        R.string.cem_extensions_menu_cancel), null)
+                .setPositiveButton(ui.getString(
+                                R.string.cem_extensions_menu_uninstall),
+                        (dialog, which) -> source.uninstall(entry.id, (ok, error) -> {
+                            Log.i(TAG, "CEM extensions menu uninstall id=" + entry.id
+                                    + " ok=" + ok
+                                    + (error == null ? "" : " error=" + error));
+                            if (!ok) {
+                                showFailure(ui.getString(
+                                        R.string.cem_extensions_menu_uninstall), error);
+                            }
+                            refresh();
+                        }))
+                .show();
+    }
+
+    private void showFailure(@NonNull String action, String error) {
+        if (error == null || error.isEmpty()) {
+            return;
+        }
+        Toast.makeText(ui, ui.getString(
+                R.string.cem_extensions_menu_action_failed, action, error),
+                Toast.LENGTH_SHORT).show();
     }
 
     private final class RowAdapter extends BaseAdapter {
@@ -194,6 +282,20 @@ public final class ExtensionsMenuPopup {
                     : R.string.cem_extensions_menu_disabled);
             status.setText(entry.version.isEmpty() ? state
                     : entry.version + " · " + state);
+
+            ImageButton more = view.findViewById(
+                    R.id.extensions_menu_item_context_menu);
+            more.setBackground(ExtensionToolbarInjector.selectableItemBackground(
+                    activity, ui));
+            Drawable moreIcon = ui.getResources().getDrawable(
+                    R.drawable.ic_more_vert, ui.getTheme());
+            ExtensionToolbarInjector.applyHostIconTint(activity, moreIcon);
+            more.setImageDrawable(moreIcon);
+            more.setContentDescription(ui.getString(
+                    R.string.cem_extensions_menu_more_description));
+            more.setTooltipText(ui.getString(
+                    R.string.cem_extensions_menu_more_description));
+            more.setOnClickListener(v -> showRowMenu(v, entry));
 
             android.widget.Switch toggle =
                     view.findViewById(R.id.extensions_menu_item_toggle);

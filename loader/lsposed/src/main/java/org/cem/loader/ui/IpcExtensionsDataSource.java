@@ -7,6 +7,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Base64;
 import android.util.Log;
 
@@ -40,6 +41,9 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
 
     private static final String TAG = "CEM";
     private static final long REQUEST_TIMEOUT_MS = 5_000;
+    /** Upstream reload re-adds the extension asynchronously; the menu waits this long. */
+    private static final long RELOAD_SETTLE_TIMEOUT_MS = 5_000;
+    private static final long RELOAD_POLL_INTERVAL_MS = 100;
 
     private static final ExecutorService EXECUTOR =
             Executors.newSingleThreadExecutor(new ThreadFactory() {
@@ -244,10 +248,93 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
     @Override
     public void setEnabled(@NonNull String id, boolean enabled,
                            @NonNull ToggleCallback callback) {
+        management(enabled ? CapabilityIds.ENGINE_EXTENSION_ENABLE
+                : CapabilityIds.ENGINE_EXTENSION_DISABLE, id, callback);
+    }
+
+    @Override
+    public void uninstall(@NonNull String id, @NonNull ToggleCallback callback) {
+        management(CapabilityIds.ENGINE_EXTENSION_UNINSTALL, id, callback);
+    }
+
+    @Override
+    public void reload(@NonNull final String id, final boolean expectEnabled,
+                       @NonNull final ToggleCallback callback) {
         final AtomicBoolean delivered = new AtomicBoolean(false);
-        final String method = enabled
-                ? CapabilityIds.ENGINE_EXTENSION_ENABLE
-                : CapabilityIds.ENGINE_EXTENSION_DISABLE;
+        EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                String error = null;
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        error = "engine not attached";
+                    } else {
+                        Map<String, Object> params = new LinkedHashMap<>();
+                        params.put("id", id);
+                        Map<String, Object> response = peer.requestBlocking(
+                                CapabilityIds.ENGINE_EXTENSION_RELOAD,
+                                params, REQUEST_TIMEOUT_MS);
+                        ok = !Boolean.FALSE.equals(response.get("ok"));
+                        if (!ok) {
+                            error = stringValue(response.get("error"),
+                                    stringValue(response.get("detail"),
+                                            "engine.extension.reload failed"));
+                        } else if (!awaitSettled(peer, id, expectEnabled)) {
+                            // Reload is asynchronous in the runtime: the
+                            // registrar unloads and re-adds from disk. Report
+                            // failure if the row did not come back.
+                            ok = false;
+                            error = "extension did not settle after reload";
+                        }
+                    }
+                } catch (Throwable t) {
+                    error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    Log.w(TAG, "CEM extensions menu reload failed: " + t);
+                }
+                final boolean result = ok;
+                final String failure = error;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (delivered.compareAndSet(false, true)) {
+                            callback.onResult(result, failure);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    /** Polls {@code engine.extension.get} until the row is back in its pre-reload state. */
+    private static boolean awaitSettled(@NonNull IpcPeer peer, @NonNull String id,
+                                        boolean expectEnabled) throws Exception {
+        final long deadline = SystemClock.uptimeMillis() + RELOAD_SETTLE_TIMEOUT_MS;
+        while (SystemClock.uptimeMillis() < deadline) {
+            Thread.sleep(RELOAD_POLL_INTERVAL_MS);
+            Map<String, Object> params = new LinkedHashMap<>();
+            params.put("id", id);
+            Map<String, Object> got = peer.requestBlocking(
+                    CapabilityIds.ENGINE_EXTENSION_GET, params, REQUEST_TIMEOUT_MS);
+            Object raw = got.get("extension");
+            if (raw instanceof Map) {
+                Object enabled = ((Map<?, ?>) raw).get("enabled");
+                if (enabled instanceof Boolean && ((Boolean) enabled) == expectEnabled) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Shared management request. The runtime answers `ok=false` plus either a
+     * typed `error` or a human-readable `detail`, so both are surfaced.
+     */
+    private void management(@NonNull final String method, @NonNull final String id,
+                            @NonNull final ToggleCallback callback) {
+        final AtomicBoolean delivered = new AtomicBoolean(false);
         EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
@@ -264,9 +351,9 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                                 method, params, REQUEST_TIMEOUT_MS);
                         ok = !Boolean.FALSE.equals(response.get("ok"));
                         if (!ok) {
-                            Object value = response.get("error");
-                            error = value instanceof String ? (String) value
-                                    : method + " failed";
+                            error = stringValue(response.get("error"),
+                                    stringValue(response.get("detail"),
+                                            method + " failed"));
                         }
                     }
                 } catch (Throwable t) {
@@ -480,8 +567,101 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                     version instanceof String ? (String) version : "",
                     Boolean.TRUE.equals(map.get("enabled")),
                     Boolean.TRUE.equals(map.get("has_action")),
-                    Boolean.TRUE.equals(map.get("has_popup"))));
+                    Boolean.TRUE.equals(map.get("has_popup")),
+                    stringList(map.get("api_permissions")),
+                    stringList(map.get("host_permissions"))));
         }
         return entries;
+    }
+
+    @Override
+    public void openExtensionsPage(@NonNull final String pageUrl,
+                                   @NonNull final PageCallback callback) {
+        final String requestedUrl = pageUrl.startsWith("chrome://extensions")
+                ? pageUrl : "chrome://extensions/";
+        final AtomicBoolean delivered = new AtomicBoolean(false);
+        POPUP_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                Page page = null;
+                String error = null;
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        error = "engine not attached";
+                    } else {
+                        Map<String, Object> params = new LinkedHashMap<>();
+                        params.put("op", "open");
+                        params.put("url", requestedUrl);
+                        Map<String, Object> response = peer.requestBlocking(
+                                CapabilityIds.ENGINE_EXTENSIONS_PAGE,
+                                params, REQUEST_TIMEOUT_MS);
+                        if (Boolean.FALSE.equals(response.get("ok"))) {
+                            Object value = response.get("detail");
+                            error = value instanceof String ? (String) value
+                                    : "engine.extensions.page open failed";
+                        } else {
+                            Object pageId = response.get("popup_id");
+                            if (!(pageId instanceof String)
+                                    || ((String) pageId).isEmpty()) {
+                                error = "engine returned no page id";
+                            } else {
+                                page = new Page((String) pageId,
+                                        stringValue(response.get("url"),
+                                                "chrome://extensions/"));
+                            }
+                        }
+                    }
+                } catch (Throwable t) {
+                    error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    Log.w(TAG, "CEM extensions page open failed: " + t);
+                }
+                final Page result = page;
+                final String failure = error;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (delivered.compareAndSet(false, true)) {
+                            callback.onResult(result, failure);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    @Override
+    public void closePage(@NonNull final String pageId) {
+        POPUP_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        return;
+                    }
+                    Map<String, Object> params = new LinkedHashMap<>();
+                    params.put("op", "close");
+                    params.put("popup_id", pageId);
+                    peer.requestBlocking(CapabilityIds.ENGINE_EXTENSIONS_PAGE,
+                            params, REQUEST_TIMEOUT_MS);
+                } catch (Throwable t) {
+                    Log.w(TAG, "CEM extensions page close failed: " + t);
+                }
+            }
+        });
+    }
+
+    @NonNull
+    private static List<String> stringList(Object value) {
+        List<String> strings = new ArrayList<>();
+        if (value instanceof List) {
+            for (Object item : (List<?>) value) {
+                if (item instanceof String) {
+                    strings.add((String) item);
+                }
+            }
+        }
+        return strings;
     }
 }
