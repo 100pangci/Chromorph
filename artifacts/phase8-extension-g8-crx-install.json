@@ -1,0 +1,675 @@
+{
+  "schema": "cem.extension-runtime-g8-crx-install/1",
+  "serial": "9acdf429",
+  "run_id": "20261212T092936Z",
+  "checks": [
+    {
+      "check": "prerequisite-extension-runtime",
+      "pass": true,
+      "detail": "org.chromorph.extension_runtime installed"
+    },
+    {
+      "check": "fixture-metadata-consistent",
+      "pass": true,
+      "detail": "id=pilcbpejlnadinodepofdhmccjochmam crx_sha256=31944a111f872877… size=1674"
+    },
+    {
+      "check": "driver-installed",
+      "pass": true,
+      "detail": "Install command complete in 290 ms"
+    },
+    {
+      "check": "driver-phase-ok",
+      "pass": true,
+      "detail": "driver reported ok=True"
+    },
+    {
+      "check": "reported-id-matches-signed-header",
+      "pass": true,
+      "detail": "expected=pilcbpejlnadinodepofdhmccjochmam report=pilcbpejlnadinodepofdhmccjochmam"
+    },
+    {
+      "check": "install-format-crx",
+      "pass": true,
+      "detail": "install result format=crx state=INSTALLED"
+    },
+    {
+      "check": "install-row-name-version",
+      "pass": true,
+      "detail": "name=Chromorph CRX Fixture version=1.0.0"
+    },
+    {
+      "check": "registry-listed-after-install",
+      "pass": true,
+      "detail": "absent before install, listed afterwards"
+    },
+    {
+      "check": "crx-worker-answered-external-message",
+      "pass": true,
+      "detail": "nonce=g8-1797067776108 answer={\"answer\":\"g8-pong\",\"nonce\":\"g8-1797067776108\",\"extension\":\"pilcbpejlnadinodepofdhmccjochmam\"}"
+    },
+    {
+      "check": "crx-worker-storage-recorded",
+      "pass": true,
+      "detail": "{\"g8_extension_id\": \"pilcbpejlnadinodepofdhmccjochmam\", \"g8_message_nonce\": \"g8-1797067776108\", \"g8_sender_has_tab\": false}"
+    },
+    {
+      "check": "tampered-signature-refused",
+      "pass": true,
+      "detail": "org.cem.loader.ipc.IpcException: engine.extension.install CRX3 failed: Package is invalid: 'CRX_SIGNATURE_VERIFICATION_FAILED'. error_type=2 sandbox_failure_detail=18"
+    },
+    {
+      "check": "valid-install-survived-tampered",
+      "pass": true,
+      "detail": "registry still lists the valid install after the refusal"
+    },
+    {
+      "check": "crx-restored-after-runtime-restart",
+      "pass": true,
+      "detail": "restored id=pilcbpejlnadinodepofdhmccjochmam listed=True"
+    },
+    {
+      "check": "uninstalled-clean-after-restore",
+      "pass": true,
+      "detail": "post-restore engine.extension.get reported NOT_FOUND"
+    },
+    {
+      "check": "runtime-log-native-accepted",
+      "pass": true,
+      "detail": "12-12 17:29:35.889 30308 30380 I CEMEngine: CRX3 install accepted: {accepted=true, expected_id=pilcbpejlnadinodepofdhmccjochmam, format=crx, ok=true, operation_id=1, path=/data/user/0/org.chromorph.extension_runtime/files/cem/extension-staging/8193d018-0225-4fc1-a34c-26d301d59e8d.crx, state=pending}"
+    },
+    {
+      "check": "runtime-log-install-done",
+      "pass": true,
+      "detail": "12-12 17:29:36.094 30308 30380 I CEMEngine: CRX3 install result: {expected_id=pilcbpejlnadinodepofdhmccjochmam, format=crx, id=pilcbpejlnadinodepofdhmccjochmam, method=engine.extension.install, name=Chromorph CRX Fixture, ok=true, operation_id=1, path=/data/user/0/org.chromorph.extension_runtime/files/cem/extension-staging/8193d018-0225-4fc1-a34c-26d301d59e8d.crx, state=done, version=1.0.0}"
+    },
+    {
+      "check": "runtime-log-tampered-refused",
+      "pass": true,
+      "detail": "12-12 17:29:36.647 30308 30376 I CEMEngine: CRX3 install result: {detail=Package is invalid: 'CRX_SIGNATURE_VERIFICATION_FAILED'., error_type=2, expected_id=pilcbpejlnadinodepofdhmccjochmam, format=crx, method=engine.extension.install, ok=false, operation_id=3, path=/data/user/0/org.chromorph.extension_runtime/files/cem/extension-staging/bec639fc-9c10-44ab-9f36-0eb1946e85df.crx, sandbox_failure_detail=18, state=failed}"
+    },
+    {
+      "check": "runtime-log-crx-restored",
+      "pass": true,
+      "detail": "12-12 17:29:35.828 30308 30320 I CEMEngine: CEM restored CRX extension pilcbpejlnadinodepofdhmccjochmam"
+    },
+    {
+      "check": "runtime-log-crx-restore-pass",
+      "pass": true,
+      "detail": "12-12 17:29:35.795 30308 30308 I chromium: [INFO:../upstream/chromium/src/engine/extension_apk/extension_runtime_jni.cc:994] Chromorph runtime CRX restore pass: restored=1 already_installed=0 failed=0"
+    }
+  ],
+  "failed": 0,
+  "driver_report": {
+    "schema": "cem.ipcdriver-g8/1",
+    "phase": "crx",
+    "steps": [
+      {
+        "method": "engine.extension.list",
+        "ok": true,
+        "result": {
+          "count": 4,
+          "extensions": [
+            {
+              "api_permissions": [
+                "declarativeNetRequest"
+              ],
+              "enabled": true,
+              "host_permissions": [
+                "http://127.0.0.1/*"
+              ],
+              "id": "cchinagccheacnebkpnajdbcjecddcho",
+              "location": "unpacked",
+              "name": "CEM DNR Fetch Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "api_permissions": [
+                "storage",
+                "tabs"
+              ],
+              "enabled": true,
+              "host_permissions": [
+                "http://127.0.0.1:8137/*"
+              ],
+              "id": "emijdpcibgpbhehbekcjkcemalikamom",
+              "location": "unpacked",
+              "name": "CEM host bridge fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "api_permissions": [
+                "storage"
+              ],
+              "enabled": true,
+              "host_permissions": [],
+              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
+              "location": "unpacked",
+              "name": "CEM Engine Management Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "api_permissions": [
+                "storage"
+              ],
+              "enabled": true,
+              "host_permissions": [],
+              "id": "pilcbpejlnadinodepofdhmccjochmam",
+              "location": "internal",
+              "name": "Chromorph CRX Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            }
+          ],
+          "ok": true
+        },
+        "duration_ms": 30
+      },
+      {
+        "method": "engine.extension.uninstall",
+        "ok": true,
+        "result": {
+          "enabled_count": 3,
+          "extension": null,
+          "id": "pilcbpejlnadinodepofdhmccjochmam",
+          "installed_count": 3,
+          "ok": true,
+          "operation_in_progress": false,
+          "unpacked_restores_in_progress": 0
+        },
+        "duration_ms": 8
+      },
+      {
+        "method": "engine.extension.list",
+        "ok": true,
+        "result": {
+          "count": 3,
+          "extensions": [
+            {
+              "api_permissions": [
+                "declarativeNetRequest"
+              ],
+              "enabled": true,
+              "host_permissions": [
+                "http://127.0.0.1/*"
+              ],
+              "id": "cchinagccheacnebkpnajdbcjecddcho",
+              "location": "unpacked",
+              "name": "CEM DNR Fetch Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "api_permissions": [
+                "storage",
+                "tabs"
+              ],
+              "enabled": true,
+              "host_permissions": [
+                "http://127.0.0.1:8137/*"
+              ],
+              "id": "emijdpcibgpbhehbekcjkcemalikamom",
+              "location": "unpacked",
+              "name": "CEM host bridge fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "api_permissions": [
+                "storage"
+              ],
+              "enabled": true,
+              "host_permissions": [],
+              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
+              "location": "unpacked",
+              "name": "CEM Engine Management Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            }
+          ],
+          "ok": true
+        },
+        "duration_ms": 7
+      },
+      {
+        "method": "engine.extension.install",
+        "ok": true,
+        "result": {
+          "expected_id": "pilcbpejlnadinodepofdhmccjochmam",
+          "format": "crx",
+          "id": "pilcbpejlnadinodepofdhmccjochmam",
+          "method": "engine.extension.install",
+          "name": "Chromorph CRX Fixture",
+          "ok": true,
+          "operation_id": 1,
+          "path": "/data/user/0/org.chromorph.extension_runtime/files/cem/extension-staging/8193d018-0225-4fc1-a34c-26d301d59e8d.crx",
+          "state": "INSTALLED",
+          "version": "1.0.0",
+          "extension": {
+            "api_permissions": [
+              "storage"
+            ],
+            "enabled": true,
+            "host_permissions": [],
+            "id": "pilcbpejlnadinodepofdhmccjochmam",
+            "location": "internal",
+            "name": "Chromorph CRX Fixture",
+            "type": "extension",
+            "version": "1.0.0"
+          }
+        },
+        "duration_ms": 218
+      },
+      {
+        "method": "engine.extension.list",
+        "ok": true,
+        "result": {
+          "count": 4,
+          "extensions": [
+            {
+              "api_permissions": [
+                "declarativeNetRequest"
+              ],
+              "enabled": true,
+              "host_permissions": [
+                "http://127.0.0.1/*"
+              ],
+              "id": "cchinagccheacnebkpnajdbcjecddcho",
+              "location": "unpacked",
+              "name": "CEM DNR Fetch Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "api_permissions": [
+                "storage",
+                "tabs"
+              ],
+              "enabled": true,
+              "host_permissions": [
+                "http://127.0.0.1:8137/*"
+              ],
+              "id": "emijdpcibgpbhehbekcjkcemalikamom",
+              "location": "unpacked",
+              "name": "CEM host bridge fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "api_permissions": [
+                "storage"
+              ],
+              "enabled": true,
+              "host_permissions": [],
+              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
+              "location": "unpacked",
+              "name": "CEM Engine Management Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "api_permissions": [
+                "storage"
+              ],
+              "enabled": true,
+              "host_permissions": [],
+              "id": "pilcbpejlnadinodepofdhmccjochmam",
+              "location": "internal",
+              "name": "Chromorph CRX Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            }
+          ],
+          "ok": true
+        },
+        "duration_ms": 8
+      },
+      {
+        "method": "engine.extension.get",
+        "ok": true,
+        "result": {
+          "extension": {
+            "api_permissions": [
+              "storage"
+            ],
+            "enabled": true,
+            "host_permissions": [],
+            "id": "pilcbpejlnadinodepofdhmccjochmam",
+            "location": "internal",
+            "name": "Chromorph CRX Fixture",
+            "type": "extension",
+            "version": "1.0.0"
+          },
+          "ok": true
+        },
+        "duration_ms": 1
+      },
+      {
+        "method": "engine.runtime.message",
+        "ok": true,
+        "result": {
+          "accepted": true,
+          "id": "pilcbpejlnadinodepofdhmccjochmam",
+          "ok": true,
+          "request_id": "FEA2471FAC442941CBBFBFBACCD9E8E4",
+          "state": "pending",
+          "timeout_ms": 8000
+        },
+        "duration_ms": 4
+      },
+      {
+        "method": "engine.runtime.message",
+        "ok": true,
+        "result": {
+          "delivered": true,
+          "id": "pilcbpejlnadinodepofdhmccjochmam",
+          "ok": true,
+          "request_id": "FEA2471FAC442941CBBFBFBACCD9E8E4",
+          "response": {
+            "answer": "g8-pong",
+            "extension": "pilcbpejlnadinodepofdhmccjochmam",
+            "nonce": "g8-1797067776108"
+          },
+          "response_json": "{\"answer\":\"g8-pong\",\"nonce\":\"g8-1797067776108\",\"extension\":\"pilcbpejlnadinodepofdhmccjochmam\"}",
+          "state": "done"
+        },
+        "duration_ms": 13
+      },
+      {
+        "method": "engine.extension.install",
+        "ok": false,
+        "error": "org.cem.loader.ipc.IpcException: engine.extension.install CRX3 failed: Package is invalid: 'CRX_SIGNATURE_VERIFICATION_FAILED'. error_type=2 sandbox_failure_detail=18",
+        "duration_ms": 136,
+        "expected": "rejected",
+        "expected_satisfied": true
+      },
+      {
+        "method": "engine.extension.list",
+        "ok": true,
+        "result": {
+          "count": 4,
+          "extensions": [
+            {
+              "api_permissions": [
+                "declarativeNetRequest"
+              ],
+              "enabled": true,
+              "host_permissions": [
+                "http://127.0.0.1/*"
+              ],
+              "id": "cchinagccheacnebkpnajdbcjecddcho",
+              "location": "unpacked",
+              "name": "CEM DNR Fetch Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "api_permissions": [
+                "storage",
+                "tabs"
+              ],
+              "enabled": true,
+              "host_permissions": [
+                "http://127.0.0.1:8137/*"
+              ],
+              "id": "emijdpcibgpbhehbekcjkcemalikamom",
+              "location": "unpacked",
+              "name": "CEM host bridge fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "api_permissions": [
+                "storage"
+              ],
+              "enabled": true,
+              "host_permissions": [],
+              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
+              "location": "unpacked",
+              "name": "CEM Engine Management Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "api_permissions": [
+                "storage"
+              ],
+              "enabled": true,
+              "host_permissions": [],
+              "id": "pilcbpejlnadinodepofdhmccjochmam",
+              "location": "internal",
+              "name": "Chromorph CRX Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            }
+          ],
+          "ok": true
+        },
+        "duration_ms": 9
+      }
+    ],
+    "expected_id": "pilcbpejlnadinodepofdhmccjochmam",
+    "expected_name": "Chromorph CRX Fixture",
+    "expected_version": "1.0.0",
+    "session_id": "7153d346-3f24-43dc-9962-ec916bf2ae3f",
+    "peer_capabilities": {
+      "engine.health": "AVAILABLE",
+      "engine.capabilities": "AVAILABLE",
+      "engine.runtime_state": "AVAILABLE",
+      "engine.extension.list": "AVAILABLE",
+      "engine.extension.get": "AVAILABLE",
+      "engine.extension.install": "AVAILABLE",
+      "engine.extension.uninstall": "AVAILABLE",
+      "engine.extension.enable": "AVAILABLE",
+      "engine.extension.disable": "AVAILABLE",
+      "engine.extension.reload": "AVAILABLE",
+      "engine.extension.storage": "AVAILABLE",
+      "engine.extension.action": "AVAILABLE",
+      "engine.event.dispatch": "AVAILABLE",
+      "engine.event.broadcast": "AVAILABLE",
+      "engine.runtime.message": "AVAILABLE",
+      "engine.dnr.evaluate": "AVAILABLE"
+    },
+    "leftover_removed": true,
+    "absent_before_install": true,
+    "install_result": {
+      "expected_id": "pilcbpejlnadinodepofdhmccjochmam",
+      "format": "crx",
+      "id": "pilcbpejlnadinodepofdhmccjochmam",
+      "method": "engine.extension.install",
+      "name": "Chromorph CRX Fixture",
+      "ok": true,
+      "operation_id": 1,
+      "path": "/data/user/0/org.chromorph.extension_runtime/files/cem/extension-staging/8193d018-0225-4fc1-a34c-26d301d59e8d.crx",
+      "state": "INSTALLED",
+      "version": "1.0.0",
+      "extension": {
+        "api_permissions": [
+          "storage"
+        ],
+        "enabled": true,
+        "host_permissions": [],
+        "id": "pilcbpejlnadinodepofdhmccjochmam",
+        "location": "internal",
+        "name": "Chromorph CRX Fixture",
+        "type": "extension",
+        "version": "1.0.0"
+      }
+    },
+    "id_matches": true,
+    "format_crx": true,
+    "signed_id_echo": true,
+    "install_row_present": true,
+    "listed_after_install": true,
+    "name_matches": true,
+    "version_matches": true,
+    "message_nonce": "g8-1797067776108",
+    "message_answered": true,
+    "message_answer": "{\"answer\":\"g8-pong\",\"nonce\":\"g8-1797067776108\",\"extension\":\"pilcbpejlnadinodepofdhmccjochmam\"}",
+    "worker_storage_nonce_matches": true,
+    "worker_storage": {
+      "g8_extension_id": "pilcbpejlnadinodepofdhmccjochmam",
+      "g8_message_nonce": "g8-1797067776108",
+      "g8_sender_has_tab": false
+    },
+    "worker_storage_identity": true,
+    "tampered_refused": true,
+    "listed_after_reject": true,
+    "awaiting_restore_phase": true,
+    "ok": true
+  },
+  "fixture": {
+    "id": "pilcbpejlnadinodepofdhmccjochmam",
+    "name": "Chromorph CRX Fixture",
+    "version": "1.0.0",
+    "crx_sha256": "31944a111f872877f17f31e89973e3022eae2022c352d6c1f7c9d369a6ab6a89",
+    "crx_size": 1674,
+    "tampered_sha256": "0c614b45823ff56eb9a50708ffbd4e78981aa283b87161c46e34d333bf81098a",
+    "public_key_spki_sha256": "f8b21f49bd038de34fe537c229e27c0c0779691200c6e17347aea796e376705a"
+  },
+  "restore_report": {
+    "schema": "cem.ipcdriver-g8-restore/1",
+    "phase": "crx-restore",
+    "steps": [
+      {
+        "method": "engine.extension.list",
+        "ok": true,
+        "result": {
+          "count": 4,
+          "extensions": [
+            {
+              "api_permissions": [
+                "declarativeNetRequest"
+              ],
+              "enabled": true,
+              "host_permissions": [
+                "http://127.0.0.1/*"
+              ],
+              "id": "cchinagccheacnebkpnajdbcjecddcho",
+              "location": "unpacked",
+              "name": "CEM DNR Fetch Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "api_permissions": [
+                "storage",
+                "tabs"
+              ],
+              "enabled": true,
+              "host_permissions": [
+                "http://127.0.0.1:8137/*"
+              ],
+              "id": "emijdpcibgpbhehbekcjkcemalikamom",
+              "location": "unpacked",
+              "name": "CEM host bridge fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "api_permissions": [
+                "storage"
+              ],
+              "enabled": true,
+              "host_permissions": [],
+              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
+              "location": "unpacked",
+              "name": "CEM Engine Management Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            },
+            {
+              "api_permissions": [
+                "storage"
+              ],
+              "enabled": true,
+              "host_permissions": [],
+              "id": "pilcbpejlnadinodepofdhmccjochmam",
+              "location": "internal",
+              "name": "Chromorph CRX Fixture",
+              "type": "extension",
+              "version": "1.0.0"
+            }
+          ],
+          "ok": true
+        },
+        "duration_ms": 17
+      },
+      {
+        "method": "engine.extension.get",
+        "ok": true,
+        "result": {
+          "extension": {
+            "api_permissions": [
+              "storage"
+            ],
+            "enabled": true,
+            "host_permissions": [],
+            "id": "pilcbpejlnadinodepofdhmccjochmam",
+            "location": "internal",
+            "name": "Chromorph CRX Fixture",
+            "type": "extension",
+            "version": "1.0.0"
+          },
+          "ok": true
+        },
+        "duration_ms": 9
+      },
+      {
+        "method": "engine.extension.uninstall",
+        "ok": true,
+        "result": {
+          "enabled_count": 3,
+          "extension": null,
+          "id": "pilcbpejlnadinodepofdhmccjochmam",
+          "installed_count": 3,
+          "ok": true,
+          "operation_in_progress": false,
+          "unpacked_restores_in_progress": 0
+        },
+        "duration_ms": 12
+      },
+      {
+        "method": "engine.extension.get",
+        "ok": false,
+        "error": "org.cem.loader.ipc.IpcException: engine.extension.get failed [NOT_FOUND]: no installed extension has id pilcbpejlnadinodepofdhmccjochmam",
+        "duration_ms": 20,
+        "expected": "NOT_FOUND",
+        "expected_satisfied": true
+      }
+    ],
+    "expected_id": "pilcbpejlnadinodepofdhmccjochmam",
+    "expected_name": "Chromorph CRX Fixture",
+    "expected_version": "1.0.0",
+    "session_id": "0aaa09a5-6e62-4dda-9dc8-ecc55a840a95",
+    "peer_capabilities": {
+      "engine.health": "AVAILABLE",
+      "engine.capabilities": "AVAILABLE",
+      "engine.runtime_state": "AVAILABLE",
+      "engine.extension.list": "AVAILABLE",
+      "engine.extension.get": "AVAILABLE",
+      "engine.extension.install": "AVAILABLE",
+      "engine.extension.uninstall": "AVAILABLE",
+      "engine.extension.enable": "AVAILABLE",
+      "engine.extension.disable": "AVAILABLE",
+      "engine.extension.reload": "AVAILABLE",
+      "engine.extension.storage": "AVAILABLE",
+      "engine.extension.action": "AVAILABLE",
+      "engine.event.dispatch": "AVAILABLE",
+      "engine.event.broadcast": "AVAILABLE",
+      "engine.runtime.message": "AVAILABLE",
+      "engine.dnr.evaluate": "AVAILABLE"
+    },
+    "restored_listed": true,
+    "restored_name_matches": true,
+    "restored_version_matches": true,
+    "restored_enabled": true,
+    "cleanup_uninstalled": true,
+    "ok": true
+  },
+  "logcat": "/home/ywpc/Project/Code/自用工具/Chromorph/artifacts/phase8-extension-g8-crx-install-logcat.txt",
+  "passed": 19
+}

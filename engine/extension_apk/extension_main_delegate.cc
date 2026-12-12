@@ -24,6 +24,7 @@
 #include "content/public/browser/android/compositor.h"
 #endif
 #include "engine/extension_apk/chromorph_content_renderer_client.h"
+#include "engine/extension_apk/chromorph_content_utility_client.h"
 #include "engine/extension_apk/chromorph_extensions_browser_client.h"
 #include "engine/extension_apk/extension_browser_client.h"
 #include "engine/extension_apk/extension_content_client.h"
@@ -114,6 +115,12 @@ content::ContentRendererClient*
 ExtensionMainDelegate::CreateContentRendererClient() {
   renderer_client_ = std::make_unique<ChromorphContentRendererClient>();
   return renderer_client_.get();
+}
+
+content::ContentUtilityClient*
+ExtensionMainDelegate::CreateContentUtilityClient() {
+  utility_client_ = std::make_unique<ChromorphContentUtilityClient>();
+  return utility_client_.get();
 }
 
 void ExtensionMainDelegate::InitializeResourceBundle() {

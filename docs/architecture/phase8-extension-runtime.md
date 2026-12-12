@@ -173,6 +173,12 @@ Chromium M159 已有 Desktop Android 扩展 UI。其编译受 `enable_extensions
 
 尚未覆盖：上游 action 按钮与 badge、菜单的 toggle/站点权限/页脚、`ExtensionsMenuMediator` 与 coordinator 的完整移植、管理入口与 Popup（G7）。
 
+### G8 签名 CRX3 安装、运行与重启恢复
+
+G8 把安装路径从 unpacked 目录扩展到真实 CRX3：运行时经上游 `CrxInstaller::CreateSilent`（`OffStoreInstallAllowedFromSettingsPage`）安装，CRX3 头解析、RSA 签名校验、扩展 ID 派生和 `SandboxedUnpacker` 全部由上游完成；unzip 在 utility 进程执行，运行时新增 `ChromorphContentUtilityClient` 注册 `unzip::UnzipperImpl`，并打包 `components_strings` 资源。安装目录为 `Extensions/<id>/<version>`，location 为 `kInternal`；成功回调先 `PrefService::CommitPendingWrite` 再发布 IPC 结果，保证 force-stop 后 `RestoreInstalledCrx` 能从 prefs 重建扩展；manifest 缺失时回退读取安装目录的 `manifest.json`，统一经 `extensions::Extension::Create` 重建（不依赖仅测试可用的 blocking scope）。卸载与启用/禁用成功后同样提交 prefs。sandbox 错误按 `CrxInstallError::type()` 选择 `sandbox_failure_detail()`，不再对 sandbox 错误调用仅适用于非 sandbox 的 `detail()`。
+
+验收（`run_g8_crx_install.py` + `CrxInstallActivity`/`CrxRestoreActivity`，真机 19/19）：签名 CRX3 安装、ID/name/version 与 registry 一致、MV3 worker 经真实 `MessageService` 回应外部消息、worker 写 `storage.local` 并经 `StorageFrontend` 读回、篡改包被 `CRX_SIGNATURE_VERIFICATION_FAILED`（`sandbox_failure_detail=18`）拒绝且不破坏有效安装、重启后从 prefs 恢复为 enabled、卸载后 `NOT_FOUND`。同构建回归 M2–M9 102/102 + M3b 5/5；静态 15/15；GN 闭包 17,771 边／15,965 目标／浏览器产品目标 0；生产 ACL 拒绝验收驱动 4/4，生产 APK 上 M9 9/9。边界：夹具由测试密钥签名，不是 CWS 包；安装确认 UI、CWS 下载/更新后端、Popup 与管理页仍未覆盖。 [G8 验收](../../artifacts/phase8-extension-g8-crx-install.json) · [构建清单](../../artifacts/phase8-extension-g8-build.json) · [静态证据](../../artifacts/phase8-extension-g8-static.json) · [生产静态](../../artifacts/phase8-extension-g8-production-static.json)
+
 ## 构建与复现
 
 使用当前 Chromium checkout 和其固定 GN、Ninja、Clang、Android SDK／NDK。对于新环境，先按项目上游同步流程准备源码和补丁。正式构建入口使用单独输出目录，原有 EngineHost 与 Reference APK 构建入口继续为历史基线服务。
@@ -251,6 +257,7 @@ python tools/analysis/extension_runtime_closure.py \
 | D · Phase 8 G3 Service-only APK | 206,008,468 B（debug） | 172,886,600 B（已剥离；未剥离约 486 MB） | 独立 ELF，含 Content 与 Blink，无 `libchrome`；体积偏大源于 `symbol_level=1`、完整 V8／Blink 代码与 content 浏览器 Java 闭包 |
 | E · Phase 8 G4 Service-only APK | 209,203,348 B（debug） | 175,966,792 B（已剥离；未剥离约 493 MB） | 在 D 的基础上加入 javaless renderer、MV3 SW、storage、DNR、关联接口与多扩展隔离；Build ID `8a606651b47de771` |
 | F · Phase 8 G5 Service-only APK | 209,367,267 B（debug） | 176,032,328 B（已剥离；未剥离约 493 MB） | 生产运行时 IPC 全量接入：管理、storage、action、event、runtime.message、DNR 求值、重启恢复；官方 Chrome loader 已切换；Build ID `222013caf5d11774` |
+| G · Phase 8 G8 Service-only APK | 209,744,099 B（debug；验收与生产 ACL 同尺寸） | 176,228,936 B（已剥离；未剥离约 493 MB） | 在 F 的基础上接入真实 CRX3 安装（`CrxInstaller` + utility `unzip::UnzipperImpl`）、typed sandbox 签名错误、prefs 落盘后发布与 `kInternal` 重启恢复；Build ID `222790f8dda3d45f` |
 
 表中为 APK 文件及其 ZIP 条目大小。安装占用、进程 PSS／RSS、CPU、线程数、电量、冷启动、SW、Popup、IPC 与 DNR 延迟需在 G3/G4 运行路径上用同一设备、官方 Chrome 版本和工作负载重新测量；G4 已有真实 Service、Content browser、扩展 SW renderer 与 DNR 静态规则，但仍无 Popup 或页面负载。核心制品大小与完整使用场景的占用分别记录。 [G4 构建清单](../../artifacts/phase8-extension-g4-build.json) · [历史运行时制品清单](../../artifacts/phase8-extension-runtime-build.json)
 
@@ -265,7 +272,7 @@ python tools/analysis/extension_runtime_closure.py \
 | G5 | 生产运行时接入完成：官方 Chrome M2–M9 102/102 + M3b 5/5 通过（2026-12-12），生产 ACL 拒绝验收驱动 4/4；管理/storage/action/event、宿主能力、tabs、CDP、DNR 执行与页面↔SW 消息均在 `org.chromorph.extension_runtime` 上重跑 | G6–G9：上游 UI 移植、Popup/管理页、CRX3/CWS、多版本与审计；动态 DNR 与 incognito UI 分支仍待覆盖 |
 | G6 | 工具栏入口与菜单管理切片真机 12/12 通过（2026-12-12）：官方 Chrome `toolbar_buttons` 条内呈现上游 `chrome_extension` 图标入口，菜单以 M159 `extensions_menu` 结构移植并经 `engine.extension.list` 读取真实 registry，行内开关经 `engine.extension.enable/disable` 完成禁用→刷新→恢复 | 上游 action 按钮/badge、`ExtensionsMenuMediator`/coordinator 完整移植、管理入口；Popup 与 `chrome://extensions` 归 G7 |
 | G7 | 真实页面承载待验证 | Popup Origin、输入、生命周期、无障碍、API、SW 与管理页 |
-| G8 | 第三方扩展运行待验收 | 第三方 CRX3 验证、授权、运行和影响官方 Chrome |
+| G8 | 签名 CRX3 安装、运行与重启恢复真机 19/19 通过（2026-12-12）：上游 `CrxInstaller` 校验 CRX3 签名与 ID，MV3 SW 外部消息/storage、typed 签名拒绝、prefs 重建与卸载均通过；同构建 M2–M9 102/102 + M3b 5/5，生产 ACL 4/4 | CWS 安装确认 UI、CWS 下载/更新后端与真实第三方扩展（G9）；动态 DNR 仍待覆盖 |
 | G9 | 当前 manifest 目标已通过生产 GN 产品依赖门禁 | 应用清单、组件、进程、资源及 A/B/C 性能审计 |
 
 ### 迁移完成功能的验收约束

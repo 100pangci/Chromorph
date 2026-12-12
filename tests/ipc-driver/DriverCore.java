@@ -364,6 +364,304 @@ final class DriverCore {
         return ok;
     }
 
+    /**
+     * G8 phase: install the embedded signed CRX3 through the runtime's real
+     * {@code extensions::CrxInstaller}, prove that a tampered signature is
+     * refused, read the installed row back, and uninstall it.
+     *
+     * <p>The fixture is compiled into this APK together with the id its
+     * public key derives. No byte of the archive comes from outside the
+     * process, so the phase cannot be pointed at an arbitrary CRX.
+     */
+    boolean runCrxInstall() {
+        Map<String, Object> report = baseReport("crx");
+        report.put("schema", "cem.ipcdriver-g8/1");
+        List<Object> steps = new ArrayList<>();
+        report.put("steps", steps);
+        final String expectedId = CrxFixtureData.EXTENSION_ID;
+        report.put("expected_id", expectedId);
+        report.put("expected_name", CrxFixtureData.EXTENSION_NAME);
+        report.put("expected_version", CrxFixtureData.EXTENSION_VERSION);
+        boolean ok = false;
+        try {
+            connectAndWait(report);
+            Map<String, Object> before = call("engine.extension.list",
+                    new LinkedHashMap<String, Object>());
+            ok = addStep(steps, before);
+            // A previous failed run leaves the CRX installed on purpose (the
+            // restart phase proves it survives). Clean it up so the absence
+            // check below still means "installed by this run".
+            boolean leftover = listedId(before, expectedId);
+            report.put("leftover_removed", Boolean.valueOf(leftover));
+            if (leftover) {
+                ok &= addStep(steps, call("engine.extension.uninstall",
+                        idParams(expectedId)));
+                before = call("engine.extension.list",
+                        new LinkedHashMap<String, Object>());
+                ok &= addStep(steps, before);
+            }
+            boolean absentBefore = !listedId(before, expectedId);
+            report.put("absent_before_install", Boolean.valueOf(absentBefore));
+            ok &= absentBefore;
+
+            Map<String, Object> params = new LinkedHashMap<>();
+            params.put("crx", CrxFixtureData.CRX_B64);
+            Map<String, Object> install = call("engine.extension.install",
+                    params);
+            ok &= addStep(steps, install);
+            Map<String, Object> result = resultMap(install);
+            report.put("install_result", result);
+            boolean idMatches = expectedId.equals(String.valueOf(
+                    result.get("id")));
+            boolean formatCrx = "crx".equals(String.valueOf(
+                    result.get("format")));
+            boolean acceptedId = expectedId.equals(String.valueOf(
+                    result.get("expected_id")));
+            boolean rowPresent = result.get("extension") instanceof Map;
+            report.put("id_matches", Boolean.valueOf(idMatches));
+            report.put("format_crx", Boolean.valueOf(formatCrx));
+            report.put("signed_id_echo", Boolean.valueOf(acceptedId));
+            report.put("install_row_present", Boolean.valueOf(rowPresent));
+            ok &= idMatches && formatCrx && acceptedId && rowPresent;
+
+            Map<String, Object> listed = call("engine.extension.list",
+                    new LinkedHashMap<String, Object>());
+            ok &= addStep(steps, listed);
+            boolean listedAfter = listedId(listed, expectedId);
+            report.put("listed_after_install", Boolean.valueOf(listedAfter));
+            ok &= listedAfter;
+
+            Map<String, Object> get = call("engine.extension.get",
+                    idParams(expectedId));
+            ok &= addStep(steps, get);
+            Map<String, Object> row = resultExtension(get);
+            boolean nameMatches = CrxFixtureData.EXTENSION_NAME.equals(
+                    String.valueOf(row.get("name")));
+            boolean versionMatches = CrxFixtureData.EXTENSION_VERSION.equals(
+                    String.valueOf(row.get("version")));
+            report.put("name_matches", Boolean.valueOf(nameMatches));
+            report.put("version_matches", Boolean.valueOf(versionMatches));
+            ok &= nameMatches && versionMatches;
+
+            // The worker the CRX installed must actually run. Send a real
+            // external message through MessageService and read the answer the
+            // worker produced with its own runtime and storage APIs.
+            String nonce = "g8-" + System.currentTimeMillis();
+            report.put("message_nonce", nonce);
+            Map<String, Object> messageParams = idParams(expectedId);
+            messageParams.put("message", "{\"channel\":\"chromorph-g8\","
+                    + "\"nonce\":\"" + nonce + "\"}");
+            messageParams.put("timeout_ms", Integer.valueOf(8000));
+            Map<String, Object> send = call("engine.runtime.message",
+                    messageParams);
+            ok &= addStep(steps, send);
+            Map<String, Object> sendResult = resultMap(send);
+            Object requestId = sendResult.get("request_id");
+            boolean messageAnswered = false;
+            String messageAnswer = "";
+            Map<String, Object> lastPoll = null;
+            if (Boolean.TRUE.equals(sendResult.get("ok"))
+                    && requestId instanceof String) {
+                long deadline = System.currentTimeMillis()
+                        + WORKER_OBSERVATION_TIMEOUT_MS;
+                while (System.currentTimeMillis() < deadline) {
+                    Map<String, Object> pollParams = idParams(expectedId);
+                    pollParams.put("action", "result");
+                    pollParams.put("request_id", requestId);
+                    Map<String, Object> poll = call("engine.runtime.message",
+                            pollParams);
+                    lastPoll = poll;
+                    Map<String, Object> pollState = resultMap(poll);
+                    if ("done".equals(String.valueOf(
+                            pollState.get("state")))) {
+                        messageAnswer = String.valueOf(
+                                pollState.get("response_json"));
+                        messageAnswered = messageAnswer.contains(
+                                "\"answer\":\"g8-pong\"")
+                                && messageAnswer.contains(nonce)
+                                && messageAnswer.contains(expectedId);
+                        break;
+                    }
+                    if (Boolean.FALSE.equals(poll.get("ok"))) {
+                        break;
+                    }
+                    sleepQuietly(250);
+                }
+            }
+            report.put("message_answered", Boolean.valueOf(messageAnswered));
+            report.put("message_answer", messageAnswer);
+            if (lastPoll != null) {
+                steps.add(lastPoll);
+            }
+            ok &= messageAnswered;
+
+            // The worker's own chrome.storage.local record proves the code ran
+            // with its declared storage permission instead of the adapter
+            // synthesising an answer.
+            Map<String, Object> storageRecord = null;
+            boolean nonceStored = false;
+            long storageDeadline = System.currentTimeMillis()
+                    + WORKER_OBSERVATION_TIMEOUT_MS;
+            while (System.currentTimeMillis() < storageDeadline) {
+                Map<String, Object> storageParams = idParams(expectedId);
+                storageParams.put("op", "get");
+                storageParams.put("keys", Arrays.asList(
+                        "g8_message_nonce", "g8_extension_id",
+                        "g8_sender_has_tab"));
+                Map<String, Object> storage = call(
+                        "engine.extension.storage", storageParams);
+                if (Boolean.TRUE.equals(storage.get("ok"))) {
+                    Map<String, Object> value = resultData(storage);
+                    if (nonce.equals(String.valueOf(
+                            value.get("g8_message_nonce")))) {
+                        storageRecord = value;
+                        nonceStored = true;
+                        break;
+                    }
+                }
+                sleepQuietly(250);
+            }
+            report.put("worker_storage_nonce_matches",
+                    Boolean.valueOf(nonceStored));
+            report.put("worker_storage", storageRecord);
+            boolean storageIdentity = storageRecord != null
+                    && expectedId.equals(String.valueOf(
+                            storageRecord.get("g8_extension_id")));
+            report.put("worker_storage_identity",
+                    Boolean.valueOf(storageIdentity));
+            ok &= nonceStored && storageIdentity;
+
+            // A CRX whose signature byte was flipped must never install: the
+            // upstream verifier is what refuses it, not the Java adapter.
+            Map<String, Object> tamperedParams = new LinkedHashMap<>();
+            tamperedParams.put("crx", CrxFixtureData.TAMPERED_B64);
+            Map<String, Object> tampered = call("engine.extension.install",
+                    tamperedParams);
+            // Require the verifier's own signature-failure token and its typed
+            // unpacker reason (CRX_SIGNATURE_VERIFICATION_FAILED = 18). A
+            // generic install failure is not proof that the signature was
+            // checked.
+            String tamperedError = String.valueOf(tampered.get("error"));
+            boolean refused = Boolean.FALSE.equals(tampered.get("ok"))
+                    && tamperedError.contains(
+                            "CRX_SIGNATURE_VERIFICATION_FAILED")
+                    && tamperedError.contains("sandbox_failure_detail=18");
+            tampered.put("expected", "rejected");
+            tampered.put("expected_satisfied", Boolean.valueOf(refused));
+            steps.add(tampered);
+            Log.i(TAG, "CEMDRIVER step engine.extension.install tampered"
+                    + " expected=rejected satisfied=" + refused);
+            report.put("tampered_refused", Boolean.valueOf(refused));
+            ok &= refused;
+
+            Map<String, Object> afterReject = call("engine.extension.list",
+                    new LinkedHashMap<String, Object>());
+            ok &= addStep(steps, afterReject);
+            boolean stillListed = listedId(afterReject, expectedId);
+            report.put("listed_after_reject", Boolean.valueOf(stillListed));
+            ok &= stillListed;
+
+            // Leave the valid install in place: CrxInstaller records it under
+            // the INTERNAL location, and the next phase proves the runtime's
+            // own restore pass rebuilds it after a full process restart.
+            report.put("awaiting_restore_phase", Boolean.TRUE);
+            Log.i(TAG, "CEMDRIVER crx phase leaves " + expectedId
+                    + " installed for the restart phase");
+        } catch (Throwable t) {
+            report.put("error", String.valueOf(t));
+            Log.e(TAG, "CEMDRIVER crx phase failed", t);
+        } finally {
+            report.put("ok", Boolean.valueOf(ok));
+            closePeer();
+            writeReport("crx", report);
+        }
+        return ok;
+    }
+
+    /**
+     * G8 phase two: after a full extension-runtime process restart, the CRX
+     * installed by {@link #runCrxInstall()} must be back with its real
+     * manifest. CrxInstaller stored it under the INTERNAL location, so this
+     * exercises the runtime's own restore pass over
+     * {@code ExtensionPrefs::GetInstalledExtensionsInfo()} rather than a
+     * browser-product {@code InstalledLoader}. The phase then uninstalls it,
+     * leaving the profile clean for the next run.
+     */
+    boolean runCrxRestoreCheck() {
+        Map<String, Object> report = baseReport("crx-restore");
+        report.put("schema", "cem.ipcdriver-g8-restore/1");
+        List<Object> steps = new ArrayList<>();
+        report.put("steps", steps);
+        final String expectedId = CrxFixtureData.EXTENSION_ID;
+        report.put("expected_id", expectedId);
+        report.put("expected_name", CrxFixtureData.EXTENSION_NAME);
+        report.put("expected_version", CrxFixtureData.EXTENSION_VERSION);
+        boolean ok = false;
+        try {
+            connectAndWait(report);
+            Map<String, Object> listed = call("engine.extension.list",
+                    new LinkedHashMap<String, Object>());
+            ok = addStep(steps, listed);
+            boolean restoredListed = listedId(listed, expectedId);
+            report.put("restored_listed", Boolean.valueOf(restoredListed));
+            ok &= restoredListed;
+
+            Map<String, Object> get = call("engine.extension.get",
+                    idParams(expectedId));
+            ok &= addStep(steps, get);
+            Map<String, Object> row = resultExtension(get);
+            boolean nameMatches = CrxFixtureData.EXTENSION_NAME.equals(
+                    String.valueOf(row.get("name")));
+            boolean versionMatches = CrxFixtureData.EXTENSION_VERSION.equals(
+                    String.valueOf(row.get("version")));
+            boolean enabled = Boolean.TRUE.equals(row.get("enabled"));
+            report.put("restored_name_matches", Boolean.valueOf(nameMatches));
+            report.put("restored_version_matches",
+                    Boolean.valueOf(versionMatches));
+            report.put("restored_enabled", Boolean.valueOf(enabled));
+            ok &= nameMatches && versionMatches && enabled;
+
+            ok &= addStep(steps, call("engine.extension.uninstall",
+                    idParams(expectedId)));
+            Map<String, Object> finalGet = call("engine.extension.get",
+                    idParams(expectedId));
+            boolean notFound = Boolean.FALSE.equals(finalGet.get("ok"))
+                    && String.valueOf(finalGet.get("error"))
+                            .contains("NOT_FOUND");
+            finalGet.put("expected", "NOT_FOUND");
+            finalGet.put("expected_satisfied", Boolean.valueOf(notFound));
+            steps.add(finalGet);
+            Log.i(TAG, "CEMDRIVER step engine.extension.get expected=NOT_FOUND"
+                    + " satisfied=" + notFound);
+            report.put("cleanup_uninstalled", Boolean.valueOf(notFound));
+            ok &= notFound;
+        } catch (Throwable t) {
+            report.put("error", String.valueOf(t));
+            Log.e(TAG, "CEMDRIVER crx restore phase failed", t);
+        } finally {
+            report.put("ok", Boolean.valueOf(ok));
+            closePeer();
+            writeReport("crx-restore", report);
+        }
+        return ok;
+    }
+
+    /** True when an {@code engine.extension.list} step carries this id. */
+    @SuppressWarnings("unchecked")
+    private static boolean listedId(Map<String, Object> step, String id) {
+        Object extensions = resultMap(step).get("extensions");
+        if (!(extensions instanceof List)) {
+            return false;
+        }
+        for (Object item : (List<Object>) extensions) {
+            if (item instanceof Map
+                    && id.equals(((Map<String, Object>) item).get("id"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static Map<String, Object> resultExtension(
             Map<String, Object> step) {
         return dict(resultMap(step).get("extension"));
@@ -945,6 +1243,10 @@ final class DriverCore {
             name = "m4-report-storage.json";
         } else if ("capabilities".equals(phase)) {
             name = "m4-report-capabilities.json";
+        } else if ("crx".equals(phase)) {
+            name = "g8-report-crx.json";
+        } else if ("crx-restore".equals(phase)) {
+            name = "g8-report-crx-restore.json";
         } else {
             name = "m3-report-" + phase + ".json";
         }

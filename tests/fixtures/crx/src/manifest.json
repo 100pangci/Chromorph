@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Chromorph CRX Fixture",
+  "version": "1.0.0",
+  "description": "Signed CRX3 fixture for the Chromorph extension runtime acceptance.",
+  "permissions": ["storage"],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

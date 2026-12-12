@@ -5,6 +5,7 @@
 #include <jni.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -18,6 +19,8 @@
 #include "base/base_paths.h"
 #include "base/base_paths_android.h"
 #include "base/check.h"
+#include "base/containers/span.h"
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -41,6 +44,7 @@
 #include "base/timer/timer.h"
 #include "base/unguessable_token.h"
 #include "base/values.h"
+#include "components/crx_file/id_util.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
@@ -69,6 +73,7 @@
 #include "extensions/browser/api/storage/storage_area_namespace.h"
 #include "extensions/browser/api/storage/storage_frontend.h"
 #include "extensions/browser/browser_context_keyed_service_factories.h"
+#include "extensions/browser/crx_installer.h"
 #include "extensions/browser/delayed_install_manager_factory.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/event_router.h"
@@ -82,6 +87,8 @@
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_registry_factory.h"
 #include "extensions/browser/extensions_browser_client.h"
+#include "extensions/browser/install/crx_install_error.h"
+#include "extensions/browser/management_policy.h"
 #include "extensions/browser/permissions_manager.h"
 #include "extensions/browser/process_manager.h"
 #include "extensions/browser/renderer_startup_helper.h"
@@ -159,6 +166,10 @@ struct RuntimeState {
   // Ids restored by the current process, so the Java adapter can report the
   // real restore pass in a log tag the acceptance harness reads.
   base::ListValue restored_extension_ids;
+  // CRX3 installs live under the INTERNAL location and are rebuilt from the
+  // extension prefs by RestoreInstalledCrx; report them separately so the
+  // unpacked restore evidence keeps its exact meaning.
+  base::ListValue restored_crx_extension_ids;
 };
 
 RuntimeState* GetRuntimeState() {
@@ -206,6 +217,33 @@ void RecordOperationResult(int operation_id, base::DictValue result) {
   while (state->operation_results.size() > 8) {
     state->operation_results.erase(state->operation_results.begin());
   }
+}
+
+// Records an operation result only after the profile prefs reach disk. The
+// runtime owns its profile and can be stopped (or force-stopped) right after
+// an operation returns, so installs and management changes must be durable
+// before the caller is told they succeeded. Falls back to an immediate record
+// when no pref service exists or the generation already changed.
+void RecordOperationResultAfterPrefsFlush(uint64_t generation,
+                                          int operation_id,
+                                          base::DictValue result) {
+  RuntimeState* state = GetRuntimeState();
+  if (!IsCurrentGeneration(generation)) {
+    return;
+  }
+  if (state->prefs) {
+    state->prefs->CommitPendingWrite(base::BindOnce(
+        [](uint64_t flush_generation, int flush_operation_id,
+           base::DictValue flush_result) {
+          if (!IsCurrentGeneration(flush_generation)) {
+            return;
+          }
+          RecordOperationResult(flush_operation_id, std::move(flush_result));
+        },
+        generation, operation_id, std::move(result)));
+    return;
+  }
+  RecordOperationResult(operation_id, std::move(result));
 }
 
 void StoreStatusForGeneration(uint64_t generation, const std::string& json) {
@@ -831,6 +869,133 @@ void RestoreUnpacked(uint64_t generation) {
             << " dropped=" << dropped << " recorded=" << kept.size();
 }
 
+// Reads the sanitized manifest SandboxedUnpacker wrote into the install
+// directory. Used only when the pref record has no manifest copy (a crash
+// before the pref flush); the manifest already carries the verified public
+// key, so REQUIRE_KEY still holds.
+std::optional<base::DictValue> ReadInstalledManifest(
+    const base::FilePath& extension_path) {
+  std::string contents;
+  if (!base::ReadFileToString(
+          extension_path.Append(extensions::kManifestFilename), &contents)) {
+    return std::nullopt;
+  }
+  std::optional<base::Value> value =
+      base::JSONReader::Read(contents, base::JSON_PARSE_RFC);
+  if (!value || !value->is_dict()) {
+    return std::nullopt;
+  }
+  return std::move(*value).TakeDict();
+}
+
+// Rebuilds the INTERNAL (CRX-installed) extensions recorded in the profile
+// prefs. The runtime deliberately has no Chrome ExtensionService, so the
+// upstream InstalledLoader (which requires a chrome::Profile) is unavailable.
+// This pass mirrors its essential steps for the only internal location this
+// runtime can create - CrxInstaller's kInternal: read the stored manifest and
+// creation flags from ExtensionPrefs, re-create the Extension object, and
+// register it through the real ExtensionRegistrar, which restores the
+// enabled/disabled state from those same prefs. No CRX signature is rechecked
+// here: the archive was verified before it was written under the install
+// directory, and this is the same trust model Chrome uses when reloading an
+// installed extension on startup.
+void RestoreInstalledCrx(uint64_t generation) {
+  RuntimeState* state = GetRuntimeState();
+  if (!IsCurrentGeneration(generation) || !state->context) {
+    return;
+  }
+  content::BrowserContext* context = state->context.get();
+  auto* prefs = extensions::ExtensionPrefs::Get(context);
+  auto* registrar = extensions::ExtensionRegistrar::Get(context);
+  auto* extension_system = extensions::ExtensionSystem::Get(context);
+  extensions::ExtensionRegistry* registry = GetRegistry(context);
+  if (!prefs || !registrar || !extension_system || !registry) {
+    LOG(WARNING) << "Chromorph runtime CRX restore skipped: extension services"
+                    " are unavailable";
+    return;
+  }
+
+  int restored = 0;
+  int already_installed = 0;
+  int failed = 0;
+  for (extensions::ExtensionPrefs::InstallRecord& info :
+       prefs->GetInstalledExtensionsInfo()) {
+    if (info.extension_location !=
+        extensions::mojom::ManifestLocation::kInternal) {
+      continue;
+    }
+    if (registry->GetInstalledExtension(info.extension_id)) {
+      ++already_installed;
+      continue;
+    }
+    // The install-time pref record carries the manifest for non-unpacked
+    // locations. A crash before the pref flush can leave only the on-disk
+    // manifest; SandboxedUnpacker's rewritten copy is authoritative then.
+    std::optional<base::DictValue> stored_manifest;
+    if (info.extension_manifest) {
+      stored_manifest = info.extension_manifest->Clone();
+    } else {
+      stored_manifest = ReadInstalledManifest(info.extension_path);
+    }
+    if (!stored_manifest) {
+      LOG(WARNING) << "Chromorph runtime CRX restore skips record without a"
+                      " readable manifest: "
+                   << info.extension_id;
+      ++failed;
+      continue;
+    }
+
+    int creation_flags = prefs->GetCreationFlags(info.extension_id) |
+                         extensions::Extension::REQUIRE_KEY;
+    // Upstream InstalledLoader::GetCreationFlags(): the AllowFileAccess pref
+    // is the source of truth, not any previously stored flag bit.
+    creation_flags &= ~extensions::Extension::ALLOW_FILE_ACCESS;
+    if (prefs->AllowFileAccess(info.extension_id)) {
+      creation_flags |= extensions::Extension::ALLOW_FILE_ACCESS;
+    }
+
+    std::u16string error;
+    // The stored manifest was localized when SandboxedUnpacker wrote it, so
+    // re-creating the Extension from it matches upstream's common path
+    // (locale unchanged). InstalledLoader's locale-change relocalization
+    // needs file_util::LoadExtension under base::ScopedAllowBlocking, whose
+    // constructor is friend-only and unavailable outside the product layer;
+    // this runtime does not take a dependency on that layer.
+    scoped_refptr<const extensions::Extension> extension =
+        extensions::Extension::Create(
+            info.extension_path, info.extension_location, *stored_manifest,
+            creation_flags, &error);
+
+    if (!extension || extension->id() != info.extension_id) {
+      LOG(ERROR) << "Chromorph runtime cannot restore CRX extension "
+                 << info.extension_id << " at "
+                 << info.extension_path.AsUTF8Unsafe() << ": "
+                 << (extension ? "id mismatch" : base::UTF16ToUTF8(error));
+      ++failed;
+      continue;
+    }
+
+    if (!prefs->IsExtensionDisabled(extension->id())) {
+      extensions::disable_reason::DisableReason reason =
+          extensions::disable_reason::DISABLE_NONE;
+      if (extension_system->management_policy()->MustRemainDisabled(
+              extension.get(), &reason) &&
+          reason != extensions::disable_reason::DISABLE_NONE) {
+        prefs->AddDisableReason(extension->id(), reason);
+      }
+    }
+
+    registrar->AddExtension(extension);
+    state->restored_crx_extension_ids.Append(extension->id());
+    ++restored;
+    LOG(INFO) << "Chromorph runtime restored CRX extension " << extension->id()
+              << " version=" << extension->VersionString();
+  }
+  LOG(INFO) << "Chromorph runtime CRX restore pass: restored=" << restored
+            << " already_installed=" << already_installed
+            << " failed=" << failed;
+}
+
 void PublishStatusForGeneration(uint64_t generation) {
   RuntimeState* state = GetRuntimeState();
   if (!IsCurrentGeneration(generation)) {
@@ -990,6 +1155,7 @@ std::string StartExtensionRuntime(const std::string& extension_dir_utf8,
   state->storage_in_progress = false;
   state->unpacked_restores_in_progress = 0;
   state->restored_extension_ids.clear();
+  state->restored_crx_extension_ids.clear();
 
   // The production path starts with no bootstrap extension: extensions come
   // from the real registry (and later IPC installs), not from a fixture. The
@@ -1136,11 +1302,12 @@ std::string StartExtensionRuntime(const std::string& extension_dir_utf8,
   // blocking Service.onCreate on a RunLoop.
   extension_system->SignalReady();
 
-  // 5. Reinstall the unpacked extensions this runtime's own IPC installed in
-  // an earlier process. The real UnpackedInstaller runs asynchronously, so the
-  // IPC adapter waits for unpacked_restores_in_progress to reach zero before
-  // it calls the runtime READY.
+  // 5. Reinstall the extensions this runtime's own IPC installed in an
+  // earlier process. Unpacked installs replay through the real
+  // UnpackedInstaller (asynchronous); CRX3 installs are rebuilt synchronously
+  // from their INTERNAL install records in prefs.
   RestoreUnpacked(generation);
+  RestoreInstalledCrx(generation);
 
   base::DictValue dict;
   dict.Set("ready", true);
@@ -1261,6 +1428,10 @@ std::string JNI_ExtensionRuntimeService_NativeManagementState(JNIEnv* env) {
   if (!state->restored_extension_ids.empty()) {
     dict.Set("restored_extension_ids", state->restored_extension_ids.Clone());
   }
+  if (!state->restored_crx_extension_ids.empty()) {
+    dict.Set("restored_crx_extension_ids",
+             state->restored_crx_extension_ids.Clone());
+  }
   if (!state->operation_results.empty()) {
     dict.Set("operation_results", state->operation_results.Clone());
   }
@@ -1275,6 +1446,126 @@ std::string JNI_ExtensionRuntimeService_NativeManagementState(JNIEnv* env) {
     }
   }
   return StatusJson(std::move(dict));
+}
+
+// Reads one varint from a protobuf message without pulling in the generated
+// crx3 message classes. The runtime only needs SignedData.crx_id, so the
+// top-level and SignedData fields are walked with the wire-format rules from
+// components/crx_file/crx3.proto.
+bool ReadProtoVarint(base::span<const uint8_t> message,
+                     size_t* offset,
+                     uint64_t* value) {
+  uint64_t result = 0;
+  int shift = 0;
+  while (*offset < message.size() && shift <= 63) {
+    const uint8_t byte = message[(*offset)++];
+    result |= static_cast<uint64_t>(byte & 0x7f) << shift;
+    if ((byte & 0x80) == 0) {
+      *value = result;
+      return true;
+    }
+    shift += 7;
+  }
+  return false;
+}
+
+// Finds one length-delimited (wire type 2) field in a protobuf message.
+//
+// Protobuf merge semantics keep the *last* occurrence of a singular field.
+// The CRX verifier parses the header with the generated protobuf classes, so
+// this parser must match: a header that repeats signed_header_data or crx_id
+// is interpreted with its final value, not its first one. Returning the first
+// value would let a crafted archive present one id to this precheck and a
+// different, verifier-approved id to CrxInstaller.
+bool FindLengthDelimitedField(base::span<const uint8_t> message,
+                              uint64_t wanted_field,
+                              base::span<const uint8_t>* out) {
+  size_t offset = 0;
+  bool found = false;
+  while (offset < message.size()) {
+    uint64_t tag = 0;
+    if (!ReadProtoVarint(message, &offset, &tag)) {
+      return false;
+    }
+    const uint64_t field = tag >> 3;
+    const uint64_t wire = tag & 0x7;
+    if (wire == 2) {
+      uint64_t size = 0;
+      if (!ReadProtoVarint(message, &offset, &size) ||
+          size > message.size() - offset) {
+        return false;
+      }
+      if (field == wanted_field) {
+        *out = message.subspan(offset, static_cast<size_t>(size));
+        found = true;
+      }
+      offset += static_cast<size_t>(size);
+    } else if (wire == 0) {
+      uint64_t skipped = 0;
+      if (!ReadProtoVarint(message, &offset, &skipped)) {
+        return false;
+      }
+    } else if (wire == 1 || wire == 5) {
+      const size_t width = wire == 1 ? 8 : 4;
+      if (message.size() - offset < width) {
+        return false;
+      }
+      offset += width;
+    } else {
+      return false;
+    }
+  }
+  return found;
+}
+
+// Extracts the crx id that the CRX3 SignedData block declares. It is the same
+// value crx_file::Verify derives, so the installer callback can name the
+// expected extension instead of diffing the registry before and after.
+std::string ReadCrx3ExtensionId(const base::FilePath& path) {
+  base::File file(path, base::File::FLAG_OPEN | base::File::FLAG_READ);
+  if (!file.IsValid()) {
+    return std::string();
+  }
+  std::array<uint8_t, 12> prefix;
+  if (!file.ReadAndCheck(0, prefix)) {
+    return std::string();
+  }
+  constexpr std::array<uint8_t, 4> kMagic = {'C', 'r', '2', '4'};
+  if (!std::equal(kMagic.begin(), kMagic.end(), prefix.begin())) {
+    return std::string();
+  }
+  constexpr uint32_t kCrx3Version = 3;
+  constexpr uint32_t kMaxHeaderBytes = 1024 * 1024;
+  const uint32_t version =
+      static_cast<uint32_t>(prefix[4]) |
+      (static_cast<uint32_t>(prefix[5]) << 8) |
+      (static_cast<uint32_t>(prefix[6]) << 16) |
+      (static_cast<uint32_t>(prefix[7]) << 24);
+  if (version != kCrx3Version) {
+    return std::string();
+  }
+  const uint32_t header_size =
+      static_cast<uint32_t>(prefix[8]) |
+      (static_cast<uint32_t>(prefix[9]) << 8) |
+      (static_cast<uint32_t>(prefix[10]) << 16) |
+      (static_cast<uint32_t>(prefix[11]) << 24);
+  if (header_size == 0 || header_size > kMaxHeaderBytes) {
+    return std::string();
+  }
+  std::vector<uint8_t> header(header_size);
+  if (!file.ReadAndCheck(12, header)) {
+    return std::string();
+  }
+  base::span<const uint8_t> signed_data;
+  if (!FindLengthDelimitedField(header, 10000, &signed_data)) {
+    return std::string();
+  }
+  base::span<const uint8_t> crx_id;
+  if (!FindLengthDelimitedField(signed_data, 1, &crx_id) ||
+      crx_id.size() != crx_file::id_util::kIdSize) {
+    return std::string();
+  }
+  return crx_file::id_util::GenerateIdFromHex(base::HexEncode(crx_id));
 }
 
 // Installs one unpacked extension through Chromium's real UnpackedInstaller.
@@ -1303,6 +1594,7 @@ std::string JNI_ExtensionRuntimeService_NativeInstallUnpacked(
   }
 
   const int operation_id = state->next_operation_id++;
+  const uint64_t generation = CurrentGeneration();
   state->install_in_progress = true;
 
   // The real upstream unpacked installer: manifest parsing, permission and
@@ -1312,8 +1604,18 @@ std::string JNI_ExtensionRuntimeService_NativeInstallUnpacked(
   scoped_refptr<extensions::UnpackedInstaller> installer =
       extensions::UnpackedInstaller::Create(state->context.get());
   installer->set_completion_callback(base::BindOnce(
-      [](int operation_id, const extensions::Extension* extension,
-         const base::FilePath& path, const std::u16string& error) {
+      [](uint64_t generation, int operation_id,
+         const extensions::Extension* extension, const base::FilePath& path,
+         const std::u16string& error) {
+        // A completion posted before Stop/Start belongs to the previous
+        // profile generation: it must not clear the new run's install flag or
+        // record into its result table.
+        if (!IsCurrentGeneration(generation)) {
+          LOG(INFO) << "Chromorph runtime drops stale unpacked install"
+                       " completion for "
+                    << path.AsUTF8Unsafe();
+          return;
+        }
         RuntimeState* owner = GetRuntimeState();
         owner->install_in_progress = false;
         base::DictValue result;
@@ -1334,9 +1636,10 @@ std::string JNI_ExtensionRuntimeService_NativeInstallUnpacked(
         } else {
           result.Set("detail", base::UTF16ToUTF8(error));
         }
-        RecordOperationResult(operation_id, std::move(result));
+        RecordOperationResultAfterPrefsFlush(generation, operation_id,
+                                            std::move(result));
       },
-      operation_id));
+      generation, operation_id));
   installer->Load(directory);
 
   base::DictValue dict;
@@ -1344,6 +1647,136 @@ std::string JNI_ExtensionRuntimeService_NativeInstallUnpacked(
   dict.Set("state", "pending");
   dict.Set("accepted", true);
   dict.Set("operation_id", operation_id);
+  dict.Set("path", path);
+  return StatusJson(std::move(dict));
+}
+
+// Installs one CRX3 archive through Chromium's real CrxInstaller. The file was
+// written by the runtime's own Java layer inside its private staging
+// directory; this entry point accepts only a real CRX3, the verifier checks
+// the RSA proof over the signed header and archive, and the derived id binds
+// the completion callback to the extension it may look up.
+std::string JNI_ExtensionRuntimeService_NativeInstallCrx(
+    JNIEnv* env,
+    const std::string& path) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  RuntimeState* state = GetRuntimeState();
+  if (!state->context) {
+    return ErrorJson("extension runtime is not started");
+  }
+  if (!RuntimeReady(state->context.get())) {
+    return ErrorJson("extension system is not ready");
+  }
+  if (state->install_in_progress) {
+    return ErrorJson("another install is still in progress");
+  }
+  base::FilePath file = base::FilePath::FromUTF8Unsafe(path);
+  if (!base::PathExists(file) || base::DirectoryExists(file)) {
+    return ErrorJson("install path is not a CRX file: " + path);
+  }
+  std::string expected_id = ReadCrx3ExtensionId(file);
+  if (expected_id.empty()) {
+    return ErrorJson("install file is not a CRX3 with a signed extension id: " +
+                     path);
+  }
+
+  const int operation_id = state->next_operation_id++;
+  const uint64_t generation = CurrentGeneration();
+  state->install_in_progress = true;
+  LOG(INFO) << "Chromorph runtime installing CRX3 " << path
+            << " expected_id=" << expected_id;
+
+  // Off-store install is the same trust level as the unpacked install this
+  // runtime already supports: the caller supplied a local file. The verifier
+  // format stays CRX3, so the signature over the embedded key is mandatory;
+  // no webstore publisher-key check is bypassed.
+  scoped_refptr<extensions::CrxInstaller> installer =
+      extensions::CrxInstaller::CreateSilent(state->context.get());
+  installer->set_off_store_install_allow_reason(
+      extensions::CrxInstaller::OffStoreInstallAllowedFromSettingsPage);
+  installer->AddInstallerCallback(base::BindOnce(
+      [](uint64_t generation, int operation_id, std::string expected_id,
+         base::FilePath path,
+         const std::optional<extensions::CrxInstallError>& error) {
+        // CrxInstaller completes through tasks posted to the UI thread; a
+        // completion from before Stop/Start must not mutate the new profile's
+        // install flag or result table.
+        if (!IsCurrentGeneration(generation)) {
+          LOG(INFO) << "Chromorph runtime drops stale CRX3 install completion"
+                       " for "
+                    << expected_id;
+          return;
+        }
+        RuntimeState* owner = GetRuntimeState();
+        owner->install_in_progress = false;
+        base::DictValue result;
+        result.Set("operation_id", operation_id);
+        result.Set("method", "engine.extension.install");
+        result.Set("format", "crx");
+        result.Set("path", path.AsUTF8Unsafe());
+        result.Set("expected_id", expected_id);
+        if (error) {
+          result.Set("state", "failed");
+          result.Set("ok", false);
+          const extensions::CrxInstallErrorType error_type = error->type();
+          result.Set("error_type", static_cast<int>(error_type));
+          // CrxInstallError::detail() is only valid for non-sandbox errors;
+          // an unpacker failure (which is what a bad CRX signature produces)
+          // carries its reason in sandbox_failure_detail() instead. Reading
+          // detail() here would DCHECK-crash a dcheck build and silently
+          // report NONE in release, losing the real verification reason.
+          if (error_type ==
+              extensions::CrxInstallErrorType::SANDBOXED_UNPACKER_FAILURE) {
+            result.Set(
+                "sandbox_failure_detail",
+                static_cast<int>(error->sandbox_failure_detail()));
+          } else {
+            result.Set("error_detail", static_cast<int>(error->detail()));
+          }
+          result.Set("detail", base::UTF16ToUTF8(error->message()));
+          LOG(WARNING) << "Chromorph runtime CRX3 install failed for "
+                       << expected_id << ": "
+                       << base::UTF16ToUTF8(error->message());
+        } else {
+          const extensions::Extension* extension = nullptr;
+          if (owner->context) {
+            if (extensions::ExtensionRegistry* registry =
+                    GetRegistry(owner->context.get())) {
+              extension = registry->GetInstalledExtension(expected_id);
+            }
+          }
+          result.Set("state", extension ? "done" : "failed");
+          result.Set("ok", extension != nullptr);
+          if (extension) {
+            result.Set("id", extension->id());
+            result.Set("name", extension->name());
+            result.Set("version", extension->VersionString());
+            LOG(INFO) << "Chromorph runtime CRX3 install done id="
+                      << extension->id()
+                      << " version=" << extension->VersionString();
+            // Finish the operation only after the INTERNAL install record
+            // reaches disk, so "installed" also means "survives a restart".
+            RecordOperationResultAfterPrefsFlush(generation, operation_id,
+                                                std::move(result));
+            return;
+          }
+          result.Set("detail",
+                     "CRX3 verified but the registry has no extension " +
+                         expected_id);
+        }
+        RecordOperationResultAfterPrefsFlush(generation, operation_id,
+                                            std::move(result));
+      },
+      generation, operation_id, expected_id, file));
+  installer->InstallCrx(file);
+
+  base::DictValue dict;
+  dict.Set("ok", true);
+  dict.Set("state", "pending");
+  dict.Set("accepted", true);
+  dict.Set("operation_id", operation_id);
+  dict.Set("format", "crx");
+  dict.Set("expected_id", expected_id);
   dict.Set("path", path);
   return StatusJson(std::move(dict));
 }
@@ -1391,6 +1824,11 @@ std::string JNI_ExtensionRuntimeService_NativeUninstall(
                    << id;
     }
   }
+  if (ok && state->prefs) {
+    // A force-stop after uninstall must not leave the pref record behind for
+    // the next startup's restore pass to revive.
+    state->prefs->CommitPendingWrite();
+  }
   return ManagementResultJson(state->context.get(), ok, detail, id);
 }
 
@@ -1431,6 +1869,11 @@ std::string JNI_ExtensionRuntimeService_NativeSetEnabled(
   std::string detail =
       ok ? "" : (enabled ? "extension did not become enabled"
                          : "extension did not become disabled");
+  if (ok && state->prefs) {
+    // Disable reasons are persisted by the registrar; force the write so a
+    // restart cannot silently re-enable an extension the user just disabled.
+    state->prefs->CommitPendingWrite();
+  }
   return ManagementResultJson(state->context.get(), ok, detail, id);
 }
 
@@ -2154,6 +2597,7 @@ void JNI_ExtensionRuntimeService_NativeStop(JNIEnv* env) {
   state->storage_in_progress = false;
   state->unpacked_restores_in_progress = 0;
   state->restored_extension_ids.clear();
+  state->restored_crx_extension_ids.clear();
   {
     base::AutoLock guard(g_pending_messages_lock);
     g_pending_messages.clear();
@@ -2163,17 +2607,18 @@ void JNI_ExtensionRuntimeService_NativeStop(JNIEnv* env) {
   state->status_base.clear();
   state->g4_status.clear();
   state->loader.reset();
-  state->context.reset();
-  state->prefs.reset();
 
-  // The process-level ExtensionsBrowserClient outlives the profile. Drop the
-  // raw_ptr before the context memory can be reused, otherwise a later start
-  // in the same process would observe a dangling main context.
+  // The process-level ExtensionsBrowserClient outlives the profile, and its
+  // CrxInstaller support objects keep raw pointers and observations into it.
+  // Drop them before the context is destroyed, then drop the raw_ptr so a
+  // later start in the same process cannot observe reused memory.
   if (extensions::ExtensionsBrowserClient* client =
           extensions::ExtensionsBrowserClient::Get()) {
     static_cast<::chromorph::ChromorphExtensionsBrowserClient*>(client)
         ->ClearMainContext();
   }
+  state->context.reset();
+  state->prefs.reset();
   StoreStatus(R"({"ready":false,"stopped":true})");
 }
 

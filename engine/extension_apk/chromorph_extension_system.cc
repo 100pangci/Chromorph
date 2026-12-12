@@ -12,6 +12,7 @@
 #include "content/public/browser/browser_context.h"
 #include "extensions/browser/extension_prefs_factory.h"
 #include "extensions/browser/extension_registry_factory.h"
+#include "extensions/browser/load_error_reporter.h"
 #include "extensions/browser/management_policy.h"
 #include "extensions/browser/null_app_sorting.h"
 #include "extensions/browser/process_manager_factory.h"
@@ -49,6 +50,12 @@ void ChromorphExtensionSystem::InitForRegularProfile(bool extensions_enabled) {
   if (user_script_manager_) {
     return;  // Already initialized.
   }
+
+  // ChromeExtensionSystem::Shared::Init() does this before anything can load
+  // an extension. SandboxedUnpacker reports a parse/signature failure through
+  // this singleton, which CHECKs if it was never initialized; there is no UI
+  // to attach, so noisy errors stay off.
+  extensions::LoadErrorReporter::Init(/*enable_noisy_errors=*/false);
 
   service_worker_manager_ =
       std::make_unique<extensions::ServiceWorkerManager>(context_);

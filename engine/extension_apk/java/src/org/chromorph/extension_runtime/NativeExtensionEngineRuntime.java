@@ -66,14 +66,22 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
     private static final long OPERATION_TIMEOUT_MS = 30000;
     /** Largest extension archive carried in one install request. */
     private static final int MAX_ARCHIVE_BYTES = 256 * 1024;
+    /** Largest signed CRX3 carried in one install request. */
+    // The CRX travels base64-encoded inside one IPC frame. Wire.MAX_PAYLOAD
+    // is 256 KiB, so 160 KiB of raw bytes leaves room for base64 expansion
+    // (4/3) and the request envelope; a larger cap would only fail later,
+    // inside the transport, with a less specific error.
+    private static final int MAX_CRX_BYTES = 160 * 1024;
     private static final int MAX_ARCHIVE_ENTRIES = 128;
     private static final long MAX_EXTRACTED_BYTES = 1024 * 1024;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Context mContext;
     private final Set<String> mLoggedRestores = new HashSet<>();
+    private final Set<String> mLoggedCrxRestores = new HashSet<>();
     private volatile boolean mReadyLogged;
     private volatile boolean mRestoreSummaryLogged;
+    private volatile boolean mCrxRestoreSummaryLogged;
 
     private NativeExtensionEngineRuntime(Context context) {
         mContext = context.getApplicationContext();
@@ -375,6 +383,10 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
      */
     private Map<String, Object> installExtension(Map<String, Object> params)
             throws IpcException {
+        Object crx = params.get("crx");
+        if (crx instanceof String && !((String) crx).isEmpty()) {
+            return installCrxFile(writeCrxFile((String) crx));
+        }
         final String path;
         Object zip = params.get("zip");
         if (zip instanceof String && !((String) zip).isEmpty()) {
@@ -419,6 +431,134 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
             result.put("extension", row.get("extension"));
         }
         return result;
+    }
+
+    /**
+     * Installs one signed CRX3 archive through Chromium's real CrxInstaller.
+     *
+     * <p>The archive arrives base64-encoded, is written into the runtime's
+     * private staging directory, and is then handed to the native installer.
+     * The runtime never parses or re-signs the file: the upstream verifier
+     * checks the RSA proof over the signed header and archive and derives the
+     * extension id from the embedded public key. A tampered archive fails here
+     * exactly as it would in Chrome.
+     */
+    private Map<String, Object> installCrxFile(final String path)
+            throws IpcException {
+        final Map<String, Object> accepted;
+        try {
+            accepted = readNativeMap(new Callable<String>() {
+                @Override
+                public String call() {
+                    return ExtensionRuntimeServiceJni.get().nativeInstallCrx(path);
+                }
+            }, "engine.extension.install");
+        } catch (IpcException e) {
+            // The native installer rejected the file synchronously, so nothing
+            // else can be reading it. Delete it here instead of leaking one
+            // staging file per malformed CRX.
+            deleteStagedCrx(path);
+            throw e;
+        }
+        Log.i(TAG, "CRX3 install accepted: " + accepted);
+        Map<String, Object> operation;
+        try {
+            operation = awaitOperation(
+                    "engine.extension.install",
+                    operationId(accepted, "engine.extension.install"));
+        } catch (IpcException e) {
+            // The operation is still outstanding; the unpacker may still be
+            // reading the source. Keep it and let writeCrxFile() remove stale
+            // staging archives on a later call.
+            throw e;
+        }
+        Log.i(TAG, "CRX3 install result: " + operation);
+        // The installed extension lives in the runtime profile; the staging
+        // copy is only the installer's source.
+        deleteStagedCrx(path);
+        if (!Boolean.TRUE.equals(operation.get("ok"))) {
+            // The typed verifier reason stays in the message: the wire error
+            // has no structured fields, and callers (the G8 acceptance) must
+            // be able to distinguish a signature rejection from a generic
+            // unpack failure instead of matching human-readable text alone.
+            String failure = "engine.extension.install CRX3 failed: "
+                    + operation.get("detail")
+                    + " error_type=" + operation.get("error_type");
+            if (operation.get("sandbox_failure_detail") != null) {
+                failure += " sandbox_failure_detail="
+                        + operation.get("sandbox_failure_detail");
+            }
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT, failure);
+        }
+        Object id = operation.get("id");
+        final String extensionId = id instanceof String ? (String) id : null;
+        Map<String, Object> result = new LinkedHashMap<>(operation);
+        result.put("state", "INSTALLED");
+        if (extensionId != null) {
+            Map<String, Object> row = readNativeMap(new Callable<String>() {
+                @Override
+                public String call() {
+                    return ExtensionRuntimeServiceJni.get()
+                            .nativeGetExtension(extensionId);
+                }
+            }, "engine.extension.get");
+            result.put("extension", row.get("extension"));
+        }
+        return result;
+    }
+
+    /** Writes one base64 CRX3 into a fresh file under the staging root. */
+    private String writeCrxFile(String encoded) throws IpcException {
+        byte[] data;
+        try {
+            data = Base64.decode(encoded, Base64.DEFAULT);
+        } catch (IllegalArgumentException e) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "install crx is not valid base64", e);
+        }
+        if (data.length > MAX_CRX_BYTES) {
+            throw new IpcException(IpcException.Code.INVALID_ARGUMENT,
+                    "install crx exceeds " + MAX_CRX_BYTES + " bytes");
+        }
+        File root = stagingRoot();
+        deleteStaleStagedCrx(root);
+        File target = new File(root, UUID.randomUUID().toString() + ".crx");
+        try (FileOutputStream out = new FileOutputStream(target)) {
+            out.write(data);
+            out.getFD().sync();
+        } catch (IOException e) {
+            deleteStagedCrx(target.getAbsolutePath());
+            throw new IpcException(IpcException.Code.INTERNAL,
+                    "cannot write the install CRX to " + target + ": " + e, e);
+        }
+        return target.getAbsolutePath();
+    }
+
+    /** Removes one staged CRX; failure is logged, never fatal. */
+    private void deleteStagedCrx(String path) {
+        File staged = new File(path);
+        if (staged.exists() && !staged.delete()) {
+            Log.w(TAG, "cannot remove the staged CRX " + path);
+        }
+    }
+
+    /**
+     * Deletes CRX staging files older than one hour. A file this old cannot
+     * belong to a live install: awaitOperation gives up after 30 seconds, so
+     * only the timeout path can leave one behind.
+     */
+    private void deleteStaleStagedCrx(File root) {
+        final long cutoff = System.currentTimeMillis() - 60L * 60L * 1000L;
+        File[] entries = root.listFiles();
+        if (entries == null) {
+            return;
+        }
+        for (File entry : entries) {
+            if (entry.isFile() && entry.getName().endsWith(".crx")
+                    && entry.lastModified() < cutoff && entry.delete()) {
+                Log.i(TAG, "removed stale staged CRX " + entry);
+            }
+        }
     }
 
     /** Reads the native operation id that an accepted response carries. */
@@ -692,6 +832,21 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
             if (!mRestoreSummaryLogged) {
                 mRestoreSummaryLogged = true;
                 Log.i(TAG, "CEM unpacked restore: loaded=" + restored
+                        + " installed=" + management.get("installed_count"));
+            }
+            Object rawCrx = management.get("restored_crx_extension_ids");
+            int restoredCrx = 0;
+            if (rawCrx instanceof List) {
+                restoredCrx = ((List<?>) rawCrx).size();
+                for (Object item : (List<?>) rawCrx) {
+                    if (item instanceof String && mLoggedCrxRestores.add((String) item)) {
+                        Log.i(TAG, "CEM restored CRX extension " + item);
+                    }
+                }
+            }
+            if (!mCrxRestoreSummaryLogged) {
+                mCrxRestoreSummaryLogged = true;
+                Log.i(TAG, "CEM CRX restore: loaded=" + restoredCrx
                         + " installed=" + management.get("installed_count"));
             }
         } catch (IpcException e) {

@@ -329,6 +329,9 @@ public class ExtensionRuntimeService extends EngineIpcService {
         String nativeInstallUnpacked(@JniType("std::string") String path);
 
         @JniType("std::string")
+        String nativeInstallCrx(@JniType("std::string") String path);
+
+        @JniType("std::string")
         String nativeUninstall(@JniType("std::string") String id);
 
         @JniType("std::string")

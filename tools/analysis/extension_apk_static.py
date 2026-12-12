@@ -33,6 +33,10 @@ KEY_TARGETS = (
     "//content/public/app:app",
     "//content/public/renderer:renderer",
     "//third_party/blink/public:blink",
+    # CRX3 installs run SandboxedUnpacker in the utility process; the runtime
+    # must link the real unzip service implementation, not only its Mojo
+    # interfaces.
+    "//components/services/unzip:lib",
 )
 EXPECTED_JNI_METHODS = (
     "ExtensionRuntimeService_nativeStart",
@@ -42,6 +46,7 @@ EXPECTED_JNI_METHODS = (
     "ExtensionRuntimeService_nativeGetExtension",
     "ExtensionRuntimeService_nativeManagementState",
     "ExtensionRuntimeService_nativeInstallUnpacked",
+    "ExtensionRuntimeService_nativeInstallCrx",
     "ExtensionRuntimeService_nativeUninstall",
     "ExtensionRuntimeService_nativeSetEnabled",
     "ExtensionRuntimeService_nativeReload",

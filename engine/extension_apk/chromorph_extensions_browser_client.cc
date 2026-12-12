@@ -19,6 +19,7 @@
 #include "engine/extension_apk/chromorph_extension_system.h"
 #include "engine/extension_apk/chromorph_extension_web_contents_observer.h"
 #include "extensions/browser/api/core_extensions_browser_api_provider.h"
+#include "extensions/browser/blocklist.h"
 #include "extensions/browser/api/extensions_api_client.h"
 #include "extensions/browser/api/messaging/messaging_delegate.h"
 #include "extensions/browser/api/runtime/runtime_api_delegate.h"
@@ -27,11 +28,15 @@
 #include "extensions/browser/extension_function_registry.h"
 #include "extensions/browser/extension_host_delegate.h"
 #include "extensions/browser/extension_management_client.h"
+#include "extensions/browser/extension_prefs.h"
+#include "extensions/browser/forced_extensions/install_stage_tracker.h"
+#include "extensions/browser/install_tracker.h"
 #include "extensions/browser/extensions_browser_api_provider.h"
 #include "extensions/browser/kiosk/kiosk_delegate.h"
 #include "extensions/browser/managed_installation_mode.h"
 #include "extensions/browser/process_manager_delegate.h"
 #include "extensions/browser/safe_browsing_delegate.h"
+#include "extensions/browser/scoped_extension_keep_alive.h"
 #include "extensions/browser/updater/null_extension_cache.h"
 #include "extensions/common/api/runtime.h"
 #include "extensions/common/extension.h"
@@ -63,6 +68,26 @@ class ChromorphDisabledWebstoreFunction : public ExtensionFunction {
         Error("webstorePrivate APIs are not available in Chromorph"));
   }
 };
+
+// The runtime owns its single BrowserContext for the whole process lifetime,
+// so a keepalive is a token rather than a reference count. CrxInstaller's
+// AcquireKeepAlive() treats nullptr as "profile is shutting down" and refuses
+// the install, so the embedder must return a non-null object; there is no
+// profile manager whose shutdown could invalidate the context here.
+class ChromorphScopedBrowserContextKeepAlive
+    : public extensions::ScopedBrowserContextKeepAlive {
+ public:
+  ChromorphScopedBrowserContextKeepAlive() = default;
+  ~ChromorphScopedBrowserContextKeepAlive() override = default;
+};
+
+std::unique_ptr<extensions::ScopedBrowserContextKeepAlive>
+CreateChromorphKeepAlive(content::BrowserContext* context) {
+  if (!context) {
+    return nullptr;
+  }
+  return std::make_unique<ChromorphScopedBrowserContextKeepAlive>();
+}
 
 // Providers register in order and ExtensionFunctionRegistry::Register()
 // overrides an existing entry, so this must be added after the core provider.
@@ -488,6 +513,11 @@ void ChromorphExtensionsBrowserClient::SetMainContext(
 }
 
 void ChromorphExtensionsBrowserClient::ClearMainContext() {
+  // The trackers observe the ExtensionRegistry and the blocklist keeps a raw
+  // pointer to the context; both must go before the profile is destroyed.
+  install_stage_tracker_.reset();
+  install_tracker_.reset();
+  blocklist_.reset();
   main_context_ = nullptr;
 }
 
@@ -733,6 +763,57 @@ extensions::ExtensionManagementClient*
 ChromorphExtensionsBrowserClient::GetExtensionManagementClient(
     content::BrowserContext* context) {
   return extension_management_client_.get();
+}
+
+std::unique_ptr<extensions::ScopedBrowserContextKeepAlive>
+ChromorphExtensionsBrowserClient::CreateUpdaterKeepAlive(
+    content::BrowserContext* context) {
+  return CreateChromorphKeepAlive(context);
+}
+
+std::unique_ptr<extensions::ScopedBrowserContextKeepAlive>
+ChromorphExtensionsBrowserClient::CreateCrxInstallerKeepAlive(
+    content::BrowserContext* context) {
+  return CreateChromorphKeepAlive(context);
+}
+
+extensions::Blocklist* ChromorphExtensionsBrowserClient::GetBlocklist(
+    content::BrowserContext* context) {
+  if (!context || context != main_context_) {
+    return nullptr;
+  }
+  // The constructor is safe without Safe Browsing: BlocklistStateFetcher is
+  // only created when a database manager exists, and IsBlocklisted answers
+  // NOT_BLOCKLISTED from an empty map when there is none.
+  if (!blocklist_) {
+    blocklist_ = std::make_unique<extensions::Blocklist>(context);
+  }
+  return blocklist_.get();
+}
+
+extensions::InstallTracker* ChromorphExtensionsBrowserClient::GetInstallTracker(
+    content::BrowserContext* context) {
+  if (!context || context != main_context_) {
+    return nullptr;
+  }
+  if (!install_tracker_) {
+    install_tracker_ = std::make_unique<extensions::InstallTracker>(
+        context, extensions::ExtensionPrefs::Get(context));
+  }
+  return install_tracker_.get();
+}
+
+extensions::InstallStageTracker*
+ChromorphExtensionsBrowserClient::GetInstallStageTracker(
+    content::BrowserContext* context) {
+  if (!context || context != main_context_) {
+    return nullptr;
+  }
+  if (!install_stage_tracker_) {
+    install_stage_tracker_ =
+        std::make_unique<extensions::InstallStageTracker>(context);
+  }
+  return install_stage_tracker_.get();
 }
 
 std::string ChromorphExtensionsBrowserClient::GetApplicationLocale() {

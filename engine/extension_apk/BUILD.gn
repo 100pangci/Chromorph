@@ -74,6 +74,8 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     "chromorph_browser_context.h",
     "chromorph_content_renderer_client.cc",
     "chromorph_content_renderer_client.h",
+    "chromorph_content_utility_client.cc",
+    "chromorph_content_utility_client.h",
     "chromorph_extension_loader.cc",
     "chromorph_extension_loader.h",
     "chromorph_extension_system.cc",
@@ -105,10 +107,16 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     "//chrome/common:resources",
     "//chrome/common/extensions",
     "//components/crash/core/common:crash_key",
+    # crx_file::id_util derives the id from the signed CRX3 header so the
+    # installer callback can name the extension the archive declares.
+    "//components/crx_file",
     "//components/keyed_service/content",
     "//components/keyed_service/core",
     "//components/pref_registry",
     "//components/prefs",
+    # CrxInstaller unpacks through a sandboxed utility process; the runtime's
+    # ChromorphContentUtilityClient registers this same upstream implementation.
+    "//components/services/unzip:lib",
     "//components/sync/model",
     # content_java brings org.chromium.components.variations Java, whose JNI
     # implementation lives in this target rather than in //components/variations.
@@ -119,6 +127,7 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     "//content/public/browser",
     "//content/public/common",
     "//content/public/renderer",
+    "//content/public/utility",
     "//extensions/browser",
     "//extensions/common",
     "//extensions/common:mojom",
@@ -151,6 +160,10 @@ repack("extension_runtime_pak") {
   sources = [
     "$root_gen_dir/chrome/branded_strings_en-US.pak",
     "$root_gen_dir/chrome/common_resources.pak",
+    # SandboxedUnpacker runs the out-of-process unzip service, whose display
+    # name lives in components strings. Without this pak CRX3 install aborts
+    # in ResourceBundle before verification can even run.
+    "$root_gen_dir/components/strings/components_strings_en-US.pak",
     "$root_gen_dir/content/content_resources.pak",
     "$root_gen_dir/extensions/extensions_renderer_generated_resources.pak",
     "$root_gen_dir/extensions/extensions_renderer_resources.pak",
@@ -167,6 +180,7 @@ repack("extension_runtime_pak") {
   deps = [
     "//chrome/app:branded_strings",
     "//chrome/common:resources",
+    "//components/strings:components_strings",
     "//content:content_resources",
     "//extensions/renderer/resources:extensions_renderer_generated_resources",
     "//extensions/renderer/resources:extensions_renderer_resources",

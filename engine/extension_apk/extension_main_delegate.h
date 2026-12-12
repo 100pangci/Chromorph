@@ -19,6 +19,7 @@ class ChromeExtensionsClient;
 namespace chromorph {
 
 class ChromorphContentRendererClient;
+class ChromorphContentUtilityClient;
 class ExtensionBrowserClient;
 class ExtensionContentClient;
 class ChromorphExtensionsBrowserClient;
@@ -44,6 +45,7 @@ class ExtensionMainDelegate : public content::ContentMainDelegate {
   content::ContentClient* CreateContentClient() override;
   content::ContentBrowserClient* CreateContentBrowserClient() override;
   content::ContentRendererClient* CreateContentRendererClient() override;
+  content::ContentUtilityClient* CreateContentUtilityClient() override;
 
  private:
   void InitializeResourceBundle();
@@ -51,6 +53,7 @@ class ExtensionMainDelegate : public content::ContentMainDelegate {
   std::unique_ptr<ExtensionContentClient> content_client_;
   std::unique_ptr<ExtensionBrowserClient> browser_client_;
   std::unique_ptr<ChromorphContentRendererClient> renderer_client_;
+  std::unique_ptr<ChromorphContentUtilityClient> utility_client_;
   std::unique_ptr<ChromorphExtensionsBrowserClient> extensions_browser_client_;
   std::unique_ptr<extensions::ChromeExtensionsClient> extensions_client_;
 };

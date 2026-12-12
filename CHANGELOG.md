@@ -129,6 +129,33 @@ software at present.
   count 3 to 2, re-enable restored), and M2 still passes 19/19.
   [G6 evidence](artifacts/official-chrome-g6-extensions-ui.json) ·
   [screenshot](artifacts/official-chrome-g6-extensions-ui.png)
+- Phase 8 G8 installs and runs signed CRX3 packages through the production
+  runtime. `engine.extension.install` accepts a staged CRX3 file and invokes
+  upstream `CrxInstaller::CreateSilent` through the settings-page off-store
+  path, so CRX3 parsing, RSA signature verification and extension-id
+  derivation stay in upstream code. `SandboxedUnpacker` unzips in the utility
+  process, which now registers `unzip::UnzipperImpl` through the new
+  `ChromorphContentUtilityClient` and ships `components_strings`. Installs
+  land in `Extensions/<id>/<version>` with `kInternal` location; the runtime
+  commits Preferences before publishing the install result, so a force-stop
+  restart rebuilds the extension through `RestoreInstalledCrx` (falling back
+  to the on-disk `manifest.json` and using `Extension::Create`). Uninstall,
+  enable and disable also commit Preferences. Sandbox failures now report
+  `CrxInstallError::sandbox_failure_detail()` instead of the non-sandbox
+  `detail()`. The acceptance APK is 209,744,099 B (sha256
+  `a9d3cf66fbd4190fb221e6e9e113cb24fb5ec87b2607a9a1a1451029cd1adda6`) with a
+  176,228,936 B arm64 library (Build ID `222790f8dda3d45f`); static checks
+  pass 15/15 and the G8 on-device suite passes 19/19, covering signed install,
+  registry identity, a real MV3 service-worker external-message answer,
+  `storage.local`, tampered-signature refusal typed as
+  `CRX_SIGNATURE_VERIFICATION_FAILED` with `sandbox_failure_detail=18`,
+  restart restoration and uninstall. The same build re-passes M2–M9
+  (102/102) plus M3b (5/5); the production ACL refuses the driver 4/4 and M9
+  passes 9/9 on the production APK.
+  [Build manifest](artifacts/phase8-extension-g8-build.json) ·
+  [Static evidence](artifacts/phase8-extension-g8-static.json) ·
+  [On-device evidence](artifacts/phase8-extension-g8-crx-install.json) ·
+  [Production static](artifacts/phase8-extension-g8-production-static.json)
 - Initial public source release under GPL-3.0-or-later.
 - Phase 6 capability framework: evidence-backed `CapabilityRegistry` (no
   AVAILABLE without validation, no provider stealing a validated contract),

@@ -13,10 +13,10 @@
 | unpacked 扩展安装路径、真实 `ExtensionRegistry` 注册与 `Preferences` 写入 | `ChromorphExtensionRuntime.apk`（G3，Service-only，Chromium `159.0.8154.58`，Android 16／SDK 37 ARM64） | 真机 14/14 通过；静态 15/15。累计 G4 APK 上同一路径复跑仍为 14/14 |
 | MV3 Service Worker 执行、`storage.local` 持久化与 declarativeNetRequest 静态规则 | `ChromorphExtensionRuntime.apk`（G4，同一 Service-only 制品） | 真机 19/19 通过：worker 被 `ProcessManager` 跟踪，storage nonce 跨 force-stop 重启稳定，`g4_static_rules` 加载 2 条规则且重启后保持；静态 15/15。多扩展隔离与扩展 frame 的 `LocalFrameHost` 已按上游接线，`webstorePrivate` 整体在无身份/无安装后端时显式拒绝；前两项待 G5 多扩展／页面夹具 |
 | 扩展上下文间消息、事件唤醒调度 | `ChromorphExtensionRuntime.apk`（G5，同一 Service-only 制品） | 真机通过：M9 官方 Chrome 页面经 Loader 的 `engine.runtime.message` 打开真实 `MessageService` native-app 通道，MV3 SW 收到 `runtime.onMessageExternal` 并回包（nonce/身份/hasTab=false）；M4 的 `event.dispatch`/`event.broadcast` 唤醒 SW 并写入 storage。取消、TTL 过期、容量淘汰与 `timeout_ms` 超时均在 UI 线程调用 `MessageService::CloseChannel` 释放真实通道。协议 1，`runtime.message` AVAILABLE |
-| 动态 DNR | 新生产运行时 | 待验证（G6–G8）；G5 仅验证静态规则集求值与真实 block/allow/redirect |
-| 官方 Chrome 兼容、扩展工具栏入口、原生 Popup、管理页和第三方 CRX | 新生产运行时与 Loader | 官方 Chrome 宿主兼容已通过 G5 M2–M9（102/102）与 M3b 禁用跨重启 5/5，生产 ACL 驱动拒绝 4/4；G6 工具栏入口与扩展菜单在官方 Chrome `toolbar_buttons` 内真实呈现，菜单行数与 engine registry 一致，行内开关经 `engine.extension.enable/disable` 完成禁用→刷新→恢复（真机 12/12，[证据](../artifacts/official-chrome-g6-extensions-ui.json)）；上游 action 按钮/badge、Popup、管理页、第三方 CRX 待 G6 后续与 G7–G8 |
+| 动态 DNR | 新生产运行时 | 未验证；G5 仅验证静态规则集求值与真实 block/allow/redirect，G8 未涉及动态规则 |
+| 官方 Chrome 兼容、扩展工具栏入口、原生 Popup、管理页和第三方 CRX | 新生产运行时与 Loader | 官方 Chrome 宿主兼容已通过 G5 M2–M9（102/102）与 M3b 禁用跨重启 5/5，生产 ACL 驱动拒绝 4/4；G6 工具栏入口与扩展菜单在官方 Chrome `toolbar_buttons` 内真实呈现，菜单行数与 engine registry 一致，行内开关经 `engine.extension.enable/disable` 完成禁用→刷新→恢复（真机 12/12，[证据](../artifacts/official-chrome-g6-extensions-ui.json)）；G8 经上游 `CrxInstaller` 安装签名 CRX3，MV3 SW 外部消息与 storage、typed 签名拒绝、重启恢复、卸载全部通过（真机 19/19，[证据](../artifacts/phase8-extension-g8-crx-install.json)）；安装确认 UI、Popup、`chrome://extensions` 管理页、CWS 后端与真实第三方扩展仍待 G7/G9 |
 
-下方关于参考运行时及 M1–M9 的记录沿用各自验证时的制品。Phase 8 基础冒烟复用现有 MV3 夹具做解析输入。 [新运行时证据](../artifacts/phase8-extension-runtime-smoke.json) · [G3 构建清单](../artifacts/phase8-extension-apk-build.json) · [G3 静态证据](../artifacts/phase8-extension-apk-static.json) · [G3 真机证据](../artifacts/phase8-extension-apk-smoke.json) · [G4 构建清单](../artifacts/phase8-extension-g4-build.json) · [G4 静态证据](../artifacts/phase8-extension-g4-static.json) · [G4 真机证据](../artifacts/phase8-extension-g4-smoke.json) · [G5 构建清单](../artifacts/phase8-extension-g5-build.json) · [G5 静态证据](../artifacts/phase8-extension-g5-static.json) · [G5 生产构建](../artifacts/phase8-extension-g5-production-build.json) · [G5 生产静态](../artifacts/phase8-extension-g5-production-static.json) · [M2–M9 真机证据](../artifacts/official-chrome-m2.json) · [M3b 禁用跨重启](../artifacts/official-chrome-m3-disable-restore.json) · [生产 ACL 复验](../artifacts/official-chrome-acl-production.json) · [架构与门禁](architecture/phase8-extension-runtime.md)
+下方关于参考运行时及 M1–M9 的记录沿用各自验证时的制品。Phase 8 基础冒烟复用现有 MV3 夹具做解析输入。 [新运行时证据](../artifacts/phase8-extension-runtime-smoke.json) · [G3 构建清单](../artifacts/phase8-extension-apk-build.json) · [G3 静态证据](../artifacts/phase8-extension-apk-static.json) · [G3 真机证据](../artifacts/phase8-extension-apk-smoke.json) · [G4 构建清单](../artifacts/phase8-extension-g4-build.json) · [G4 静态证据](../artifacts/phase8-extension-g4-static.json) · [G4 真机证据](../artifacts/phase8-extension-g4-smoke.json) · [G5 构建清单](../artifacts/phase8-extension-g5-build.json) · [G5 静态证据](../artifacts/phase8-extension-g5-static.json) · [G5 生产构建](../artifacts/phase8-extension-g5-production-build.json) · [G5 生产静态](../artifacts/phase8-extension-g5-production-static.json) · [M2–M9 真机证据](../artifacts/official-chrome-m2.json) · [M3b 禁用跨重启](../artifacts/official-chrome-m3-disable-restore.json) · [生产 ACL 复验](../artifacts/official-chrome-acl-production.json) · [G6 验收](../artifacts/official-chrome-g6-extensions-ui.json) · [G8 构建清单](../artifacts/phase8-extension-g8-build.json) · [G8 静态证据](../artifacts/phase8-extension-g8-static.json) · [G8 真机证据](../artifacts/phase8-extension-g8-crx-install.json) · [G8 生产静态](../artifacts/phase8-extension-g8-production-static.json) · [架构与门禁](architecture/phase8-extension-runtime.md)
 
 ## 1. 状态词表
 
@@ -51,14 +51,16 @@
 
 **结论**：截至 2026-12-09，**没有任何第三方扩展通过验收**。参考运行时的夹具与 PoC 证明的是上游 M159 扩展系统的子集能力，不是这些扩展的兼容性。任何“安装成功”“出现在列表里”的说法都不构成通过。
 
+**G8 状态（2026-12-12）**：Phase 8 已通过上游 `CrxInstaller` 安装并运行一个由测试密钥签名的 CRX3 夹具（ID `pilcbpejlnadinodepofdhmccjochmam`），覆盖签名校验、ID 派生、MV3 SW 外部消息、`chrome.storage.local`、typed 签名拒绝、force-stop 重启恢复与卸载（真机 19/19）。它不是 Chrome Web Store 第三方扩展，上表七项仍全部未验收。 [G8 证据](../artifacts/phase8-extension-g8-crx-install.json)
+
 ## 4. 官方 Chrome
 
 | 能力 | 状态 |
 |---|---|
 | 扩展系统编译 | ❌（`enable_extensions_core=false`） |
 | 扩展 C++ 符号导出 | ❌（实测 0 个） |
-| 引擎 `.so` 加载进官方 Chrome | ❌（已放弃；改为独立引擎宿主 + IPC） |
-| 浏览器原生扩展 UI/registry | ❌（158 实测全部缺失） |
+| 引擎 `.so` 加载进官方 Chrome | ❌（已放弃；改为独立扩展运行时 + IPC） |
+| 浏览器原生扩展 UI/registry | ❌ 宿主制品不含（158 实测全部缺失）；✅ 经 Loader 注入上游工具栏入口与扩展菜单，数据来自独立运行时 registry（G6 真机 12/12） |
 | 能力框架（身份/状态/证据/报告） | ✅ 已实现并构建（JVM 108 断言） |
 | `webcontents.is_incognito` / `is_destroyed` provider | ✅ 活体 WebContents 探针通过，真机 AVAILABLE（M5，2026-12-11）；DEX 常量在 158 上复核 |
 | 生产 IPC 客户端（Binder + 帧协议） | ✅ 真机握手成功（2026-12-10/11，协议 1，16 项引擎能力） |
@@ -69,7 +71,9 @@
 
 以下每一项都由官方 Chrome `158.0.8127.107` 真机验收，决策与状态来自独立
 引擎 `org.cem.enginehost` 中的真实 Chromium 159 扩展栈；loader 只做宿主侧
-嫁接，没有 JS API 模拟器。
+嫁接，没有 JS API 模拟器。Phase 8 G5 起生产宿主已切换到
+`org.chromorph.extension_runtime`，本节 Phase 7 记录保持历史基线；G8 行使用
+新运行时。
 
 | 能力 | 官方 Chrome 上的状态 | 证据 |
 |---|---|---|
@@ -82,9 +86,12 @@
 | CDP Provider | ✅ `Browser.getVersion`、`Target.getTargets` | `artifacts/official-chrome-m7-cdp.json` |
 | DNR 执行（block/allow/redirect/no-match） | ✅ 经 CDP Fetch，错误页 `ERR_BLOCKED_BY_CLIENT` | `artifacts/official-chrome-m8-dnr.json` |
 | 页面 ↔ SW 双向消息 | ✅ `runtime.onMessageExternal`，13–116 ms | `artifacts/official-chrome-m9-page-bridge.json` |
-| 扩展菜单 / popup / chrome://extensions UI | ❌ 未实现（`extensions.menu` UNSUPPORTED） | — |
+| 扩展菜单 / popup / chrome://extensions UI | Phase 7 时 ❌（`extensions.menu` UNSUPPORTED）；Phase 8 G6 已补工具栏入口与扩展菜单（12/12）；Popup 与 `chrome://extensions` 仍未实现 | `artifacts/official-chrome-g6-extensions-ui.json` |
+| 签名 CRX3 安装与运行（Phase 8 G8） | ✅ 上游 `CrxInstaller` 安装、真实 SW 外部消息/storage、typed 签名拒绝、重启恢复、卸载；夹具密钥非 CWS | `artifacts/phase8-extension-g8-crx-install.json` |
 | 第三方扩展 | ❌ 未验收 | — |
 
 **限制**：`windowId` 恒 `-1`；`isWindowClosing` 恒 `false`；页面桥只在新
 文档注入（已打开页面需 reload）；DNR 执行范围目前为 loopback URL；多扩展
-同时匹配时取首个动作；无痕 withheld 的自动化验收需人工打开无痕标签。
+同时匹配时取首个动作；无痕 withheld 的自动化验收需人工打开无痕标签。G8 的
+CRX 安装由鉴权 IPC 触发上游 settings-page silent 路径，安装确认 UI 尚未移植；
+夹具密钥签名的 CRX 不是 CWS 包。

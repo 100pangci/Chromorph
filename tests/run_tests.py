@@ -78,6 +78,14 @@ def need_evidence(*names: str) -> str | None:
     return None
 
 
+def need_cryptography() -> str | None:
+    try:
+        import cryptography  # noqa: F401
+        return None
+    except Exception:
+        return "Python cryptography package not installed"
+
+
 def need_upstream() -> str | None:
     lock = cc.load_lock()
     checkout = lock["upstreams"]["chromium"]["checkout"]
@@ -122,6 +130,10 @@ TESTS = [
     ("tools/build/gen_host_symbols.py", ["--check"], None),
     ("tools/build/verify_mangling.py", [], need_ndk),
     ("tools/build/verify_jni.py", [], None),
+    # The G8 CRX fixture signs the exact byte range crx_file::Verify checks and
+    # re-verifies its own output, including the tampered-signature negative
+    # case. A broken generator would make device acceptance prove nothing.
+    ("tests/fixtures/crx/build_crx3.py", ["--self-test"], need_cryptography),
     ("tools/analysis/api_contract.py", [], None),
     ("tools/analysis/verify_hook_strategy.py", [], None),
     ("tools/build/syntax_check_native.py", [], need_ndk),

@@ -1,22 +1,22 @@
 {
   "schema": "cem.official-chrome-g6-extensions-ui/1",
   "serial": "9acdf429",
-  "run_id": "20261212T081222Z",
+  "run_id": "20261212T093407Z",
   "checks": [
     {
       "check": "toolbar-entry-injected",
       "pass": true,
-      "detail": "12-12 16:12:21.735 19149 19149 I CEM     : CEM toolbar entry injected: container=id=toolbar_buttons children=4 button=162px"
+      "detail": "12-12 17:34:06.722 10357 10357 I CEM     : CEM toolbar entry injected: container=id=toolbar_buttons children=4 button=162px"
     },
     {
       "check": "engine-session-ready",
       "pass": true,
-      "detail": "12-12 16:12:22.236 19149 19238 I CEM     : CEM engine session 4bce9fe3-7f11-471a-8c92-710d4b392be8 gen=0 caps=16"
+      "detail": "12-12 17:34:07.229 10357 10511 I CEM     : CEM engine session 7e3f1160-3c69-4445-ab22-5dbdf46eb999 gen=0 caps=16"
     },
     {
       "check": "engine-registry-probe",
       "pass": true,
-      "detail": "12-12 16:12:22.528 19149 19296 I CEM     : CEM engine registry probe: count=3 first=cchinagccheacnebkpnajdbcjecddcho"
+      "detail": "12-12 17:34:07.466 10357 10446 I CEM     : CEM engine registry probe: count=3 first=cchinagccheacnebkpnajdbcjecddcho"
     },
     {
       "check": "toolbar-entry-visible",
@@ -26,7 +26,7 @@
     {
       "check": "menu-opened",
       "pass": true,
-      "detail": "12-12 16:12:25.107 19149 19149 I CEM     : CEM extensions menu rows=3 enabled=3 first=cchinagccheacnebkpnajdbcjecddcho"
+      "detail": "12-12 17:34:11.068 10357 10357 I CEM     : CEM extensions menu rows=3 enabled=3 first=cchinagccheacnebkpnajdbcjecddcho"
     },
     {
       "check": "menu-rows-match-registry",
@@ -51,17 +51,17 @@
     {
       "check": "menu-toggle-applied",
       "pass": true,
-      "detail": "12-12 16:12:28.308 19149 19149 I CEM     : CEM extensions menu toggled id=cchinagccheacnebkpnajdbcjecddcho enabled=false ok=true"
+      "detail": "12-12 17:34:14.413 10357 10357 I CEM     : CEM extensions menu toggled id=cchinagccheacnebkpnajdbcjecddcho enabled=false ok=true"
     },
     {
       "check": "menu-toggle-refresh",
       "pass": true,
-      "detail": "12-12 16:12:28.336 19149 19149 I CEM     : CEM extensions menu rows=3 enabled=2 first=cchinagccheacnebkpnajdbcjecddcho expected enabled=2"
+      "detail": "12-12 17:34:14.429 10357 10357 I CEM     : CEM extensions menu rows=3 enabled=2 first=cchinagccheacnebkpnajdbcjecddcho expected enabled=2"
     },
     {
       "check": "menu-toggle-restored",
       "pass": true,
-      "detail": "12-12 16:12:30.674 19149 19149 I CEM     : CEM extensions menu toggled id=cchinagccheacnebkpnajdbcjecddcho enabled=true ok=true"
+      "detail": "12-12 17:34:16.785 10357 10357 I CEM     : CEM extensions menu toggled id=cchinagccheacnebkpnajdbcjecddcho enabled=true ok=true"
     }
   ],
   "failed": 0,

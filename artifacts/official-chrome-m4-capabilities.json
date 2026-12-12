@@ -8,14 +8,14 @@
         "type": "action",
         "visible": true
       },
-      "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+      "id": "kgegjgifhkopacncmehpanbopbiijlpf",
       "ok": true
     },
     "action_observed": true,
     "click": {
       "dispatched": true,
       "event": "action.onClicked",
-      "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+      "id": "kgegjgifhkopacncmehpanbopbiijlpf",
       "listener": false,
       "ok": true
     },
@@ -30,14 +30,14 @@
       "ok": true,
       "result": {
         "action": {
-          "extension_id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+          "extension_id": "kgegjgifhkopacncmehpanbopbiijlpf",
           "index_priority": 517.0,
           "rule_id": 2,
           "ruleset_id": 1,
           "type": "allow"
         },
         "evaluated": true,
-        "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+        "id": "kgegjgifhkopacncmehpanbopbiijlpf",
         "matched": true,
         "method": "get",
         "notify_request_withheld": false,
@@ -49,7 +49,7 @@
     },
     "dnr_block": {
       "attempts": 1,
-      "duration_ms": 11,
+      "duration_ms": 10,
       "expected_action": "block",
       "expected_matched": true,
       "expected_rule_id": 1,
@@ -58,14 +58,14 @@
       "ok": true,
       "result": {
         "action": {
-          "extension_id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+          "extension_id": "kgegjgifhkopacncmehpanbopbiijlpf",
           "index_priority": 259.0,
           "rule_id": 1,
           "ruleset_id": 1,
           "type": "block"
         },
         "evaluated": true,
-        "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+        "id": "kgegjgifhkopacncmehpanbopbiijlpf",
         "matched": true,
         "method": "get",
         "notify_request_withheld": false,
@@ -77,7 +77,7 @@
     },
     "dnr_none": {
       "attempts": 1,
-      "duration_ms": 9,
+      "duration_ms": 7,
       "expected_action": null,
       "expected_matched": false,
       "expected_rule_id": -1,
@@ -86,7 +86,7 @@
       "ok": true,
       "result": {
         "evaluated": true,
-        "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+        "id": "kgegjgifhkopacncmehpanbopbiijlpf",
         "matched": false,
         "method": "get",
         "notify_request_withheld": false,
@@ -98,7 +98,7 @@
     },
     "dnr_redirect": {
       "attempts": 1,
-      "duration_ms": 13,
+      "duration_ms": 9,
       "expected_action": "redirect",
       "expected_matched": true,
       "expected_rule_id": 3,
@@ -107,7 +107,7 @@
       "ok": true,
       "result": {
         "action": {
-          "extension_id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+          "extension_id": "kgegjgifhkopacncmehpanbopbiijlpf",
           "index_priority": 769.0,
           "redirect_url": "http://127.0.0.1:8137/cem-target.txt",
           "rule_id": 3,
@@ -115,7 +115,7 @@
           "type": "redirect"
         },
         "evaluated": true,
-        "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+        "id": "kgegjgifhkopacncmehpanbopbiijlpf",
         "matched": true,
         "method": "get",
         "notify_request_withheld": false,
@@ -126,14 +126,14 @@
       }
     },
     "event_observed": true,
-    "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+    "id": "kgegjgifhkopacncmehpanbopbiijlpf",
     "observed": {
       "data": {
         "cem_action_clicks": 1,
         "cem_event_name": "tabs.onActivated",
         "cem_event_tab_id": 424242
       },
-      "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+      "id": "kgegjgifhkopacncmehpanbopbiijlpf",
       "method": "engine.extension.storage",
       "ok": true,
       "op": "get",
@@ -161,10 +161,10 @@
     },
     "phase": "capabilities",
     "schema": "cem.ipcdriver-m3/1",
-    "session_id": "94efdaa8-981d-4a6d-a522-05f89cc8165f",
+    "session_id": "a73bd8ae-2494-4967-85bc-3d5d15509cd8",
     "steps": [
       {
-        "duration_ms": 132,
+        "duration_ms": 167,
         "method": "engine.extension.install",
         "ok": true,
         "result": {
@@ -178,24 +178,24 @@
             "host_permissions": [
               "http://127.0.0.1/*"
             ],
-            "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+            "id": "kgegjgifhkopacncmehpanbopbiijlpf",
             "location": "unpacked",
             "name": "CEM Engine Capabilities Fixture",
             "type": "extension",
             "version": "1.0.0"
           },
-          "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
           "method": "engine.extension.install",
           "name": "CEM Engine Capabilities Fixture",
           "ok": true,
           "operation_id": 1,
-          "path": "/data/user/0/org.chromorph.extension_runtime/files/cem/extension-staging/b7cc815f-4a2f-48dc-9aab-c92fbd74417e",
+          "path": "/data/user/0/org.chromorph.extension_runtime/files/cem/extension-staging/9d649267-d351-497f-b0ba-3e52c9b1b3eb",
           "state": "INSTALLED",
           "version": "1.0.0"
         }
       },
       {
-        "duration_ms": 29,
+        "duration_ms": 31,
         "method": "engine.extension.action",
         "ok": true,
         "result": {
@@ -206,30 +206,30 @@
             "type": "action",
             "visible": true
           },
-          "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
           "ok": true
         }
       },
       {
-        "duration_ms": 3,
+        "duration_ms": 13,
         "method": "engine.extension.action",
         "ok": true,
         "result": {
           "dispatched": true,
           "event": "action.onClicked",
-          "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
           "listener": false,
           "ok": true
         }
       },
       {
-        "duration_ms": 5,
+        "duration_ms": 2,
         "method": "engine.event.dispatch",
         "ok": true,
         "result": {
           "dispatched": true,
           "event": "tabs.onActivated",
-          "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
           "listener": false,
           "ok": true
         }
@@ -243,7 +243,7 @@
             "cem_event_name": "tabs.onActivated",
             "cem_event_tab_id": 424242
           },
-          "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
           "method": "engine.extension.storage",
           "ok": true,
           "op": "get",
@@ -254,7 +254,7 @@
       },
       {
         "attempts": 1,
-        "duration_ms": 11,
+        "duration_ms": 10,
         "expected_action": "block",
         "expected_matched": true,
         "expected_rule_id": 1,
@@ -263,14 +263,14 @@
         "ok": true,
         "result": {
           "action": {
-            "extension_id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+            "extension_id": "kgegjgifhkopacncmehpanbopbiijlpf",
             "index_priority": 259.0,
             "rule_id": 1,
             "ruleset_id": 1,
             "type": "block"
           },
           "evaluated": true,
-          "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
           "matched": true,
           "method": "get",
           "notify_request_withheld": false,
@@ -291,14 +291,14 @@
         "ok": true,
         "result": {
           "action": {
-            "extension_id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+            "extension_id": "kgegjgifhkopacncmehpanbopbiijlpf",
             "index_priority": 517.0,
             "rule_id": 2,
             "ruleset_id": 1,
             "type": "allow"
           },
           "evaluated": true,
-          "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
           "matched": true,
           "method": "get",
           "notify_request_withheld": false,
@@ -310,7 +310,7 @@
       },
       {
         "attempts": 1,
-        "duration_ms": 13,
+        "duration_ms": 9,
         "expected_action": "redirect",
         "expected_matched": true,
         "expected_rule_id": 3,
@@ -319,7 +319,7 @@
         "ok": true,
         "result": {
           "action": {
-            "extension_id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+            "extension_id": "kgegjgifhkopacncmehpanbopbiijlpf",
             "index_priority": 769.0,
             "redirect_url": "http://127.0.0.1:8137/cem-target.txt",
             "rule_id": 3,
@@ -327,7 +327,7 @@
             "type": "redirect"
           },
           "evaluated": true,
-          "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
           "matched": true,
           "method": "get",
           "notify_request_withheld": false,
@@ -339,7 +339,7 @@
       },
       {
         "attempts": 1,
-        "duration_ms": 9,
+        "duration_ms": 7,
         "expected_action": null,
         "expected_matched": false,
         "expected_rule_id": -1,
@@ -348,7 +348,7 @@
         "ok": true,
         "result": {
           "evaluated": true,
-          "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
           "matched": false,
           "method": "get",
           "notify_request_withheld": false,
@@ -359,13 +359,13 @@
         }
       },
       {
-        "duration_ms": 10,
+        "duration_ms": 8,
         "method": "engine.extension.uninstall",
         "ok": true,
         "result": {
           "enabled_count": 3,
           "extension": null,
-          "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
           "installed_count": 3,
           "ok": true,
           "operation_in_progress": false,
@@ -376,7 +376,7 @@
     "tab_event": {
       "dispatched": true,
       "event": "tabs.onActivated",
-      "id": "pcdlajnflbmkalmfajfpelpkfieehcgm",
+      "id": "kgegjgifhkopacncmehpanbopbiijlpf",
       "listener": false,
       "ok": true
     }
@@ -394,12 +394,12 @@
     },
     {
       "check": "action-click-dispatched",
-      "detail": "{\"dispatched\": true, \"event\": \"action.onClicked\", \"id\": \"pcdlajnflbmkalmfajfpelpkfieehcgm\", \"listener\": false, \"ok\": true}",
+      "detail": "{\"dispatched\": true, \"event\": \"action.onClicked\", \"id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"listener\": false, \"ok\": true}",
       "pass": true
     },
     {
       "check": "event-dispatched",
-      "detail": "{\"dispatched\": true, \"event\": \"tabs.onActivated\", \"id\": \"pcdlajnflbmkalmfajfpelpkfieehcgm\", \"listener\": false, \"ok\": true}",
+      "detail": "{\"dispatched\": true, \"event\": \"tabs.onActivated\", \"id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"listener\": false, \"ok\": true}",
       "pass": true
     },
     {
@@ -414,27 +414,27 @@
     },
     {
       "check": "dnr-block",
-      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"action\": {\"extension_id\": \"pcdlajnflbmkalmfajfpelpkfieehcgm\", \"index_priority\": 259.0, \"rule_id\": 1, \"ruleset_id\": 1, \"type\": \"block\"}, \"evaluated\": true, \"id\": \"pcdlajnflbmkalmfajfpelpkfieehcgm\", \"matched\": true, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-blocked.txt\"}, \"duration_ms\": 11, \"expected_action\": \"block\", \"expected_rule_id\": 1, \"expected_matched\": true, \"attempts\": 1, \"expected_satisfied\": true}",
+      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"action\": {\"extension_id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"index_priority\": 259.0, \"rule_id\": 1, \"ruleset_id\": 1, \"type\": \"block\"}, \"evaluated\": true, \"id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"matched\": true, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-blocked.txt\"}, \"duration_ms\": 10, \"expected_action\": \"block\", \"expected_rule_id\": 1, \"expected_matched\": true, \"attempts\": 1, \"expected_satisfied\": true}",
       "pass": true
     },
     {
       "check": "dnr-allow",
-      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"action\": {\"extension_id\": \"pcdlajnflbmkalmfajfpelpkfieehcgm\", \"index_priority\": 517.0, \"rule_id\": 2, \"ruleset_id\": 1, \"type\": \"allow\"}, \"evaluated\": true, \"id\": \"pcdlajnflbmkalmfajfpelpkfieehcgm\", \"matched\": true, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-allowed.txt\"}, \"duration_ms\": 8, \"expected_action\": \"allow\", \"expected_rule_id\": 2, \"expected_matched\": true, \"attempts\": 1, \"expected_satisfied\": true}",
+      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"action\": {\"extension_id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"index_priority\": 517.0, \"rule_id\": 2, \"ruleset_id\": 1, \"type\": \"allow\"}, \"evaluated\": true, \"id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"matched\": true, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-allowed.txt\"}, \"duration_ms\": 8, \"expected_action\": \"allow\", \"expected_rule_id\": 2, \"expected_matched\": true, \"attempts\": 1, \"expected_satisfied\": true}",
       "pass": true
     },
     {
       "check": "dnr-redirect",
-      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"action\": {\"extension_id\": \"pcdlajnflbmkalmfajfpelpkfieehcgm\", \"index_priority\": 769.0, \"redirect_url\": \"http://127.0.0.1:8137/cem-target.txt\", \"rule_id\": 3, \"ruleset_id\": 1, \"type\": \"redirect\"}, \"evaluated\": true, \"id\": \"pcdlajnflbmkalmfajfpelpkfieehcgm\", \"matched\": true, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-redirect.txt\"}, \"duration_ms\": 13, \"expected_action\": \"redirect\", \"expected_rule_id\": 3, \"expected_matched\": true, \"attempts\": 1, \"expected_satisfied\": true}",
+      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"action\": {\"extension_id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"index_priority\": 769.0, \"redirect_url\": \"http://127.0.0.1:8137/cem-target.txt\", \"rule_id\": 3, \"ruleset_id\": 1, \"type\": \"redirect\"}, \"evaluated\": true, \"id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"matched\": true, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-redirect.txt\"}, \"duration_ms\": 9, \"expected_action\": \"redirect\", \"expected_rule_id\": 3, \"expected_matched\": true, \"attempts\": 1, \"expected_satisfied\": true}",
       "pass": true
     },
     {
       "check": "dnr-no-match",
-      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"evaluated\": true, \"id\": \"pcdlajnflbmkalmfajfpelpkfieehcgm\", \"matched\": false, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-unmatched.txt\"}, \"duration_ms\": 9, \"expected_action\": null, \"expected_rule_id\": -1, \"expected_matched\": false, \"attempts\": 1, \"expected_satisfied\": true}",
+      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"evaluated\": true, \"id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"matched\": false, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-unmatched.txt\"}, \"duration_ms\": 7, \"expected_action\": null, \"expected_rule_id\": -1, \"expected_matched\": false, \"attempts\": 1, \"expected_satisfied\": true}",
       "pass": true
     },
     {
       "check": "capabilities-uninstalled",
-      "detail": "{\"enabled_count\": 3, \"extension\": null, \"id\": \"pcdlajnflbmkalmfajfpelpkfieehcgm\", \"installed_count\": 3, \"ok\": true, \"operation_in_progress\": false, \"unpacked_restores_in_progress\": 0}",
+      "detail": "{\"enabled_count\": 3, \"extension\": null, \"id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"installed_count\": 3, \"ok\": true, \"operation_in_progress\": false, \"unpacked_restores_in_progress\": 0}",
       "pass": true
     },
     {
@@ -443,10 +443,10 @@
       "pass": true
     }
   ],
-  "elapsed_ms": 1395,
+  "elapsed_ms": 1965,
   "expected_ok_steps": 4,
   "failed": 0,
   "log_out": "/home/ywpc/Project/Code/\u81ea\u7528\u5de5\u5177/Chromorph/artifacts/official-chrome-m4-capabilities-logcat.txt",
   "passed": 12,
-  "run_id": "20261212T074821Z"
+  "run_id": "20261212T093053Z"
 }

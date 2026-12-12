@@ -17,11 +17,11 @@
     },
     {
       "check": "audit-deny-log",
-      "detail": "12-12 15:52:49.871 14993 15008 W CEMEngine: CEM engine host denied uid 10216: uid 10216 is not in the engine host ACL",
+      "detail": "12-12 17:35:35.747 11281 11304 W CEMEngine: CEM engine host denied uid 10216: uid 10216 is not in the engine host ACL",
       "pass": true
     }
   ],
-  "deny_log": "12-12 15:52:49.871 14993 15008 W CEMEngine: CEM engine host denied uid 10216: uid 10216 is not in the engine host ACL",
+  "deny_log": "12-12 17:35:35.747 11281 11304 W CEMEngine: CEM engine host denied uid 10216: uid 10216 is not in the engine host ACL",
   "driver_report": {
     "error": "java.io.IOException: connect failed: java.io.IOException: engine refused callback registration",
     "ok": false,
@@ -32,5 +32,5 @@
   "failed": 0,
   "packaged_acl": "# Caller allowlist for the engine host's exported IPC service.\n#\n# AuthPolicy resolves the Binder calling UID to a package and requires both the\n# package name and the SHA-256 of its current signing certificate to match an\n# entry here. This file names the official Chrome package: the injected loader\n# module runs under the browser's UID, so no permission held by org.cem.loader\n# can protect the service.\n#\n# The digest is a public certificate digest, not a secret. Editing this file\n# without rebuilding the host has no effect: it ships inside the APK.\nacl=1\nallow.1.package=com.android.chrome\nallow.1.signer_sha256=f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83\n",
   "passed": 4,
-  "run_id": "20261212T075251Z"
+  "run_id": "20261212T093536Z"
 }

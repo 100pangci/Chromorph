@@ -43,8 +43,10 @@ class ChromorphExtensionsBrowserClient
       const ChromorphExtensionsBrowserClient&) = delete;
 
   void SetMainContext(content::BrowserContext* context);
-  // Must be called after the main context is destroyed so that no redirect
-  // keeps a dangling raw_ptr and a later start can publish a new context.
+  // Must be called before the main context is destroyed: it drops the
+  // CrxInstaller support objects that hold raw pointers into the context, so
+  // no redirect keeps a dangling raw_ptr and a later start can publish a new
+  // context.
   void ClearMainContext();
   content::BrowserContext* main_context() const { return main_context_; }
 
@@ -150,6 +152,16 @@ class ChromorphExtensionsBrowserClient
   extensions::SafeBrowsingDelegate* GetSafeBrowsingDelegate() override;
   extensions::ExtensionManagementClient* GetExtensionManagementClient(
       content::BrowserContext* context) override;
+  std::unique_ptr<extensions::ScopedBrowserContextKeepAlive>
+  CreateUpdaterKeepAlive(content::BrowserContext* context) override;
+  std::unique_ptr<extensions::ScopedBrowserContextKeepAlive>
+  CreateCrxInstallerKeepAlive(content::BrowserContext* context) override;
+  extensions::Blocklist* GetBlocklist(
+      content::BrowserContext* context) override;
+  extensions::InstallTracker* GetInstallTracker(
+      content::BrowserContext* context) override;
+  extensions::InstallStageTracker* GetInstallStageTracker(
+      content::BrowserContext* context) override;
   std::string GetApplicationLocale() override;
 
  private:
@@ -165,6 +177,13 @@ class ChromorphExtensionsBrowserClient
       process_manager_delegate_;
   std::unique_ptr<extensions::ExtensionManagementClient>
       extension_management_client_;
+  // CrxInstaller dereferences the blocklist and both install trackers
+  // unconditionally. Chrome serves them from keyed-service factories that
+  // live in //chrome; the standalone runtime has no ExtensionService, so it
+  // owns the same upstream objects and destroys them before the context.
+  std::unique_ptr<extensions::Blocklist> blocklist_;
+  std::unique_ptr<extensions::InstallTracker> install_tracker_;
+  std::unique_ptr<extensions::InstallStageTracker> install_stage_tracker_;
 };
 
 }  // namespace chromorph
