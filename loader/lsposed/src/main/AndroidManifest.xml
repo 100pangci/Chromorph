@@ -14,6 +14,7 @@
     <queries>
         <package android:name="org.cem.engine" />
         <package android:name="org.cem.enginehost" />
+        <package android:name="org.chromorph.extension_runtime" />
     </queries>
 
     <application

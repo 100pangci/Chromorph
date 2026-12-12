@@ -243,6 +243,13 @@ public final class IpcPeer {
     private final AtomicLong nextRequestId = new AtomicLong(1);
     private final Map<Long, Pending> pending = new HashMap<>();
     private final Map<Long, Boolean> cancelledInbound = new HashMap<>();
+    /**
+     * Handles of requests currently being served. A CANCEL frame must flip the
+     * same token the handler is observing, not only suppress the response: a
+     * long-running runtime call has to be able to stop early. Guarded by
+     * {@link #lock}.
+     */
+    private final Map<Long, CancelFlag> inboundCancels = new HashMap<>();
     private final Set<String> subscriptions = new HashSet<>();
     private final Map<String, EventListener> eventListeners = new HashMap<>();
 
@@ -772,6 +779,11 @@ public final class IpcPeer {
         }
         final long requestId = frame.requestId;
         final CancelFlag cancel = new CancelFlag();
+        synchronized (lock) {
+            // Publish the token before the handler can run so a CANCEL that
+            // races with dispatch always finds it.
+            inboundCancels.put(requestId, cancel);
+        }
         inboundActive.incrementAndGet();
         dispatchExecutor.execute(new Runnable() {
             @Override
@@ -789,6 +801,7 @@ public final class IpcPeer {
                     inboundActive.decrementAndGet();
                 }
                 synchronized (lock) {
+                    inboundCancels.remove(requestId);
                     Boolean wasCancelled = cancelledInbound.remove(requestId);
                     if (cancel.isCancelled() || wasCancelled != null) {
                         return;
@@ -909,6 +922,12 @@ public final class IpcPeer {
                 p.timeout.cancel();
                 p.callback.onFailure(new IpcException(IpcException.Code.CANCELLED,
                         "cancelled by local request"));
+            }
+            CancelFlag inbound = inboundCancels.get(frame.requestId);
+            if (inbound != null) {
+                // The remote peer withdrew the request. Make that observable
+                // to the handler, which may be inside a long runtime call.
+                inbound.cancel();
             }
             cancelledInbound.put(frame.requestId, Boolean.TRUE);
         }

@@ -74,6 +74,42 @@ software at present.
   [Build manifest](artifacts/phase8-extension-g4-build.json) ·
   [Static evidence](artifacts/phase8-extension-g4-static.json) ·
   [On-device evidence](artifacts/phase8-extension-g4-smoke.json)
+- Phase 8 G5 moves the official-Chrome host bridge onto the production
+  `org.chromorph.extension_runtime` service and replays the Phase 7
+  acceptance ladder against real upstream objects. The runtime now serves
+  `engine.extension.list/get/install/uninstall/enable/disable/reload`,
+  `engine.extension.storage`, `engine.extension.action`, event dispatch and
+  broadcast, `engine.runtime.message` and `engine.dnr.evaluate`; unpacked
+  installs go through `UnpackedInstaller` and
+  `ExtensionRegistrar::AddNewOrUpdatedExtension`, and a recorded restore pass
+  reloads them before the capability table turns READY. The production APK is
+  209,367,267 B (sha256
+  `13b606da1c0895771316b6ffc761bd601cc24c4d033f875f6dd58642556ba62e`) with a
+  176,032,328 B arm64 library (Build ID `222013caf5d11774`); static checks
+  pass 15/15 with zero Chrome product symbols in 759,235 defined symbols and
+  zero browser-product targets in a 17,766-edge GN closure. Official Chrome
+  passes M2–M9 on the new runtime (19+12+10+12+12+11+5+12+9 = 102 checks)
+  plus a new M3b disable-across-restart suite (5 checks), and the production
+  ACL refuses the acceptance driver 4/4. Three defects were fixed on the way:
+  the empty loader `OnExtensionInstalled` delegate, the missing
+  `MessagingDelegate` that made `MessageService::OpenChannelToExtension` crash
+  on a null `messaging_delegate_`, and the acceptance WAL parser that dropped
+  LevelDB records split across 32 KiB block boundaries. Independent review
+  then fixed four more: every asynchronous install/storage operation gets a
+  monotonic `operation_id`, and its terminal result is kept in a bounded
+  `operation_results` table until the matching waiter reads it, instead of one
+  shared, overwrite-prone `last_operation` slot; restore keeps persisted disable reasons by overriding
+  `GetDisableReasonsOnInstalled`; message cancel, expiry, eviction and
+  `timeout_ms` now close the real `MessageService` channel instead of only
+  dropping the pending record; and DNR evaluation derives the extension's real
+  `PageAccess` through `WebRequestPermissions::CanExtensionAccessURL` instead
+  of forcing host access.
+  [Build manifest](artifacts/phase8-extension-g5-build.json) ·
+  [Static evidence](artifacts/phase8-extension-g5-static.json) ·
+  [Production build](artifacts/phase8-extension-g5-production-build.json) ·
+  [Production static evidence](artifacts/phase8-extension-g5-production-static.json) ·
+  [M3b disable-across-restart](artifacts/official-chrome-m3-disable-restore.json) ·
+  [Production ACL](artifacts/official-chrome-acl-production.json)
 - Initial public source release under GPL-3.0-or-later.
 - Phase 6 capability framework: evidence-backed `CapabilityRegistry` (no
   AVAILABLE without validation, no provider stealing a validated contract),

@@ -25,7 +25,33 @@ generate_jni("extension_runtime_jni_headers") {
 android_library("extension_runtime_java") {
   sources = [
     "java/src/org/chromorph/extension_runtime/ExtensionRuntimeApplication.java",
+    "java/src/org/chromorph/extension_runtime/ExtensionRuntimeInfo.java",
     "java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
+    "java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
+
+    # Phase 7 transport, authentication and request routing. They are shared
+    # source files, not copies: the same wire implementation runs in the old
+    # engine host and this APK. build_extension_apk.py stages these paths into
+    # the Chromium checkout before gn gen.
+    "//engine/host/src/org/cem/enginehost/AbsentEngineRuntime.java",
+    "//engine/host/src/org/cem/enginehost/AuthPolicy.java",
+    "//engine/host/src/org/cem/enginehost/ClientAcl.java",
+    "//engine/host/src/org/cem/enginehost/EngineHostInfo.java",
+    "//engine/host/src/org/cem/enginehost/EngineIpcService.java",
+    "//engine/host/src/org/cem/enginehost/EngineRequestHandler.java",
+    "//engine/host/src/org/cem/enginehost/EngineRuntime.java",
+    "//engine/host/src/org/cem/enginehost/EngineRuntimeFactory.java",
+    "//loader/lsposed/src/main/java/org/cem/loader/ipc/IpcException.java",
+    "//loader/lsposed/src/main/java/org/cem/loader/ipc/IpcFrameReader.java",
+    "//loader/lsposed/src/main/java/org/cem/loader/ipc/IpcPeer.java",
+    "//loader/lsposed/src/main/java/org/cem/loader/ipc/IpcScheduler.java",
+    "//loader/lsposed/src/main/java/org/cem/loader/ipc/IpcTransport.java",
+    "//loader/lsposed/src/main/java/org/cem/loader/ipc/Json.java",
+    "//loader/lsposed/src/main/java/org/cem/loader/ipc/Wire.java",
+    "//loader/lsposed/src/main/java/org/cem/loader/ipc/binder/BinderIpcTransport.java",
+    "//loader/lsposed/src/main/java/org/cem/loader/ipc/binder/EngineBinder.java",
+    "//loader/lsposed/src/main/java/org/cem/loader/capability/CapabilityIds.java",
+    "//loader/lsposed/src/main/java/org/cem/loader/capability/HostIdentity.java",
   ]
 
   deps = [
@@ -166,6 +192,16 @@ android_assets("extension_runtime_assets") {
   ]
 }
 
+# The caller allowlist AuthPolicy reads as assets/engine-host/acl.properties.
+# One source of truth with the Phase 7 host: the file names the official
+# Chrome package and the SHA-256 of its current signing certificate. Without
+# it the service denies every caller, which is the intended fail-closed state.
+android_assets("extension_runtime_acl_assets") {
+  renaming_sources = [ "//engine/chromium/assets/engine-host/acl.properties" ]
+  renaming_destinations = [ "engine-host/acl.properties" ]
+  disable_compression = true
+}
+
 chromorph_extension_runtime_manifest =
     "$target_gen_dir/chromorph_extension_runtime_manifest/AndroidManifest.xml"
 
@@ -191,6 +227,7 @@ android_apk("chromorph_extension_runtime_apk") {
   command_line_flags_file = "chromorph-extension-runtime-command-line"
 
   deps = [
+    ":extension_runtime_acl_assets",
     ":extension_runtime_assets",
     ":extension_runtime_java",
   ]

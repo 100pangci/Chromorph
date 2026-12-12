@@ -4,7 +4,7 @@
   "apk_sha256": "4fe600adfe1f9ed34c7c77e3799604b6ff8afdf0571dc15648147d5651600772",
   "android_sdk": "37",
   "android_abi": "arm64-v8a",
-  "device_model": "22127RK46C",
+  "device_model": "(device model redacted)",
   "checks": {
     "apk_native_library": {
       "pass": true,

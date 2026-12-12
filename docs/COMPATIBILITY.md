@@ -12,10 +12,11 @@
 | 无效版本、非对象及缺失 manifest、超出当前 Chrome 版本、无效路径和缺失或损坏资源 | 同一原生核心制品 | 真机按预期拒绝 |
 | unpacked 扩展安装路径、真实 `ExtensionRegistry` 注册与 `Preferences` 写入 | `ChromorphExtensionRuntime.apk`（G3，Service-only，Chromium `159.0.8154.58`，Android 16／SDK 37 ARM64） | 真机 14/14 通过；静态 15/15。累计 G4 APK 上同一路径复跑仍为 14/14 |
 | MV3 Service Worker 执行、`storage.local` 持久化与 declarativeNetRequest 静态规则 | `ChromorphExtensionRuntime.apk`（G4，同一 Service-only 制品） | 真机 19/19 通过：worker 被 `ProcessManager` 跟踪，storage nonce 跨 force-stop 重启稳定，`g4_static_rules` 加载 2 条规则且重启后保持；静态 15/15。多扩展隔离与扩展 frame 的 `LocalFrameHost` 已按上游接线，`webstorePrivate` 整体在无身份/无安装后端时显式拒绝；前两项待 G5 多扩展／页面夹具 |
-| 扩展上下文间消息、动态 DNR、事件唤醒调度 | 新生产运行时 | 待验证（G5–G7） |
-| 官方 Chrome 兼容、原生 Popup、管理页和第三方 CRX | 新生产运行时与 Loader | 待验证 |
+| 扩展上下文间消息、事件唤醒调度 | `ChromorphExtensionRuntime.apk`（G5，同一 Service-only 制品） | 真机通过：M9 官方 Chrome 页面经 Loader 的 `engine.runtime.message` 打开真实 `MessageService` native-app 通道，MV3 SW 收到 `runtime.onMessageExternal` 并回包（nonce/身份/hasTab=false）；M4 的 `event.dispatch`/`event.broadcast` 唤醒 SW 并写入 storage。取消、TTL 过期、容量淘汰与 `timeout_ms` 超时均在 UI 线程调用 `MessageService::CloseChannel` 释放真实通道。协议 1，`runtime.message` AVAILABLE |
+| 动态 DNR | 新生产运行时 | 待验证（G6–G8）；G5 仅验证静态规则集求值与真实 block/allow/redirect |
+| 官方 Chrome 兼容、原生 Popup、管理页和第三方 CRX | 新生产运行时与 Loader | 官方 Chrome 宿主兼容已通过 G5 M2–M9（102/102）与 M3b 禁用跨重启 5/5，生产 ACL 驱动拒绝 4/4；Popup、管理页、第三方 CRX 待 G6–G8 |
 
-下方关于参考运行时及 M1–M9 的记录沿用各自验证时的制品。Phase 8 基础冒烟复用现有 MV3 夹具做解析输入。 [新运行时证据](../artifacts/phase8-extension-runtime-smoke.json) · [G3 构建清单](../artifacts/phase8-extension-apk-build.json) · [G3 静态证据](../artifacts/phase8-extension-apk-static.json) · [G3 真机证据](../artifacts/phase8-extension-apk-smoke.json) · [G4 构建清单](../artifacts/phase8-extension-g4-build.json) · [G4 静态证据](../artifacts/phase8-extension-g4-static.json) · [G4 真机证据](../artifacts/phase8-extension-g4-smoke.json) · [架构与门禁](architecture/phase8-extension-runtime.md)
+下方关于参考运行时及 M1–M9 的记录沿用各自验证时的制品。Phase 8 基础冒烟复用现有 MV3 夹具做解析输入。 [新运行时证据](../artifacts/phase8-extension-runtime-smoke.json) · [G3 构建清单](../artifacts/phase8-extension-apk-build.json) · [G3 静态证据](../artifacts/phase8-extension-apk-static.json) · [G3 真机证据](../artifacts/phase8-extension-apk-smoke.json) · [G4 构建清单](../artifacts/phase8-extension-g4-build.json) · [G4 静态证据](../artifacts/phase8-extension-g4-static.json) · [G4 真机证据](../artifacts/phase8-extension-g4-smoke.json) · [G5 构建清单](../artifacts/phase8-extension-g5-build.json) · [G5 静态证据](../artifacts/phase8-extension-g5-static.json) · [G5 生产构建](../artifacts/phase8-extension-g5-production-build.json) · [G5 生产静态](../artifacts/phase8-extension-g5-production-static.json) · [M2–M9 真机证据](../artifacts/official-chrome-m2.json) · [M3b 禁用跨重启](../artifacts/official-chrome-m3-disable-restore.json) · [生产 ACL 复验](../artifacts/official-chrome-acl-production.json) · [架构与门禁](architecture/phase8-extension-runtime.md)
 
 ## 1. 状态词表
 

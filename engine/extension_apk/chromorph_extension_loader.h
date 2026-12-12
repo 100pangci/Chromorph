@@ -7,6 +7,7 @@
 
 #include <string>
 
+#include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
 #include "base/values.h"
@@ -72,12 +73,26 @@ class ChromorphExtensionLoader : public extensions::ExtensionRegistrar::Delegate
   bool CanDisableExtension(const extensions::Extension* extension) override;
   void GrantActivePermissions(const extensions::Extension* extension) override;
   void UpdateExternalExtensionAlert() override;
+  // Preserves the persisted disable reasons across installs and start-up
+  // restores, exactly like ChromeExtensionRegistrarDelegate. Without this the
+  // default delegate returns an empty set and the restore pass silently
+  // re-enables every extension the user disabled.
+  base::flat_set<int> GetDisableReasonsOnInstalled(
+      const extensions::Extension* extension,
+      int install_flags) override;
   void OnExtensionInstalled(const extensions::Extension* extension,
                             const syncer::StringOrdinal& page_ordinal,
                             int install_flags,
                             base::DictValue ruleset_install_prefs) override;
 
  private:
+  // Reloads one unpacked extension through the real UnpackedInstaller. The
+  // runtime has no Chrome ExtensionService, so the registrar's reload path is
+  // served here instead of by ChromeExtensionRegistrarDelegate.
+  void DoLoadExtensionForReload(const extensions::ExtensionId& extension_id,
+                                const base::FilePath& path,
+                                bool load_error_behavior_noisy);
+
   raw_ptr<content::BrowserContext> context_;
   raw_ptr<extensions::ExtensionRegistrar> registrar_ = nullptr;
   base::FilePath install_directory_;

@@ -1,10 +1,12 @@
 {
   "schema": "cem.official-chrome-m2/1",
-  "run_id": "20261210T173924Z",
+  "run_id": "20261212T075300Z",
   "result": "pass",
-  "attached_after_seconds": 4.24,
+  "attached_after_seconds": 3.18,
   "chrome_version": "158.0.8127.107",
-  "engine_build_id": "cem-enginehost-native-159",
+  "engine_build_id": "chromorph-extension-runtime-g5-159",
+  "expected_engine_build_id": "chromorph-extension-runtime-g5-159",
+  "runtime_smoke_started": true,
   "capabilities": {
     "engine.health": "AVAILABLE",
     "engine.capabilities": "AVAILABLE",
@@ -14,9 +16,14 @@
   },
   "checks": [
     {
-      "check": "engine host reached READY with a live registry probe",
+      "check": "engine build id matches the loader pin",
       "pass": true,
-      "detail": "CEMEngine READY / registry probe ok"
+      "detail": "chromorph-extension-runtime-g5-159"
+    },
+    {
+      "check": "extension runtime reached READY",
+      "pass": true,
+      "detail": "CEMEngine READY"
     },
     {
       "check": "engine.health is AVAILABLE",
@@ -44,9 +51,19 @@
       "detail": "AVAILABLE"
     },
     {
+      "check": "engine.extension.list returned real registry data over IPC",
+      "pass": true,
+      "detail": "CEM engine registry probe: count=4 first=aokocdknmfgeafbfhceidmhaemblanmj"
+    },
+    {
+      "check": "engine.extension.get returned the listed extension",
+      "pass": true,
+      "detail": "CEM engine registry get: id=aokocdknmfgeafbfhceidmhaemblanmj match=true"
+    },
+    {
       "check": "server commits the session before HELLO_ACK is sent",
       "pass": true,
-      "detail": "binder:26536_2 -> binder:26536_2"
+      "detail": "binder:15260_3 -> binder:15260_3"
     },
     {
       "check": "engine.health is requested after the client handshake is ACTIVE",
@@ -57,6 +74,16 @@
       "check": "no handshake or request timeout in this run",
       "pass": true,
       "detail": "clean"
+    },
+    {
+      "check": "compatibility report exists",
+      "pass": true,
+      "detail": "present"
+    },
+    {
+      "check": "compatibility report names the pinned engine build",
+      "pass": true,
+      "detail": "chromorph-extension-runtime-g5-159"
     },
     {
       "check": "compatibility report engine.health",

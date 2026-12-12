@@ -7,15 +7,19 @@
 #include <utility>
 
 #include "base/command_line.h"
+#include "base/functional/bind.h"
+#include "base/logging.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
 #include "components/sync/model/string_ordinal.h"
 #include "content/public/browser/browser_context.h"
 #include "extensions/browser/api/declarative_net_request/install_index_helper.h"
+#include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/install_flag.h"
 #include "extensions/browser/permissions/permissions_updater.h"
 #include "extensions/browser/ruleset_parse_result.h"
+#include "extensions/browser/unpacked_installer.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/file_util.h"
 #include "extensions/common/mojom/manifest.mojom-shared.h"
@@ -130,11 +134,47 @@ void ChromorphExtensionLoader::PostUninstallExtension(
 
 void ChromorphExtensionLoader::LoadExtensionForReload(
     const extensions::ExtensionId& extension_id,
-    const base::FilePath& path) {}
+    const base::FilePath& path) {
+  DoLoadExtensionForReload(extension_id, path, /*load_error_behavior_noisy=*/true);
+}
 
 void ChromorphExtensionLoader::LoadExtensionForReloadWithQuietFailure(
     const extensions::ExtensionId& extension_id,
-    const base::FilePath& path) {}
+    const base::FilePath& path) {
+  DoLoadExtensionForReload(extension_id, path,
+                           /*load_error_behavior_noisy=*/false);
+}
+
+void ChromorphExtensionLoader::DoLoadExtensionForReload(
+    const extensions::ExtensionId& extension_id,
+    const base::FilePath& path,
+    bool load_error_behavior_noisy) {
+  // The runtime only hosts unpacked extensions, so every reload is served by
+  // the real UnpackedInstaller from the path the registrar recorded. This is
+  // the same path ChromeExtensionRegistrarDelegate uses for LOAD locations.
+  if (path.empty()) {
+    LOG(ERROR) << "Chromorph runtime cannot reload " << extension_id
+               << ": the registrar recorded no path";
+    return;
+  }
+  scoped_refptr<extensions::UnpackedInstaller> installer =
+      extensions::UnpackedInstaller::Create(context_);
+  installer->set_be_noisy_on_failure(load_error_behavior_noisy);
+  installer->set_completion_callback(base::BindOnce(
+      [](const extensions::ExtensionId& extension_id,
+         const extensions::Extension* extension, const base::FilePath& path,
+         const std::u16string& error) {
+        if (extension) {
+          LOG(INFO) << "Chromorph runtime reloaded extension " << extension_id;
+        } else {
+          LOG(ERROR) << "Chromorph runtime cannot reload extension "
+                     << extension_id << " from " << path.AsUTF8Unsafe()
+                     << ": " << base::UTF16ToUTF8(error);
+        }
+      },
+      extension_id));
+  installer->Load(path);
+}
 
 void ChromorphExtensionLoader::ShowExtensionDisabledError(
     const extensions::Extension* extension,
@@ -155,10 +195,45 @@ void ChromorphExtensionLoader::GrantActivePermissions(
 
 void ChromorphExtensionLoader::UpdateExternalExtensionAlert() {}
 
+base::flat_set<int> ChromorphExtensionLoader::GetDisableReasonsOnInstalled(
+    const extensions::Extension* extension,
+    int install_flags) {
+  // Mirrors ChromeExtensionRegistrarDelegate. The registrar's helper inherits
+  // the persisted disable reasons (including DISABLE_USER_ACTION) so that a
+  // restore or a reinstall does not silently re-enable a disabled extension.
+  base::flat_set<int> disable_reasons =
+      registrar_->GetDisableReasonsOnInstalled(extension);
+
+  // A reinstall may have corrected the corruption that disabled the old copy.
+  disable_reasons.erase(extensions::disable_reason::DISABLE_CORRUPTED);
+
+  if (install_flags & extensions::kInstallFlagHasRequirementErrors) {
+    disable_reasons.insert(
+        extensions::disable_reason::DISABLE_UNSUPPORTED_REQUIREMENT);
+  } else {
+    disable_reasons.erase(
+        extensions::disable_reason::DISABLE_UNSUPPORTED_REQUIREMENT);
+  }
+  return disable_reasons;
+}
+
 void ChromorphExtensionLoader::OnExtensionInstalled(
     const extensions::Extension* extension,
     const syncer::StringOrdinal& page_ordinal,
     int install_flags,
-    base::DictValue ruleset_install_prefs) {}
+    base::DictValue ruleset_install_prefs) {
+  // UnpackedInstaller finishes by calling OnExtensionInstalled on the
+  // registrar delegate, exactly like Chrome's ExtensionService. This delegate
+  // is the only place that turns that notification into a registry entry, so
+  // the upstream add path must run here; without it the installer reports
+  // success while the registry stays empty.
+  if (!registrar_ || !extension) {
+    last_error_ = "cannot finish installation without a registrar";
+    return;
+  }
+  registrar_->AddNewOrUpdatedExtension(
+      extension, install_flags, page_ordinal, std::string(),
+      std::move(ruleset_install_prefs));
+}
 
 }  // namespace chromorph

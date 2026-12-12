@@ -17,6 +17,7 @@
          package visibility, or bindService fails for visibility rather than
          for authentication. -->
     <queries>
+        <package android:name="org.chromorph.extension_runtime"/>
         <package android:name="org.cem.enginehost"/>
     </queries>
     <application android:label="CEM IPC driver" android:debuggable="true">
@@ -26,5 +27,8 @@
                   android:exported="false"/>
         <activity android:name=".StorageActivity" android:exported="false"/>
         <activity android:name=".CapabilitiesActivity" android:exported="false"/>
+        <activity android:name=".DisableActivity" android:exported="false"/>
+        <activity android:name=".RestoreCheckActivity"
+                  android:exported="false"/>
     </application>
 </manifest>

@@ -33,7 +33,10 @@ import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -334,9 +337,21 @@ public final class HostAttachment {
             Log.i(TAG, "CEM engine attachment complete: session="
                     + peer.sessionId() + " caps=" + peer.peerCapabilities()
                     + " attempt=" + attempt);
-            // Start the host-event and page bridges on this session.
-            org.cem.loader.host.HostTabBridge.onEngineAttached(peer);
-            org.cem.loader.host.HostPageBridge.onEngineAttached(peer);
+            // Prove the registry contract over the real session instead of
+            // trusting a capability row. This is a read-only list and, when
+            // the runtime is empty, the list alone is still a real round trip.
+            probeExtensionRegistry(peer);
+            // Host bridges are capability-gated: a runtime that only serves
+            // M2 must not receive tab broadcasts or page-message requests it
+            // never advertised.
+            if ("AVAILABLE".equals(
+                    peer.peerCapabilities().get(CapabilityIds.ENGINE_EVENT_BROADCAST))) {
+                org.cem.loader.host.HostTabBridge.onEngineAttached(peer);
+            }
+            if ("AVAILABLE".equals(
+                    peer.peerCapabilities().get(CapabilityIds.ENGINE_RUNTIME_MESSAGE))) {
+                org.cem.loader.host.HostPageBridge.onEngineAttached(peer);
+            }
             // DNR execution needs the engine's own matcher, so only start it
             // when the peer advertised the evaluate operation as AVAILABLE.
             if ("AVAILABLE".equals(
@@ -349,6 +364,60 @@ public final class HostAttachment {
             // failed attachment and let the session continue without engine
             // capabilities.
             Log.e(TAG, "CEM engine attachment callback failed", t);
+        }
+    }
+
+    /**
+     * Reads the engine's real extension registry over the active session.
+     *
+     * <p>This is the M2 contract's data proof: the capability table says the
+     * method exists, and this probe shows an actual request/response carrying
+     * real registry rows. It never invents an extension; an empty registry is
+     * reported as {@code count=0}.
+     */
+    private static void probeExtensionRegistry(IpcPeer peer) {
+        Map<String, String> caps = peer.peerCapabilities();
+        if (!"AVAILABLE".equals(caps.get(CapabilityIds.ENGINE_EXTENSION_LIST))) {
+            return;
+        }
+        try {
+            Map<String, Object> list = peer.requestBlocking(
+                    CapabilityIds.ENGINE_EXTENSION_LIST,
+                    Collections.<String, Object>emptyMap(), 5000);
+            int count = 0;
+            String firstId = null;
+            Object raw = list.get("extensions");
+            if (raw instanceof List) {
+                List<?> rows = (List<?>) raw;
+                count = rows.size();
+                for (Object row : rows) {
+                    if (!(row instanceof Map)) {
+                        continue;
+                    }
+                    Object id = ((Map<?, ?>) row).get("id");
+                    if (id instanceof String && !((String) id).isEmpty()) {
+                        firstId = (String) id;
+                        break;
+                    }
+                }
+            }
+            Log.i(TAG, "CEM engine registry probe: count=" + count
+                    + " first=" + (firstId == null ? "" : firstId));
+            if (firstId == null
+                    || !"AVAILABLE".equals(caps.get(CapabilityIds.ENGINE_EXTENSION_GET))) {
+                return;
+            }
+            Map<String, Object> params = new LinkedHashMap<>();
+            params.put("id", firstId);
+            Map<String, Object> got = peer.requestBlocking(
+                    CapabilityIds.ENGINE_EXTENSION_GET, params, 5000);
+            Object extension = got.get("extension");
+            Object gotId = extension instanceof Map
+                    ? ((Map<?, ?>) extension).get("id") : null;
+            Log.i(TAG, "CEM engine registry get: id=" + gotId
+                    + " match=" + firstId.equals(gotId));
+        } catch (Throwable t) {
+            Log.w(TAG, "CEM engine registry probe failed: " + t);
         }
     }
 

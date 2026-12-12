@@ -7,12 +7,13 @@ package org.chromorph.extension_runtime;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.app.Service;
 import android.content.Intent;
 import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
 
+import org.cem.enginehost.EngineIpcService;
+import org.cem.enginehost.EngineRuntime;
 import org.chromium.base.library_loader.LibraryProcessType;
 import org.chromium.content_public.browser.BrowserStartupController;
 import org.jni_zero.JniType;
@@ -28,16 +29,28 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Foreground service that boots the Chromium content browser process in-process and then asks the
- * native extension runtime to load the sample unpacked MV3 extensions. There is deliberately no
- * Activity: the service is the process anchor, not a second browser.
+ * Service-only process anchor for the Chromium extension subsystem.
  *
- * <p>The G3 sample is always loaded. The G4 sample (service worker + storage +
- * declarativeNetRequest) is loaded only when the start intent carries {@code chromorph_g4=true},
- * so the original G3 smoke test keeps reproducing the minimal path.
+ * <p>It boots the content browser process in-process, starts the native
+ * extension runtime, and exposes the Phase 7 IPC service through
+ * {@link EngineIpcService}. There is deliberately no Activity: official Chrome
+ * remains the only complete browser.
+ *
+ * <p>Two start paths exist and share one native runtime:
+ *
+ * <ul>
+ *   <li><b>Production</b>: official Chrome binds with
+ *       {@link ExtensionRuntimeInfo#ACTION}. The service starts the native
+ *       runtime with no bootstrap extension; extensions are managed through
+ *       the real registry.
+ *   <li><b>Smoke</b>: {@code am start-foreground-service} may request the G3
+ *       sample, and {@code chromorph_g4=true} adds the G4 service-worker /
+ *       storage / static-DNR sample. This path exists only for device
+ *       acceptance and never runs on the production bind path.
+ * </ul>
  */
 @JNINamespace("org::chromorph::extension_runtime")
-public class ExtensionRuntimeService extends Service {
+public class ExtensionRuntimeService extends EngineIpcService {
     private static final String TAG = "ChromorphExtRuntime";
     private static final String CHANNEL_ID = "chromorph_extension_runtime";
     private static final String CHANNEL_NAME = "Chromorph extension runtime";
@@ -47,12 +60,15 @@ public class ExtensionRuntimeService extends Service {
     private static final String EXTRA_G4 = "chromorph_g4";
 
     private boolean mBrowserStarted;
-    private boolean mNativeStarted;
+    private boolean mNativeStartRequested;
+    private NativeExtensionEngineRuntime mExtensionRuntime;
 
     @Override
     public void onCreate() {
+        // EngineIpcService.onCreate creates the runtime through createRuntime()
+        // before this method starts the browser process below. The adapter only
+        // reads native state, so it is safe to construct first.
         super.onCreate();
-        startForeground(NOTIFICATION_ID, buildForegroundNotification());
 
         try {
             BrowserStartupController.getInstance()
@@ -67,12 +83,36 @@ public class ExtensionRuntimeService extends Service {
     }
 
     @Override
+    protected EngineRuntime createRuntime() {
+        mExtensionRuntime = NativeExtensionEngineRuntime.create(this);
+        return mExtensionRuntime;
+    }
+
+    @Override
+    protected String engineBuildId() {
+        return ExtensionRuntimeInfo.ENGINE_BUILD_ID;
+    }
+
+    @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        // This path was started explicitly (the smoke harness uses
+        // `am start-foreground-service`), so it is allowed to be a foreground
+        // service. The production path is bind-only and does not need a
+        // notification.
+        try {
+            startForeground(NOTIFICATION_ID, buildForegroundNotification());
+        } catch (Throwable t) {
+            // Android 12+ can refuse a foreground start from the background;
+            // the bound service still runs and the native runtime does not
+            // depend on the notification.
+            Log.w(TAG, "Could not enter the foreground; continuing bound", t);
+        }
+
         if (!mBrowserStarted) {
             Log.e(TAG, "Ignoring start request: content browser is not running");
             return START_STICKY;
         }
-        if (mNativeStarted) {
+        if (mNativeStartRequested) {
             Log.i(TAG, "Ignoring duplicate start request: runtime is already running");
             return START_STICKY;
         }
@@ -99,17 +139,39 @@ public class ExtensionRuntimeService extends Service {
             }
         }
 
-        mNativeStarted = true;
-        String status =
-                ExtensionRuntimeServiceJni.get()
-                        .nativeStart(extensionDir.getAbsolutePath(), g4Path);
-        Log.i(TAG, "nativeStart: " + status);
+        startNativeRuntime(extensionDir.getAbsolutePath(), g4Path);
         return START_STICKY;
     }
 
     @Override
     public IBinder onBind(Intent intent) {
-        return null;
+        if (intent == null || !ExtensionRuntimeInfo.ACTION.equals(intent.getAction())) {
+            Log.w(TAG, "Refusing bind without the extension runtime IPC action");
+            return null;
+        }
+        if (!mBrowserStarted) {
+            Log.e(TAG, "Refusing bind: content browser did not start");
+            return null;
+        }
+        // Production path: no bootstrap extension. Extension state comes from
+        // the real registry and later IPC installs, not from a smoke fixture.
+        startNativeRuntime("", "");
+        return super.onBind(intent);
+    }
+
+    /**
+     * Starts the one native runtime this process owns. Must run on the UI
+     * thread: the JNI entry point asserts the Chromium UI thread.
+     */
+    private void startNativeRuntime(String extensionDirectory, String g4Directory) {
+        if (mNativeStartRequested) {
+            return;
+        }
+        mNativeStartRequested = true;
+        String status =
+                ExtensionRuntimeServiceJni.get()
+                        .nativeStart(extensionDirectory, g4Directory);
+        Log.i(TAG, "nativeStart: " + status);
     }
 
     @Override
@@ -253,6 +315,46 @@ public class ExtensionRuntimeService extends Service {
 
         @JniType("std::string")
         String nativeStatus();
+
+        @JniType("std::string")
+        String nativeListExtensions();
+
+        @JniType("std::string")
+        String nativeGetExtension(@JniType("std::string") String id);
+
+        @JniType("std::string")
+        String nativeManagementState();
+
+        @JniType("std::string")
+        String nativeInstallUnpacked(@JniType("std::string") String path);
+
+        @JniType("std::string")
+        String nativeUninstall(@JniType("std::string") String id);
+
+        @JniType("std::string")
+        String nativeSetEnabled(
+                @JniType("std::string") String id, boolean enabled);
+
+        @JniType("std::string")
+        String nativeReload(@JniType("std::string") String id);
+
+        @JniType("std::string")
+        String nativeStorage(@JniType("std::string") String request);
+
+        @JniType("std::string")
+        String nativeAction(@JniType("std::string") String request);
+
+        @JniType("std::string")
+        String nativeDispatchEvent(@JniType("std::string") String request);
+
+        @JniType("std::string")
+        String nativeBroadcastEvent(@JniType("std::string") String request);
+
+        @JniType("std::string")
+        String nativeRuntimeMessage(@JniType("std::string") String request);
+
+        @JniType("std::string")
+        String nativeDnrEvaluate(@JniType("std::string") String request);
 
         void nativeStop();
     }

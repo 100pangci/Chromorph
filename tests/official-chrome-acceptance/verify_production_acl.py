@@ -34,7 +34,7 @@ DRIVER_PACKAGE = "dev.cem.ipcdriver"
 DRIVER_ACTIVITY = DRIVER_PACKAGE + "/.InstallActivity"
 DRIVER_FILES = f"/data/user/0/{DRIVER_PACKAGE}/files"
 DRIVER_REPORT = "m3-report-install.json"
-ENGINE_PACKAGE = "org.cem.enginehost"
+ENGINE_PACKAGE = "org.chromorph.extension_runtime"
 CHROME_PACKAGE = "com.android.chrome"
 
 

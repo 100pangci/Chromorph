@@ -1,9 +1,9 @@
 {
- "run_id": "20261211T112844Z",
+ "run_id": "20261212T075132Z",
  "compat": {
   "schema": 1,
   "protocol_version": 1,
-  "engine_build_id": "cem-enginehost-native-159",
+  "engine_build_id": "chromorph-extension-runtime-g5-159",
   "host": {
    "schema": 1,
    "package": "com.android.chrome",
@@ -27,10 +27,10 @@
    "errors": []
   },
   "session": {
-   "session_id": "47bc6f11-07a2-4a82-b0d5-4371cce67664",
+   "session_id": "2f87ebc8-32cc-4b55-8372-2859bc1c6478",
    "state": "ACTIVE",
    "generation": 0,
-   "engine_build_id": "cem-enginehost-native-159",
+   "engine_build_id": "chromorph-extension-runtime-g5-159",
    "protocol_version": 1
   },
   "ok": true,
@@ -151,7 +151,7 @@
     "coverage": "incognito bit only",
     "failure": "",
     "evidence_count": 6,
-    "updated_at_ms": 1796988526242
+    "updated_at_ms": 1797061893362
    },
    {
     "id": "webcontents.is_destroyed",
@@ -167,7 +167,7 @@
     "coverage": "destroyed bit only",
     "failure": "",
     "evidence_count": 6,
-    "updated_at_ms": 1796988526242
+    "updated_at_ms": 1797061893362
    },
    {
     "id": "host.browser_process",
@@ -183,7 +183,7 @@
     "coverage": "real BrowserStartupController instance reports full browser started",
     "failure": "",
     "evidence_count": 5,
-    "updated_at_ms": 1796988526242
+    "updated_at_ms": 1797061893362
    },
    {
     "id": "profile.regular",
@@ -199,7 +199,7 @@
     "coverage": "real Profile factory and BrowserContextHandle exercised",
     "failure": "",
     "evidence_count": 5,
-    "updated_at_ms": 1796988526242
+    "updated_at_ms": 1797061893362
    },
    {
     "id": "profile.incognito",
@@ -215,7 +215,7 @@
     "coverage": "type presence only",
     "failure": "",
     "evidence_count": 3,
-    "updated_at_ms": 1796988526242
+    "updated_at_ms": 1797061893362
    },
    {
     "id": "tabs.model_list",
@@ -231,7 +231,7 @@
     "coverage": "real TabModel enumeration",
     "failure": "",
     "evidence_count": 5,
-    "updated_at_ms": 1796988526242
+    "updated_at_ms": 1797061893362
    },
    {
     "id": "tabs.model_active",
@@ -247,7 +247,7 @@
     "coverage": "active tab read from the real TabModel",
     "failure": "",
     "evidence_count": 5,
-    "updated_at_ms": 1796988526242
+    "updated_at_ms": 1797061893362
    },
    {
     "id": "extensions.menu",
@@ -263,7 +263,7 @@
     "coverage": "bridge construction only; menu rendering not exercised",
     "failure": "extension menu bridge factory is absent or a stub",
     "evidence_count": 2,
-    "updated_at_ms": 1796988526242
+    "updated_at_ms": 1797061893362
    },
    {
     "id": "extensions.webui",
@@ -279,7 +279,7 @@
     "coverage": "type presence only",
     "failure": "missing host class: extension_ui, extension_ui_backend_impl",
     "evidence_count": 2,
-    "updated_at_ms": 1796988526242
+    "updated_at_ms": 1797061893362
    },
    {
     "id": "cdp.browser",
@@ -295,7 +295,7 @@
     "coverage": "Browser domain",
     "failure": "",
     "evidence_count": 6,
-    "updated_at_ms": 1796988526242
+    "updated_at_ms": 1797061893363
    },
    {
     "id": "cdp.target",
@@ -311,7 +311,7 @@
     "coverage": "Target domain",
     "failure": "",
     "evidence_count": 6,
-    "updated_at_ms": 1796988526242
+    "updated_at_ms": 1797061893363
    },
    {
     "id": "engine.health",
@@ -327,7 +327,7 @@
     "coverage": "complete",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.extension.list",
@@ -343,7 +343,7 @@
     "coverage": "complete",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.event.broadcast",
@@ -359,7 +359,7 @@
     "coverage": "complete",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.runtime.message",
@@ -375,7 +375,7 @@
     "coverage": "complete",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.capabilities",
@@ -391,7 +391,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.runtime_state",
@@ -407,7 +407,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.extension.get",
@@ -423,7 +423,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.extension.install",
@@ -439,7 +439,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.extension.uninstall",
@@ -455,7 +455,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.extension.enable",
@@ -471,7 +471,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.extension.disable",
@@ -487,7 +487,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.extension.reload",
@@ -503,7 +503,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.extension.storage",
@@ -519,7 +519,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.extension.action",
@@ -535,7 +535,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.event.dispatch",
@@ -551,7 +551,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    },
    {
     "id": "engine.dnr.evaluate",
@@ -567,7 +567,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1796988526243
+    "updated_at_ms": 1797061893368
    }
   ],
   "notes": []
@@ -587,7 +587,7 @@
    "coverage": "Browser domain",
    "failure": "",
    "evidence_count": 6,
-   "updated_at_ms": 1796988526242
+   "updated_at_ms": 1797061893363
   },
   "cdp.target": {
    "id": "cdp.target",
@@ -603,7 +603,7 @@
    "coverage": "Target domain",
    "failure": "",
    "evidence_count": 6,
-   "updated_at_ms": 1796988526242
+   "updated_at_ms": 1797061893363
   }
  },
  "checks": [

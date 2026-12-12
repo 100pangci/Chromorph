@@ -38,6 +38,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CHROME_PACKAGE = "com.android.chrome"
 CHROME_ACTIVITY = "com.android.chrome/com.google.android.apps.chrome.Main"
+RUNTIME_PACKAGE = "org.chromorph.extension_runtime"
+RUNTIME_COMPONENT = RUNTIME_PACKAGE + "/.ExtensionRuntimeService"
+DEFAULT_ENGINE_BUILD_ID = "chromorph-extension-runtime-g5-159"
 COMPATIBILITY_PATH = \
     "/data/user/0/com.android.chrome/files/cem/compatibility.json"
 
@@ -93,14 +96,15 @@ def wait_for_attachment(serial: str, timeout: float) -> tuple[str, float]:
     started = time.time()
     while time.time() < deadline:
         logs = read_logs(serial)
-        if "CEM engine attachment complete" in logs:
+        if ("CEM engine attachment complete" in logs
+                and "CEM engine registry probe:" in logs):
             # One more pass so the per-capability rows that follow the
             # attachment line are included.
             time.sleep(1.0)
             return read_logs(serial), time.time() - started
         time.sleep(1.0)
     raise ProbeError(
-        f"engine attachment did not complete within {timeout:.0f}s; "
+        f"engine attachment/probe did not complete within {timeout:.0f}s; "
         f"last log tail:\n{tail(logs, 20)}")
 
 
@@ -149,7 +153,13 @@ def checked(name: str, passed: bool, detail: str) -> dict:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial", default=None)
-    parser.add_argument("--timeout", type=float, default=45.0)
+    parser.add_argument("--timeout", type=float, default=90.0)
+    parser.add_argument("--engine-build-id", default=DEFAULT_ENGINE_BUILD_ID,
+                        help="engine build id the loader pin must name")
+    parser.add_argument("--start-runtime-smoke", action=argparse.BooleanOptionalAction,
+                        default=True,
+                        help="start the extension runtime with its G3 sample so"
+                             " the registry probe has a real row to read")
     parser.add_argument("--summary-json", default=str(
         REPO_ROOT / "artifacts" / "official-chrome-m2.json"))
     parser.add_argument("--log-out", default=str(
@@ -169,6 +179,14 @@ def main(argv=None) -> int:
     print(f"[INFO] device {serial}; run {run_id}")
 
     adb(serial, ["logcat", "-c"], check=False)
+    # A fresh runtime process is what proves the bind path; leaving a previous
+    # smoke process alive would make an old session look like a new one.
+    adb(serial, ["shell", "am", "force-stop", RUNTIME_PACKAGE], check=False)
+    if args.start_runtime_smoke:
+        # The G3 sample gives the list->get probe a real registry row. This is
+        # an explicit device-test start, never the production bind path.
+        adb(serial, ["shell", "am", "start-foreground-service", "-n",
+                     RUNTIME_COMPONENT], check=False)
     adb(serial, ["shell", "am", "force-stop", CHROME_PACKAGE], check=False)
     time.sleep(1)
     adb(serial, ["shell", "am", "start", "-n", CHROME_ACTIVITY], check=False)
@@ -182,16 +200,40 @@ def main(argv=None) -> int:
 
     caps = capability_status(logs)
     checks = []
-    ready = "CEM native runtime READY:" in logs and "registry probe ok" in logs
+    actual_build = engine_build_id(logs)
     checks.append(checked(
-        "engine host reached READY with a live registry probe", ready,
-        "CEMEngine READY / registry probe ok" if ready
-        else "missing READY or registry probe line"))
+        "engine build id matches the loader pin",
+        actual_build == args.engine_build_id,
+        actual_build or "missing build id"))
+    # The loader gates M6/M9 on the Phase 7 line; the runtime's own state
+    # ladder may also report the same transition with its descriptive text.
+    ready = ("CEM native runtime READY" in logs
+             or "Chromorph extension runtime READY" in logs)
+    checks.append(checked(
+        "extension runtime reached READY", ready,
+        "CEMEngine READY" if ready else "missing READY line"))
 
     for capability in ENGINE_CAPABILITIES:
         status = caps.get(capability, "MISSING")
         checks.append(checked(
             f"{capability} is AVAILABLE", status == "AVAILABLE", status))
+
+    probe = re.search(
+        r"CEM engine registry probe: count=(\d+) first=(\S*)", logs)
+    checks.append(checked(
+        "engine.extension.list returned real registry data over IPC",
+        bool(probe), probe.group(0) if probe else "missing registry probe"))
+    if probe and int(probe.group(1)) > 0:
+        get_match = re.search(
+            r"CEM engine registry get: id=(\S+) match=(true|false)", logs)
+        checks.append(checked(
+            "engine.extension.get returned the listed extension",
+            bool(get_match and get_match.group(2) == "true"),
+            get_match.group(0) if get_match else "missing registry get"))
+    elif args.start_runtime_smoke:
+        checks.append(checked(
+            "the G3 sample is visible to the registry probe", False,
+            "count=0 with --start-runtime-smoke"))
 
     committed = re.search(
         r"CEMIPC\s+: handshake committed thread=(\S+)", logs)
@@ -217,7 +259,14 @@ def main(argv=None) -> int:
         broken.group(0) if broken else "clean"))
 
     compatibility = read_compatibility(serial)
+    checks.append(checked(
+        "compatibility report exists", compatibility is not None,
+        "missing " + COMPATIBILITY_PATH if compatibility is None else "present"))
     if compatibility is not None:
+        checks.append(checked(
+            "compatibility report names the pinned engine build",
+            compatibility.get("engine_build_id") == args.engine_build_id,
+            str(compatibility.get("engine_build_id", "missing"))))
         engine_rows = {row.get("id"): row
                        for row in compatibility.get("capabilities", [])
                        if str(row.get("id", "")).startswith("engine.")}
@@ -236,6 +285,8 @@ def main(argv=None) -> int:
         "attached_after_seconds": round(elapsed, 2),
         "chrome_version": chrome_version(serial),
         "engine_build_id": engine_build_id(logs),
+        "expected_engine_build_id": args.engine_build_id,
+        "runtime_smoke_started": args.start_runtime_smoke,
         "capabilities": {cap: caps.get(cap, "MISSING")
                          for cap in ENGINE_CAPABILITIES},
         "checks": checks,

@@ -4,9 +4,14 @@
 
 #include "engine/extension_apk/chromorph_extensions_browser_client.h"
 
+#include <memory>
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "base/command_line.h"
+#include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/web_contents.h"
@@ -15,6 +20,7 @@
 #include "engine/extension_apk/chromorph_extension_web_contents_observer.h"
 #include "extensions/browser/api/core_extensions_browser_api_provider.h"
 #include "extensions/browser/api/extensions_api_client.h"
+#include "extensions/browser/api/messaging/messaging_delegate.h"
 #include "extensions/browser/api/runtime/runtime_api_delegate.h"
 #include "extensions/browser/api/webstore_private/webstore_private_api_delegate.h"
 #include "extensions/browser/extension_function.h"
@@ -254,6 +260,65 @@ class ChromorphWebstorePrivateAPIDelegate
   }
 };
 
+// MessageService asks its embedder for tab and native-messaging support
+// through this delegate. The standalone runtime owns no browser tabs and no
+// native-messaging hosts, but MessageService dereferences the delegate
+// unconditionally in OpenChannelToExtension(), so the base class' nullptr is
+// not an option. The host<->extension channel itself is a native-app endpoint
+// opened by NativeRuntimeMessage(); the null answers below only keep
+// MessageService away from product-only delegate paths.
+class ChromorphMessagingDelegate : public extensions::MessagingDelegate {
+ public:
+  ChromorphMessagingDelegate() = default;
+  ~ChromorphMessagingDelegate() override = default;
+
+  PolicyPermission IsNativeMessagingHostAllowed(
+      content::BrowserContext* browser_context,
+      const std::string& native_host_name) override {
+    // No host application is installed beside the runtime, so an extension
+    // must not be able to reach an arbitrary Android package through
+    // runtime.connectNative.
+    return PolicyPermission::DISALLOW;
+  }
+
+  std::optional<base::DictValue> MaybeGetTabInfo(
+      content::WebContents* web_contents) override {
+    return std::nullopt;
+  }
+
+  content::WebContents* GetWebContentsByTabId(
+      content::BrowserContext* browser_context,
+      int tab_id) override {
+    return nullptr;
+  }
+
+  std::unique_ptr<extensions::MessagePort> CreateReceiverForNativeApp(
+      content::BrowserContext* browser_context,
+      base::WeakPtr<extensions::MessagePort::ChannelDelegate> channel_delegate,
+      content::RenderFrameHost* source,
+      const extensions::ExtensionId& extension_id,
+      const extensions::PortId& receiver_port_id,
+      const std::string& native_app_name,
+      bool allow_user_level,
+      const extensions::SigningCertificates& android_certificates,
+      std::string* error_out) override {
+    if (error_out) {
+      *error_out =
+          "native messaging hosts are not available in the extension runtime";
+    }
+    return nullptr;
+  }
+
+  void QueryIncognitoConnectability(
+      content::BrowserContext* context,
+      const extensions::Extension* extension,
+      content::WebContents* web_contents,
+      const GURL& url,
+      base::OnceCallback<void(bool)> callback) override {
+    std::move(callback).Run(false);
+  }
+};
+
 class ChromorphExtensionsAPIClient : public extensions::ExtensionsAPIClient {
  public:
   ChromorphExtensionsAPIClient()
@@ -266,9 +331,17 @@ class ChromorphExtensionsAPIClient : public extensions::ExtensionsAPIClient {
     return webstore_private_api_delegate_.get();
   }
 
+  extensions::MessagingDelegate* GetMessagingDelegate() override {
+    if (!messaging_delegate_) {
+      messaging_delegate_ = std::make_unique<ChromorphMessagingDelegate>();
+    }
+    return messaging_delegate_.get();
+  }
+
  private:
   std::unique_ptr<ChromorphWebstorePrivateAPIDelegate>
       webstore_private_api_delegate_;
+  std::unique_ptr<extensions::MessagingDelegate> messaging_delegate_;
 };
 
 // The standalone runtime has no enterprise policy or extension management

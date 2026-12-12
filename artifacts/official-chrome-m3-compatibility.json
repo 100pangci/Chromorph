@@ -3,7 +3,7 @@
     {
       "contract": "read the live WebContents' off-the-record state",
       "coverage": "incognito bit only",
-      "evidence_count": 4,
+      "evidence_count": 8,
       "failure": "",
       "id": "webcontents.is_incognito",
       "lifecycle": "live WebContents handle",
@@ -11,15 +11,15 @@
       "provider": "jni-zero",
       "provider_type": "JNI_ZERO",
       "source": "JNI Zero mux switch resolved from installed dex",
-      "status": "RESOLVED",
+      "status": "AVAILABLE",
       "thread": "browser UI thread",
       "tier": "T2",
-      "updated_at_ms": 1796970398606
+      "updated_at_ms": 1797061660408
     },
     {
       "contract": "detect a destroyed WebContents before using its handle",
       "coverage": "destroyed bit only",
-      "evidence_count": 4,
+      "evidence_count": 8,
       "failure": "",
       "id": "webcontents.is_destroyed",
       "lifecycle": "live WebContents handle",
@@ -27,15 +27,15 @@
       "provider": "jni-zero",
       "provider_type": "JNI_ZERO",
       "source": "JNI Zero mux switch resolved from installed dex",
-      "status": "RESOLVED",
+      "status": "AVAILABLE",
       "thread": "browser UI thread",
       "tier": "T2",
-      "updated_at_ms": 1796970398606
+      "updated_at_ms": 1797061660408
     },
     {
       "contract": "the host browser process is reachable and its startup classes exist",
-      "coverage": "class reachability; BrowserProcess instance not exercised",
-      "evidence_count": 3,
+      "coverage": "real BrowserStartupController instance reports full browser started",
+      "evidence_count": 6,
       "failure": "",
       "id": "host.browser_process",
       "lifecycle": "host process alive",
@@ -43,15 +43,15 @@
       "provider": "dex-java",
       "provider_type": "DEX_JAVA",
       "source": "host class loader",
-      "status": "RESOLVED",
+      "status": "AVAILABLE",
       "thread": "browser UI thread",
       "tier": "T3",
-      "updated_at_ms": 1796970398606
+      "updated_at_ms": 1797061660408
     },
     {
       "contract": "the regular Profile type exists in the host",
-      "coverage": "type presence only",
-      "evidence_count": 3,
+      "coverage": "real Profile factory and BrowserContextHandle exercised",
+      "evidence_count": 6,
       "failure": "",
       "id": "profile.regular",
       "lifecycle": "Profile alive",
@@ -59,15 +59,15 @@
       "provider": "dex-java",
       "provider_type": "DEX_JAVA",
       "source": "host class loader",
-      "status": "RESOLVED",
+      "status": "AVAILABLE",
       "thread": "browser UI thread",
       "tier": "T3",
-      "updated_at_ms": 1796970398606
+      "updated_at_ms": 1797061660408
     },
     {
       "contract": "the incognito Profile type exists in the host",
       "coverage": "type presence only",
-      "evidence_count": 3,
+      "evidence_count": 4,
       "failure": "",
       "id": "profile.incognito",
       "lifecycle": "Profile alive",
@@ -78,44 +78,44 @@
       "status": "RESOLVED",
       "thread": "browser UI thread",
       "tier": "T3",
-      "updated_at_ms": 1796970398606
+      "updated_at_ms": 1797061660408
     },
     {
-      "contract": "TabModelSelector exists so the tab list can be enumerated",
-      "coverage": "type presence only; enumeration not exercised",
-      "evidence_count": 2,
-      "failure": "missing host class: tab_model_selector",
+      "contract": "live tabs can be enumerated from the host's TabImpl surface",
+      "coverage": "real TabModel enumeration",
+      "evidence_count": 6,
+      "failure": "",
       "id": "tabs.model_list",
       "lifecycle": "TabModel alive",
       "permission": "none",
       "provider": "dex-java",
       "provider_type": "DEX_JAVA",
       "source": "host class loader",
-      "status": "UNSUPPORTED",
+      "status": "AVAILABLE",
       "thread": "browser UI thread",
       "tier": "T3",
-      "updated_at_ms": 1796970398606
+      "updated_at_ms": 1797061660408
     },
     {
-      "contract": "the active tab of the current TabModel can be read",
-      "coverage": "type presence only; active tab not exercised",
-      "evidence_count": 2,
-      "failure": "missing host class: tab_model_selector",
+      "contract": "the active tab can be read from the live tab surface",
+      "coverage": "active tab read from the real TabModel",
+      "evidence_count": 6,
+      "failure": "",
       "id": "tabs.model_active",
       "lifecycle": "TabModel alive",
       "permission": "none",
       "provider": "dex-java",
       "provider_type": "DEX_JAVA",
       "source": "host class loader",
-      "status": "UNSUPPORTED",
+      "status": "AVAILABLE",
       "thread": "browser UI thread",
       "tier": "T3",
-      "updated_at_ms": 1796970398606
+      "updated_at_ms": 1797061660408
     },
     {
       "contract": "construct the host extension menu bridge",
       "coverage": "bridge construction only; menu rendering not exercised",
-      "evidence_count": 2,
+      "evidence_count": 3,
       "failure": "extension menu bridge factory is absent or a stub",
       "id": "extensions.menu",
       "lifecycle": "browser window exists",
@@ -126,12 +126,12 @@
       "status": "UNSUPPORTED",
       "thread": "browser UI thread",
       "tier": "T3",
-      "updated_at_ms": 1796970398606
+      "updated_at_ms": 1797061660408
     },
     {
       "contract": "host chrome://extensions WebUI classes exist",
       "coverage": "type presence only",
-      "evidence_count": 2,
+      "evidence_count": 3,
       "failure": "missing host class: extension_ui, extension_ui_backend_impl",
       "id": "extensions.webui",
       "lifecycle": "browser window exists",
@@ -142,12 +142,44 @@
       "status": "UNSUPPORTED",
       "thread": "browser UI thread",
       "tier": "T3",
-      "updated_at_ms": 1796970398606
+      "updated_at_ms": 1797061660408
+    },
+    {
+      "contract": "read browser identity over the host's own DevTools session",
+      "coverage": "Browser domain",
+      "evidence_count": 8,
+      "failure": "",
+      "id": "cdp.browser",
+      "lifecycle": "browser process alive",
+      "permission": "same uid as the official browser",
+      "provider": "cdp",
+      "provider_type": "CDP",
+      "source": "abstract socket @chrome_devtools_remote",
+      "status": "AVAILABLE",
+      "thread": "any non-UI thread; calls block on the CDP reader",
+      "tier": "T1",
+      "updated_at_ms": 1797061660408
+    },
+    {
+      "contract": "enumerate the host's live DevTools targets",
+      "coverage": "Target domain",
+      "evidence_count": 8,
+      "failure": "",
+      "id": "cdp.target",
+      "lifecycle": "browser process alive",
+      "permission": "same uid as the official browser",
+      "provider": "cdp",
+      "provider_type": "CDP",
+      "source": "abstract socket @chrome_devtools_remote",
+      "status": "AVAILABLE",
+      "thread": "any non-UI thread; calls block on the CDP reader",
+      "tier": "T1",
+      "updated_at_ms": 1797061660408
     },
     {
       "contract": "engine capability engine.health",
       "coverage": "complete",
-      "evidence_count": 4,
+      "evidence_count": 9,
       "failure": "",
       "id": "engine.health",
       "lifecycle": "active engine session",
@@ -158,12 +190,12 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1796970398613
+      "updated_at_ms": 1797061660410
     },
     {
       "contract": "engine capability engine.extension.list",
       "coverage": "complete",
-      "evidence_count": 4,
+      "evidence_count": 9,
       "failure": "",
       "id": "engine.extension.list",
       "lifecycle": "active engine session",
@@ -174,12 +206,44 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1796970398613
+      "updated_at_ms": 1797061660410
+    },
+    {
+      "contract": "engine capability engine.event.broadcast",
+      "coverage": "complete",
+      "evidence_count": 9,
+      "failure": "",
+      "id": "engine.event.broadcast",
+      "lifecycle": "active engine session",
+      "permission": "authenticated host session",
+      "provider": "engine-ipc",
+      "provider_type": "ENGINE",
+      "source": "IPC to independent engine",
+      "status": "AVAILABLE",
+      "thread": "any; blocking request must not run on the UI thread",
+      "tier": "engine",
+      "updated_at_ms": 1797061660411
+    },
+    {
+      "contract": "engine capability engine.runtime.message",
+      "coverage": "complete",
+      "evidence_count": 9,
+      "failure": "",
+      "id": "engine.runtime.message",
+      "lifecycle": "active engine session",
+      "permission": "authenticated host session",
+      "provider": "engine-ipc",
+      "provider_type": "ENGINE",
+      "source": "IPC to independent engine",
+      "status": "AVAILABLE",
+      "thread": "any; blocking request must not run on the UI thread",
+      "tier": "engine",
+      "updated_at_ms": 1797061660411
     },
     {
       "contract": "engine capability engine.capabilities",
       "coverage": "as declared by the engine in HELLO_ACK",
-      "evidence_count": 4,
+      "evidence_count": 9,
       "failure": "",
       "id": "engine.capabilities",
       "lifecycle": "active engine session and engine generation",
@@ -190,12 +254,12 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1796970398613
+      "updated_at_ms": 1797061660410
     },
     {
       "contract": "engine capability engine.runtime_state",
       "coverage": "as declared by the engine in HELLO_ACK",
-      "evidence_count": 4,
+      "evidence_count": 9,
       "failure": "",
       "id": "engine.runtime_state",
       "lifecycle": "active engine session and engine generation",
@@ -206,12 +270,12 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1796970398613
+      "updated_at_ms": 1797061660410
     },
     {
       "contract": "engine capability engine.extension.get",
       "coverage": "as declared by the engine in HELLO_ACK",
-      "evidence_count": 4,
+      "evidence_count": 9,
       "failure": "",
       "id": "engine.extension.get",
       "lifecycle": "active engine session and engine generation",
@@ -222,12 +286,12 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1796970398613
+      "updated_at_ms": 1797061660410
     },
     {
       "contract": "engine capability engine.extension.install",
       "coverage": "as declared by the engine in HELLO_ACK",
-      "evidence_count": 4,
+      "evidence_count": 9,
       "failure": "",
       "id": "engine.extension.install",
       "lifecycle": "active engine session and engine generation",
@@ -238,12 +302,12 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1796970398613
+      "updated_at_ms": 1797061660410
     },
     {
       "contract": "engine capability engine.extension.uninstall",
       "coverage": "as declared by the engine in HELLO_ACK",
-      "evidence_count": 4,
+      "evidence_count": 9,
       "failure": "",
       "id": "engine.extension.uninstall",
       "lifecycle": "active engine session and engine generation",
@@ -254,12 +318,12 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1796970398613
+      "updated_at_ms": 1797061660410
     },
     {
       "contract": "engine capability engine.extension.enable",
       "coverage": "as declared by the engine in HELLO_ACK",
-      "evidence_count": 4,
+      "evidence_count": 9,
       "failure": "",
       "id": "engine.extension.enable",
       "lifecycle": "active engine session and engine generation",
@@ -270,12 +334,12 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1796970398614
+      "updated_at_ms": 1797061660410
     },
     {
       "contract": "engine capability engine.extension.disable",
       "coverage": "as declared by the engine in HELLO_ACK",
-      "evidence_count": 4,
+      "evidence_count": 9,
       "failure": "",
       "id": "engine.extension.disable",
       "lifecycle": "active engine session and engine generation",
@@ -286,12 +350,12 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1796970398614
+      "updated_at_ms": 1797061660411
     },
     {
       "contract": "engine capability engine.extension.reload",
       "coverage": "as declared by the engine in HELLO_ACK",
-      "evidence_count": 4,
+      "evidence_count": 9,
       "failure": "",
       "id": "engine.extension.reload",
       "lifecycle": "active engine session and engine generation",
@@ -302,12 +366,12 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1796970398614
+      "updated_at_ms": 1797061660411
     },
     {
       "contract": "engine capability engine.extension.storage",
       "coverage": "as declared by the engine in HELLO_ACK",
-      "evidence_count": 4,
+      "evidence_count": 9,
       "failure": "",
       "id": "engine.extension.storage",
       "lifecycle": "active engine session and engine generation",
@@ -318,57 +382,57 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1796970398614
+      "updated_at_ms": 1797061660411
     },
     {
       "contract": "engine capability engine.extension.action",
       "coverage": "as declared by the engine in HELLO_ACK",
-      "evidence_count": 2,
-      "failure": "engine declares UNSUPPORTED",
+      "evidence_count": 9,
+      "failure": "",
       "id": "engine.extension.action",
       "lifecycle": "active engine session and engine generation",
       "permission": "authenticated host session",
       "provider": "engine-ipc",
       "provider_type": "ENGINE",
       "source": "IPC to independent engine",
-      "status": "UNSUPPORTED",
+      "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1796970398606
+      "updated_at_ms": 1797061660411
     },
     {
       "contract": "engine capability engine.event.dispatch",
       "coverage": "as declared by the engine in HELLO_ACK",
-      "evidence_count": 2,
-      "failure": "engine declares UNSUPPORTED",
+      "evidence_count": 9,
+      "failure": "",
       "id": "engine.event.dispatch",
       "lifecycle": "active engine session and engine generation",
       "permission": "authenticated host session",
       "provider": "engine-ipc",
       "provider_type": "ENGINE",
       "source": "IPC to independent engine",
-      "status": "UNSUPPORTED",
+      "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1796970398606
+      "updated_at_ms": 1797061660411
     },
     {
       "contract": "engine capability engine.dnr.evaluate",
       "coverage": "as declared by the engine in HELLO_ACK",
-      "evidence_count": 2,
-      "failure": "engine declares UNSUPPORTED",
+      "evidence_count": 9,
+      "failure": "",
       "id": "engine.dnr.evaluate",
       "lifecycle": "active engine session and engine generation",
       "permission": "authenticated host session",
       "provider": "engine-ipc",
       "provider_type": "ENGINE",
       "source": "IPC to independent engine",
-      "status": "UNSUPPORTED",
+      "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1796970398606
+      "updated_at_ms": 1797061660411
     }
   ],
-  "engine_build_id": "cem-enginehost-native-159",
+  "engine_build_id": "chromorph-extension-runtime-g5-159",
   "schema": 1
 }

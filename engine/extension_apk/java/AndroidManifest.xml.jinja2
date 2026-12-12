@@ -18,10 +18,16 @@ found in the LICENSE file.
 
     <!--
       Service-only application: there is intentionally no Activity and no
-      LAUNCHER intent filter. The extension host service is exported solely so
-      that the smoke test can start it with
-      `adb shell am start-foreground-service`; it requires no binding and
-      exposes no Binder interface.
+      LAUNCHER intent filter. The extension host service is exported for the
+      two supported callers:
+
+      * official Chrome binds with the explicit IPC action; every Binder
+        transaction is authenticated against the bundled ACL (package +
+        signing certificate), not against a manifest permission, because the
+        injected loader runs under Chrome's UID;
+      * the device smoke test starts it explicitly with
+        `adb shell am start-foreground-service`. That path never uses the IPC
+        action and never receives a Binder.
 
       The child service entries mirror //content/shell/android/shell_apk. On
       SDK 36+ content launches javaless renderers through the system native
@@ -41,7 +47,11 @@ found in the LICENSE file.
         <service
             android:name="org.chromorph.extension_runtime.ExtensionRuntimeService"
             android:exported="true"
-            android:foregroundServiceType="dataSync"/>
+            android:foregroundServiceType="dataSync">
+            <intent-filter>
+                <action android:name="org.chromorph.extension_runtime.IPC"/>
+            </intent-filter>
+        </service>
 
         <!-- Java (+ JNI) sandboxed renderers, kept as the fallback path. -->
         {% for i in range(2) %}

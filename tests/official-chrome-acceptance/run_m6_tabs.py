@@ -389,7 +389,12 @@ def main(argv=None) -> int:
         while time.time() < deadline:
             entries = cd.storage_json_values(
                 cd.read_storage(serial, extension_id), "cem_tab_event_")
+            # Only the attach-time snapshot dispatch carries resync=true. A
+            # later onCreated for the same numeric host id is a *new* logical
+            # tab: Chrome reuses tab ids after onRemoved, and the resync
+            # predicate must not count that legitimate reuse as a duplicate.
             second_resync = [e for e in entries if e.get("event") == "created"
+                             and e.get("resync") is True
                              and e.get("t", 0) >= restart_ms]
             if second_resync:
                 break

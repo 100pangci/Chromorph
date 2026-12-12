@@ -38,6 +38,19 @@ EXPECTED_JNI_METHODS = (
     "ExtensionRuntimeService_nativeStart",
     "ExtensionRuntimeService_nativeStatus",
     "ExtensionRuntimeService_nativeStop",
+    "ExtensionRuntimeService_nativeListExtensions",
+    "ExtensionRuntimeService_nativeGetExtension",
+    "ExtensionRuntimeService_nativeManagementState",
+    "ExtensionRuntimeService_nativeInstallUnpacked",
+    "ExtensionRuntimeService_nativeUninstall",
+    "ExtensionRuntimeService_nativeSetEnabled",
+    "ExtensionRuntimeService_nativeReload",
+    "ExtensionRuntimeService_nativeStorage",
+    "ExtensionRuntimeService_nativeAction",
+    "ExtensionRuntimeService_nativeDispatchEvent",
+    "ExtensionRuntimeService_nativeBroadcastEvent",
+    "ExtensionRuntimeService_nativeRuntimeMessage",
+    "ExtensionRuntimeService_nativeDnrEvaluate",
 )
 AAPT2 = (REPO_ROOT / "upstream/chromium/src/third_party/android_sdk/public"
          "/build-tools/37.0.0/aapt2")
@@ -285,6 +298,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--gn-deps", type=Path, default=DEFAULT_DEPS)
     parser.add_argument("--jni-srcjar", type=Path, default=DEFAULT_JNI)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--scope", default="g4_extension_runtime_apk_static",
+                        help="证据 scope；G5 起可写 g5_extension_runtime_apk_static")
     args = parser.parse_args(argv)
 
     for path in (args.apk, args.so):
@@ -293,7 +308,7 @@ def main(argv: list[str] | None = None) -> int:
 
     report = {
         "schema_version": 1,
-        "scope": "g4_extension_runtime_apk_static",
+        "scope": args.scope,
         "apk": {
             "path": display_path(args.apk),
             "size": args.apk.stat().st_size,

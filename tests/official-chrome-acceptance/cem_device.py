@@ -31,12 +31,16 @@ import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-ENGINE_PACKAGE = "org.cem.enginehost"
+ENGINE_PACKAGE = "org.chromorph.extension_runtime"
 CHROME_PACKAGE = "com.android.chrome"
 CHROME_ACTIVITY = CHROME_PACKAGE + "/com.google.android.apps.chrome.Main"
 FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "extensions" / "host-bridge"
-ENGINE_PROFILE = f"/data/data/{ENGINE_PACKAGE}/app_chrome/Default"
-ENGINE_STAGING = f"/data/data/{ENGINE_PACKAGE}/files/cem/extension-staging/host-bridge"
+# The standalone runtime's own profile root (DIR_ANDROID_APP_DATA under the
+# Service-only APK). The Phase 7 EngineHost used app_chrome/Default; every
+# acceptance path below reads the runtime's current profile.
+ENGINE_PROFILE = (f"/data/user/0/{ENGINE_PACKAGE}"
+                  "/app_chromorph_extension_runtime/extension_profile")
+ENGINE_STAGING = f"/data/user/0/{ENGINE_PACKAGE}/files/cem/extension-staging/host-bridge"
 
 
 class ProbeError(Exception):
@@ -333,22 +337,54 @@ def _varint(data: bytes, offset: int) -> tuple[int, int]:
     return result, offset
 
 
+LEVELDB_BLOCK_SIZE = 32768
+
+
+def _iter_leveldb_records(data: bytes):
+    """Yields complete logical records from a LevelDB write-ahead log.
+
+    The log is laid out in 32 KiB blocks with a 7-byte header per physical
+    record. A logical record that does not fit in the rest of its block is
+    split into FIRST/MIDDLE/LAST fragments, and the block tail is padded.
+    Small values are not exempt: the final 46 bytes of a block can hold a
+    batch header and a key, with the value continuing in the next block.
+    Accepting only FULL records therefore hides real entries that are on
+    disk, so the fragments are reassembled here.
+    """
+    pending = b""
+    position = 0
+    while position < len(data):
+        block_end = ((position // LEVELDB_BLOCK_SIZE) + 1) * LEVELDB_BLOCK_SIZE
+        block_end = min(block_end, len(data))
+        while position + 7 <= block_end:
+            length = struct.unpack_from("<H", data, position + 4)[0]
+            record_type = data[position + 6]
+            payload = data[position + 7:position + 7 + length]
+            position += 7 + length
+            if record_type == 0:
+                # Zero/preallocated trailer: the rest of the block is padding.
+                pending = b""
+                break
+            if record_type == 1:
+                pending = b""
+                yield payload
+            elif record_type == 2:
+                pending = payload
+            elif record_type == 3:
+                pending += payload
+            elif record_type == 4:
+                pending += payload
+                yield pending
+                pending = b""
+            else:
+                pending = b""
+        position = max(position, block_end)
+
+
 def parse_leveldb_log(data: bytes) -> dict[str, str]:
     """Decodes one LevelDB ``.log`` file into the latest user key -> value."""
     latest: dict[str, tuple[int, str]] = {}
-    offset = 0
-    while offset + 7 <= len(data):
-        # crc32 (4), length (2), type (1)
-        length = struct.unpack_from("<H", data, offset + 4)[0]
-        record_type = data[offset + 6]
-        payload = data[offset + 7:offset + 7 + length]
-        offset += 7 + length
-        if record_type not in (1, 2, 3, 4):
-            continue
-        if record_type != 1:
-            # Fragmented records are not produced for our small values; a
-            # skipped fragment can only hide a key, never invent one.
-            continue
+    for payload in _iter_leveldb_records(data):
         if len(payload) < 12:
             continue
         sequence = struct.unpack_from("<Q", payload, 0)[0]

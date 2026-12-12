@@ -16,6 +16,8 @@
 
 **Phase 8 G4（2026-12-12，真机通过）**：同一 Service-only APK 已打通无 JVM 的 sandboxed extension renderer 与 MV3 Service Worker。最终 APK 209,203,348 B（sha256 `4fe600adfe1f9ed34c7c77e3799604b6ff8afdf0571dc15648147d5651600772`），`libchromorph_extension_runtime_apk.so` 175,966,792 B（sha256 `a4a3368f3f9c5b399cceef6378a0f440b577bca6146e6fc846403f3f067bc841`），Build ID `8a606651b47de771`；未剥离 ELF 758,841 个符号，Chrome 产品类命中 0；GN 闭包 17,766 条依赖边、15,960 个唯一目标，浏览器产品目标 0；静态证据 15/15。真机 19/19 通过：`ProcessManager` 跟踪运行中的 SW（`render_process_id=2`）、`storage.local` 写入并跨 force-stop 重启持久化（nonce 稳定，`g4_sw_starts` 17→18）、DNR 静态规则集 `g4_static_rules` 加载 2 条规则且重启后保持。期间补齐 `SiteInstanceGotProcessAndSite` → `ProcessMap`、SW 关联接口绑定（`ServiceWorkerHost`/`RendererHost`/`EventRouter`/`WebRequestHost`）、安装期 DNR 索引、`PermissionsUpdater` 所需的 `ExtensionManagementClient` 与 webstore 委托；独立复核后又补齐 `DoesSiteRequireDedicatedProcess`/`IsSuitableHost` 多扩展进程隔离、扩展 frame 的 `LocalFrameHost` 绑定，并统一拒绝整个 `webstorePrivate` API 面以消除无 sign-in/无安装后端的空指针路径。最终 APK 上 G3 路径回归 14/14；脚本结束 force-stop 并锁屏。多扩展与扩展页面尚无真机夹具，扩展上下文间消息、动态规则、事件唤醒、页面承载与官方 Chrome 宿主对接仍属 G5–G8。 [构建清单](../artifacts/phase8-extension-g4-build.json) · [静态证据](../artifacts/phase8-extension-g4-static.json) · [冒烟证据](../artifacts/phase8-extension-g4-smoke.json)
 
+**Phase 8 G5（2026-12-12，真机通过）**：官方 Chrome 的宿主嫁接层已切换到新生产运行时 `org.chromorph.extension_runtime`（build `chromorph-extension-runtime-g5-159`，protocol 1）；Phase 7 的 M1–M9 验收在真实 `MessageService`/`StorageFrontend`/`ExtensionActionManager`/`EventRouter`/`CompositeMatcher` 上重跑。生产 APK 209,367,267 B（sha256 `13b606da1c0895771316b6ffc761bd601cc24c4d033f875f6dd58642556ba62e`），`libchromorph_extension_runtime_apk.so` 176,032,328 B（sha256 `5b11af91f6c91d05058b3bc6d85399ef074160be539f025f7ad7206d77856369`），Build ID `222013caf5d11774`，签名证书 SHA-256 `32a2fc74…dad1e0`；验收 ACL 版本仅 ACL 资产不同（sha256 `3bf91fa5f7304d186aa1b2efd6ca7aa8d0fc181299bc8a481e884b9a92a5df83`）。静态证据 15/15：无 Activity、单一 arm64 库且 16 KB 对齐、759,235 个符号中 5 个 Chrome 产品类命中 0、GN 闭包 17,766 条边/15,960 个唯一目标/浏览器产品目标 0、16 个 JNI 服务方法齐全。真机 M2–M9 共 102/102 通过，新增 M3b 禁用状态跨重启 5/5，合计 107/107：M2 握手/注册表探测 19；M3 unpacked 安装、禁用/启用/重载/卸载与重启恢复 12；M3b 禁用状态跨重启保持与清理 5；M4 storage 10 与 action/event/DNR 12；M5 六项宿主能力 12；M6 真实 tabs 事件与重启 resync 11（incognito UI 分支因未提供 UI 坐标标记 SKIP）；M7 CDP 5；M8 真实 block/allow/redirect 12；M9 页面 ↔ MV3 SW 双向消息 9。期间修复了七处真实缺陷：空实现的 `ChromorphExtensionLoader::OnExtensionInstalled` 未调用 `AddNewOrUpdatedExtension`，导致 IPC 安装成功但 registry 为空；`MessageService::OpenChannelToExtension` 因 `ExtensionsAPIClient` 未提供 `MessagingDelegate` 而空指针崩溃，现以独立的 `ChromorphMessagingDelegate` 返回无 tab/禁用 native messaging 的显式结果；验收脚本的 LevelDB 解析器只接受 FULL 记录，会漏掉跨 32 KiB 块边界的 storage 写入（M9 worker 记录），现按 FIRST/MIDDLE/LAST 重组；独立复核后又修复四处：安装与 storage 原共用 `last_operation` 槽，现每次异步操作分配单调 `operation_id`，完成结果按 id 存入有界结果表，等待方只取自己的 id，消除并发覆盖、结果被后续请求覆盖与陈旧结果三类问题；恢复路径原经默认 delegate 清空持久化的禁用原因，现覆盖 `GetDisableReasonsOnInstalled` 继承真实 prefs，用户禁用的扩展跨重启保持禁用；消息取消/超时/容量淘汰原只删记录不关真实通道，现保存 opener `PortId` 并调用 `MessageService::CloseChannel`，且按 `timeout_ms` 投递真实超时任务；DNR 求值原硬编码 `has_host_access=true` 与 `PageAccess::kAllowed`，现经 `WebRequestPermissions::CanExtensionAccessURL` 读取扩展真实 host 权限，并返回 `evaluated`/`page_access`。生产 ACL 复验 4/4：驱动包被 ACL 拒绝注册，审计日志记录 denied UID。边界：第三方 CRX/CWS、扩展菜单/Popup/管理页、多版本适配仍属 G6–G9；生产运行时显式禁用扩展→native messaging。 [G5 构建清单](../artifacts/phase8-extension-g5-build.json) · [G5 静态证据](../artifacts/phase8-extension-g5-static.json) · [生产构建清单](../artifacts/phase8-extension-g5-production-build.json) · [生产静态证据](../artifacts/phase8-extension-g5-production-static.json) · [M2](../artifacts/official-chrome-m2.json) · [M3](../artifacts/official-chrome-m3.json) · [M3b](../artifacts/official-chrome-m3-disable-restore.json) · [M4 storage](../artifacts/official-chrome-m4.json) · [M4 capabilities](../artifacts/official-chrome-m4-capabilities.json) · [M5](../artifacts/official-chrome-m5-host-capabilities.json) · [M6](../artifacts/official-chrome-m6-tabs.json) · [M7](../artifacts/official-chrome-m7-cdp.json) · [M8](../artifacts/official-chrome-m8-dnr.json) · [M9](../artifacts/official-chrome-m9-page-bridge.json) · [生产 ACL](../artifacts/official-chrome-acl-production.json)
+
 **Phase 6.0（2026-12-10）补充**：能力框架、宿主身份完整性、生产 IPC（自定义帧 + Binder 传输 + 每事务 UID/签名鉴权）、宿主挂载流水线与独立引擎宿主 App 已实现并通过构建与 JVM 测试；DEX 解析在真实 Chrome 158 APK 上复核。引擎宿主尚未嵌入原生扩展运行时，扩展能力如实为 UNSUPPORTED。真机挂载证据待设备解锁后补齐，详见 §11。
 
 **Phase 7.0 M3–M9（2026-12-11）真机闭环**：M3 扩展管理、M4 storage/action/event/DNR、M5 六项宿主能力、M6 真实标签事件进入 MV3 SW、M7 进程内 CDP、M8 原生 DNR 决策经 CDP Fetch 真实 block/allow/redirect、M9 官方 Chrome 页面 ↔ 引擎 MV3 SW 双向消息，全部在官方 Chrome 158.0.8127.107 上通过验收。期间修复了一个双向同步 Binder 事务死锁（两个进程都在持锁状态下调用对方回调），根因与修复见 §12.10。M10–M12 仍未开始，边界见 §12.12。
@@ -39,6 +41,7 @@
 | DNR / tabs 运行时 PoC | ✅ 夹具 | — | ✅ | ✅ 真机 | ✅ | **✅ 真机（2026-12-09，§8.3）** | — |
 | 方案 B 生产 IPC / 官方 Chrome 宿主嫁接 | ✅ 设计 | — | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Phase 8 G4 扩展运行时 APK（SW/storage/DNR） | ✅ | — | **✅ APK** | **✅ 真机** | **✅ 真机** | **✅ 真机（MV3 SW）** | **✅ 内置 G4 夹具；第三方 ❌** |
+| Phase 8 G5 生产 IPC 与官方 Chrome 宿主（M2–M9） | ✅ | — | **✅ APK** | **✅ 真机** | **✅ 真机** | **✅ 真机（官方 Chrome）** | **✅ 内置 G5 夹具；第三方 ❌** |
 | 第三方扩展验收 | **✅ 驱动就绪（§8）** | — | — | — | — | — | ❌ |
 
 引擎已构建（2026-12-08 重编，27 符号含状态阶梯）、`install_unpacked` 已编译进产物；引擎**已在独立的 Android 冒烟宿主进程中完成 dlopen、初始化与状态阶梯 0→2→0 的全部断言**（§7.5，`artifacts/engine-smoke-logcat.txt`），但**从未进入官方 Chrome 进程**——独立 .so 路线被实测否决（§4），加载需要方案 B 的架构决策。扩展验收驱动（`AcceptanceHarness` + 夹具 + 结构化 Profile 解析）已完成静态实现，等待引擎接入宿主后即可运行。表中 ✅ 的每一格都有下文对应实测输出。
@@ -56,7 +59,7 @@
 | Phase 5 | Chrome Integration | **独立 .so 形态不可能；方案 B 已采纳** | 参考运行时扩展验收跑到 Running（§8.2）；官方 Chrome 侧 IPC/宿主嫁接未实现（`docs/architecture/engine-host-graft.md`） |
 | Phase 6 | Upstream Update Verification | **完成（制品侧）+ 工具就绪（源码侧）** | 真实版本切换实验通过（§3.7）；`gen_lock.py` 可执行一次版本迁移 |
 | Phase 7 | 官方 Chrome × 原生扩展引擎（方案 B） | **M1–M9 真机通过（2026-12-10/11）；M10–M12 未开始** | 独立 EngineHost 真正启动 Chromium 浏览器进程与扩展系统；M3 管理、M4 storage/action/event/DNR、M5 宿主能力、M6 tabs、M7 CDP、M8 DNR 执行、M9 页面↔SW 消息均已在官方 Chrome 158 上验收，证据见 `artifacts/official-chrome-m{2..9}*.json` 与 §12.3–§12.11 |
-| Phase 8 | 独立原生扩展运行时（重制） | **G1/G2 真机通过；G3 真机 14/14；G4 真机 19/19（2026-12-12）；G5–G9 未开始** | 独立运行时 `.so` 真机 8/8；Service-only APK 无 Activity，闭包 0 个浏览器产品目标，静态 15/15；G3 验证真实 BrowserContext/Registry/Preferences；G4 验证 javaless renderer、MV3 SW、storage 与静态 DNR。证据见 `artifacts/phase8-extension-{runtime,apk,g4-}-*.json` 与 `artifacts/phase8-extension-semantic-review.json` |
+| Phase 8 | 独立原生扩展运行时（重制） | **G1/G2 真机通过；G3 14/14；G4 19/19；G5 M2–M9 102/102 + M3b 5/5（2026-12-12）；G6–G9 未开始** | 独立运行时 `.so` 真机 8/8；Service-only APK 无 Activity，闭包 0 个浏览器产品目标，静态 15/15；G3 验证真实 BrowserContext/Registry/Preferences；G4 验证 javaless renderer、MV3 SW、storage 与静态 DNR；G5 将官方 Chrome 宿主切换到新运行时并重跑管理/storage/action/event/DNR/宿主能力/tabs/CDP/页面消息，生产 ACL 拒绝验收驱动。证据见 `artifacts/phase8-extension-{runtime,apk,g4-,g5-}*.json`、`artifacts/official-chrome-{m2..m9,acl-production,m*-compatibility}.json` 与 `artifacts/phase8-extension-semantic-review.json` |
 
 ---
 
@@ -777,7 +780,7 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 
 ### 11.2 真机状态（2026-12-10 18:33 / 18:38 冷启动采集）
 
-- 设备：`9acdf429`（socrates，Android 17/SDK 37），Chrome `158.0.8127.107`。
+- 设备：（序列号已脱敏）（Android 17/SDK 37），Chrome `158.0.8127.107`。
 - 已安装：`org.cem.loader`（2.0.0-alpha1，带 pin）、`org.cem.enginehost`（ACL 允许
   `com.android.chrome`，证书 SHA-256 `f0fd6c5b…db83`）。
 - LSPosed 2.2.2：System server connected；`org.cem.loader` 对
@@ -916,8 +919,11 @@ M3 把 `engine.extension.install/uninstall/enable/disable/reload` 接到
 - **install**：`extensions::UnpackedInstaller::Create(profile)` +
   `Load(directory)`；manifest 解析、权限/预加载检查、
   `ExtensionRegistrar::OnExtensionInstalled` 全部由 Chromium 执行。完成
-  回调写 `status.last_operation`（`state=done/failed`、id/name/version
-  或错误文本），Java 侧轮询它直到终态，再从 registry 读回行。
+  回调把终态（带单调 `operation_id`、`state=done/failed`、
+  id/name/version 或错误文本）写入有界的 `operation_results` 表，
+  Java 侧按自己的 operation id 轮询直到终态，再从 registry 读回行。
+  storage 走同一张表的不同 id，两条异步路径不会互相覆盖或串答，
+  结果在被读取前也不会被后续请求覆盖。
 - **uninstall**：`ExtensionRegistrar::UninstallExtension(id,
   UNINSTALL_REASON_USER_INITIATED, ...)`。
 - **enable/disable**：`ExtensionRegistrar::EnableExtension` /
