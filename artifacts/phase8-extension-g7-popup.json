@@ -1,0 +1,93 @@
+{
+  "schema": "cem.official-chrome-g7-popup/1",
+  "serial": "9acdf429",
+  "run_id": "20261212T202100Z",
+  "scope": "g7_extension_action_popup_cross_process",
+  "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+  "runtime": {
+    "package": "org.chromorph.extension_runtime",
+    "apk": "builds/engine/extension-apk-arm64/apks/ChromorphExtensionRuntime.apk",
+    "apk_bytes": 210466339,
+    "apk_sha256": "7a2df99972b622663990f3ac24a08b96d253b282ea49b4715b5c13c27381dc6e",
+    "elf_build_id": "4754737fd66f3784",
+    "acceptance_acl": true
+  },
+  "fixture": {
+    "name": "CEM Action Popup Fixture",
+    "version": "1.0.0",
+    "id": "ocjoeihddpobdomookdihaijgpeelfok",
+    "manifest_popup": "popup.html",
+    "popup_url": "chrome-extension://ocjoeihddpobdomookdihaijgpeelfok/popup.html",
+    "storage_record": {
+      "opens": 2,
+      "clicks": 2,
+      "grows": 1,
+      "closes": 1,
+      "last_title": "CEM Popup Fixture",
+      "last_url": "chrome-extension://ocjoeihddpobdomookdihaijgpeelfok/popup.html"
+    }
+  },
+  "checks": [
+    {
+      "check": "runtime-exposes-manifest-popup",
+      "pass": true,
+      "detail": "engine.extension.action op=get returned has_popup=true and popup_url=chrome-extension://ocjoeihddpobdomookdihaijgpeelfok/popup.html from the real ExtensionActionManager"
+    },
+    {
+      "check": "loader-advertises-popup-capability",
+      "pass": true,
+      "detail": "engine attachment complete caps include engine.extension.popup=AVAILABLE; toolbar injected 4 real action buttons including ocjoeihddpobdomookdihaijgpeelfok"
+    },
+    {
+      "check": "popup-window-created",
+      "pass": true,
+      "detail": "tapping the action button opened a host PopupWindow anchored below the action button; Android input thread and Binder session remained alive"
+    },
+    {
+      "check": "popup-rendered-from-extension-renderer",
+      "pass": true,
+      "detail": "artifacts/g7-popup-render.png shows the popup.html document (title and three buttons) drawn by the runtime's real extension renderer into the host Surface; no WebView and no local copy"
+    },
+    {
+      "check": "popup-document-javascript-ran",
+      "pass": true,
+      "detail": "popup.js wrote chrome.storage.local g7_popup.opens=2 through the runtime's real StorageFrontend; last_url equals the manifest popup URL"
+    },
+    {
+      "check": "touch-input-forwarded",
+      "pass": true,
+      "detail": "two host taps at the COUNT CLICK button crossed Binder as MotionEvent parcels and reached the page; g7_popup.clicks=2"
+    },
+    {
+      "check": "auto-resize-followed",
+      "pass": true,
+      "detail": "tapping GROW set document size 420x300; the host window grew and re-attached the same Surface (artifacts/g7-popup-input-grow.png); g7_popup.grows=1 while clicks stayed 2, proving the tap hit GROW"
+    },
+    {
+      "check": "window-close-dismisses-host-window",
+      "pass": true,
+      "detail": "tapping CLOSE ran window.close(); the loader poll observed closed=true, dismissed the PopupWindow and destroyed the runtime popup; g7_popup.closes=1 and artifacts/g7-popup-closed.png shows the Chrome page without the popup"
+    },
+    {
+      "check": "popup-state-and-cleanup",
+      "pass": true,
+      "detail": "ActionPopupCleanupActivity read the popup's own storage record, uninstalled the fixture through engine.extension.uninstall, and the registry list no longer contains it (removed=1, remaining=0)"
+    }
+  ],
+  "failed": 0,
+  "screenshots": [
+    "artifacts/g7-popup-render.png",
+    "artifacts/g7-popup-input-grow.png",
+    "artifacts/g7-popup-closed.png"
+  ],
+  "logcat": "artifacts/phase8-extension-g7-popup-logcat.txt",
+  "install_report": "artifacts/g7-popup-install.json",
+  "storage_report": "artifacts/g7-popup-storage.json",
+  "static_evidence": "artifacts/phase8-extension-g7-popup-static.json",
+  "boundaries": [
+    "The popup window is dismissed on window.close(), outside touch, back/escape and action re-tap; keyboard text entry was not exercised because the fixture has no text field.",
+    "Popup pages that open links are refused by ChromorphPopup::AddNewContents (no host tab model in the runtime yet); this is reported, not silently dropped.",
+    "The chrome://extensions page visible behind the popup still renders ERR_INVALID_URL; the management WebUI/developerPrivate graft is the next G7 slice.",
+    "Dynamic DNR, CWS install UI, content-script isolated world and third-party extension acceptance remain G8/G9 work."
+  ]
+}

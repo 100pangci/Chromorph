@@ -67,6 +67,21 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                 }
             });
 
+    /**
+     * Popup open/state/close. Separate from the menu and action executors so a
+     * 100 ms state poll cannot delay an explicit menu open or toolbar refresh;
+     * the popup controller keeps at most one poll in flight.
+     */
+    private static final ExecutorService POPUP_EXECUTOR =
+            Executors.newSingleThreadExecutor(new ThreadFactory() {
+                @Override
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "cem-extension-popup");
+                    t.setDaemon(true);
+                    return t;
+                }
+            });
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Override
@@ -134,12 +149,13 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                         } else {
                             List<Action> found = new ArrayList<>();
                             for (Entry entry : parse(response)) {
-                                if (!entry.enabled) {
+                                if (!entry.enabled || !entry.hasAction) {
                                     continue;
                                 }
-                                // The runtime answers NOT_FOUND for extensions
-                                // without a manifest action; those extensions
-                                // simply have no toolbar button.
+                                // Only extensions whose real
+                                // ExtensionActionManager entry exists need the
+                                // per-action state read; the list already
+                                // carries has_action from the runtime.
                                 try {
                                     Map<String, Object> params = new LinkedHashMap<>();
                                     params.put("op", "get");
@@ -271,6 +287,139 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
         });
     }
 
+    @Override
+    public void openPopup(@NonNull final String id,
+                          @NonNull final PopupCallback callback) {
+        final AtomicBoolean delivered = new AtomicBoolean(false);
+        POPUP_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                Popup popup = null;
+                String error = null;
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        error = "engine not attached";
+                    } else {
+                        Map<String, Object> params = new LinkedHashMap<>();
+                        params.put("op", "open");
+                        params.put("id", id);
+                        Map<String, Object> response = peer.requestBlocking(
+                                CapabilityIds.ENGINE_EXTENSION_POPUP,
+                                params, REQUEST_TIMEOUT_MS);
+                        if (Boolean.FALSE.equals(response.get("ok"))) {
+                            Object value = response.get("detail");
+                            error = value instanceof String ? (String) value
+                                    : "engine.extension.popup open failed";
+                        } else {
+                            Object popupId = response.get("popup_id");
+                            if (!(popupId instanceof String)
+                                    || ((String) popupId).isEmpty()) {
+                                error = "engine returned no popup id";
+                            } else {
+                                popup = new Popup((String) popupId, id,
+                                        stringValue(response.get("url"), ""),
+                                        intValue(response.get("width"), 25),
+                                        intValue(response.get("height"), 25));
+                            }
+                        }
+                    }
+                } catch (Throwable t) {
+                    error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    Log.w(TAG, "CEM extension popup open failed: " + t);
+                }
+                final Popup result = popup;
+                final String failure = error;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (delivered.compareAndSet(false, true)) {
+                            callback.onResult(result, failure);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    @Override
+    public void popupState(@NonNull final String popupId,
+                           @NonNull final PopupStateCallback callback) {
+        final AtomicBoolean delivered = new AtomicBoolean(false);
+        POPUP_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean loaded = false;
+                boolean closed = false;
+                int width = 25;
+                int height = 25;
+                String error = null;
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        error = "engine not attached";
+                    } else {
+                        Map<String, Object> params = new LinkedHashMap<>();
+                        params.put("op", "state");
+                        params.put("popup_id", popupId);
+                        Map<String, Object> response = peer.requestBlocking(
+                                CapabilityIds.ENGINE_EXTENSION_POPUP,
+                                params, REQUEST_TIMEOUT_MS);
+                        if (Boolean.FALSE.equals(response.get("ok"))) {
+                            Object value = response.get("detail");
+                            error = value instanceof String ? (String) value
+                                    : "engine.extension.popup state failed";
+                        } else {
+                            loaded = Boolean.TRUE.equals(response.get("loaded"));
+                            closed = Boolean.TRUE.equals(response.get("closed"));
+                            width = intValue(response.get("width"), width);
+                            height = intValue(response.get("height"), height);
+                        }
+                    }
+                } catch (Throwable t) {
+                    error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    Log.w(TAG, "CEM extension popup state failed: " + t);
+                }
+                final boolean loadedResult = loaded;
+                final boolean closedResult = closed;
+                final int widthResult = width;
+                final int heightResult = height;
+                final String failure = error;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (delivered.compareAndSet(false, true)) {
+                            callback.onResult(loadedResult, closedResult,
+                                    widthResult, heightResult, failure);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    @Override
+    public void closePopup(@NonNull final String popupId) {
+        POPUP_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        return;
+                    }
+                    Map<String, Object> params = new LinkedHashMap<>();
+                    params.put("op", "close");
+                    params.put("popup_id", popupId);
+                    peer.requestBlocking(CapabilityIds.ENGINE_EXTENSION_POPUP,
+                            params, REQUEST_TIMEOUT_MS);
+                } catch (Throwable t) {
+                    Log.w(TAG, "CEM extension popup close failed: " + t);
+                }
+            }
+        });
+    }
+
     @NonNull
     private static Action parseAction(@NonNull String id, @NonNull Map<?, ?> map) {
         String title = stringValue(map.get("title"), id);
@@ -329,7 +478,9 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                     name instanceof String && !((String) name).isEmpty()
                             ? (String) name : (String) id,
                     version instanceof String ? (String) version : "",
-                    Boolean.TRUE.equals(map.get("enabled"))));
+                    Boolean.TRUE.equals(map.get("enabled")),
+                    Boolean.TRUE.equals(map.get("has_action")),
+                    Boolean.TRUE.equals(map.get("has_popup"))));
         }
         return entries;
     }

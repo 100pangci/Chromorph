@@ -8,8 +8,10 @@ import android.content.Intent;
 import android.os.Binder;
 import android.os.IBinder;
 import android.os.Parcel;
+import android.os.Parcelable;
 import android.os.RemoteException;
 import android.util.Log;
+import android.view.Surface;
 
 import org.cem.loader.ipc.IpcException;
 import org.cem.loader.ipc.IpcPeer;
@@ -170,15 +172,19 @@ public class EngineIpcService extends Service {
         }
 
         /**
-         * Answers without touching protocol state. The status is only encoded
-         * for {@code CODE_SEND}, whose success value is {@code STATUS_OK};
-         * {@code CODE_REGISTER} and {@code CODE_UNREGISTER} answer 0 on
-         * refusal, the same encoding {@link EngineBinder} uses.
+         * Answers without touching protocol state. The status is encoded for
+         * the transactions whose success value is {@code STATUS_OK} (frames,
+         * popup surface, popup input); {@code CODE_REGISTER} and
+         * {@code CODE_UNREGISTER} answer 0 on refusal, the same encoding
+         * {@link EngineBinder} uses.
          */
         private boolean refuse(int code, Parcel reply, int status) {
             if (reply != null) {
                 reply.writeNoException();
-                reply.writeInt(code == BinderIpcTransport.CODE_SEND ? status : 0);
+                boolean statusReply = code == BinderIpcTransport.CODE_SEND
+                        || code == BinderIpcTransport.CODE_ATTACH_SURFACE
+                        || code == BinderIpcTransport.CODE_POPUP_INPUT;
+                reply.writeInt(statusReply ? status : 0);
             }
             return true;
         }
@@ -216,6 +222,21 @@ public class EngineIpcService extends Service {
             }
         });
         binder.bind(peer);
+        // Non-JSON host objects (popup Surface/input) are authenticated by the
+        // same EngineBinder transaction path before they reach this sink.
+        final EngineRuntime sessionRuntime = runtime;
+        binder.setPopupSink(new EngineBinder.PopupSink() {
+            @Override
+            public boolean attachPopupSurface(String popupId, Surface surface,
+                                              int width, int height) {
+                return sessionRuntime.attachPopupSurface(popupId, surface, width, height);
+            }
+
+            @Override
+            public boolean popupInput(String popupId, int kind, Parcelable event) {
+                return sessionRuntime.popupInput(popupId, kind, event);
+            }
+        });
         try {
             peer.startServer();
             Log.i(TAG, "CEM engine IPC server awaiting HELLO; build="

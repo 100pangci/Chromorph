@@ -27,12 +27,19 @@ public interface ExtensionsDataSource {
         public final String name;
         public final String version;
         public final boolean enabled;
+        /** The extension declares a real manifest action. */
+        public final boolean hasAction;
+        /** Executing that action opens its manifest popup. */
+        public final boolean hasPopup;
 
-        public Entry(String id, String name, String version, boolean enabled) {
+        public Entry(String id, String name, String version, boolean enabled,
+                     boolean hasAction, boolean hasPopup) {
             this.id = id;
             this.name = name;
             this.version = version;
             this.enabled = enabled;
+            this.hasAction = hasAction;
+            this.hasPopup = hasPopup;
         }
     }
 
@@ -85,6 +92,42 @@ public interface ExtensionsDataSource {
         void onResult(boolean ok, String error);
     }
 
+    /**
+     * One live popup hosted by the extension runtime.
+     *
+     * <p>{@code widthDip}/{@code heightDip} are the renderer's preferred
+     * content size in device-independent pixels, exactly the auto-resize
+     * value upstream {@code ExtensionActionPopup} converts with
+     * {@code ViewUtils.dpToPx}.
+     */
+    final class Popup {
+        public final String popupId;
+        public final String extensionId;
+        public final String url;
+        public final int widthDip;
+        public final int heightDip;
+
+        public Popup(String popupId, String extensionId, String url,
+                     int widthDip, int heightDip) {
+            this.popupId = popupId;
+            this.extensionId = extensionId;
+            this.url = url;
+            this.widthDip = widthDip;
+            this.heightDip = heightDip;
+        }
+    }
+
+    /** Result of opening a popup, delivered on the main thread. */
+    interface PopupCallback {
+        void onResult(Popup popup, String error);
+    }
+
+    /** One popup state poll, delivered on the main thread. */
+    interface PopupStateCallback {
+        void onResult(boolean loaded, boolean closed, int widthDip, int heightDip,
+                      String error);
+    }
+
     /** Result callback for toolbar actions, always delivered on the main thread. */
     interface ActionCallback {
         void onResult(@NonNull List<Action> actions, String error);
@@ -110,4 +153,18 @@ public interface ExtensionsDataSource {
      * {@code engine.extension.enable/disable}. Never blocks the calling thread.
      */
     void setEnabled(@NonNull String id, boolean enabled, @NonNull ToggleCallback callback);
+
+    /**
+     * Opens the manifest action popup inside the runtime's real extension
+     * renderer through {@code engine.extension.popup op=open}. The engine
+     * resolves and validates the popup URL; the caller never supplies it.
+     * Never blocks the calling thread.
+     */
+    void openPopup(@NonNull String id, @NonNull PopupCallback callback);
+
+    /** Reads the popup's load/close state and preferred content size. */
+    void popupState(@NonNull String popupId, @NonNull PopupStateCallback callback);
+
+    /** Closes and destroys one runtime popup. Never blocks the calling thread. */
+    void closePopup(@NonNull String popupId);
 }

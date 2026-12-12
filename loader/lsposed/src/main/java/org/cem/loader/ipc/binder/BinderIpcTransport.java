@@ -6,7 +6,11 @@ package org.cem.loader.ipc.binder;
 import android.os.Binder;
 import android.os.IBinder;
 import android.os.Parcel;
+import android.os.Parcelable;
 import android.os.RemoteException;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.Surface;
 
 import org.cem.loader.ipc.IpcPeer;
 import org.cem.loader.ipc.IpcTransport;
@@ -36,6 +40,19 @@ public final class BinderIpcTransport implements IpcTransport {
     public static final int CODE_SEND = 2;
     public static final int CODE_UNREGISTER = 3;
     public static final int CODE_DELIVER = 4;
+    /**
+     * Host popup output surface: popup id, pixel width/height, and a
+     * {@link Surface} (or an explicit null for detach). This is not a JSON
+     * frame because a Surface only transfers as a Parcelable/Binder handle.
+     * The transaction authenticates exactly like {@link #CODE_SEND}.
+     */
+    public static final int CODE_ATTACH_SURFACE = 5;
+    /**
+     * Forwarded input for a host popup: popup id, kind and a Parcelable
+     * {@link MotionEvent}/{@link KeyEvent}. The runtime injects it into the
+     * real popup WebContents.
+     */
+    public static final int CODE_POPUP_INPUT = 6;
 
     private final IBinder remote;
     private final IpcPeer peer;
@@ -140,6 +157,81 @@ public final class BinderIpcTransport implements IpcTransport {
             }
         } catch (RemoteException e) {
             throw new IOException("engine binder send failed: " + e.getMessage(), e);
+        } finally {
+            reply.recycle();
+            data.recycle();
+        }
+    }
+
+    /**
+     * Transfers the official Chrome popup's output Surface to the engine.
+     *
+     * @param surface the real Surface owned by the host SurfaceView, or null
+     *                to detach
+     * @return whether the engine accepted the transfer
+     */
+    public boolean attachPopupSurface(String popupId, Surface surface,
+                                      int width, int height) {
+        if (closed || popupId == null || popupId.isEmpty()) {
+            return false;
+        }
+        Parcel data = Parcel.obtain();
+        Parcel reply = Parcel.obtain();
+        try {
+            data.writeInterfaceToken(DESCRIPTOR);
+            data.writeString(popupId);
+            data.writeInt(width);
+            data.writeInt(height);
+            data.writeInt(surface == null ? 0 : 1);
+            if (surface != null) {
+                surface.writeToParcel(data, 0);
+            }
+            if (!remote.transact(CODE_ATTACH_SURFACE, data, reply, 0)) {
+                return false;
+            }
+            reply.readException();
+            return reply.readInt() == EngineBinder.STATUS_OK;
+        } catch (RemoteException | RuntimeException e) {
+            android.util.Log.w("CEM", "CEM popup surface transfer failed: " + e);
+            return false;
+        } finally {
+            reply.recycle();
+            data.recycle();
+        }
+    }
+
+    /**
+     * Forwards one input event for a host popup. The engine owns the event
+     * after this call and recycles it.
+     */
+    public boolean sendPopupInput(String popupId, int kind, Parcelable event) {
+        if (closed || popupId == null || popupId.isEmpty() || event == null) {
+            return false;
+        }
+        int tag;
+        if (event instanceof MotionEvent) {
+            tag = 1;
+        } else if (event instanceof KeyEvent) {
+            tag = 2;
+        } else {
+            return false;
+        }
+        Parcel data = Parcel.obtain();
+        Parcel reply = Parcel.obtain();
+        try {
+            data.writeInterfaceToken(DESCRIPTOR);
+            data.writeString(popupId);
+            data.writeInt(kind);
+            data.writeInt(tag);
+            event.writeToParcel(data, 0);
+            if (!remote.transact(CODE_POPUP_INPUT, data, reply, 0)) {
+                return false;
+            }
+            reply.readException();
+            return reply.readInt() == EngineBinder.STATUS_OK;
+        } catch (RemoteException | RuntimeException e) {
+            android.util.Log.w("CEM", "CEM popup input delivery failed: " + e);
+            return false;
         } finally {
             reply.recycle();
             data.recycle();

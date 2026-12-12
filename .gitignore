@@ -52,6 +52,20 @@ artifacts/*
 # the Chrome-only production ACL build.
 !artifacts/phase8-extension-g8-crx-install-logcat.txt
 !artifacts/phase8-extension-g8-production-m9-logcat.txt
+# Phase 8 G7: the real manifest popup rendered inside official Chrome and the
+# toolbar overflow run (dynamic inline capacity, menu-hosted actions). The logs
+# are direct `adb logcat -d -s CEM` captures; screenshots are device frames from
+# the same runs.
+!artifacts/g7-popup-render.png
+!artifacts/g7-popup-input-grow.png
+!artifacts/g7-popup-closed.png
+!artifacts/phase8-extension-g7-popup-logcat.txt
+!artifacts/g7-toolbar-overflow.png
+!artifacts/g7-extensions-overflow-menu.png
+!artifacts/g7-overflow-popup-open.png
+!artifacts/g7-overflow-popup-grow.png
+!artifacts/g7-overflow-popup-closed.png
+!artifacts/g7-toolbar-overflow-logcat.txt
 
 # Test-only engine host ACL variant. Selected by cem_enginehost_acceptance=true
 # and generated during the acceptance build; it must never enter a release

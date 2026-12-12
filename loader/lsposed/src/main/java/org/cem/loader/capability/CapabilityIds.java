@@ -58,6 +58,7 @@ public final class CapabilityIds {
     public static final String ENGINE_EXTENSION_RELOAD = "engine.extension.reload";
     public static final String ENGINE_EXTENSION_STORAGE = "engine.extension.storage";
     public static final String ENGINE_EXTENSION_ACTION = "engine.extension.action";
+    public static final String ENGINE_EXTENSION_POPUP = "engine.extension.popup";
     public static final String ENGINE_EVENT_DISPATCH = "engine.event.dispatch";
     public static final String ENGINE_EVENT_BROADCAST = "engine.event.broadcast";
     public static final String ENGINE_RUNTIME_MESSAGE = "engine.runtime.message";

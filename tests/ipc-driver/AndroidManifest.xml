@@ -38,5 +38,9 @@
                   android:exported="false"/>
         <activity android:name=".ActionBadgeCleanupActivity"
                   android:exported="false"/>
+        <activity android:name=".ActionPopupActivity"
+                  android:exported="false"/>
+        <activity android:name=".ActionPopupCleanupActivity"
+                  android:exported="false"/>
     </application>
 </manifest>

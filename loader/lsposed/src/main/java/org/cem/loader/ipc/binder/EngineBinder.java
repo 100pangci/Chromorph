@@ -6,7 +6,11 @@ package org.cem.loader.ipc.binder;
 import android.os.Binder;
 import android.os.IBinder;
 import android.os.Parcel;
+import android.os.Parcelable;
 import android.os.RemoteException;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.Surface;
 
 import org.cem.loader.ipc.IpcPeer;
 import org.cem.loader.ipc.IpcTransport;
@@ -61,13 +65,29 @@ public final class EngineBinder extends Binder implements IpcTransport {
     public static final int STATUS_NO_SESSION = 12;
     /** The frame was absent or larger than the wire allows. */
     public static final int STATUS_BAD_FRAME = 13;
+    /** The caller is authenticated but the runtime refused the auxiliary object. */
+    public static final int STATUS_REJECTED = 14;
 
     /** Resolves a calling UID to an authenticated identity. Must default to deny. */
     public interface PeerVerifier {
         IpcPeer.Authenticator.Decision verify(int uid);
     }
 
+    /**
+     * Optional sink for the non-JSON host objects that cannot travel through
+     * the framed protocol: the popup output Surface and forwarded input.
+     * Authentication and registration have already been checked when these
+     * are called.
+     */
+    public interface PopupSink {
+        boolean attachPopupSurface(String popupId, Surface surface, int width,
+                                   int height);
+
+        boolean popupInput(String popupId, int kind, Parcelable event);
+    }
+
     private final PeerVerifier verifier;
+    private PopupSink popupSink;
     private final ThreadLocal<IpcPeer.Authenticator.Decision> caller =
             new ThreadLocal<>();
     private IpcPeer peer;
@@ -83,6 +103,11 @@ public final class EngineBinder extends Binder implements IpcTransport {
             throw new IllegalArgumentException("verifier is required (default deny)");
         }
         this.verifier = verifier;
+    }
+
+    /** Installs the popup surface/input sink. May be called before bind. */
+    public synchronized void setPopupSink(PopupSink sink) {
+        this.popupSink = sink;
     }
 
     /** Attaches the protocol peer; this binder's transport is already the sink. */
@@ -138,12 +163,11 @@ public final class EngineBinder extends Binder implements IpcTransport {
         IpcPeer.Authenticator.Decision decision = verifier.verify(uid);
         if (decision == null || !decision.allowed) {
             // Deny without touching protocol state. The status code is
-            // transaction-specific: CODE_SEND's success value is 0, so a
-            // blanket 0 here would read as success on the client.
+            // transaction-specific: a status transaction's success value is 0,
+            // so a blanket 0 here would read as success on the client.
             if (reply != null) {
                 reply.writeNoException();
-                reply.writeInt(code == BinderIpcTransport.CODE_SEND
-                        ? STATUS_DENIED : 0);
+                reply.writeInt(hasStatusReply(code) ? STATUS_DENIED : 0);
             }
             return true;
         }
@@ -154,9 +178,119 @@ public final class EngineBinder extends Binder implements IpcTransport {
                 return onSend(uid, decision, data, reply);
             case BinderIpcTransport.CODE_UNREGISTER:
                 return onUnregister(uid, data, reply);
+            case BinderIpcTransport.CODE_ATTACH_SURFACE:
+                return onAttachSurface(uid, data, reply);
+            case BinderIpcTransport.CODE_POPUP_INPUT:
+                return onPopupInput(uid, data, reply);
             default:
                 return false;
         }
+    }
+
+    /** Transactions whose reply is a status int (0 = accepted). */
+    private static boolean hasStatusReply(int code) {
+        return code == BinderIpcTransport.CODE_SEND
+                || code == BinderIpcTransport.CODE_ATTACH_SURFACE
+                || code == BinderIpcTransport.CODE_POPUP_INPUT;
+    }
+
+    /**
+     * Authenticated popup Surface transfer. The runtime receives the real
+     * android.view.Surface of the official Chrome popup window; the compositor
+     * in the runtime draws into it.
+     */
+    private boolean onAttachSurface(int uid, Parcel data, Parcel reply) {
+        String popupId;
+        Surface surface;
+        int width;
+        int height;
+        try {
+            popupId = data.readString();
+            width = data.readInt();
+            height = data.readInt();
+            int hasSurface = data.readInt();
+            surface = hasSurface != 0 ? Surface.CREATOR.createFromParcel(data) : null;
+        } catch (RuntimeException e) {
+            reply.writeNoException();
+            reply.writeInt(STATUS_BAD_FRAME);
+            return true;
+        }
+        PopupSink sink;
+        synchronized (this) {
+            if (clientCallback == null || uid != clientUid) {
+                reply.writeNoException();
+                reply.writeInt(STATUS_NOT_REGISTERED);
+                return true;
+            }
+            sink = popupSink;
+        }
+        if (sink == null) {
+            reply.writeNoException();
+            reply.writeInt(STATUS_REJECTED);
+            return true;
+        }
+        boolean accepted;
+        try {
+            accepted = popupId != null && sink.attachPopupSurface(popupId,
+                    surface, width, height);
+        } catch (RuntimeException e) {
+            accepted = false;
+        }
+        reply.writeNoException();
+        reply.writeInt(accepted ? STATUS_OK : STATUS_REJECTED);
+        return true;
+    }
+
+    /**
+     * Authenticated popup input delivery. The same registration and UID rules
+     * as frames apply; the runtime injects the event into the popup's real
+     * WebContents.
+     */
+    private boolean onPopupInput(int uid, Parcel data, Parcel reply) {
+        String popupId;
+        int kind;
+        Parcelable event;
+        try {
+            popupId = data.readString();
+            kind = data.readInt();
+            int tag = data.readInt();
+            if (tag == 1) {
+                event = MotionEvent.CREATOR.createFromParcel(data);
+            } else if (tag == 2) {
+                event = KeyEvent.CREATOR.createFromParcel(data);
+            } else {
+                reply.writeNoException();
+                reply.writeInt(STATUS_BAD_FRAME);
+                return true;
+            }
+        } catch (RuntimeException e) {
+            reply.writeNoException();
+            reply.writeInt(STATUS_BAD_FRAME);
+            return true;
+        }
+        PopupSink sink;
+        synchronized (this) {
+            if (clientCallback == null || uid != clientUid) {
+                reply.writeNoException();
+                reply.writeInt(STATUS_NOT_REGISTERED);
+                return true;
+            }
+            sink = popupSink;
+        }
+        if (sink == null) {
+            reply.writeNoException();
+            reply.writeInt(STATUS_REJECTED);
+            return true;
+        }
+        boolean accepted;
+        try {
+            accepted = popupId != null && sink.popupInput(popupId, kind, event);
+        } catch (RuntimeException e) {
+            accepted = false;
+        }
+        reply.writeNoException();
+        reply.writeInt(accepted ? STATUS_OK : STATUS_REJECTED);
+        return true;
     }
 
     private boolean onRegister(int uid, Parcel data, Parcel reply) {

@@ -89,6 +89,10 @@ final class DriverCore {
     private static final String ID_FILE = "m3-install-id.txt";
     /** Manifest name of the G6 action/badge fixture (see tests/fixtures). */
     private static final String ACTION_FIXTURE_NAME = "CEM Action Badge Fixture";
+    /** Manifest name of the G7 action/popup fixture (see tests/fixtures). */
+    private static final String POPUP_FIXTURE_NAME = "CEM Action Popup Fixture";
+    /** How long the popup document may take to write its own storage record. */
+    private static final long POPUP_STORAGE_TIMEOUT_MS = 15000;
 
     private final Context context;
     private final CountDownLatch connected = new CountDownLatch(1);
@@ -523,6 +527,167 @@ final class DriverCore {
             writeReport("action-badge-cleanup", report);
         }
         return ok;
+    }
+
+    /**
+     * G7 phase: install the action/popup fixture and prove the runtime's real
+     * {@link extensions::ExtensionAction} exposes its manifest default_popup.
+     *
+     * <p>The fixture stays installed so official Chrome can show its toolbar
+     * button; the script then taps it and the popup document records its own
+     * view of the interaction in chrome.storage.local.
+     */
+    boolean runActionPopup() {
+        Map<String, Object> report = baseReport("action-popup");
+        report.put("schema", "cem.ipcdriver-g7-popup/1");
+        List<Object> steps = new ArrayList<>();
+        report.put("steps", steps);
+        boolean ok = false;
+        String id = null;
+        try {
+            connectAndWait(report);
+            Map<String, Object> params = new LinkedHashMap<>();
+            params.put("zip", FixtureData.POPUP_ZIP_B64);
+            Map<String, Object> install = call("engine.extension.install", params);
+            ok = addStep(steps, install);
+            Object result = install.get("result");
+            if (result instanceof Map) {
+                Object rawId = ((Map<?, ?>) result).get("id");
+                if (rawId instanceof String) {
+                    id = (String) rawId;
+                }
+            }
+            report.put("id", id);
+            if (id == null) {
+                throw new IOException("popup install returned no id");
+            }
+            saveInstalledId(id);
+
+            Map<String, Object> actionStep = callRaw(
+                    "engine.extension.action", actionParams("get", id));
+            Map<String, Object> action = dict(resultMap(actionStep).get("action"));
+            boolean hasPopup = Boolean.TRUE.equals(action.get("has_popup"));
+            String popupUrl = String.valueOf(action.get("popup_url"));
+            boolean urlMatches = popupUrl.startsWith(
+                    "chrome-extension://" + id + "/");
+            report.put("action", action);
+            report.put("has_popup", Boolean.valueOf(hasPopup));
+            report.put("popup_url_matches", Boolean.valueOf(urlMatches));
+            Log.i(TAG, "CEMDRIVER popup fixture ready id=" + id
+                    + " has_popup=" + hasPopup + " url=" + popupUrl);
+            ok &= hasPopup && urlMatches;
+        } catch (Throwable t) {
+            report.put("error", String.valueOf(t));
+            Log.e(TAG, "CEMDRIVER action/popup phase failed", t);
+        } finally {
+            report.put("ok", Boolean.valueOf(ok));
+            closePeer();
+            writeReport("action-popup", report);
+        }
+        return ok;
+    }
+
+    /**
+     * G7 cleanup: read what the popup document recorded for itself, then
+     * uninstall every action/popup fixture.
+     *
+     * <p>The storage read is the renderer-side truth: counters incremented by
+     * the popup's own JavaScript prove the page executed in the runtime's
+     * extension renderer, and a nonzero click/grow counter proves the host's
+     * forwarded input reached that document. Matching for removal is by
+     * manifest name so leftovers from a failed run are cleaned too.
+     */
+    boolean runActionPopupCleanup() {
+        Map<String, Object> report = baseReport("action-popup-cleanup");
+        report.put("schema", "cem.ipcdriver-g7-popup-cleanup/1");
+        List<Object> steps = new ArrayList<>();
+        report.put("steps", steps);
+        report.put("storage", new LinkedHashMap<String, Object>());
+        boolean ok = false;
+        try {
+            connectAndWait(report);
+            Map<String, Object> listed = call("engine.extension.list",
+                    new LinkedHashMap<String, Object>());
+            ok = addStep(steps, listed);
+            List<String> ids = fixtureIds(listed, POPUP_FIXTURE_NAME);
+            report.put("ids", ids);
+            Map<String, Object> storage = new LinkedHashMap<>();
+            for (String id : ids) {
+                storage.put(id, readPopupStorage(id));
+            }
+            report.put("storage", storage);
+            boolean removedAll = true;
+            for (String id : ids) {
+                removedAll &= addStep(steps, call("engine.extension.uninstall",
+                        idParams(id)));
+            }
+            report.put("removed", Integer.valueOf(ids.size()));
+            ok &= removedAll;
+
+            Map<String, Object> after = call("engine.extension.list",
+                    new LinkedHashMap<String, Object>());
+            ok &= addStep(steps, after);
+            List<String> remaining = fixtureIds(after, POPUP_FIXTURE_NAME);
+            report.put("remaining", remaining);
+            ok &= remaining.isEmpty();
+            Log.i(TAG, "CEMDRIVER popup cleanup removed=" + ids.size()
+                    + " remaining=" + remaining.size());
+        } catch (Throwable t) {
+            report.put("error", String.valueOf(t));
+            Log.e(TAG, "CEMDRIVER action/popup cleanup failed", t);
+        } finally {
+            report.put("ok", Boolean.valueOf(ok));
+            closePeer();
+            writeReport("action-popup-cleanup", report);
+        }
+        return ok;
+    }
+
+    /**
+     * Reads the popup document's own storage record, waiting briefly for the
+     * page's asynchronous chrome.storage.set callback after a forwarded tap.
+     */
+    private Map<String, Object> readPopupStorage(String id) {
+        long deadline = System.currentTimeMillis() + POPUP_STORAGE_TIMEOUT_MS;
+        Map<String, Object> record = null;
+        while (System.currentTimeMillis() < deadline) {
+            Map<String, Object> step = callRaw("engine.extension.storage",
+                    storageGetParams(id, Arrays.asList("g7_popup")));
+            Object raw = resultData(step).get("g7_popup");
+            if (raw instanceof Map) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> parsed = (Map<String, Object>) raw;
+                record = parsed;
+                if (numberAtLeast(parsed, "opens", 1)) {
+                    break;
+                }
+            }
+            sleepQuietly(500);
+        }
+        return record == null ? new LinkedHashMap<String, Object>() : record;
+    }
+
+    /** Ids of installed extensions carrying one fixture's manifest name. */
+    @SuppressWarnings("unchecked")
+    private static List<String> fixtureIds(Map<String, Object> step, String name) {
+        List<String> ids = new ArrayList<>();
+        Object extensions = resultMap(step).get("extensions");
+        if (!(extensions instanceof List)) {
+            return ids;
+        }
+        for (Object item : (List<Object>) extensions) {
+            if (!(item instanceof Map)) {
+                continue;
+            }
+            Map<String, Object> row = (Map<String, Object>) item;
+            if (name.equals(String.valueOf(row.get("name")))) {
+                Object id = row.get("id");
+                if (id instanceof String && !((String) id).isEmpty()) {
+                    ids.add((String) id);
+                }
+            }
+        }
+        return ids;
     }
 
     /** Ids of installed extensions carrying the action/badge fixture name. */

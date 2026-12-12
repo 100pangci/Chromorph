@@ -6,8 +6,10 @@ package org.chromorph.extension_runtime;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcelable;
 import android.os.SystemClock;
 import android.util.Base64;
+import android.view.Surface;
 import android.util.Log;
 
 import org.cem.enginehost.EngineRuntime;
@@ -77,6 +79,7 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Context mContext;
+    private final ExtensionPopupController mPopupController;
     private final Set<String> mLoggedRestores = new HashSet<>();
     private final Set<String> mLoggedCrxRestores = new HashSet<>();
     private volatile boolean mReadyLogged;
@@ -85,6 +88,7 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
 
     private NativeExtensionEngineRuntime(Context context) {
         mContext = context.getApplicationContext();
+        mPopupController = new ExtensionPopupController(mContext);
     }
 
     public static NativeExtensionEngineRuntime create(Context context) {
@@ -200,6 +204,10 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
         rows.add(row(CapabilityIds.ENGINE_EXTENSION_ACTION, wiredStatus,
                 ready ? "real ExtensionActionManager from the installed manifest"
                         : unavailableReason));
+        rows.add(row(CapabilityIds.ENGINE_EXTENSION_POPUP, wiredStatus,
+                ready ? "real popup WebContents rendered by the runtime's"
+                        + " extension renderer over a host Surface"
+                        : unavailableReason));
         rows.add(row(CapabilityIds.ENGINE_EVENT_DISPATCH, wiredStatus,
                 ready ? "real EventRouter dispatch to extension listeners"
                         : unavailableReason));
@@ -301,6 +309,24 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
                 @Override
                 public String call() {
                     return ExtensionRuntimeServiceJni.get().nativeAction(request);
+                }
+            }, method);
+        }
+        if (CapabilityIds.ENGINE_EXTENSION_POPUP.equals(method)) {
+            requireReady(method);
+            // Unlike the management methods, this request is a small state
+            // machine: open names an extension in "id", while state/close
+            // name a live popup in "popup_id". The controller validates the
+            // field each op requires; a generic id check would reject every
+            // state poll before it reached the popup.
+            checkCancelled(method, token);
+            final String request = Json.write(params);
+            // handle() opens/reads/closes a real popup WebContents and must
+            // run on the process UI thread; readNativeMap marshals there.
+            return readNativeMap(new Callable<String>() {
+                @Override
+                public String call() {
+                    return mPopupController.handle(request);
                 }
             }, method);
         }
@@ -754,9 +780,33 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
     }
 
     @Override
+    public boolean attachPopupSurface(String popupId, Surface surface,
+                                      int width, int height) {
+        if (popupId == null || popupId.isEmpty()) {
+            return false;
+        }
+        // The surface arrives from official Chrome on a Binder thread; the
+        // controller posts the compositor call to the UI thread.
+        mPopupController.attachSurface(popupId, surface, width, height);
+        return true;
+    }
+
+    @Override
+    public boolean popupInput(String popupId, int kind, Parcelable event) {
+        if (popupId == null || popupId.isEmpty() || event == null) {
+            return false;
+        }
+        mPopupController.input(popupId, kind, event);
+        return true;
+    }
+
+    @Override
     public void shutdown() {
         // The owning service stops the native runtime; this adapter owns no
         // separate native state and must not tear the service down twice.
+        // Any popup window objects still tracked here are released; the native
+        // side already dropped its WebContents in nativeStop.
+        mPopupController.destroyAll();
     }
 
     // ------------------------------------------------------------------

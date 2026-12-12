@@ -182,6 +182,60 @@ software at present.
   [On-device evidence](artifacts/phase8-extension-g8-crx-install.json) ·
   [Production static](artifacts/phase8-extension-g8-production-static.json) ·
   [Production M9](artifacts/phase8-extension-g8-production-m9.json)
+- Phase 8 G7 opens real extension action popups inside official Chrome.
+  The runtime creates a genuine `content::WebContents` for the manifest
+  `default_popup`, hosts it on a runtime-owned `ui::WindowAndroid`, and renders
+  it through upstream `content::Compositor` and `cc::slim` layers into an
+  `android.view.Surface` supplied by the host. Auto-resize mirrors upstream
+  `ExtensionActionPopupContents` (25–800×600 via `EnableAutoResize` and
+  `ResizeDueToAutoResize`); `CloseContents`, `DidFinishLoad` and
+  `WebContentsDestroyed` are implemented, and new-window requests are refused
+  rather than dropped. Host-side `ExtensionPopupWindow` ports the upstream
+  `ExtensionActionPopup` lifecycle: anchored to the action button, shown only
+  after `onLoaded`, capped to the decor, 25 dp initial size, dismissed by
+  outside touch, Back/Escape, a second action tap or `window.close()`, with a
+  20 s load timeout. Touch/key events cross the authenticated Binder session
+  (`CODE_ATTACH_SURFACE`, `CODE_POPUP_INPUT`) and are injected through the
+  runtime's real `EventForwarder`; no WebView and no local page copy exist.
+  The popup URL comes from the real `ExtensionActionManager` and must be
+  `chrome-extension://<id>/...`. Using a minimal `FrameLayout` plus upstream's
+  `EmptyInternalAccessDelegate` instead of `ContentView` keeps the
+  embedder_support/optimization_guide JNI closure out of the runtime APK, and
+  the popup request no longer goes through the generic `requireId` check that
+  had rejected every `state`/`close` before it reached the controller. A new
+  `action-popup` fixture records its own `opens`, `clicks`, `grows` and
+  `closes` in `chrome.storage.local`; the on-device suite passes 9/9
+  (`has_popup` and URL, rendered screenshot, `opens=2`, two forwarded taps
+  with `clicks=2`, GROW resize, CLOSE/window.close dismissal, storage readback
+  and uninstall). Static checks pass 15/15: APK 210,466,339 B (sha256
+  `7a2df99972b622663990f3ac24a08b96d253b282ea49b4715b5c13c27381dc6e`),
+  Build ID `4754737fd66f3784`, zero Chrome product-class hits among 761,356
+  defined symbols, and 17,810 GN edges over 16,004 unique targets with zero
+  browser product targets. The management WebUI/developerPrivate, content
+  script isolated world, IME/accessibility for Surface content, CWS install UI
+  and third-party extension acceptance remain open.
+  [G7 evidence](artifacts/phase8-extension-g7-popup.json) ·
+  [Static evidence](artifacts/phase8-extension-g7-popup-static.json) ·
+  [Rendered popup](artifacts/g7-popup-render.png)
+- Phase 8 G7 also fits toolbar actions to the official host width. The loader
+  no longer injects a fixed four buttons: it sums the measured widths of the
+  host `toolbar_buttons` children (skipping GONE stubs and its own views),
+  reserves a minimum omnibox width, and divides the remainder by the host's
+  `toolbar_button_width`, mirroring upstream
+  `ExtensionActionListMediator.fitActionsWithinWidth`. `engine.extension.list`
+  now exposes `has_action`/`has_popup` from the real
+  `ExtensionActionManager::GetExtensionAction`, so only extensions with a
+  manifest action are queried and menu rows know how to execute it. Actions
+  that do not fit stay in the extensions menu: a row with a popup opens the
+  same runtime popup anchored to its inline button (or the extensions entry
+  when hidden), and an observer row dispatches the real `action.onClicked`.
+  With four fixture actions on the 1440 px device the toolbar reports
+  `capacity=1 hidden=3`; the URL bar keeps 345 px, home/+/entry/action/tab
+  switcher/menu are contiguous and non-overlapping, the menu popup renders,
+  grows and closes, and the menu observer click returns `ok=true`.
+  [Overflow evidence](artifacts/phase8-extension-g7-toolbar-overflow.json) ·
+  [Toolbar](artifacts/g7-toolbar-overflow.png) ·
+  [Menu](artifacts/g7-extensions-overflow-menu.png)
 - Initial public source release under GPL-3.0-or-later.
 - Phase 6 capability framework: evidence-backed `CapabilityRegistry` (no
   AVAILABLE without validation, no provider stealing a validated contract),

@@ -45,6 +45,70 @@ public final class HostToolbarAnchor {
     private HostToolbarAnchor() {}
 
     /**
+     * Finds the host's "+" new-tab button inside a toolbar button strip.
+     *
+     * <p>The requirement is that the extensions entry sits directly to the
+     * right of that button, so the position must be discovered from the
+     * host's own view structure rather than from a child index. Chrome's
+     * phone toolbar exposes the button as {@code optional_toolbar_button}
+     * inside {@code optional_toolbar_button_container} (the id is referenced
+     * by Chrome's own menu logic and therefore survives resource shrinking);
+     * other form factors use {@code new_tab_button} or
+     * {@code toolbar_new_tab_button}. The lookup accepts any of those entry
+     * names, then returns the direct child of the strip so insertion happens
+     * in the strip's own coordinate space.
+     *
+     * @return the direct child of {@code strip} that hosts the new-tab
+     *         button, or null when the strip has no such button
+     */
+    @Nullable
+    public static View findNewTabButton(@NonNull ViewGroup strip) {
+        String[] names = {
+                "optional_toolbar_button_container",
+                "optional_toolbar_button",
+                "new_tab_button",
+                "toolbar_new_tab_button",
+        };
+        for (String name : names) {
+            View found = findByEntryName(strip, name);
+            if (found != null) {
+                return directChild(strip, found);
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static View findByEntryName(@NonNull View view, @NonNull String name) {
+        String entry = entryName(view);
+        if (name.equals(entry)) {
+            return view;
+        }
+        if (!(view instanceof ViewGroup)) {
+            return null;
+        }
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View found = findByEntryName(group.getChildAt(i), name);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    /** Returns the child of {@code root} whose subtree contains {@code view}. */
+    @NonNull
+    private static View directChild(@NonNull ViewGroup root, @NonNull View view) {
+        View current = view;
+        while (current.getParent() instanceof View
+                && current.getParent() != root) {
+            current = (View) current.getParent();
+        }
+        return current;
+    }
+
+    /**
      * Finds the toolbar button strip under the activity's decor view.
      *
      * @return the anchor, or null when the host layout does not expose the

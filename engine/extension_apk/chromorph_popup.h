@@ -1,0 +1,147 @@
+// Copyright 2026 The Chromorph Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#ifndef ENGINE_EXTENSION_APK_CHROMORPH_POPUP_H_
+#define ENGINE_EXTENSION_APK_CHROMORPH_POPUP_H_
+
+#include <memory>
+#include <string>
+
+#include "base/android/jni_android.h"
+#include "base/android/scoped_java_ref.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
+#include "content/public/browser/android/compositor.h"
+#include "content/public/browser/android/compositor_client.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
+#include "content/public/browser/web_contents_observer.h"
+#include "ui/gfx/geometry/size.h"
+#include "url/gurl.h"
+
+namespace cc::slim {
+class Layer;
+}
+namespace content {
+class BrowserContext;
+class RenderFrameHost;
+}
+namespace extensions {
+class Extension;
+}
+namespace ui {
+class WindowAndroid;
+}
+
+namespace chromorph {
+
+// The real extension action popup inside the extension runtime.
+//
+// This is the runtime half of the ported upstream ExtensionActionPopup: the
+// popup document is a genuine WebContents navigated to the extension's
+// manifest popup URL and rendered by the extension renderer, with the real
+// extension bindings (chrome.runtime/chrome.storage) installed by
+// ExtensionsRendererClient. The Android view lives in official Chrome; only
+// an android.view.Surface and a stream of input events cross the process
+// boundary. There is no WebView and no re-implemented DOM.
+//
+// Rendering reuses content::Compositor attached to a runtime-owned
+// ui::WindowAndroid, exactly like upstream ThinWebView: the WebContents'
+// native view layer is the compositor's root child and the host-provided
+// Surface is the compositor's output surface.
+class ChromorphPopup : public content::WebContentsObserver,
+                       public content::WebContentsDelegate,
+                       public content::CompositorClient {
+ public:
+  ChromorphPopup(content::BrowserContext* context,
+                 const extensions::Extension* extension,
+                 const GURL& url,
+                 ui::WindowAndroid* window_android);
+  ChromorphPopup(const ChromorphPopup&) = delete;
+  ChromorphPopup& operator=(const ChromorphPopup&) = delete;
+  ~ChromorphPopup() override;
+
+  // Loads the extension popup page. Called after the Java side has installed
+  // the WebContents delegates (ContentView/WindowAndroid).
+  void LoadInitialPage();
+
+  // Attaches the Android surface owned by the official Chrome popup window.
+  // `width`/`height` are physical pixels of the surface.
+  bool AttachSurface(const base::android::JavaRef<jobject>& surface,
+                     int width,
+                     int height);
+
+  // Re-sizes the compositor and the WebContents view after the host window
+  // followed an auto-resize request.
+  void Resize(int width, int height);
+
+  // Detaches the host surface (the popup window is going away). The popup is
+  // kept alive until NativePopupDestroy so state polls can still observe it.
+  void DetachSurface();
+
+  content::WebContents* web_contents() { return web_contents_.get(); }
+  const std::string& extension_id() const { return extension_id_; }
+  const GURL& url() const { return url_; }
+  bool loaded() const { return loaded_; }
+  bool closed() const { return closed_; }
+  // Preferred content size in DIPs; updated by the renderer's auto-resize.
+  const gfx::Size& preferred_size() const { return preferred_size_; }
+
+  // WebContentsDelegate:
+  void CloseContents(content::WebContents* source) override;
+  void ResizeDueToAutoResize(content::WebContents* web_contents,
+                             const gfx::Size& new_size) override;
+  content::WebContents* AddNewContents(
+      content::WebContents* source,
+      std::unique_ptr<content::WebContents> new_contents,
+      const GURL& target_url,
+      WindowOpenDisposition disposition,
+      const blink::mojom::WindowFeatures& window_features,
+      bool user_gesture,
+      bool* was_blocked) override;
+  bool HandleKeyboardEvent(
+      content::WebContents* source,
+      const input::NativeWebKeyboardEvent& event) override;
+
+  // WebContentsObserver:
+  void DidFinishLoad(content::RenderFrameHost* render_frame_host,
+                     const GURL& validated_url) override;
+  void RenderFrameCreated(content::RenderFrameHost* render_frame_host) override;
+  void RenderFrameHostChanged(content::RenderFrameHost* old_host,
+                              content::RenderFrameHost* new_host) override;
+  void WebContentsDestroyed() override;
+
+  // CompositorClient:
+  void RecreateSurface() override;
+  void UpdateLayerTreeHost() override;
+
+ private:
+  void SetUpAutoResize(content::RenderFrameHost* render_frame_host);
+  void ApplySize(const gfx::Size& size_px);
+
+  raw_ptr<content::BrowserContext> context_;
+  std::string extension_id_;
+  GURL url_;
+  raw_ptr<ui::WindowAndroid> window_android_;
+  std::unique_ptr<content::WebContents> web_contents_;
+  std::unique_ptr<content::Compositor> compositor_;
+  scoped_refptr<cc::slim::Layer> root_layer_;
+  // Identity of the currently attached host Surface. A size-only update from
+  // the host reuses the same Surface and must not tear down and recreate the
+  // compositor's GL surface.
+  base::android::ScopedJavaGlobalRef<jobject> surface_ref_;
+  gfx::Size surface_size_;
+  gfx::Size preferred_size_ = gfx::Size(25, 25);
+  bool attached_ = false;
+  bool loaded_ = false;
+  bool closed_ = false;
+  bool auto_resize_configured_ = false;
+  // Set by WebContentsDestroyed when something other than this class's
+  // destructor destroyed the WebContents; the owning pointer is not cleared
+  // from inside WebContentsImpl's destructor.
+  bool web_contents_gone_ = false;
+};
+
+}  // namespace chromorph
+
+#endif  // ENGINE_EXTENSION_APK_CHROMORPH_POPUP_H_

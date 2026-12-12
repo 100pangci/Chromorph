@@ -41,6 +41,7 @@ public final class ExtensionsMenuPopup {
     private final Activity activity;
     private final android.content.Context ui;
     private final ExtensionsDataSource source;
+    private final View anchor;
     private final PopupWindow popup;
     private final ListView list;
     private final TextView count;
@@ -52,6 +53,7 @@ public final class ExtensionsMenuPopup {
         this.activity = activity;
         this.ui = ui;
         this.source = source;
+        this.anchor = anchor;
         LayoutInflater inflater = LayoutInflater.from(ui);
         View content = inflater.inflate(R.layout.cem_extensions_menu, null);
         list = content.findViewById(R.id.extensions_menu_items);
@@ -161,6 +163,32 @@ public final class ExtensionsMenuPopup {
             TextView title = view.findViewById(R.id.extensions_menu_item_title);
             TextView status = view.findViewById(R.id.extensions_menu_item_status);
             title.setText(entry.name);
+            // Upstream ExtensionsMenuMediator binds the item's primary region
+            // to ExtensionActionListCoordinator.executeUserAction(entry.id).
+            // Toolbar actions that did not fit the strip stay reachable here:
+            // a popup action opens the same runtime WebContents, an observer
+            // action dispatches the same action.onClicked path.
+            if (entry.hasAction) {
+                view.setClickable(true);
+                view.setFocusable(true);
+                view.setOnClickListener(v -> {
+                    Log.i(TAG, "CEM extensions menu action id=" + entry.id
+                            + " popup=" + entry.hasPopup);
+                    popup.dismiss();
+                    if (entry.hasPopup) {
+                        ExtensionActionButtons.openActionPopup(activity, anchor, entry.id);
+                    } else {
+                        source.clickAction(entry.id, (ok, error) -> Log.i(TAG,
+                                "CEM extensions menu action click id=" + entry.id
+                                        + " ok=" + ok
+                                        + (error == null ? "" : " error=" + error)));
+                    }
+                });
+            } else {
+                view.setOnClickListener(null);
+                view.setClickable(false);
+                view.setFocusable(false);
+            }
             String state = ui.getString(entry.enabled
                     ? R.string.cem_extensions_menu_enabled
                     : R.string.cem_extensions_menu_disabled);

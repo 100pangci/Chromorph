@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "CEM Action Popup Fixture",
+  "version": "1.0.0",
+  "description": "Exercises the grafted action popup: a real manifest default_popup rendered by the extension renderer in the independent runtime, presented through a host Surface, with touch, keyboard focus, auto-resize and window.close() observed in chrome.storage.local.",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "CEM Action Popup Fixture",
+    "default_icon": {
+      "32": "icon32.png"
+    },
+    "default_popup": "popup.html"
+  }
+}

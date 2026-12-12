@@ -578,6 +578,20 @@ public final class HostAttachment {
         return sPeer;
     }
 
+    /**
+     * The live Binder transport for transfers that cannot travel in JSON
+     * frames (the popup output Surface and forwarded input). Null before
+     * attachment and after shutdown; callers must handle null, not retry an
+     * unauthenticated path.
+     */
+    public static org.cem.loader.ipc.binder.BinderIpcTransport binderTransport() {
+        EngineBridge bridge;
+        synchronized (HostAttachment.class) {
+            bridge = sBridge;
+        }
+        return bridge == null ? null : bridge.binderTransport();
+    }
+
     public static void shutdown() {
         sShuttingDown = true;
         EngineBridge bridge;

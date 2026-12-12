@@ -46,6 +46,8 @@ CAPABILITIES_FIXTURE_DIR = (
     REPO_ROOT / "tests" / "fixtures" / "extensions" / "engine-capabilities")
 ACTION_FIXTURE_DIR = (
     REPO_ROOT / "tests" / "fixtures" / "extensions" / "action-badge")
+POPUP_FIXTURE_DIR = (
+    REPO_ROOT / "tests" / "fixtures" / "extensions" / "action-popup")
 CRX_GENERATOR = REPO_ROOT / "tests" / "fixtures" / "crx" / "build_crx3.py"
 CRX_SOURCE = REPO_ROOT / "tests" / "fixtures" / "crx" / "src"
 LOADER_JAVA = (REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java")
@@ -57,6 +59,11 @@ IPC_SOURCES = [
 ] + [
     LOADER_JAVA / "org" / "cem" / "loader" / "ipc" / "binder"
     / "BinderIpcTransport.java",
+    # BinderIpcTransport shares the transaction status codes with the server
+    # binder; compiling the server class too keeps the driver on the same wire
+    # constants instead of duplicating them.
+    LOADER_JAVA / "org" / "cem" / "loader" / "ipc" / "binder"
+    / "EngineBinder.java",
     LOADER_JAVA / "org" / "cem" / "loader" / "capability"
     / "HostIdentity.java",
 ]
@@ -72,6 +79,8 @@ DRIVER_SOURCES = [
     HERE / "CrxRestoreActivity.java",
     HERE / "ActionBadgeActivity.java",
     HERE / "ActionBadgeCleanupActivity.java",
+    HERE / "ActionPopupActivity.java",
+    HERE / "ActionPopupCleanupActivity.java",
 ]
 MIN_API = 31
 TARGET_SDK = 36
@@ -131,6 +140,7 @@ def write_fixture_java(out: Path) -> Path:
     capabilities = java_string_constant(
         fixture_zip_base64(CAPABILITIES_FIXTURE_DIR))
     action = java_string_constant(fixture_zip_base64(ACTION_FIXTURE_DIR))
+    popup = java_string_constant(fixture_zip_base64(POPUP_FIXTURE_DIR))
     target = out / "gen" / "dev" / "cem" / "ipcdriver" / "FixtureData.java"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
@@ -143,6 +153,8 @@ def write_fixture_java(out: Path) -> Path:
         f"            {capabilities};\n\n"
         "    static final String ACTION_ZIP_B64 =\n"
         f"            {action};\n\n"
+        "    static final String POPUP_ZIP_B64 =\n"
+        f"            {popup};\n\n"
         "    private FixtureData() {}\n"
         "}\n", encoding="utf-8")
     return target

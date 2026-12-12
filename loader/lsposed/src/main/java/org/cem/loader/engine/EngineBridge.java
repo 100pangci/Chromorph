@@ -61,6 +61,8 @@ public final class EngineBridge {
     private final long timeoutMs;
 
     private final DelegatingTransport transportRef = new DelegatingTransport();
+    /** The raw Binder transport; needed for popup Surface/input transfers. */
+    private volatile BinderIpcTransport binderTransport;
     private IpcPeer peer;
     private boolean bound;
     /** The handshake completed and onConnected was delivered. */
@@ -88,6 +90,7 @@ public final class EngineBridge {
                         .getApplicationInfo(config.packageName, 0).uid;
                 BinderIpcTransport transport =
                         new BinderIpcTransport(service, peer, engineUid);
+                binderTransport = transport;
                 transportRef.setDelegate(transport);
                 peer.setHandshakeListener(new IpcPeer.HandshakeListener() {
                     @Override
@@ -235,6 +238,15 @@ public final class EngineBridge {
 
     public synchronized IpcPeer peer() {
         return peer;
+    }
+
+    /**
+     * The raw Binder transport, used by the grafted popup UI to transfer the
+     * host Surface and input events outside the JSON frame protocol. Null
+     * before the service connection exists or after the bridge was closed.
+     */
+    public BinderIpcTransport binderTransport() {
+        return binderTransport;
     }
 
     public void close(String reason) {

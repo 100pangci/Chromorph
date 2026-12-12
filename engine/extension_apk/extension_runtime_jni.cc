@@ -53,10 +53,12 @@
 #include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/web_contents.h"
 #include "engine/extension_apk/chromorph_browser_context.h"
 #include "engine/extension_apk/chromorph_extension_loader.h"
 #include "engine/extension_apk/chromorph_extension_system.h"
 #include "engine/extension_apk/chromorph_extensions_browser_client.h"
+#include "engine/extension_apk/chromorph_popup.h"
 #include "extensions/browser/api/declarative_net_request/composite_matcher.h"
 #include "extensions/browser/api/declarative_net_request/constants.h"
 #include "extensions/browser/api/declarative_net_request/request_action.h"
@@ -109,6 +111,7 @@
 #include "extensions/common/manifest.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/url_pattern.h"
+#include "ui/android/window_android.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -173,6 +176,14 @@ struct RuntimeState {
   // extension prefs by RestoreInstalledCrx; report them separately so the
   // unpacked restore evidence keeps its exact meaning.
   base::ListValue restored_crx_extension_ids;
+
+  // G7 action popups. Each entry is a real popup WebContents owned by the
+  // runtime; the loader's popup window only supplies the output Surface and
+  // input events. UI-thread only. Destroyed on stop before the profile goes
+  // away, because a WebContents is bound to the BrowserContext.
+  std::unordered_map<std::string,
+                     std::unique_ptr<::chromorph::ChromorphPopup>>
+      popups;
 };
 
 RuntimeState* GetRuntimeState() {
@@ -335,6 +346,20 @@ base::DictValue ExtensionToDict(const extensions::ExtensionRegistry& registry,
   dict.Set("type", TypeToString(extension.GetType()));
   dict.Set("location", LocationToString(extension.location()));
   dict.Set("enabled", registry.enabled_extensions().Contains(extension.id()));
+  // The manifest action (action/browser_action/page_action) is the real
+  // upstream ExtensionAction; the extensions menu uses these fields to decide
+  // whether a row can execute that action and whether execution opens a popup
+  // instead of dispatching action.onClicked.
+  if (extensions::ExtensionActionManager* action_manager =
+          extensions::ExtensionActionManager::Get(registry.browser_context())) {
+    extensions::ExtensionAction* action =
+        action_manager->GetExtensionAction(extension);
+    dict.Set("has_action", action != nullptr);
+    if (action) {
+      dict.Set("has_popup", action->HasPopup(
+                                 extensions::ExtensionAction::kDefaultTabId));
+    }
+  }
   // The active permission set is the one the API surface is allowed to use;
   // reading it from PermissionsData keeps a withheld host permission out of
   // the answer instead of reporting the manifest's request.
@@ -2613,6 +2638,196 @@ std::string JNI_ExtensionRuntimeService_NativeDnrEvaluate(
   return StatusJson(std::move(dict));
 }
 
+// ---------------------------------------------------------------------------
+// G7 action popup
+// ---------------------------------------------------------------------------
+//
+// The popup is a real WebContents in this process, navigated to the manifest
+// action's popup URL. Java (ExtensionPopupController) installs the real
+// ContentView/WindowAndroid delegates; official Chrome only supplies a Surface
+// and input events across the authenticated Binder session. No WebView and no
+// local HTML mirror are involved.
+
+namespace {
+
+::chromorph::ChromorphPopup* GetPopup(RuntimeState* state,
+                                      const std::string& popup_id) {
+  auto it = state->popups.find(popup_id);
+  return it == state->popups.end() ? nullptr : it->second.get();
+}
+
+std::string PopupNotFoundJson(const std::string& popup_id) {
+  base::DictValue dict;
+  dict.Set("ok", false);
+  dict.Set("code", "NOT_FOUND");
+  dict.Set("popup_id", popup_id);
+  dict.Set("detail", "no popup is open with id " + popup_id);
+  return StatusJson(std::move(dict));
+}
+
+}  // namespace
+
+std::string JNI_ExtensionRuntimeService_NativePopupCreate(
+    JNIEnv* env,
+    const std::string& popup_id,
+    const std::string& extension_id,
+    ui::WindowAndroid* window_android) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  if (popup_id.empty()) {
+    return ErrorJson("popup create needs a popup id");
+  }
+  RuntimeState* state = GetRuntimeState();
+  if (!state->context) {
+    return ErrorJson("extension runtime is not started");
+  }
+  if (!window_android) {
+    return ErrorJson("popup create needs a WindowAndroid");
+  }
+  extensions::ExtensionRegistry* registry = GetRegistry(state->context.get());
+  if (!registry) {
+    return ErrorJson("no extension registry exists for the runtime context");
+  }
+  // Only an enabled extension can show an action popup; a disabled extension
+  // has no live toolbar action.
+  const extensions::Extension* extension =
+      registry->enabled_extensions().GetByID(extension_id);
+  if (!extension) {
+    base::DictValue dict;
+    dict.Set("ok", false);
+    dict.Set("code", "NOT_FOUND");
+    dict.Set("id", extension_id);
+    dict.Set("detail",
+             "extension " + extension_id + " is not installed and enabled");
+    return StatusJson(std::move(dict));
+  }
+  auto* manager =
+      extensions::ExtensionActionManager::Get(state->context.get());
+  extensions::ExtensionAction* action =
+      manager ? manager->GetExtensionAction(*extension) : nullptr;
+  if (!action) {
+    base::DictValue dict;
+    dict.Set("ok", false);
+    dict.Set("code", "NOT_FOUND");
+    dict.Set("id", extension_id);
+    dict.Set("detail", "extension " + extension_id + " has no manifest action");
+    return StatusJson(std::move(dict));
+  }
+  // The URL is the real manifest popup through the same ExtensionAction the
+  // toolbar icon reads, never a caller-supplied string.
+  const GURL popup_url =
+      action->GetPopupUrl(extensions::ExtensionAction::kDefaultTabId);
+  if (popup_url.is_empty() ||
+      !popup_url.SchemeIs(extensions::kExtensionScheme) ||
+      popup_url.host() != extension->id()) {
+    base::DictValue dict;
+    dict.Set("ok", false);
+    dict.Set("code", "NO_POPUP");
+    dict.Set("id", extension_id);
+    dict.Set("detail", "the manifest action declares no resolvable popup");
+    return StatusJson(std::move(dict));
+  }
+  // A popup id is single-use; recreating it would orphan the previous
+  // WebContents if a caller retried after a lost reply.
+  state->popups.erase(popup_id);
+  auto popup = std::make_unique<::chromorph::ChromorphPopup>(
+      state->context.get(), extension, popup_url, window_android);
+  const gfx::Size preferred = popup->preferred_size();
+  state->popups.emplace(popup_id, std::move(popup));
+
+  base::DictValue dict;
+  dict.Set("ok", true);
+  dict.Set("popup_id", popup_id);
+  dict.Set("id", extension_id);
+  dict.Set("url", popup_url.spec());
+  dict.Set("width", preferred.width());
+  dict.Set("height", preferred.height());
+  return StatusJson(std::move(dict));
+}
+
+content::WebContents* JNI_ExtensionRuntimeService_NativePopupWebContents(
+    JNIEnv* env,
+    const std::string& popup_id) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  ::chromorph::ChromorphPopup* popup = GetPopup(GetRuntimeState(), popup_id);
+  return popup ? popup->web_contents() : nullptr;
+}
+
+bool JNI_ExtensionRuntimeService_NativePopupLoad(
+    JNIEnv* env,
+    const std::string& popup_id) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  ::chromorph::ChromorphPopup* popup = GetPopup(GetRuntimeState(), popup_id);
+  if (!popup) {
+    return false;
+  }
+  popup->LoadInitialPage();
+  return true;
+}
+
+bool JNI_ExtensionRuntimeService_NativePopupAttachSurface(
+    JNIEnv* env,
+    const std::string& popup_id,
+    const base::android::JavaRef<jobject>& surface,
+    int width,
+    int height) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  ::chromorph::ChromorphPopup* popup = GetPopup(GetRuntimeState(), popup_id);
+  return popup && popup->AttachSurface(surface, width, height);
+}
+
+bool JNI_ExtensionRuntimeService_NativePopupDetachSurface(
+    JNIEnv* env,
+    const std::string& popup_id) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  ::chromorph::ChromorphPopup* popup = GetPopup(GetRuntimeState(), popup_id);
+  if (!popup) {
+    return false;
+  }
+  popup->DetachSurface();
+  return true;
+}
+
+void JNI_ExtensionRuntimeService_NativePopupResize(
+    JNIEnv* env,
+    const std::string& popup_id,
+    int width,
+    int height) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  ::chromorph::ChromorphPopup* popup = GetPopup(GetRuntimeState(), popup_id);
+  if (popup) {
+    popup->Resize(width, height);
+  }
+}
+
+std::string JNI_ExtensionRuntimeService_NativePopupState(
+    JNIEnv* env,
+    const std::string& popup_id) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  ::chromorph::ChromorphPopup* popup = GetPopup(GetRuntimeState(), popup_id);
+  if (!popup) {
+    return PopupNotFoundJson(popup_id);
+  }
+  const gfx::Size& preferred = popup->preferred_size();
+  base::DictValue dict;
+  dict.Set("ok", true);
+  dict.Set("popup_id", popup_id);
+  dict.Set("id", popup->extension_id());
+  dict.Set("url", popup->url().spec());
+  dict.Set("loaded", popup->loaded());
+  dict.Set("closed", popup->closed());
+  dict.Set("width", preferred.width());
+  dict.Set("height", preferred.height());
+  return StatusJson(std::move(dict));
+}
+
+void JNI_ExtensionRuntimeService_NativePopupDestroy(
+    JNIEnv* env,
+    const std::string& popup_id) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  RuntimeState* state = GetRuntimeState();
+  state->popups.erase(popup_id);
+}
+
 void JNI_ExtensionRuntimeService_NativeStop(JNIEnv* env) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   RuntimeState* state = GetRuntimeState();
@@ -2623,6 +2838,10 @@ void JNI_ExtensionRuntimeService_NativeStop(JNIEnv* env) {
     state->probe_timer.reset();
   }
   InvalidateGeneration();
+  // Popups own WebContents bound to the profile; they must go before the
+  // profile is torn down. Each destructor detaches its compositor surface and
+  // removes the WebContents view from its WindowAndroid.
+  state->popups.clear();
   state->storage_probe_in_flight = false;
   state->operation_results.clear();
   state->install_in_progress = false;

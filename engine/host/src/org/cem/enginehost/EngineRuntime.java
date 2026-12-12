@@ -3,6 +3,9 @@
 
 package org.cem.enginehost;
 
+import android.os.Parcelable;
+import android.view.Surface;
+
 import org.cem.loader.ipc.IpcException;
 import org.cem.loader.ipc.IpcPeer;
 
@@ -51,6 +54,34 @@ public interface EngineRuntime {
     /** Handles an engine.* method not served directly by the service. */
     Map<String, Object> invoke(String method, Map<String, Object> params,
                                IpcPeer.CancelToken token) throws IpcException;
+
+    /**
+     * Transfers the host popup window's output Surface to the runtime.
+     *
+     * <p>Called on an engine transport thread and authenticated by the
+     * transport before it reaches here. {@code surface == null} detaches. A
+     * runtime that does not host popups keeps the default refusal.
+     *
+     * @return whether the runtime accepted the surface
+     */
+    default boolean attachPopupSurface(String popupId, Surface surface,
+                                       int width, int height) {
+        return false;
+    }
+
+    /**
+     * Delivers one input event forwarded from the host popup window.
+     *
+     * <p>Called on an engine transport thread. Ownership of the event passes
+     * to the runtime, which injects and recycles it on its UI thread. A
+     * runtime that does not host popups keeps the default refusal.
+     *
+     * @param kind 1 = touch, 2 = key, 3 = generic motion
+     * @return whether the runtime accepted the event
+     */
+    default boolean popupInput(String popupId, int kind, Parcelable event) {
+        return false;
+    }
 
     /** Releases runtime resources; the service calls this once on destroy. */
     void shutdown();

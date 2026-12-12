@@ -1,0 +1,92 @@
+{
+  "schema": "cem.phase8-g7-toolbar-overflow/1",
+  "run_at": "2026-12-12T20:51:27+08:00",
+  "device": {
+    "serial": "9acdf429",
+    "chrome": "158.0.8127.107",
+    "screen_px": "1440x3200"
+  },
+  "products": {
+    "extension_runtime_apk_sha256": "8659855408a9debd32010ad1dd9195b20f3ed299601d26dc3c1563fcba757e93",
+    "loader_apk_sha256": "95ecc4fc8a65ab0ad903de19c44b6fa5d2e4c6970c0477b9aa8c663c43d039ed",
+    "extension_runtime_build_id": "a8002ca81e627bbd",
+    "extension_runtime_so_bytes": 176491080,
+    "gn_dependency_edges": 17810,
+    "gn_unique_targets": 16004,
+    "gn_browser_product_targets": 0,
+    "static_checks": "15/15",
+    "static_evidence": "artifacts/phase8-extension-g7-toolbar-overflow-static.json"
+  },
+  "layout": {
+    "source": "uiautomator",
+    "host_children_before_actions": {
+      "optional_toolbar_button_container": "[616,120][792,309]",
+      "extensions_entry": "[792,120][954,309]",
+      "tab_switcher_button": "[1116,120][1278,309]",
+      "menu_button": "[1278,120][1440,309]"
+    },
+    "url_bar": "[271,120][616,309]",
+    "url_visible_width_px": 345,
+    "home_button": "[0,120][162,309]",
+    "action_buttons": [
+      {
+        "title": "CEM DNR Fetch Fixture",
+        "bounds": "[954,120][1116,309]"
+      }
+    ],
+    "inline_actions": 1,
+    "hidden_actions": 3,
+    "overlap": false
+  },
+  "capacity_log": "CEM toolbar action capacity: screen=1440 left=162 used=662 minUrl=405 button=162 budget=211",
+  "actions_log": "CEM toolbar actions count=1 capacity=1 hidden=3 cchinagccheacnebkpnajdbcjecddcho:badge=-:icon=ok",
+  "menu": {
+    "rows": 4,
+    "clickable_rows": 4,
+    "popup_action": {
+      "id": "ofgcncnnbngjnjoieokgbhkgeolgjpac",
+      "name": "CEM Action Popup Fixture",
+      "result": "real runtime popup rendered inside official Chrome, auto-resized from 25dp to 420x300 via page GROW, closed by page window.close()"
+    },
+    "observer_action": {
+      "id": "emijdpcibgpbhehbekcjkcemalikamom",
+      "name": "CEM host bridge fixture",
+      "result": "engine.extension.action op=click ok=true"
+    }
+  },
+  "checks": [
+    {
+      "check": "extensions-entry-right-of-new-tab",
+      "pass": true,
+      "detail": "entry [792,120][954,309] directly follows optional_toolbar_button_container [616,120][792,309]"
+    },
+    {
+      "check": "no-host-button-overlap",
+      "pass": true,
+      "detail": "home [0,162] and + container [616,792] do not overlap; URL bar remains [271,616]"
+    },
+    {
+      "check": "overflow-selection",
+      "pass": true,
+      "detail": "capacity=1 from measured host widths; 3 actions reachable through the extensions menu"
+    },
+    {
+      "check": "menu-popup-action",
+      "pass": true,
+      "detail": "menu row opened the runtime popup; screenshots cover open/grow/close"
+    },
+    {
+      "check": "menu-observer-action",
+      "pass": true,
+      "detail": "engine.extension.action op=click ok=true"
+    }
+  ],
+  "artifacts": [
+    "artifacts/g7-toolbar-overflow.png",
+    "artifacts/g7-extensions-overflow-menu.png",
+    "artifacts/g7-overflow-popup-open.png",
+    "artifacts/g7-overflow-popup-grow.png",
+    "artifacts/g7-overflow-popup-closed.png",
+    "artifacts/g7-toolbar-overflow-logcat.txt"
+  ]
+}

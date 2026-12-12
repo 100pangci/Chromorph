@@ -134,24 +134,52 @@ public final class ExtensionToolbarInjector {
             return;
         }
         ImageButton button = new ImageButton(ui);
-        button.setImageDrawable(ui.getResources().getDrawable(
-                R.drawable.chrome_extension, ui.getTheme()));
+        android.graphics.drawable.Drawable icon = ui.getResources().getDrawable(
+                R.drawable.chrome_extension, ui.getTheme());
+        applyHostIconTint(activity, icon);
+        button.setImageDrawable(icon);
         button.setScaleType(ImageButton.ScaleType.CENTER);
         button.setContentDescription(ui.getString(R.string.cem_extensions_button_description));
-        button.setBackground(selectableItemBackground(ui));
+        button.setTooltipText(ui.getString(R.string.cem_extensions_button_description));
+        button.setBackground(selectableItemBackground(activity, ui));
         button.setTag(ENTRY_TAG);
 
         int width = dimen(activity, "toolbar_button_width", dp(activity, 48));
+        View newTab = HostToolbarAnchor.findNewTabButton(anchor.container);
+        // Match the height the host chose for its own "+" button instead of
+        // forcing MATCH_PARENT inside a wrap_content strip: a LinearLayout
+        // measuring wrap_content gives MATCH_PARENT children an unspecified
+        // pass, which can collapse the button.
+        int height = ViewGroup.LayoutParams.MATCH_PARENT;
+        int gravity = android.view.Gravity.CENTER_VERTICAL;
+        if (newTab != null && newTab.getLayoutParams() != null) {
+            height = newTab.getLayoutParams().height > 0
+                    ? newTab.getLayoutParams().height
+                    : ViewGroup.LayoutParams.MATCH_PARENT;
+        }
         ViewGroup.LayoutParams params;
         if (anchor.container instanceof LinearLayout) {
-            params = new LinearLayout.LayoutParams(width,
-                    ViewGroup.LayoutParams.MATCH_PARENT);
-            ((LinearLayout.LayoutParams) params).gravity =
-                    android.view.Gravity.CENTER_VERTICAL;
+            params = new LinearLayout.LayoutParams(width, height);
+            ((LinearLayout.LayoutParams) params).gravity = gravity;
         } else {
-            params = new ViewGroup.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT);
+            params = new ViewGroup.LayoutParams(width, height);
         }
-        anchor.container.addView(button, params);
+        // Upstream places the extensions container immediately after the
+        // URL bar and before the tab switcher/menu buttons. On the official
+        // phone toolbar the equivalent requirement is "directly to the right
+        // of the + new-tab button", discovered from the host view tree; a
+        // fixed child index would break on the next layout revision.
+        int index;
+        if (newTab != null) {
+            index = anchor.container.indexOfChild(newTab) + 1;
+        } else {
+            int tabSwitcher = indexOfEntryName(anchor.container, "tab_switcher_button");
+            index = tabSwitcher >= 0 ? tabSwitcher : anchor.container.getChildCount();
+            Log.i(TAG, "CEM toolbar entry: new-tab button not found; using "
+                    + (tabSwitcher >= 0 ? "before tab_switcher" : "strip end"));
+        }
+        anchor.container.addView(button, Math.max(0, Math.min(index,
+                anchor.container.getChildCount())), params);
         button.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -161,7 +189,24 @@ public final class ExtensionToolbarInjector {
         ExtensionActionButtons.attach(activity, ui, anchor.container, button,
                 DATA_SOURCE);
         Log.i(TAG, "CEM toolbar entry injected: container=" + anchor.evidence
-                + " button=" + width + "px");
+                + " index=" + index + " button=" + width + "px");
+    }
+
+    /** Index of the direct child whose id entry name matches, or -1. */
+    private static int indexOfEntryName(@NonNull ViewGroup group, @NonNull String name) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            try {
+                int id = child.getId();
+                if (id != View.NO_ID && name.equals(
+                        child.getResources().getResourceEntryName(id))) {
+                    return i;
+                }
+            } catch (Throwable ignored) {
+                // A child without a host resource id cannot match.
+            }
+        }
+        return -1;
     }
 
     /**
@@ -204,19 +249,51 @@ public final class ExtensionToolbarInjector {
         return null;
     }
 
+    /**
+     * Resolves the ripple from the host activity's theme. The module context
+     * carries the module's own theme, which would paint a different ripple;
+     * the host theme is the one the surrounding buttons use.
+     */
     @Nullable
-    private static android.graphics.drawable.Drawable selectableItemBackground(
-            @NonNull android.content.Context context) {
+    static android.graphics.drawable.Drawable selectableItemBackground(
+            @NonNull Activity activity, @NonNull android.content.Context ui) {
         TypedValue value = new TypedValue();
-        boolean resolved = context.getTheme().resolveAttribute(
+        boolean resolved = activity.getTheme().resolveAttribute(
                 android.R.attr.selectableItemBackgroundBorderless, value, true);
+        if (!resolved || value.resourceId == 0) {
+            resolved = ui.getTheme().resolveAttribute(
+                    android.R.attr.selectableItemBackgroundBorderless, value, true);
+        }
         if (!resolved || value.resourceId == 0) {
             return null;
         }
         try {
-            return context.getDrawable(value.resourceId);
+            return activity.getResources().getDrawable(value.resourceId, activity.getTheme());
         } catch (Throwable t) {
             return null;
+        }
+    }
+
+    /**
+     * Applies Chrome's own icon tint state list (white in dark theme, dark
+     * gray in light theme) to a module vector. The vector's fill is white, so
+     * without the host tint the entry would disappear on a light toolbar.
+     */
+    static void applyHostIconTint(@NonNull Activity activity,
+                                  @Nullable android.graphics.drawable.Drawable icon) {
+        if (icon == null) {
+            return;
+        }
+        try {
+            int id = activity.getResources().getIdentifier(
+                    "default_icon_color_tint_list", "color", activity.getPackageName());
+            if (id != 0) {
+                android.content.res.ColorStateList tint =
+                        activity.getResources().getColorStateList(id, activity.getTheme());
+                icon.setTintList(tint);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "CEM toolbar icon tint unavailable: " + t);
         }
     }
 

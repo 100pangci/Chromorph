@@ -154,7 +154,7 @@ Chromium M159 已有 Desktop Android 扩展 UI。其编译受 `enable_extensions
 |---|---|---|
 | 工具栏与菜单 | `ExtensionsToolbarCoordinatorImpl`、`ExtensionsMenuCoordinator`、`ExtensionActionListMediator` 和 `extensions_menu*.xml` | 保留 coordinator、mediator、binder、布局与主题；通过宿主 Provider 发现可挂载容器，并将当前 tab 与扩展状态从独立运行时交给上游模型 |
 | 图标、badge 与 pin | `ExtensionActionIconUtil` 显示图标；`IconWithBadgeImageSource` 在原生侧合成 badge；`ToolbarActionsModel` 与 `ExtensionPrefs` 管理 pin | 提供真实扩展状态及按 tab 区分的数据；保留上游模型和权限边界 |
-| Popup | Android `ExtensionActionPopup` 负责容器，`extension_action_popup_contents.cc` 负责扩展内容与生命周期 | 宿主拥有锚点和原生输入，扩展 renderer 拥有页面与 API。需单独验证扩展 Origin、焦点、滚动、IME、无障碍、销毁和消息 |
+| Popup | Android `ExtensionActionPopup` 负责容器，`extension_action_popup_contents.cc` 负责扩展内容与生命周期 | 已按此分工在 G7 实现：宿主窗口持锚点与 Surface/输入，运行时真实 `WebContents` 渲染 manifest popup；已验证 Origin、触摸、auto-resize、`window.close` 与 storage，IME/无障碍仍待补 |
 | 安装确认 | `ExtensionInstallDialogBridge`、`extension_install_dialog_view_android.cc` 和 `extension_install_dialog.xml` | 宿主承载上游确认 UI，运行时保存经过签名、ID 与授权检查的结果 |
 | 管理页 | `chrome_web_ui_configs.cc` 注册控制器，`ExtensionsUI`、`developerPrivate` 和 `chrome/browser/resources/extensions` 联动 | 验证宿主内显示、真实 WebUI 生命周期、资源协议、权限和错误。Thorium `app.ts` 的 opt-in 引导作为独立补丁来源记录 |
 
@@ -170,12 +170,36 @@ Chromium M159 已有 Desktop Android 扩展 UI。其编译受 `enable_extensions
 - **模块资源边界**：模块资源 ID 不属于宿主资源表。首次实现直接以宿主 `Context.getString`/`setImageResource` 解析，导致 `Resources$NotFoundException` 杀死宿主进程；现所有模块资源（图标、字符串、布局）均经模块包 Context（`createPackageContext("org.cem.loader")`）解析，注入路径整体包在 try-catch 内。
 - **菜单管理**：每行右侧开关调用运行时已有的 `engine.extension.enable/disable`；成功或失败后都以 `engine.extension.list` 重新读取真实状态，失败时开关回弹而不是保留错误状态。真机闭环为禁用→`enabled` 计数 3→2→重新启用→恢复。
 - **action 数据面**：把 M159 上游 `extension_action_api.{h,cc}` 移植到 `engine/extension_apk/`，由 `ChromorphActionAPIProvider` 注册 `action`/`browserAction`/`pageAction`。JNI `engine.extension.action` 的 `op=get` 直接读取真实 `ExtensionAction`（badge 文本/颜色、title、popup、显隐），图标经 `ExtensionActionIconFactory` 生成 PNG；`op=click` 经 `DispatchExtensionEventJson` 派发 `action.onClicked`。
-- **action 视图**：`ExtensionActionButtons` 在菜单入口之后注入最多 4 个真实 action 按钮，使用运行时生成的 PNG 图标；badge 为 14 dp 高 TextView（11 sp、4 dp 圆角、默认 `0xFF0B57D0`），3 秒轮询 `engine.extension.action`，无 popup 时点击直接回传运行时。
+- **action 视图**：`ExtensionActionButtons` 在菜单入口之后注入真实 action 按钮，使用运行时生成的 PNG 图标；badge 为 14 dp 高 TextView（11 sp、4 dp 圆角、默认 `0xFF0B57D0`），3 秒轮询 `engine.extension.action`，无 popup 时点击直接回传运行时。内联数量按宿主实测可用宽度动态计算，超出部分由扩展菜单行承载（见 G7 溢出切片）。
 - **IPC 会话边界**：Android 对同一 Service 的多个并发 bind 客户端只调用一次 `onBind`。原 `EngineBinder` 只允许一个 UID 注册，验收驱动先连接后 loader 的注册被拒；现 `EngineIpcService.RouterBinder` 按 `Binder.getCallingUid()` 为每个 UID 维护独立 `EngineBinder`/`IpcPeer` 会话，每次注册都重新走 ACL，其余事务无会话时返回 `STATUS_NOT_REGISTERED`。注销事务同时校验客户端注册时提交的 callback binder 身份，旧连接的 teardown 不会清空同 UID 新连接刚建立的会话。
 - **验收**：`run_g6_extensions_ui.py` 通过无障碍树定位入口与开关（content description / class，不依赖固定坐标），点击后要求菜单行数与 engine registry 探针一致，并验证开关状态反转、刷新计数与恢复，保存截图与完整日志。真机 12/12 通过，M2 回归 19/19。 [G6 验收](../../artifacts/official-chrome-g6-extensions-ui.json) · [截图](../../artifacts/official-chrome-g6-extensions-ui.png)
 - **action 验收**：`run_g6_action_badge.py` 先经驱动卸载同名残留 action 夹具，再安装内置 `action-badge` 夹具；要求真实 icon、badge `G6` 与无障碍节点可见，点击后运行时 badge 变为 `G6+`、worker 记录 `clicks=1`、宿主实时刷新，最后清理卸载。真机 17/17 通过。 [G6 action 验收](../../artifacts/official-chrome-g6-action-badge.json) · [截图](../../artifacts/official-chrome-g6-action-badge.png)
 
-尚未覆盖：菜单的 toggle/站点权限/页脚、`ExtensionsMenuMediator` 与 coordinator 的完整移植、Popup 承载、管理入口与 `chrome://extensions`（G7）。
+尚未覆盖：菜单的 toggle/站点权限/页脚、`ExtensionsMenuMediator` 与 coordinator 的完整移植、管理入口与 `chrome://extensions`（G7）。
+
+### G7 扩展 action popup 的跨进程承载
+
+Popup 采用「宿主窗口 + 运行时 renderer」的分工，保持官方 Chrome 是唯一窗口系统、运行时只服务扩展子系统：
+
+- **运行时原生半部**：`engine/extension_apk/chromorph_popup.{h,cc}` 创建真实 `content::WebContents`（`CreateParams(context)`，非隐藏），装入运行时 `WindowAndroid` 的 `ui::ViewAndroid`，以 `cc::slim::SolidColorLayer` 为根、WebContents 图层为子，`content::Compositor` 经 `SetSurface(android.view.Surface)` 输出到宿主窗口。`RenderFrameCreated`/`RenderFrameHostChanged` 镜像上游 `ExtensionActionPopupContents` 调用 `EnableAutoResize({25,25},{800,600})`，`ResizeDueToAutoResize` 记录 preferred size；`CloseContents`（`window.close()`）、`AddNewContents`（显式拒绝新窗口）、`DidFinishLoad`、`WebContentsDestroyed` 均实现。析构顺序为 observer/delegate 解绑、断 Surface、移除图层、销毁 compositor、移除 ViewAndroid、销毁 WebContents。
+- **JNI 与 Java 半部**：`ExtensionRuntimeService` 新增 `nativePopupCreate/WebContents/Load/AttachSurface/DetachSurface/Resize/State/Destroy`；`ExtensionPopupController` 在 UI 线程创建 `WindowAndroid`、安装 `ViewAndroidDelegate` 与 `WebContents.setDelegates`，并按 Binder 请求转发。宿主容器使用最小 `FrameLayout` 而非 `ContentView`，`accessDelegate=null` 由上游替换为 `EmptyInternalAccessDelegate`；popup 从不进入本进程窗口，像素只来自 compositor Surface，从而避免把 embedder_support 的 optimization_guide JNI 闭包引入 APK。
+- **IPC**：`BinderIpcTransport` 新增 `CODE_ATTACH_SURFACE` 与 `CODE_POPUP_INPUT`；`EngineBinder` 在既有的每 UID 鉴权后解析 `Surface`/`MotionEvent`/`KeyEvent` 并调用 `PopupSink`，拒绝路径返回 typed status。输入按 touch/key/generic-motion 分类转发到真实 `EventForwarder`，MotionEvent 在运行时消费后 recycle。
+- **Loader 半部**：`ExtensionPopupWindow` 移植上游 `ExtensionActionPopup` 的生命周期：异步 `openPopup` → 运行时返回 popup id/url/size → `PopupWindow` 内 `SurfaceView` 的 holder 回调 attach/detach → 120 ms 轮询 `state` → `loaded` 后才 `showAsDropDown`；窗口以 action 按钮为锚水平居中并夹在 decor 内，初始 25 dp，按 auto-resize 尺寸 dip→px 并封顶，elevation 读宿主 `extension_action_popup_elevation`（回退 6 dp）。外部点击、返回键/Escape、再次点击同一 action、`window.close()`、20 s 加载超时都走同一幂等 `close()`。`ExtensionActionButtons` 在 popup 打开期间延迟重建按钮条，避免 detach 锚点；action 消失（卸载/禁用）时先关 popup 再重建。
+- **数据来源**：popup URL 取真实 `ExtensionActionManager::GetExtensionAction` → `GetPopupUrl(kDefaultTabId)`，并校验 `chrome-extension://<extension-id>/`；不接受调用方 URL，不重实现扩展 API。页面由运行时 `ExtensionsRendererClient` 安装真实扩展绑定，`chrome.storage.local` 直接落在运行时 profile 的 `Local Extension Settings/<id>`。
+- **验收**：新增夹具 `tests/fixtures/extensions/action-popup` 与驱动阶段 `ActionPopupActivity`/`ActionPopupCleanupActivity`。真机 9/9：`has_popup` 与 URL、popup 渲染截图、页面自证 `opens=2`、触摸 `clicks=2`、GROW 缩放 `grows=1`、CLOSE 后宿主窗口消失 `closes=1`、清理阶段读回 storage 并卸载。静态 15/15；GN 闭包 17,810 边/16,004 目标/浏览器产品目标 0。 [G7 验收](../../artifacts/phase8-extension-g7-popup.json) · [静态](../../artifacts/phase8-extension-g7-popup-static.json) · [渲染截图](../../artifacts/g7-popup-render.png)
+
+尚未覆盖：popup 内 `window.open`/链接的宿主标签承载（当前显式拒绝）、键盘 IME/无障碍节点（Surface 内容不进入宿主 a11y 树）、多标签级 action popup 状态、`chrome://extensions` 管理页与 developerPrivate、Content Script 隔离世界与扩展消息通道。
+
+### G7 工具栏 action 溢出与扩展菜单执行
+
+官方 Chrome 手机工具栏已含 home、新建标签、登录 stub、tab switcher、菜单等固定按钮，扩展 action 不能无限内联；上游 `ExtensionActionListMediator.fitActionsWithinWidth` 也只绘制 `availableWidth / toolbar_button_width` 个。嫁接层没有 `ToolbarLayout` 的 width-consumer 链，因此按同一语义从真实视图树求容量：
+
+- **容量**：遍历 `toolbar_buttons` 的直接子视图，跳过本切片注入的 action 与 GONE 的宿主 stub，累加其余子视图实测宽度（含 margin）；以屏幕宽度减去左侧 home 按钮、该累加值和 `MIN_URL_WIDTH_DP` 得到 action 预算，再除以宿主 `toolbar_button_width`。宿主增加/删除按钮、横竖屏或不同密度都会自动改变容量，不硬编码设备或 action 数。
+- **数据**：`engine.extension.list` 的每项新增 `has_action`/`has_popup`，由运行时 `ExtensionActionManager::GetExtensionAction` 返回的真实 `ExtensionAction` 得出。Loader 只对 `has_action=true` 的扩展请求 `action op=get`，不再逐个探测没有 manifest action 的扩展。
+- **溢出**：超出容量的 action 不创建视图，保留在扩展菜单。菜单行按上游 `ExtensionsMenuMediator` 的主区域语义执行该 action：`has_popup=true` 关闭菜单并打开同一个运行时 popup，锚点优先用仍内联的按钮，否则用扩展入口；无 popup 时经 `engine.extension.action op=click` 派发真实 `action.onClicked`。
+- **验收**：4 个 action 夹具下 `capacity=1`、`hidden=3`；视图树中 URL `[271,616]`（345 px 可视）、home `[0,162]`、`+` `[616,792]`、扩展入口 `[792,954]`、内联 action `[954,1116]`、tab switcher `[1116,1278]`、menu `[1278,1440]`，无重叠；菜单 popup 行打开真实 popup 并经页面 GROW 放大、`window.close()` 关闭，observer 行返回 `ok=true`。 [G7 溢出证据](../../artifacts/phase8-extension-g7-toolbar-overflow.json) · [布局截图](../../artifacts/g7-toolbar-overflow.png) · [菜单截图](../../artifacts/g7-extensions-overflow-menu.png)
+
+尚未覆盖：action 的固定/取消固定与拖拽顺序（上游由 `ToolbarActionsModel`/`ExtensionPrefs` 管理，当前顺序取 registry 安装顺序）、溢出菜单的站点权限/页脚、`chrome://extensions` 管理页。
 
 ### G8 签名 CRX3 安装、运行与重启恢复
 
@@ -275,7 +299,7 @@ python tools/analysis/extension_runtime_closure.py \
 | G4 | 安装、存储、MV3 SW、静态 DNR 与重启持久化真机 19/19 通过；多扩展隔离与 `LocalFrameHost` 已按上游接线，待 G5 夹具 | 扩展上下文间消息、动态规则、事件唤醒、多扩展与页面承载在 G5–G7 验收 |
 | G5 | 生产运行时接入完成：官方 Chrome M2–M9 102/102 + M3b 5/5 通过（2026-12-12），生产 ACL 拒绝验收驱动 4/4；管理/storage/action/event、宿主能力、tabs、CDP、DNR 执行与页面↔SW 消息均在 `org.chromorph.extension_runtime` 上重跑 | G6–G9：上游 UI 移植、Popup/管理页、CRX3/CWS、多版本与审计；动态 DNR 与 incognito UI 分支仍待覆盖 |
 | G6 | 工具栏入口与菜单管理切片真机 12/12、action 按钮与 badge 17/17 通过（2026-12-12）：官方 Chrome `toolbar_buttons` 条内呈现上游 `chrome_extension` 图标入口与真实 action 按钮，菜单以 M159 `extensions_menu` 结构移植并经 `engine.extension.list` 读取真实 registry，行内开关经 `engine.extension.enable/disable` 完成禁用→刷新→恢复，action badge/icon/click 经 `engine.extension.action` 贯通 | `ExtensionsMenuMediator`/coordinator 完整移植、管理入口；Popup 与 `chrome://extensions` 归 G7 |
-| G7 | 真实页面承载待验证 | Popup Origin、输入、生命周期、无障碍、API、SW 与管理页 |
+| G7 | action popup 跨进程承载真机 9/9、工具栏 action 溢出与菜单执行真机通过（2026-12-12）：运行时真实 `WebContents` 渲染 manifest popup 到宿主 Surface，触摸/auto-resize/`window.close` 与 storage 贯通；工具栏按宿主实测宽度内联 action，溢出 action 由扩展菜单行执行真实 popup/`action.onClicked` | 固定/取消固定与拖拽顺序、popup 内链接、IME/无障碍、`chrome://extensions`、Content Script 隔离世界与消息通道 |
 | G8 | 签名 CRX3 安装、运行与重启恢复真机 19/19 通过（2026-12-12）：上游 `CrxInstaller` 校验 CRX3 签名与 ID，MV3 SW 外部消息/storage、typed 签名拒绝、prefs 重建与卸载均通过；同构建 M2–M9 102/102 + M3b 5/5 + G6 action/badge 17/17，生产 ACL 4/4、生产 M9 9/9 | CWS 安装确认 UI、CWS 下载/更新后端与真实第三方扩展（G9）；动态 DNR 仍待覆盖 |
 | G9 | 当前 manifest 目标已通过生产 GN 产品依赖门禁 | 应用清单、组件、进程、资源及 A/B/C 性能审计 |
 

@@ -15,6 +15,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
@@ -26,6 +27,7 @@ import org.cem.loader.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -42,16 +44,25 @@ import java.util.WeakHashMap;
  * badge chip is drawn on the Android view that hosts the icon. Badge text and
  * colors come from the runtime; nothing is synthesized locally.
  *
- * <p>Actions with a popup are left inert and logged: the popup surface belongs
- * to G7. Extensions without popup dispatch the real
- * {@code engine.extension.action op=click}, which routes through the runtime's
- * {@code action.onClicked}.
+ * <p>Actions with a popup open the runtime's real popup WebContents through
+ * {@link ExtensionPopupWindow}; the page is rendered by the runtime's
+ * extension renderer into a host Surface. Actions without a popup dispatch the
+ * real {@code engine.extension.action op=click}, which routes through the
+ * runtime's {@code action.onClicked}.
  */
 final class ExtensionActionButtons {
 
     private static final String TAG = "CEM";
     private static final long REFRESH_DELAY_MS = 3_000;
-    private static final int MAX_ACTIONS = 4;
+    /**
+     * Upstream {@code ExtensionActionListMediator} only shows as many pinned
+     * actions as fit in the width the toolbar grants it
+     * ({@code availableWidth / toolbar_button_width}); the rest stay
+     * reachable through the extensions menu. The graft reserves this much of
+     * the omnibox before deciding, so original host buttons and the URL bar
+     * are never squeezed by extension actions.
+     */
+    private static final int MIN_URL_WIDTH_DP = 120;
     private static final int DEFAULT_BADGE_COLOR = 0xFF0B57D0;
     private static final int BADGE_HEIGHT_DP = 14;
     private static final int BADGE_TEXT_SIZE_SP = 11;
@@ -66,8 +77,18 @@ final class ExtensionActionButtons {
     private final ExtensionsDataSource source;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<View> injected = new ArrayList<>();
+    /** Toolbar button currently showing each action, used as popup anchor. */
+    private final Map<String, View> actionViews = new HashMap<>();
 
     private boolean requestInFlight;
+    /** The action's popup currently open in this activity, or null. */
+    private @Nullable ExtensionPopupWindow openPopup;
+    /**
+     * Signature of the last applied action list. The toolbar refreshes every
+     * few seconds; rebuilding identical buttons would detach an open popup's
+     * anchor and flicker the strip, so an unchanged list is a no-op.
+     */
+    private String lastSignature;
 
     private final Runnable refreshRunnable = new Runnable() {
         @Override
@@ -135,28 +156,64 @@ final class ExtensionActionButtons {
     }
 
     private void apply(@NonNull List<ExtensionsDataSource.Action> actions) {
+        if (openPopup != null) {
+            // Rebuilding the strip would remove the open (or still loading)
+            // popup's anchor and dismiss it. Defer badge/icon updates until
+            // the popup closes, unless its own action disappeared
+            // (uninstall/disable).
+            String openAction = openPopup.actionId();
+            boolean stillPresent = false;
+            for (ExtensionsDataSource.Action action : actions) {
+                if (action.id.equals(openAction)) {
+                    stillPresent = true;
+                    break;
+                }
+            }
+            if (stillPresent) {
+                return;
+            }
+            openPopup.close();
+        }
+        String signature = signature(actions);
+        if (signature.equals(lastSignature) && !injected.isEmpty()) {
+            return;
+        }
+        lastSignature = signature;
         for (View view : injected) {
             container.removeView(view);
         }
         injected.clear();
+        actionViews.clear();
 
         int menuIndex = container.indexOfChild(menuButton);
         if (menuIndex < 0) {
             Log.i(TAG, "CEM toolbar actions: host menu button detached");
             return;
         }
+        // Upstream's ActionListWidthConsumer gives the action list the width
+        // left over after the URL bar and the higher-priority toolbar buttons.
+        // The graft has no ToolbarLayout width consumer chain, so it derives
+        // the same bound from the strip's real measured children.
+        int capacity = inlineCapacity(actions.size());
         int count = 0;
+        int skippedForIcon = 0;
         StringBuilder evidence = new StringBuilder();
         for (ExtensionsDataSource.Action action : actions) {
-            if (count >= MAX_ACTIONS) {
+            if (count >= capacity) {
                 break;
             }
             View view = createActionView(action);
             if (view == null) {
+                skippedForIcon++;
                 continue;
             }
-            container.addView(view, menuIndex + count, layoutParams());
+            // The extensions entry must stay directly to the right of the
+            // host's "+" new-tab button, so actions are appended after the
+            // entry (matching upstream's entry-then-actions order), not
+            // between "+" and the entry.
+            container.addView(view, menuIndex + 1 + count, layoutParams());
             injected.add(view);
+            actionViews.put(action.id, view);
             count++;
             if (evidence.length() > 0) {
                 evidence.append(' ');
@@ -166,9 +223,123 @@ final class ExtensionActionButtons {
                     .append(action.badgeText.isEmpty() ? "-" : action.badgeText)
                     .append(action.icon == null ? ":icon=pending" : ":icon=ok");
         }
-        if (count > 0) {
-            Log.i(TAG, "CEM toolbar actions count=" + count + " " + evidence);
+        int hidden = actions.size() - count - skippedForIcon;
+        if (count > 0 || hidden > 0) {
+            Log.i(TAG, "CEM toolbar actions count=" + count
+                    + " capacity=" + capacity
+                    + " hidden=" + hidden
+                    + (evidence.length() == 0 ? "" : " " + evidence));
         }
+    }
+
+    /**
+     * Number of action buttons that still leave the omnibox at least
+     * {@link #MIN_URL_WIDTH_DP} and the host's own left button room. Reads the
+     * strip's current children after this controller's views were detached, so
+     * the result follows the real host layout instead of a fixed count.
+     */
+    private int inlineCapacity(int actionCount) {
+        int buttonWidth = dimen("toolbar_button_width", dp(48));
+        if (buttonWidth <= 0) {
+            return 0;
+        }
+        int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
+        int used = 0;
+        StringBuilder children = new StringBuilder();
+        for (int i = 0; i < container.getChildCount(); i++) {
+            View child = container.getChildAt(i);
+            if (injected.contains(child)) {
+                continue;
+            }
+            int width = outerWidth(child, buttonWidth);
+            used += width;
+            String name = "?";
+            try {
+                int id = child.getId();
+                if (id != View.NO_ID) {
+                    name = child.getResources().getResourceEntryName(id);
+                }
+            } catch (Throwable ignored) {
+                // Keep the placeholder for an unnamed child.
+            }
+            children.append(name).append('=').append(width).append(' ');
+        }
+        Log.i(TAG, "CEM toolbar action children: " + children);
+        int leftReserve = siblingWidth(container, "home_button");
+        if (leftReserve <= 0) {
+            leftReserve = buttonWidth;
+        }
+        int minUrl = dp(MIN_URL_WIDTH_DP);
+        int budget = screenWidth - leftReserve - used - minUrl;
+        Log.i(TAG, "CEM toolbar action capacity: screen=" + screenWidth
+                + " left=" + leftReserve + " used=" + used
+                + " minUrl=" + minUrl + " button=" + buttonWidth
+                + " budget=" + budget);
+        if (budget < buttonWidth) {
+            return 0;
+        }
+        return Math.min(actionCount, budget / buttonWidth);
+    }
+
+    /** Width including horizontal margins, or a stable estimate while unmeasured. */
+    private static int outerWidth(@NonNull View view, int fallback) {
+        if (view.getVisibility() != View.VISIBLE) {
+            // Host stubs (e.g. signin_button_stub) stay in the strip as GONE
+            // children; they must not consume the action-list budget.
+            return 0;
+        }
+        int width = view.getWidth();
+        if (width <= 0) {
+            width = fallback;
+        }
+        ViewGroup.LayoutParams params = view.getLayoutParams();
+        if (params instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
+            width += Math.max(0, margins.leftMargin) + Math.max(0, margins.rightMargin);
+        }
+        return width;
+    }
+
+    /** Width of a direct sibling identified by its host resource entry name. */
+    private static int siblingWidth(@NonNull View view, @NonNull String entryName) {
+        ViewParent parent = view.getParent();
+        if (!(parent instanceof ViewGroup)) {
+            return 0;
+        }
+        ViewGroup group = (ViewGroup) parent;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View sibling = group.getChildAt(i);
+            try {
+                int id = sibling.getId();
+                if (id != View.NO_ID && entryName.equals(
+                        sibling.getResources().getResourceEntryName(id))) {
+                    return outerWidth(sibling, 0);
+                }
+            } catch (Throwable ignored) {
+                // A sibling without a host resource id cannot match.
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Opens (or toggles) the popup of {@code actionId} from outside the strip,
+     * e.g. from an extensions-menu row that represents a hidden action. The
+     * inline button is used as anchor when the action still fits; otherwise
+     * the caller's fallback anchor (the extensions entry) is.
+     */
+    static void openActionPopup(@NonNull Activity activity, @NonNull View fallbackAnchor,
+                                @NonNull String actionId) {
+        ExtensionActionButtons controller;
+        synchronized (CONTROLLERS) {
+            controller = CONTROLLERS.get(activity);
+        }
+        if (controller == null) {
+            Log.i(TAG, "CEM action popup: no toolbar controller for " + actionId);
+            return;
+        }
+        View anchor = controller.actionViews.get(actionId);
+        controller.togglePopup(actionId, anchor != null ? anchor : fallbackAnchor);
     }
 
     @Nullable
@@ -182,21 +353,24 @@ final class ExtensionActionButtons {
         if (action.icon != null) {
             button.setImageBitmap(action.icon);
         } else {
-            button.setImageDrawable(ui.getResources().getDrawable(
-                    R.drawable.chrome_extension, ui.getTheme()));
+            Drawable fallback = ui.getResources().getDrawable(
+                    R.drawable.chrome_extension, ui.getTheme());
+            ExtensionToolbarInjector.applyHostIconTint(activity, fallback);
+            button.setImageDrawable(fallback);
         }
         button.setScaleType(ImageButton.ScaleType.CENTER);
-        button.setBackground(selectableItemBackground(ui));
+        button.setBackground(ExtensionToolbarInjector.selectableItemBackground(
+                activity, ui));
         button.setContentDescription(action.title);
+        button.setTooltipText(action.title);
         button.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (action.hasPopup) {
-                    // Upstream shows the extension popup here; the popup page
-                    // surface is G7. Do not dispatch onClicked for an action
-                    // that declares a popup.
-                    Log.i(TAG, "CEM toolbar action has popup; popup surface pending id="
-                            + action.id);
+                    // Upstream behavior: a click opens the manifest popup and
+                    // does not dispatch action.onClicked. Clicking the same
+                    // action while its popup is open closes it.
+                    togglePopup(action.id, v);
                     return;
                 }
                 source.clickAction(action.id, new ExtensionsDataSource.ToggleCallback() {
@@ -238,6 +412,44 @@ final class ExtensionActionButtons {
         return frame;
     }
 
+    private void togglePopup(@NonNull String actionId, @NonNull View anchor) {
+        ExtensionPopupWindow existing = openPopup;
+        if (existing != null) {
+            boolean sameAction = actionId.equals(existing.actionId());
+            existing.close();
+            openPopup = null;
+            if (sameAction) {
+                return;
+            }
+        }
+        openPopup = ExtensionPopupWindow.open(activity, ui, anchor, source, actionId,
+                new ExtensionPopupWindow.Listener() {
+                    @Override
+                    public void onClosed(@NonNull ExtensionPopupWindow window) {
+                        if (openPopup == window) {
+                            openPopup = null;
+                        }
+                    }
+                });
+    }
+
+    private static String signature(@NonNull List<ExtensionsDataSource.Action> actions) {
+        StringBuilder builder = new StringBuilder();
+        for (ExtensionsDataSource.Action action : actions) {
+            builder.append(action.id).append('|')
+                    .append(action.title).append('|')
+                    .append(action.badgeText).append('|')
+                    .append(action.hasPopup ? '1' : '0')
+                    .append(action.icon == null ? '0' : '1')
+                    .append(action.badgeBackgroundColor).append('|')
+                    .append(action.badgeTextColor).append('|')
+                    .append(action.hasBadgeBackgroundColor ? '1' : '0')
+                    .append(action.hasBadgeTextColor ? '1' : '0')
+                    .append(';');
+        }
+        return builder.toString();
+    }
+
     private ViewGroup.LayoutParams layoutParams() {
         int width = dimen("toolbar_button_width", dp(48));
         if (container instanceof LinearLayout) {
@@ -247,21 +459,6 @@ final class ExtensionActionButtons {
             return params;
         }
         return new ViewGroup.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT);
-    }
-
-    @Nullable
-    private static Drawable selectableItemBackground(@NonNull Context context) {
-        TypedValue value = new TypedValue();
-        boolean resolved = context.getTheme().resolveAttribute(
-                android.R.attr.selectableItemBackgroundBorderless, value, true);
-        if (!resolved || value.resourceId == 0) {
-            return null;
-        }
-        try {
-            return context.getDrawable(value.resourceId);
-        } catch (Throwable t) {
-            return null;
-        }
     }
 
     private int dimen(@NonNull String name, int fallback) {

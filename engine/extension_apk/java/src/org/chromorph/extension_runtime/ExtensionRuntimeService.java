@@ -11,11 +11,14 @@ import android.content.Intent;
 import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
+import android.view.Surface;
 
 import org.cem.enginehost.EngineIpcService;
 import org.cem.enginehost.EngineRuntime;
 import org.chromium.base.library_loader.LibraryProcessType;
 import org.chromium.content_public.browser.BrowserStartupController;
+import org.chromium.content_public.browser.WebContents;
+import org.chromium.ui.base.WindowAndroid;
 import org.jni_zero.JniType;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.NativeMethods;
@@ -358,6 +361,33 @@ public class ExtensionRuntimeService extends EngineIpcService {
 
         @JniType("std::string")
         String nativeDnrEvaluate(@JniType("std::string") String request);
+
+        @JniType("std::string")
+        String nativePopupCreate(
+                @JniType("std::string") String popupId,
+                @JniType("std::string") String extensionId,
+                @JniType("ui::WindowAndroid*") WindowAndroid windowAndroid);
+
+        @JniType("content::WebContents*")
+        WebContents nativePopupWebContents(@JniType("std::string") String popupId);
+
+        boolean nativePopupLoad(@JniType("std::string") String popupId);
+
+        boolean nativePopupAttachSurface(
+                @JniType("std::string") String popupId,
+                Surface surface,
+                int width,
+                int height);
+
+        boolean nativePopupDetachSurface(@JniType("std::string") String popupId);
+
+        void nativePopupResize(
+                @JniType("std::string") String popupId, int width, int height);
+
+        @JniType("std::string")
+        String nativePopupState(@JniType("std::string") String popupId);
+
+        void nativePopupDestroy(@JniType("std::string") String popupId);
 
         void nativeStop();
     }
