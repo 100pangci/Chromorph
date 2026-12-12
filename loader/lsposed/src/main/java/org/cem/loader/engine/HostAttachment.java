@@ -567,12 +567,24 @@ public final class HostAttachment {
         return sManifest;
     }
 
+    /**
+     * The live engine peer, or {@code null} before attachment and after shutdown.
+     *
+     * <p>Shared with the grafted extension UI, which reads the same
+     * {@code engine.extension.list} rows the capability probe already consumes.
+     * Callers must not block the UI thread on requests.
+     */
+    public static IpcPeer peer() {
+        return sPeer;
+    }
+
     public static void shutdown() {
         sShuttingDown = true;
         EngineBridge bridge;
         synchronized (HostAttachment.class) {
             bridge = sBridge;
             sBridge = null;
+            sPeer = null;
         }
         if (bridge != null) {
             bridge.close("host shutdown");

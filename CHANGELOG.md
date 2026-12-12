@@ -110,6 +110,21 @@ software at present.
   [Production static evidence](artifacts/phase8-extension-g5-production-static.json) ·
   [M3b disable-across-restart](artifacts/official-chrome-m3-disable-restore.json) ·
   [Production ACL](artifacts/official-chrome-acl-production.json)
+- Phase 8 G6 grafts the upstream extensions toolbar entry into official
+  Chrome. The loader retries after `Activity.onCreate` on the main looper,
+  finds the host strip by its `toolbar_buttons` resource-entry name (no
+  obfuscated class or field is named), and appends an `ImageButton` using the
+  upstream M159 `chrome_extension` vector. Tapping it opens an extensions menu
+  ported from the M159 `extensions_menu` layout structure; rows come from
+  `engine.extension.list` over the authenticated IPC session, not from a local
+  model. Module resources are resolved through the module's own package
+  context: resolving module ids against the host had crashed Chrome with
+  `Resources$NotFoundException` on the first injection attempt. Eight
+  on-device checks pass (injection, engine session, registry probe,
+  accessibility reachability, menu open, row count equals the registry count,
+  menu text in the host, screenshot), and M2 still passes 19/19.
+  [G6 evidence](artifacts/official-chrome-g6-extensions-ui.json) ·
+  [screenshot](artifacts/official-chrome-g6-extensions-ui.png)
 - Initial public source release under GPL-3.0-or-later.
 - Phase 6 capability framework: evidence-backed `CapabilityRegistry` (no
   AVAILABLE without validation, no provider stealing a validated contract),

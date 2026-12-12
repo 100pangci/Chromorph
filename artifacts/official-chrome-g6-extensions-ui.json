@@ -1,0 +1,51 @@
+{
+  "schema": "cem.official-chrome-g6-extensions-ui/1",
+  "serial": "9acdf429",
+  "run_id": "20261212T080751Z",
+  "checks": [
+    {
+      "check": "toolbar-entry-injected",
+      "pass": true,
+      "detail": "12-12 16:07:50.596 17875 17875 I CEM     : CEM toolbar entry injected: container=id=toolbar_buttons children=4 button=162px"
+    },
+    {
+      "check": "engine-session-ready",
+      "pass": true,
+      "detail": "12-12 16:07:51.091 17875 17895 I CEM     : CEM engine session 0800c871-a58a-437b-9157-e864fa6d8ba9 gen=0 caps=16"
+    },
+    {
+      "check": "engine-registry-probe",
+      "pass": true,
+      "detail": "12-12 16:07:51.337 17875 17959 I CEM     : CEM engine registry probe: count=3 first=cchinagccheacnebkpnajdbcjecddcho"
+    },
+    {
+      "check": "toolbar-entry-visible",
+      "pass": true,
+      "detail": "accessibility node [1278,120][1440,309]"
+    },
+    {
+      "check": "menu-opened",
+      "pass": true,
+      "detail": "12-12 16:07:53.980 17875 17875 I CEM     : CEM extensions menu rows=3 first=cchinagccheacnebkpnajdbcjecddcho"
+    },
+    {
+      "check": "menu-rows-match-registry",
+      "pass": true,
+      "detail": "menu rows=3 registry count=3"
+    },
+    {
+      "check": "menu-shown-in-host",
+      "pass": true,
+      "detail": "marker found"
+    },
+    {
+      "check": "screenshot-captured",
+      "pass": true,
+      "detail": "/home/ywpc/Project/Code/自用工具/Chromorph/artifacts/official-chrome-g6-extensions-ui.png"
+    }
+  ],
+  "failed": 0,
+  "screenshot": "/home/ywpc/Project/Code/自用工具/Chromorph/artifacts/official-chrome-g6-extensions-ui.png",
+  "logcat": "/home/ywpc/Project/Code/自用工具/Chromorph/artifacts/official-chrome-g6-extensions-ui-logcat.txt",
+  "passed": 8
+}

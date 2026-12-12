@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Grafted from Chrome M159
+  chrome/browser/ui/android/extensions/java/res/layout/extensions_menu.xml.
+  The header/list/zero-state structure and min width follow upstream; the
+  coordinator wiring (ExtensionsMenuMediator and its bridges) is replaced by
+  the loader's IPC data source because the host does not ship the extension UI
+  classes. IDs are kept close to upstream names so a later full coordinator
+  port can reuse this file.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/extensions_menu_main_page"
+    android:layout_width="320dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/cem_extensions_menu_bg"
+    android:elevation="8dp"
+    android:orientation="vertical"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <TextView
+        android:id="@+id/extensions_menu_header_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="2dp"
+        android:text="@string/cem_extensions_menu_title"
+        android:textAppearance="?android:attr/textAppearanceMedium"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/extensions_menu_header_count"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="6dp"
+        android:textAppearance="?android:attr/textAppearanceSmall" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?android:attr/listDivider" />
+
+    <ListView
+        android:id="@+id/extensions_menu_items"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxHeight="420dp"
+        android:divider="@null"
+        android:dividerHeight="0dp" />
+
+    <TextView
+        android:id="@+id/extensions_menu_zero_state"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:padding="24dp"
+        android:text="@string/cem_extensions_menu_empty"
+        android:textAppearance="?android:attr/textAppearanceMedium"
+        android:visibility="gone" />
+</LinearLayout>

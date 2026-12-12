@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Chinese (Simplified) copy of the grafted extension toolbar strings.
+-->
+<resources>
+    <string name="cem_extensions_button_description">扩展程序</string>
+    <string name="cem_extensions_menu_title">扩展程序</string>
+    <string name="cem_extensions_menu_loading">正在加载…</string>
+    <string name="cem_extensions_menu_empty">没有已安装的扩展程序</string>
+    <string name="cem_extensions_menu_enabled">已启用</string>
+    <string name="cem_extensions_menu_disabled">已停用</string>
+    <string name="cem_extensions_menu_count">已安装 %1$d 个</string>
+</resources>

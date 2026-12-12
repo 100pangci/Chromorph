@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  English defaults for the grafted extension toolbar. The button label follows
+  the upstream accessibility name for the extensions menu anchor
+  (acc_name_extensions_button in Chrome's GRD); the menu strings mirror the
+  upstream extensions_menu layouts. Translated copies live in values-zh-rCN.
+-->
+<resources>
+    <string name="cem_extensions_button_description">Extensions</string>
+    <string name="cem_extensions_menu_title">Extensions</string>
+    <string name="cem_extensions_menu_loading">Loading…</string>
+    <string name="cem_extensions_menu_empty">No extensions installed</string>
+    <string name="cem_extensions_menu_enabled">Enabled</string>
+    <string name="cem_extensions_menu_disabled">Disabled</string>
+    <string name="cem_extensions_menu_count">%1$d installed</string>
+</resources>

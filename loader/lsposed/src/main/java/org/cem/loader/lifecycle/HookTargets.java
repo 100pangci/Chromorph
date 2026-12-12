@@ -91,6 +91,22 @@ public final class HookTargets {
     }
 
     /**
+     * Receives every live {@link android.app.Activity} whose lifecycle entry
+     * point fired. Used by the grafted extension UI to find a toolbar after the
+     * activity's view tree exists; the observer must not throw into the host.
+     */
+    public interface ActivityObserver {
+        void onActivityReady(@NonNull android.app.Activity activity);
+    }
+
+    private static volatile ActivityObserver sActivityObserver;
+
+    /** Installs (or clears) the activity observer. Safe to call at any time. */
+    public static void setActivityObserver(@Nullable ActivityObserver observer) {
+        sActivityObserver = observer;
+    }
+
+    /**
      * Declaring classes already hooked by {@link #installManifestDerivedHooks}.
      * Process-wide so the post-startup retry does not double-hook.
      */
@@ -487,6 +503,17 @@ public final class HookTargets {
                     sink.onBrowserProcessReady(evidence);
                 } catch (Throwable ignored) {
                     // Sink implementations log their own failures.
+                }
+                Object self = param.thisObject;
+                if (self instanceof android.app.Activity) {
+                    ActivityObserver observer = sActivityObserver;
+                    if (observer != null) {
+                        try {
+                            observer.onActivityReady((android.app.Activity) self);
+                        } catch (Throwable ignored) {
+                            // UI grafting is best-effort and must not reach the host.
+                        }
+                    }
                 }
             }
         };

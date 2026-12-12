@@ -39,6 +39,11 @@ artifacts/*
 !artifacts/official-chrome-m7-cdp-logcat.txt
 !artifacts/official-chrome-m8-dnr-logcat.txt
 !artifacts/official-chrome-m9-page-bridge-logcat.txt
+# Phase 8 G6: the grafted extensions toolbar entry and menu in official
+# Chrome. The log is a direct `adb logcat -d` capture; the screenshot is the
+# real device frame from the same run.
+!artifacts/official-chrome-g6-extensions-ui-logcat.txt
+!artifacts/official-chrome-g6-extensions-ui.png
 
 # Test-only engine host ACL variant. Selected by cem_enginehost_acceptance=true
 # and generated during the acceptance build; it must never enter a release

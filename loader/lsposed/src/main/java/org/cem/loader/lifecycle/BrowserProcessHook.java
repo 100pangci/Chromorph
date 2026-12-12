@@ -80,6 +80,12 @@ public final class BrowserProcessHook {
             return;
         }
 
+        // The grafted extension UI follows every manifest activity the lifecycle
+        // hooks resolve. Registration precedes hook installation so the first
+        // activity to initialise is already covered.
+        HookTargets.setActivityObserver(
+                activity -> org.cem.loader.ui.ExtensionToolbarInjector.onActivityReady(activity));
+
         HookTargets.Resolution early = HookTargets.installEarly(app, lpparam.classLoader,
                 evidence -> onBrowserProcessReady(evidence, app, adapter, fingerprint, report,
                         lpparam));

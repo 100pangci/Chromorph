@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Popup background for the grafted extensions menu. Radius follows the upstream
+  extensions_menu_containment_corner_radius (12dp); the fill follows the
+  host's current popup background so the menu tracks Chrome's theme.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="12dp" />
+    <solid android:color="?android:attr/colorBackground" />
+</shape>

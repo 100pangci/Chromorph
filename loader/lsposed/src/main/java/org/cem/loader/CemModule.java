@@ -105,6 +105,35 @@ public class CemModule implements IXposedHookLoadPackage, IXposedHookZygoteInit 
                         }
                     }
                 });
+
+        // The extension toolbar needs the live activity, and the manifest-derived
+        // hooks (T2) fire too late on a warm start: the tabbed activity may have
+        // finished initialising before the late pass installs them. Hooking the
+        // framework Activity.onCreate covers every activity in this process from
+        // the first launch, names no obfuscated host class, and hands the
+        // injector an instance it can retry against until the view tree exists.
+        try {
+            XposedHelpers.findAndHookMethod(
+                    android.app.Activity.class,
+                    "onCreate",
+                    android.os.Bundle.class,
+                    new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam param) {
+                            try {
+                                Object self = param.thisObject;
+                                if (self instanceof android.app.Activity) {
+                                    org.cem.loader.ui.ExtensionToolbarInjector.onActivityReady(
+                                            (android.app.Activity) self);
+                                }
+                            } catch (Throwable ignored) {
+                                // UI grafting is best-effort.
+                            }
+                        }
+                    });
+        } catch (Throwable t) {
+            Log.w(TAG, "CEM activity hook unavailable: " + t);
+        }
     }
 
     private void onHostApplicationCreated(Application app, XC_LoadPackage.LoadPackageParam lpparam) {
