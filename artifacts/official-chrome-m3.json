@@ -25,17 +25,17 @@
     },
     {
       "check": "install-ok",
-      "detail": "id=hlofcoeaeceogjebhjajjknaclpmoghi",
+      "detail": "id=ppghdbnmmbpcndnckilbilaoefajapch",
       "pass": true
     },
     {
       "check": "install-id",
-      "detail": "hlofcoeaeceogjebhjajjknaclpmoghi",
+      "detail": "ppghdbnmmbpcndnckilbilaoefajapch",
       "pass": true
     },
     {
       "check": "install-registry-row",
-      "detail": "{\"api_permissions\": [\"storage\"], \"enabled\": true, \"host_permissions\": [], \"id\": \"hlofcoeaeceogjebhjajjknaclpmoghi\", \"location\": \"unpacked\", \"name\": \"CEM Engine Management Fixture\", \"type\": \"extension\", \"version\": \"1.0.0\"}",
+      "detail": "{\"api_permissions\": [\"storage\"], \"enabled\": true, \"host_permissions\": [], \"id\": \"ppghdbnmmbpcndnckilbilaoefajapch\", \"location\": \"unpacked\", \"name\": \"CEM Engine Management Fixture\", \"type\": \"extension\", \"version\": \"1.0.0\"}",
       "pass": true
     },
     {
@@ -60,7 +60,7 @@
     },
     {
       "check": "restart-restored-id",
-      "detail": "installed=hlofcoeaeceogjebhjajjknaclpmoghi managed=hlofcoeaeceogjebhjajjknaclpmoghi",
+      "detail": "installed=ppghdbnmmbpcndnckilbilaoefajapch managed=ppghdbnmmbpcndnckilbilaoefajapch",
       "pass": true
     },
     {
@@ -86,7 +86,7 @@
   "engine_restarted": true,
   "failed": 0,
   "install": {
-    "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+    "id": "ppghdbnmmbpcndnckilbilaoefajapch",
     "ok": true,
     "peer_capabilities": {
       "engine.capabilities": "AVAILABLE",
@@ -108,10 +108,10 @@
     },
     "phase": "install",
     "schema": "cem.ipcdriver-m3/1",
-    "session_id": "9e083937-0999-4e48-b2ed-86462c9ac93a",
+    "session_id": "25c692e4-d17a-4ec7-a81c-520b3ae34b3b",
     "steps": [
       {
-        "duration_ms": 140,
+        "duration_ms": 141,
         "method": "engine.extension.install",
         "ok": true,
         "result": {
@@ -121,24 +121,24 @@
             ],
             "enabled": true,
             "host_permissions": [],
-            "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+            "id": "ppghdbnmmbpcndnckilbilaoefajapch",
             "location": "unpacked",
             "name": "CEM Engine Management Fixture",
             "type": "extension",
             "version": "1.0.0"
           },
-          "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+          "id": "ppghdbnmmbpcndnckilbilaoefajapch",
           "method": "engine.extension.install",
           "name": "CEM Engine Management Fixture",
           "ok": true,
           "operation_id": 1,
-          "path": "/data/user/0/org.chromorph.extension_runtime/files/cem/extension-staging/dc9f83dc-fd5b-4505-9ef1-f5a731f6ef76",
+          "path": "/data/user/0/org.chromorph.extension_runtime/files/cem/extension-staging/9bdd1d28-6783-4c8c-8492-c6df0cb63a23",
           "state": "INSTALLED",
           "version": "1.0.0"
         }
       },
       {
-        "duration_ms": 38,
+        "duration_ms": 20,
         "method": "engine.extension.get",
         "ok": true,
         "result": {
@@ -148,7 +148,7 @@
             ],
             "enabled": true,
             "host_permissions": [],
-            "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+            "id": "ppghdbnmmbpcndnckilbilaoefajapch",
             "location": "unpacked",
             "name": "CEM Engine Management Fixture",
             "type": "extension",
@@ -158,7 +158,7 @@
         }
       },
       {
-        "duration_ms": 13,
+        "duration_ms": 9,
         "method": "engine.extension.list",
         "ok": true,
         "result": {
@@ -199,7 +199,7 @@
               ],
               "enabled": true,
               "host_permissions": [],
-              "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
               "location": "unpacked",
               "name": "CEM Engine Management Fixture",
               "type": "extension",
@@ -211,7 +211,7 @@
               ],
               "enabled": true,
               "host_permissions": [],
-              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
+              "id": "ppghdbnmmbpcndnckilbilaoefajapch",
               "location": "unpacked",
               "name": "CEM Engine Management Fixture",
               "type": "extension",
@@ -225,11 +225,11 @@
   },
   "install_meta": {
     "activity": "dev.cem.ipcdriver/.InstallActivity",
-    "elapsed_ms": 794
+    "elapsed_ms": 902
   },
   "log_out": "/home/ywpc/Project/Code/\u81ea\u7528\u5de5\u5177/Chromorph/artifacts/official-chrome-m3-logcat.txt",
   "manage": {
-    "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+    "id": "ppghdbnmmbpcndnckilbilaoefajapch",
     "ok": true,
     "peer_capabilities": {
       "engine.capabilities": "AVAILABLE",
@@ -251,10 +251,10 @@
     },
     "phase": "manage",
     "schema": "cem.ipcdriver-m3/1",
-    "session_id": "567ee47c-d619-4571-b0c2-502d6d9f1988",
+    "session_id": "9e96d130-47f5-4ce0-bc44-d466dc80147b",
     "steps": [
       {
-        "duration_ms": 23,
+        "duration_ms": 32,
         "method": "engine.extension.list",
         "ok": true,
         "result": {
@@ -295,7 +295,7 @@
               ],
               "enabled": true,
               "host_permissions": [],
-              "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
               "location": "unpacked",
               "name": "CEM Engine Management Fixture",
               "type": "extension",
@@ -307,7 +307,7 @@
               ],
               "enabled": true,
               "host_permissions": [],
-              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
+              "id": "ppghdbnmmbpcndnckilbilaoefajapch",
               "location": "unpacked",
               "name": "CEM Engine Management Fixture",
               "type": "extension",
@@ -318,7 +318,7 @@
         }
       },
       {
-        "duration_ms": 23,
+        "duration_ms": 19,
         "method": "engine.extension.disable",
         "ok": true,
         "result": {
@@ -329,13 +329,13 @@
             ],
             "enabled": false,
             "host_permissions": [],
-            "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+            "id": "ppghdbnmmbpcndnckilbilaoefajapch",
             "location": "unpacked",
             "name": "CEM Engine Management Fixture",
             "type": "extension",
             "version": "1.0.0"
           },
-          "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+          "id": "ppghdbnmmbpcndnckilbilaoefajapch",
           "installed_count": 4,
           "ok": true,
           "operation_in_progress": false,
@@ -343,7 +343,7 @@
         }
       },
       {
-        "duration_ms": 9,
+        "duration_ms": 14,
         "method": "engine.extension.get",
         "ok": true,
         "result": {
@@ -353,7 +353,7 @@
             ],
             "enabled": false,
             "host_permissions": [],
-            "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+            "id": "ppghdbnmmbpcndnckilbilaoefajapch",
             "location": "unpacked",
             "name": "CEM Engine Management Fixture",
             "type": "extension",
@@ -363,7 +363,7 @@
         }
       },
       {
-        "duration_ms": 11,
+        "duration_ms": 18,
         "method": "engine.extension.list",
         "ok": true,
         "result": {
@@ -402,9 +402,9 @@
               "api_permissions": [
                 "storage"
               ],
-              "enabled": false,
+              "enabled": true,
               "host_permissions": [],
-              "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
               "location": "unpacked",
               "name": "CEM Engine Management Fixture",
               "type": "extension",
@@ -414,9 +414,9 @@
               "api_permissions": [
                 "storage"
               ],
-              "enabled": true,
+              "enabled": false,
               "host_permissions": [],
-              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
+              "id": "ppghdbnmmbpcndnckilbilaoefajapch",
               "location": "unpacked",
               "name": "CEM Engine Management Fixture",
               "type": "extension",
@@ -427,7 +427,7 @@
         }
       },
       {
-        "duration_ms": 7,
+        "duration_ms": 6,
         "method": "engine.extension.enable",
         "ok": true,
         "result": {
@@ -438,13 +438,13 @@
             ],
             "enabled": true,
             "host_permissions": [],
-            "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+            "id": "ppghdbnmmbpcndnckilbilaoefajapch",
             "location": "unpacked",
             "name": "CEM Engine Management Fixture",
             "type": "extension",
             "version": "1.0.0"
           },
-          "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+          "id": "ppghdbnmmbpcndnckilbilaoefajapch",
           "installed_count": 4,
           "ok": true,
           "operation_in_progress": false,
@@ -452,7 +452,7 @@
         }
       },
       {
-        "duration_ms": 3,
+        "duration_ms": 14,
         "method": "engine.extension.get",
         "ok": true,
         "result": {
@@ -462,7 +462,7 @@
             ],
             "enabled": true,
             "host_permissions": [],
-            "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+            "id": "ppghdbnmmbpcndnckilbilaoefajapch",
             "location": "unpacked",
             "name": "CEM Engine Management Fixture",
             "type": "extension",
@@ -472,7 +472,7 @@
         }
       },
       {
-        "duration_ms": 6,
+        "duration_ms": 33,
         "method": "engine.extension.reload",
         "ok": true,
         "result": {
@@ -483,13 +483,13 @@
             ],
             "enabled": false,
             "host_permissions": [],
-            "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+            "id": "ppghdbnmmbpcndnckilbilaoefajapch",
             "location": "unpacked",
             "name": "CEM Engine Management Fixture",
             "type": "extension",
             "version": "1.0.0"
           },
-          "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+          "id": "ppghdbnmmbpcndnckilbilaoefajapch",
           "installed_count": 4,
           "ok": true,
           "operation_in_progress": false,
@@ -497,7 +497,7 @@
         }
       },
       {
-        "duration_ms": 9,
+        "duration_ms": 28,
         "method": "engine.extension.get",
         "ok": true,
         "result": {
@@ -507,7 +507,7 @@
             ],
             "enabled": true,
             "host_permissions": [],
-            "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+            "id": "ppghdbnmmbpcndnckilbilaoefajapch",
             "location": "unpacked",
             "name": "CEM Engine Management Fixture",
             "type": "extension",
@@ -517,7 +517,7 @@
         }
       },
       {
-        "duration_ms": 6,
+        "duration_ms": 7,
         "method": "engine.extension.list",
         "ok": true,
         "result": {
@@ -558,7 +558,7 @@
               ],
               "enabled": true,
               "host_permissions": [],
-              "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
               "location": "unpacked",
               "name": "CEM Engine Management Fixture",
               "type": "extension",
@@ -570,7 +570,7 @@
               ],
               "enabled": true,
               "host_permissions": [],
-              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
+              "id": "ppghdbnmmbpcndnckilbilaoefajapch",
               "location": "unpacked",
               "name": "CEM Engine Management Fixture",
               "type": "extension",
@@ -581,13 +581,13 @@
         }
       },
       {
-        "duration_ms": 14,
+        "duration_ms": 12,
         "method": "engine.extension.uninstall",
         "ok": true,
         "result": {
           "enabled_count": 3,
           "extension": null,
-          "id": "hlofcoeaeceogjebhjajjknaclpmoghi",
+          "id": "ppghdbnmmbpcndnckilbilaoefajapch",
           "installed_count": 3,
           "ok": true,
           "operation_in_progress": false,
@@ -595,8 +595,8 @@
         }
       },
       {
-        "duration_ms": 11,
-        "error": "org.cem.loader.ipc.IpcException: engine.extension.get failed [NOT_FOUND]: no installed extension has id hlofcoeaeceogjebhjajjknaclpmoghi",
+        "duration_ms": 9,
+        "error": "org.cem.loader.ipc.IpcException: engine.extension.get failed [NOT_FOUND]: no installed extension has id ppghdbnmmbpcndnckilbilaoefajapch",
         "expected": "NOT_FOUND",
         "expected_satisfied": true,
         "method": "engine.extension.get",
@@ -658,8 +658,8 @@
   },
   "manage_meta": {
     "activity": "dev.cem.ipcdriver/.ManageActivity",
-    "elapsed_ms": 1861
+    "elapsed_ms": 1843
   },
   "passed": 12,
-  "run_id": "20261212T093014Z"
+  "run_id": "20261212T110418Z"
 }

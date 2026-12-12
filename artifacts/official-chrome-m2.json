@@ -1,6 +1,6 @@
 {
   "schema": "cem.official-chrome-m2/1",
-  "run_id": "20261212T093110Z",
+  "run_id": "20261212T110413Z",
   "result": "pass",
   "attached_after_seconds": 3.17,
   "chrome_version": "158.0.8127.107",
@@ -63,7 +63,7 @@
     {
       "check": "server commits the session before HELLO_ACK is sent",
       "pass": true,
-      "detail": "binder:4628_3 -> binder:4628_3"
+      "detail": "binder:12815_5 -> binder:12815_5"
     },
     {
       "check": "engine.health is requested after the client handshake is ACTIVE",

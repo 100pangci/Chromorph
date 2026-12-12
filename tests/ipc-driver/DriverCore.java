@@ -80,7 +80,15 @@ final class DriverCore {
     private static final long WORKER_OBSERVATION_TIMEOUT_MS = 20000;
     /** How long DNR static rulesets may take to load after install. */
     private static final long DNR_LOAD_TIMEOUT_MS = 15000;
+    /** The MV3 worker must start and set the badge before the UI phase. */
+    private static final long ACTION_BADGE_TIMEOUT_MS = 30000;
+    /** The acceptance script taps the toolbar while this phase waits. */
+    private static final long ACTION_CLICK_TIMEOUT_MS = 180000;
+    /** The retry window for reading the click the worker recorded. */
+    private static final long ACTION_STORAGE_TIMEOUT_MS = 60000;
     private static final String ID_FILE = "m3-install-id.txt";
+    /** Manifest name of the G6 action/badge fixture (see tests/fixtures). */
+    private static final String ACTION_FIXTURE_NAME = "CEM Action Badge Fixture";
 
     private final Context context;
     private final CountDownLatch connected = new CountDownLatch(1);
@@ -373,6 +381,203 @@ final class DriverCore {
      * public key derives. No byte of the archive comes from outside the
      * process, so the phase cannot be pointed at an arbitrary CRX.
      */
+    /**
+     * G6 phase: install the action/badge fixture and keep the session open
+     * while the acceptance script drives the host toolbar.
+     *
+     * <p>The driver proves the engine-side truth: the runtime's real
+     * {@code ExtensionAction} exposes the worker-set badge, its icon is a
+     * decoded upstream bitmap, and the host's toolbar click reaches the
+     * worker through {@code action.onClicked}. The fixture stays installed so
+     * the UI half can assert the injected button; {@link
+     * #runActionBadgeCleanup()} removes it afterwards.
+     */
+    boolean runActionBadge() {
+        Map<String, Object> report = baseReport("action-badge");
+        report.put("schema", "cem.ipcdriver-g6-action/1");
+        List<Object> steps = new ArrayList<>();
+        report.put("steps", steps);
+        boolean ok = false;
+        String id = null;
+        try {
+            connectAndWait(report);
+            Map<String, Object> params = new LinkedHashMap<>();
+            params.put("zip", FixtureData.ACTION_ZIP_B64);
+            Map<String, Object> install = call("engine.extension.install", params);
+            ok = addStep(steps, install);
+            Object result = install.get("result");
+            if (result instanceof Map) {
+                Object rawId = ((Map<?, ?>) result).get("id");
+                if (rawId instanceof String) {
+                    id = (String) rawId;
+                }
+            }
+            report.put("id", id);
+            if (id == null) {
+                throw new IOException("install returned no id");
+            }
+            saveInstalledId(id);
+
+            // The MV3 worker sets the badge at startup; wait for the runtime's
+            // real ExtensionAction to observe it.
+            Map<String, Object> badge = waitForActionBadge(id, "G6",
+                    ACTION_BADGE_TIMEOUT_MS);
+            Map<String, Object> action = dict(resultMap(badge).get("action"));
+            report.put("badge_state", action);
+            boolean badgeMatches = "G6".equals(action.get("badge_text"));
+            boolean hasIcon = action.get("icon_png_base64") instanceof String;
+            report.put("badge_matches", Boolean.valueOf(badgeMatches));
+            report.put("icon_present", Boolean.valueOf(hasIcon));
+            Log.i(TAG, "CEMDRIVER action badge ready id=" + id
+                    + " text=" + action.get("badge_text")
+                    + " icon=" + hasIcon);
+            ok &= badgeMatches && hasIcon;
+
+            // The script taps the injected toolbar button. The worker's
+            // action.onClicked listener changes the badge. The browser-side
+            // ExtensionAction is readable even while the worker process is
+            // starting, so the badge is the first observation.
+            //
+            // Reading storage first instead would race that startup: a
+            // storage read waits for the worker, the click event waits behind
+            // the read, and the client-side request timeout can expire before
+            // the worker ever handles the click.
+            Map<String, Object> after = waitForActionBadge(id, "G6+",
+                    ACTION_CLICK_TIMEOUT_MS);
+            Map<String, Object> afterAction =
+                    dict(resultMap(after).get("action"));
+            report.put("badge_after_click", afterAction);
+            boolean badgeUpdated = "G6+".equals(afterAction.get("badge_text"));
+            report.put("badge_updated", Boolean.valueOf(badgeUpdated));
+            Log.i(TAG, "CEMDRIVER action badge updated text="
+                    + afterAction.get("badge_text"));
+            ok &= badgeUpdated;
+
+            // The worker is active now; the same onClicked listener also
+            // recorded the click in storage.local. This is a second,
+            // independent observation of that event.
+            Map<String, Object> observed = waitForActionClick(id,
+                    ACTION_STORAGE_TIMEOUT_MS);
+            Map<String, Object> data = resultData(observed);
+            report.put("observed", data);
+            boolean clicked = numberAtLeast(data, "g6_action_clicks", 1);
+            report.put("click_observed", Boolean.valueOf(clicked));
+            Log.i(TAG, "CEMDRIVER action click observed clicks="
+                    + data.get("g6_action_clicks"));
+            ok &= clicked;
+        } catch (Throwable t) {
+            report.put("error", String.valueOf(t));
+            Log.e(TAG, "CEMDRIVER action/badge phase failed", t);
+        } finally {
+            report.put("ok", Boolean.valueOf(ok));
+            closePeer();
+            writeReport("action-badge", report);
+        }
+        return ok;
+    }
+
+    /**
+     * G6 cleanup: uninstall every installed action/badge fixture.
+     *
+     * <p>Matching is by manifest name, not by the id stored from one phase:
+     * a failed earlier run leaves its fixture behind, and those leftovers all
+     * share the same action title. The acceptance script runs this phase
+     * before the test as well as after it, so the toolbar cannot expose a
+     * stale button that happens to look like the fixture under test.
+     */
+    boolean runActionBadgeCleanup() {
+        Map<String, Object> report = baseReport("action-badge-cleanup");
+        report.put("schema", "cem.ipcdriver-g6-action-cleanup/1");
+        List<Object> steps = new ArrayList<>();
+        report.put("steps", steps);
+        boolean ok = false;
+        try {
+            connectAndWait(report);
+            Map<String, Object> listed = call("engine.extension.list",
+                    new LinkedHashMap<String, Object>());
+            ok = addStep(steps, listed);
+            List<String> ids = actionFixtureIds(listed);
+            report.put("ids", ids);
+            boolean removedAll = true;
+            for (String id : ids) {
+                removedAll &= addStep(steps, call("engine.extension.uninstall",
+                        idParams(id)));
+            }
+            report.put("removed", Integer.valueOf(ids.size()));
+            ok &= removedAll;
+
+            Map<String, Object> after = call("engine.extension.list",
+                    new LinkedHashMap<String, Object>());
+            ok &= addStep(steps, after);
+            List<String> remaining = actionFixtureIds(after);
+            report.put("remaining", remaining);
+            ok &= remaining.isEmpty();
+            Log.i(TAG, "CEMDRIVER action badge cleanup removed=" + ids.size()
+                    + " remaining=" + remaining.size());
+        } catch (Throwable t) {
+            report.put("error", String.valueOf(t));
+            Log.e(TAG, "CEMDRIVER action/badge cleanup failed", t);
+        } finally {
+            report.put("ok", Boolean.valueOf(ok));
+            closePeer();
+            writeReport("action-badge-cleanup", report);
+        }
+        return ok;
+    }
+
+    /** Ids of installed extensions carrying the action/badge fixture name. */
+    @SuppressWarnings("unchecked")
+    private static List<String> actionFixtureIds(Map<String, Object> step) {
+        List<String> ids = new ArrayList<>();
+        Object extensions = resultMap(step).get("extensions");
+        if (!(extensions instanceof List)) {
+            return ids;
+        }
+        for (Object item : (List<Object>) extensions) {
+            if (!(item instanceof Map)) {
+                continue;
+            }
+            Map<String, Object> row = (Map<String, Object>) item;
+            if (ACTION_FIXTURE_NAME.equals(String.valueOf(row.get("name")))) {
+                Object id = row.get("id");
+                if (id instanceof String && !((String) id).isEmpty()) {
+                    ids.add((String) id);
+                }
+            }
+        }
+        return ids;
+    }
+
+    private Map<String, Object> waitForActionBadge(String id, String expected,
+                                                   long timeoutMs) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        Map<String, Object> last = null;
+        while (System.currentTimeMillis() < deadline) {
+            last = callRaw("engine.extension.action", actionParams("get", id));
+            Map<String, Object> action = dict(resultMap(last).get("action"));
+            if (expected.equals(action.get("badge_text"))) {
+                break;
+            }
+            sleepQuietly(400);
+        }
+        return last == null ? new LinkedHashMap<String, Object>() : last;
+    }
+
+    private Map<String, Object> waitForActionClick(String id, long timeoutMs) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        Map<String, Object> last = null;
+        while (System.currentTimeMillis() < deadline) {
+            last = callRaw("engine.extension.storage",
+                    storageGetParams(id, Arrays.asList(
+                            "g6_action_clicks", "g6_action_last_tab")));
+            if (numberAtLeast(resultData(last), "g6_action_clicks", 1)) {
+                break;
+            }
+            sleepQuietly(500);
+        }
+        return last == null ? new LinkedHashMap<String, Object>() : last;
+    }
+
     boolean runCrxInstall() {
         Map<String, Object> report = baseReport("crx");
         report.put("schema", "cem.ipcdriver-g8/1");
@@ -1247,6 +1452,10 @@ final class DriverCore {
             name = "g8-report-crx.json";
         } else if ("crx-restore".equals(phase)) {
             name = "g8-report-crx-restore.json";
+        } else if ("action-badge".equals(phase)) {
+            name = "g6-report-action-badge.json";
+        } else if ("action-badge-cleanup".equals(phase)) {
+            name = "g6-report-action-badge-cleanup.json";
         } else {
             name = "m3-report-" + phase + ".json";
         }

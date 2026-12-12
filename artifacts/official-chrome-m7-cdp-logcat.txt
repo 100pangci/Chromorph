@@ -1,490 +1,525 @@
-12-12 17:32:33.378  7368  7368 I CEM     : CEM module loaded in zygote (/data/app/~~xAsLbpXrJOxXDRlvkaRhfQ==/org.cem.loader-DOKHrYJVlqdAX75DstdzQA==/base.apk)
-12-12 17:32:33.397  7368  7368 I CEM     : CEM attaching to com.android.chrome (com.android.chrome)
-12-12 17:32:33.433  7368  7368 I CEM     : CEM host: HostFingerprint{com.android.chrome, 158.0.8127.107 (812710704), arm64-v8a, chromium=158.0.8127.107}
-12-12 17:32:33.444  7368  7368 I CEM     : CEM native loader loaded from /data/user/0/com.android.chrome/files/cem/native/libcem_loader-arm64-v8a.so
-12-12 17:32:33.444  7368  7368 I CEM     : CEM native probe: status=2;message=host is missing 4/4 required symbols (0/13 total resolved);engine_build=;engine_abi=1;caps=host_allocator:0,host_allocator_array:0,host_delete:0,host_delete_array:0,host_commandline:0,host_pathservice:0,host_featurelist:0,host_task_runner:0,host_web_contents:0,host_extension_registry:0,host_extension_system:0,host_extension_actions:0
-12-12 17:32:33.444  7368  7368 I CEM     : CEM capability report: 5 present, 21 absent, 0 gaps
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT extension_ui — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionUi
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT extension_ui_backend — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionUiBackend
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT extension_ui_backend_impl — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionUiBackendImpl
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT extensions_menu_bridge — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionsMenuBridge
-12-12 17:32:33.444  7368  7368 I CEM     : PRESENT profiles — org.chromium.chrome.browser.profiles.Profile
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT tab_model_selector — class not found: org.chromium.chrome.browser.tabmodel.TabModelSelector
-12-12 17:32:33.444  7368  7368 I CEM     : PRESENT chrome_tabbed_activity — org.chromium.chrome.browser.ChromeTabbedActivity
-12-12 17:32:33.444  7368  7368 I CEM     : PRESENT browser_startup_controller — org.chromium.content.browser.BrowserStartupControllerImpl
-12-12 17:32:33.444  7368  7368 I CEM     : PRESENT application_status — org.chromium.base.ApplicationStatus
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT factory/browser_window_helper — factory class not found: org.chromium.chrome.browser.ui.extensions.browser_window_helper.ExtensionBrowserWindowHelperBridgeFactory
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT factory/side_panel — factory class not found: org.chromium.chrome.browser.ui.extensions.side_panel.ExtensionSidePanelManagerBridgeFactory
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT factory/windowing — factory class not found: org.chromium.chrome.browser.ui.extensions.windowing.ExtensionWindowControllerBridgeFactory
-12-12 17:32:33.444  7368  7368 I CEM     : PRESENT native/libchrome.so — /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!lib/arm64-v8a/libchrome.so
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT native/libmonochrome.so — not present in any installed APK
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT native/host_allocator — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT native/host_allocator_array — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT native/host_delete — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT native/host_delete_array — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT native/host_commandline — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT native/host_pathservice — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT native/host_featurelist — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT native/host_task_runner — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT native/host_web_contents — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT native/host_extension_registry — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT native/host_extension_system — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.444  7368  7368 I CEM     : ABSENT native/host_extension_actions — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.445  7368  7368 I CEM     : CEM adapter: chrome-generic
-12-12 17:32:33.445  7368  7368 W CEM     : CEM: host has no pinned extension system mapping; engine injection is not attempted for this build
-12-12 17:32:33.450  7368  7368 I CEM     : CEM lifecycle hook installed: T1 org.chromium.content.browser.BrowserStartupControllerImpl#browserStartupComplete
-12-12 17:32:33.450  7368  7368 I CEM     : CEM lifecycle hook installed: T1 org.chromium.content.browser.BrowserStartupControllerImpl#minimalBrowserStartupComplete
-12-12 17:32:33.450  7368  7368 I CEM     : CEM lifecycle hook installed: T3 org.chromium.chrome.browser.base.SplitChromeApplication#onCreate
-12-12 17:32:33.450  7368  7368 I CEM     : CEM early lifecycle hooks: 3
-12-12 17:32:33.579  7368  7368 I CEM     : CEM browser process ready (T1 org.chromium.content.browser.BrowserStartupControllerImpl#browserStartupComplete)
-12-12 17:32:33.579  7368  7368 I CEM     : CEM starting host attachment
-12-12 17:32:33.584  7368  7475 I CEM     : CEM attachment: resolving host artifact identity
-12-12 17:32:33.610  7368  7475 D CEM     : CEM host dex unreadable (skipped): split_config.en.apk
-12-12 17:32:33.611  7368  7475 D CEM     : CEM host dex unreadable (skipped): split_config.ja.apk
-12-12 17:32:33.611  7368  7475 D CEM     : CEM host dex unreadable (skipped): split_config.zh.apk
-12-12 17:32:33.634  7467  7467 I CEM     : CEM module loaded in zygote (/data/app/~~xAsLbpXrJOxXDRlvkaRhfQ==/org.cem.loader-DOKHrYJVlqdAX75DstdzQA==/base.apk)
-12-12 17:32:33.653  7467  7467 I CEM     : CEM attaching to com.android.chrome (com.android.chrome:privileged_process0)
-12-12 17:32:33.653  7467  7467 I CEM     : CEM skipping child process com.android.chrome:privileged_process0
-12-12 17:32:33.819  7368  7368 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.ChromeTabbedActivity#finishNativeInitialization
-12-12 17:32:33.819  7368  7368 I CEM     : CEM late lifecycle hook installed: T2 e91#finishNativeInitialization (declared by org.chromium.chrome.browser.media.DocumentPictureInPictureActivity's base)
-12-12 17:32:33.819  7368  7368 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.media.PictureInPictureActivity#finishNativeInitialization
-12-12 17:32:33.819  7368  7368 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.customtabs.CustomTabActivity#finishNativeInitialization
-12-12 17:32:33.819  7368  7368 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.sync.ui.SyncTrustedVaultProxyActivity#finishNativeInitialization
-12-12 17:32:33.819  7368  7368 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.firstrun.LightweightFirstRunActivity#finishNativeInitialization
-12-12 17:32:33.819  7368  7368 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.firstrun.FirstRunActivity#finishNativeInitialization
-12-12 17:32:33.819  7368  7368 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.signin.SigninAndHistorySyncActivity#finishNativeInitialization
-12-12 17:32:33.819  7368  7368 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.customtabs.a#finishNativeInitialization (declared by org.chromium.chrome.browser.webapps.WebappActivity's base)
-12-12 17:32:33.819  7368  7368 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfShareTargetActivity#finishNativeInitialization
-12-12 17:32:33.819  7368  7368 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.searchwidget.SearchActivity#finishNativeInitialization
-12-12 17:32:33.819  7368  7368 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.devtools.DevToolsActivity#finishNativeInitialization
-12-12 17:32:33.828  7368  7368 I CEM     : CEM tab bridge installed: TabImpl constructors and JNI getters hooked
-12-12 17:32:33.828  7368  7368 I CEM     : CEM page bridge installed: injector=org.chromium.content.browser.JavascriptInjectorImpl add=a rules=c
-12-12 17:32:33.828  7368  7368 I CEM     : CEM post-split capability report: CEM capability report: 29 present, 21 absent, 1 gaps
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT extension_ui — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionUi
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT extension_ui_backend — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionUiBackend
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT extension_ui_backend_impl — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionUiBackendImpl
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT extensions_menu_bridge — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionsMenuBridge
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT profiles — org.chromium.chrome.browser.profiles.Profile
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT tab_model_selector — class not found: org.chromium.chrome.browser.tabmodel.TabModelSelector
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT chrome_tabbed_activity — org.chromium.chrome.browser.ChromeTabbedActivity
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_startup_controller — org.chromium.content.browser.BrowserStartupControllerImpl
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT application_status — org.chromium.base.ApplicationStatus
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT factory/browser_window_helper — factory class not found: org.chromium.chrome.browser.ui.extensions.browser_window_helper.ExtensionBrowserWindowHelperBridgeFactory
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT factory/side_panel — factory class not found: org.chromium.chrome.browser.ui.extensions.side_panel.ExtensionSidePanelManagerBridgeFactory
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT factory/windowing — factory class not found: org.chromium.chrome.browser.ui.extensions.windowing.ExtensionWindowControllerBridgeFactory
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT native/libchrome.so — /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!lib/arm64-v8a/libchrome.so
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT native/libmonochrome.so — not present in any installed APK
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT native/host_allocator — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT native/host_allocator_array — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT native/host_delete — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT native/host_delete_array — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT native/host_commandline — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT native/host_pathservice — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT native/host_featurelist — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT native/host_task_runner — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT native/host_web_contents — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT native/host_extension_registry — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT native/host_extension_system — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.828  7368  7368 I CEM     : ABSENT native/host_extension_actions — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook(early)/T1 org.chromium.content.browser.BrowserStartupControllerImpl#browserStartupComplete — installed
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook(early)/T1 org.chromium.content.browser.BrowserStartupControllerImpl#minimalBrowserStartupComplete — installed
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook(early)/T3 org.chromium.chrome.browser.base.SplitChromeApplication#onCreate — installed
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.ChromeTabbedActivity#finishNativeInitialization — installed (late pass)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook/T2 e91#finishNativeInitialization (declared by org.chromium.chrome.browser.media.DocumentPictureInPictureActivity's base) — installed (late pass)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.media.PictureInPictureActivity#finishNativeInitialization — installed (late pass)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.customtabs.CustomTabActivity#finishNativeInitialization — installed (late pass)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.sync.ui.SyncTrustedVaultProxyActivity#finishNativeInitialization — installed (late pass)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.firstrun.LightweightFirstRunActivity#finishNativeInitialization — installed (late pass)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.firstrun.FirstRunActivity#finishNativeInitialization — installed (late pass)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.signin.SigninAndHistorySyncActivity#finishNativeInitialization — installed (late pass)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.customtabs.a#finishNativeInitialization (declared by org.chromium.chrome.browser.webapps.WebappActivity's base) — installed (late pass)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfShareTargetActivity#finishNativeInitialization — installed (late pass)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.searchwidget.SearchActivity#finishNativeInitialization — installed (late pass)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.devtools.DevToolsActivity#finishNativeInitialization — installed (late pass)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT tabs.event_created — state diff over live TabImpl objects (constructors + JNI getters)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT tabs.event_activated — state diff over live TabImpl objects (constructors + JNI getters)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT tabs.event_updated — state diff over live TabImpl objects (constructors + JNI getters)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT tabs.event_removed — state diff over live TabImpl objects (constructors + JNI getters)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT tabs.info_url — TabImpl.getUrl() -> GURL spec accessor
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT tabs.info_title — TabImpl.getTitle()
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT host.tabs.events — real tab transitions forwarded through engine.event.broadcast
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT host.page.script — Chromium JavascriptInjectorImpl, origin-constrained injection (renamed members matched structurally)
-12-12 17:32:33.828  7368  7368 I CEM     : PRESENT host.page.bridge — cemHost Java interface bound to the tab; every send revalidates origin
-12-12 17:32:33.828  7368  7368 I CEM     : GAP extension_system: no extension-system class mapping for host 158.0.8127.107
-12-12 17:32:33.831  7368  7368 I CEM     : CEM host probe loaded from /data/user/0/com.android.chrome/files/cem/native/libcem_host_probe-arm64-v8a.so
-12-12 17:32:33.831  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:33.831  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:33.841  7368  7368 D CEM     : CEM host dex unreadable (skipped): split_config.en.apk
-12-12 17:32:33.841  7368  7368 D CEM     : CEM host dex unreadable (skipped): split_config.ja.apk
-12-12 17:32:33.841  7368  7368 D CEM     : CEM host dex unreadable (skipped): split_config.zh.apk
-12-12 17:32:33.845  7368  7475 I CEM     : CEM host interfaces: host-iface com.android.chrome 158.0.8127.107 (812710704) arm64-v8a build=12bc2fc5eb8176410e9dff1799a0dc9304705c30; webcontents.isIncognito=ZJ#133; webcontents.isDestroyed=ZJ#130
-12-12 17:32:34.019  7368  7475 I CEM     : CEM host identity: HostIdentity{com.android.chrome 158.0.8127.107 (812710704) abi=arm64-v8a build=12bc2fc5eb8176410e9dff1799a0dc9304705c30 complete=true}
-12-12 17:32:34.031  7368  7475 D CEM     : CEM host dex unreadable (skipped): split_config.en.apk
-12-12 17:32:34.031  7368  7475 D CEM     : CEM host dex unreadable (skipped): split_config.ja.apk
-12-12 17:32:34.031  7368  7475 D CEM     : CEM host dex unreadable (skipped): split_config.zh.apk
-12-12 17:32:34.054  7368  7368 I CEM     : CEM host-iface com.android.chrome 158.0.8127.107 (812710704) arm64-v8a build=12bc2fc5eb8176410e9dff1799a0dc9304705c30; webcontents.isIncognito=ZJ#133; webcontents.isDestroyed=ZJ#130
-12-12 17:32:34.058  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:34.058  7368  7368 I CEM     : CEM reflect: probing 21 classes, live wc=1
-12-12 17:32:34.058  7368  7368 I CEM     : CEM reflect: class/WebContentsImpl=ok — visible to the host loader
-12-12 17:32:34.058  7368  7368 I CEM     : CEM reflect: class/WebContentsObserverProxy=ok — visible to the host loader
-12-12 17:32:34.058  7368  7368 I CEM     : CEM reflect: class/JavascriptInjectorImpl=ok — visible to the host loader
-12-12 17:32:34.058  7368  7368 I CEM     : CEM reflect: class/WebContents=ok — visible to the host loader
-12-12 17:32:34.058  7368  7368 I CEM     : CEM reflect: class/JavaScriptCallback=ok — visible to the host loader
-12-12 17:32:34.058  7368  7368 I CEM     : CEM reflect: class/OriginMatcher=ok — visible to the host loader
-12-12 17:32:34.058  7368  7368 I CEM     : CEM reflect: class/TabImpl=ok — visible to the host loader
-12-12 17:32:34.059  7368  7368 I CEM     : CEM reflect: class/TabImplJni=missing — class not found
-12-12 17:32:34.059  7368  7368 I CEM     : CEM reflect: class/Tab=ok — visible to the host loader
-12-12 17:32:34.059  7368  7368 I CEM     : CEM reflect: class/GURL=ok — visible to the host loader
-12-12 17:32:34.060  7368  7368 I CEM     : CEM reflect: class/WebContentsImplJni=missing — class not found
-12-12 17:32:34.060  7368  7368 I CEM     : CEM reflect: class/JavascriptInjectorImplJni=missing — class not found
-12-12 17:32:34.061  7368  7368 I CEM     : CEM reflect: class/OriginMatcherJni=missing — class not found
-12-12 17:32:34.062  7368  7368 I CEM     : CEM reflect: class/GEN_JNI=missing — class not found
-12-12 17:32:34.062  7368  7368 I CEM     : CEM reflect: class/N=missing — class not found
-12-12 17:32:34.063  7368  7368 I CEM     : CEM reflect: class/TabImpl$Natives=missing — class not found
-12-12 17:32:34.064  7368  7368 I CEM     : CEM reflect: class/TabModelSelectorImpl=missing — class not found
-12-12 17:32:34.064  7368  7368 I CEM     : CEM reflect: class/TabModelObserver=missing — class not found
-12-12 17:32:34.065  7368  7368 I CEM     : CEM reflect: class/TabObserver=missing — class not found
-12-12 17:32:34.065  7368  7368 I CEM     : CEM reflect: class/TabCreationState=missing — class not found
-12-12 17:32:34.066  7368  7368 I CEM     : CEM reflect: class/TabLaunchType=missing — class not found
-12-12 17:32:34.066  7368  7368 I CEM     : CEM reflect: webcontents/evaluateJavaScript=missing — evaluateJavaScript(String,JavaScriptCallback) not found
-12-12 17:32:34.067  7368  7368 I CEM     : CEM reflect: webcontents/getUrl=missing — getUrl/getLastCommittedUrl not found
-12-12 17:32:34.067  7368  7368 I CEM     : CEM reflect: webcontents/getTitle=ok — return=java.lang.String
-12-12 17:32:34.067  7368  7368 I CEM     : CEM reflect: webcontents/getVisibility=missing — getVisibility not found
-12-12 17:32:34.067  7368  7368 I CEM     : CEM reflect: WebContents interface methods: getMainFrame/0 getRenderFrameHostFromId/1 getTitle/0 isDestroyed/0 isIncognito/0
-12-12 17:32:34.067  7368  7368 I CEM     : CEM reflect: WebContentsImpl methods: getJavaObject/1 getMainFrame/0 getNativePointer/0 getRenderFrameHostFromId/1 getTitle/0 isIncognito/0 getClass/0
-12-12 17:32:34.068  7368  7368 I CEM     : CEM reflect: tab/fromWebContents=missing — TabImplJni not visible; tab identity unavailable
-12-12 17:32:34.068  7368  7368 I CEM     : CEM reflect: injector/constructor=ok — present [class org.chromium.content.browser.webcontents.WebContentsImpl]
-12-12 17:32:34.068  7368  7368 I CEM     : CEM reflect: injector/instance=ok — created org.chromium.content.browser.JavascriptInjectorImpl
-12-12 17:32:34.068  7368  7368 I CEM     : CEM reflect: injector/addByOrigins=ok — method=a params=[class java.lang.Object, class java.lang.String, class org.chromium.components.origin_matcher.OriginMatcher]
-12-12 17:32:34.068  7368  7368 I CEM     : CEM reflect: injector/originMatcher=ok — method=c returns=List
-12-12 17:32:34.068  7368  7368 I CEM     : CEM reflect: WebContents-interface declared methods: A4()->boolean B1(boolean,)->void B3()->int E2()->ViewAndroidDelegate F(String,ViewAndroidDelegate,rtu,WindowAndroid,c8v,)->void F0(boolean,)->void G(String,)->void G0()->ibd G1()->boolean H2()->boolean I(int,)->void I1()->void J()->int K()->RenderWidgetHostViewImpl K0(GURL,ImageDownloadCallback,)->int L0(Rect,)->void M1()->MessagePort[] N()->GURL N1()->boolean P0()->boolean P1(WindowAndroid,)->void R0()->void S1()->WebContents T0(Class,d8v,)->wcu T2()->boolean T3()->RenderFrameHost V2()->boolean W0(boolean,)->void X2(String,)->void Z0()->void a()->int a0(int,int,int,int,)->void a1(OverscrollRefreshHandler,)->void a2()->int b()->int c()->int d()->boolean d1()->float destroy()->void e3()->void g1()->boolean getMainFrame()->RenderFrameHost getRenderFrameHostFromId(wsb,)->RenderFrameHost getTitle()->String h0(boolean,)->void i4()->boolean isDestroyed()->boolean isIncognito()->boolean k1()->void k3(BrowserControlsOffsetTagDefinitions,)->void l()->int l3()->EventForwarder m3(MessagePayload,String,String,MessagePort[],)->void n4(int,)->void o(int,int,)->void o0(boolean,)->void o3()->void p4()->void q2()->Rect q3()->boolean r1(Rect,)->void r3()->boolean s()->void setSmartClipResultHandler(Handler,)->void stop()->void t1()->WindowAndroid u(int,int,int,)->void u2()->boolean v()->GURL w1()->void x()->NavigationController y(Runnable,)->void y0(int,int,boolean,)->void y2()->boolean z(boolean,)->void z1(lqq,)->void z4(boolean,)->void
-12-12 17:32:34.069  7368  7368 I CEM     : CEM reflect: WebContentsImpl declared methods: A4()->boolean B1(boolean,)->void B3()->int E2()->ViewAndroidDelegate F(String,ViewAndroidDelegate,rtu,WindowAndroid,c8v,)->void F0(boolean,)->void G(String,)->void G0()->ibd G1()->boolean H2()->boolean I(int,)->void I1()->void J()->int K()->RenderWidgetHostViewImpl K0(GURL,ImageDownloadCallback,)->int L0(Rect,)->void M1()->MessagePort[] N()->GURL N1()->boolean P0()->boolean P1(WindowAndroid,)->void R0()->void S1()->WebContents T0(Class,d8v,)->wcu T2()->boolean T3()->RenderFrameHost V2()->boolean W0(boolean,)->void X2(String,)->void Z0()->void a()->int a0(int,int,int,int,)->void a1(OverscrollRefreshHandler,)->void a2()->int addRenderFrameHostToArray(RenderFrameHost[],int,RenderFrameHost,)->void addToBitmapList(List,Bitmap,)->void b()->int c()->int clearNativePtr()->void create(long,NavigationController,)->WebContentsImpl createBitmapList()->List createRenderFrameHostArray(int,)->RenderFrameHost[] createSize(int,int,)->Rect createSizeAndAddToList(List,int,int,)->void createSizeList()->List d()->boolean d1()->float describeContents()->int destroy()->void e(RenderFrameHostImpl,)->void e3()->void g1()->boolean getJavaObject(long,)->WebContentsImpl getMainFrame()->RenderFrameHost getNativePointer()->long getRenderFrameHostFromId(wsb,)->RenderFrameHost getTitle()->String h(RenderFrameHostImpl,)->void h0(boolean,)->void i()->void i4()->boolean isDestroyed()->boolean isIncognito()->boolean j()->Context k()->RenderWidgetHostViewImpl k1()->void k3(BrowserControlsOffsetTagDefinitions,)->void l()->int l3()->EventForwarder m3(MessagePayload,String,String,MessagePort[],)->void n(float,)->void n4(int,)->void o(int,int,)->void o0(boolean,)->void o3()->void onDownloadImageFinished(ImageDownloadCallback,int,int,GURL,List,List,)->void onEvaluateJavaScriptResult(String,JavaScriptCallback,)->void onSmartClipDataExtracted(String,String,int,int,int,int,WebContentsImpl$SmartClipCallback,)->void p4()->void q(int,)->void q2()->Rect q3()->boolean r1(Rect,)->void r3()->boolean reportDanglingPtrToBrowserContext(Throwable,)->void s()->void setSmartClipResultHandler(Handler,)->void stop()->void t1()->WindowAndroid u(int,int,int,)->void u2()->boolean v()->GURL w1()->void writeToParcel(Parcel,int,)->void x()->NavigationController y(Runnable,)->void y0(int,int,boolean,)->void y2()->boolean z(boolean,)->void z1(lqq,)->void z4(boolean,)->void clone()->Object equals(Object,)->boolean finalize()->void getClass()->Class hashCode()->int identityHashCode(Object,)->int identityHashCodeNative(Object,)->int internalClone()->Object notify()->void notifyAll()->void toString()->String wait()->void wait(long,)->void wait(long,int,)->void
-12-12 17:32:34.069  7368  7368 I CEM     : CEM reflect: TabImpl declared methods: A()->void A0(WebContents,)->void B()->void B0()->void C(long,)->void C0(boolean,)->boolean D()->boolean D0()->void E(Callback,)->void E0()->void F(WindowAndroid,ccr,)->void F0(int,)->void G(int,)->void G0()->void H(uoo,mar,)->void H0()->void I()->void I0(WindowAndroid,)->void J()->boolean K()->void L()->boolean M()->jas N()->LoadUrlParams O()->float P()->boolean Q()->int R()->long S()->long T()->boolean U(lxr,)->void V()->void W()->boolean X()->void Y()->GURL Z(lxr,)->void a()->int a0()->void b()->void b0()->void c()->void calculateUserAgentOverrideOption(GURL,)->int clearNativePtr()->void closeTabFromNative(Tab,)->void d()->boolean d0()->WindowAndroid deleteNavigationEntriesFromFrozenState(long,)->void destroy()->int destroyInternal(boolean,)->int e()->boolean e0()->void f()->boolean f0()->boolean g()->eg6 g0(boolean,)->void getCanonicalFilepath()->String getContext()->Context getId()->int getIsPinned()->boolean getJavaObject(long,)->TabImpl getLastShownTimestamp()->long getLaunchType()->int getNativePtr()->long getParentId()->int getProfile()->Profile getTabGroupId()->Token getTabLaunchTypeAtCreation()->int getTitle()->String getUrl()->GURL getUserAgent()->int getUserDataHost()->xcu getView()->View getWebContents()->WebContents getWebContentsStateByteBuffer()->ByteBuffer getWebContentsStateSavedStateVersion()->int h()->boolean h0(int,)->void hide(int,)->void i()->boolean i0()->void isActivated()->boolean isClosing()->boolean isCustomTab()->boolean isDestroyed()->boolean isDragging()->boolean isFrozen()->boolean isHidden()->boolean isIncognito()->boolean isInitialized()->boolean isMultiSelected()->boolean isNativePage()->boolean isOffscreenRendering()->boolean isPdf()->boolean isTrustedWebActivity()->boolean isUserInteractable()->boolean j(LoadUrlParams,)->c7r j0(GURL,)->void k()->boolean k0(int,)->void l()->int l0()->Context loadIfNeeded(boolean,)->boolean m()->void m0(boolean,)->void n()->boolean n0()->void o()->boolean o0(boolean,Runnable,)->void onAlertStateChanged(int,)->void p(int,)->void p0()->void q()->WebContentsState q0(WebContents,)->void r(LoadUrlParams,String,)->void r0(LoadUrlParams,GURL,)->c7r s()->int s0(Runnable,)->boolean setIsPinned(boolean,)->void setMediaState(int,)->void setNativePtr(long,)->void setTabGroupId(Token,)->void show(int,)->void t()->boolean t0(String,boolean,r5k,)->boolean u()->void u0()->void v(int,)->void v0()->void w(boolean,)->void w0()->void x()->muh x0(WebContents,eg6,)->void y()->void y0(ccr,)->void z()->boolean z0(boolean,)->void clone()->Object equals(Object,)->boolean finalize()->void getClass()->Class hashCode()->int identityHashCode(Object,)->int identityHashCodeNative(Object,)->int internalClone()->Object notify()->void notifyAll()->void toString()->String wait()->void wait(long,)->void wait(long,int,)->void
-12-12 17:32:34.069  7368  7368 I CEM     : CEM reflect: WebContentsObserverProxy declared methods: a(Page,wsb,GURL,boolean,int,)->void b(Page,wsb,int,)->void d(WindowAndroid,)->void didChangeThemeColor()->void didChangeVisibleSecurityState()->void didFailLoad(boolean,int,GURL,int,)->void didFinishLoadInPrimaryMainFrame(Page,int,int,GURL,boolean,int,)->void didFinishNavigationInPrimaryMainFrame(NavigationHandle,)->void didFirstVisuallyNonEmptyPaint()->void didRedirectNavigation(NavigationHandle,)->void didStartLoading(GURL,)->void didStartNavigationInPrimaryMainFrame(NavigationHandle,)->void didStopLoading(GURL,boolean,)->void didToggleFullscreenModeForTab(boolean,boolean,)->void documentLoadedInPrimaryMainFrame(Page,int,int,int,)->void f(wsb,)->void frameReceivedUserActivation()->void g(wsb,)->void getFromWebContents(WebContents,)->WebContentsObserverProxy h()->void hasEffectivelyFullscreenVideoChange(boolean,)->void j()->void loadProgressChanged(float,)->void mediaSessionCreated(MediaSession,)->void mediaStartedPlaying(int,boolean,boolean,)->void mediaStoppedPlaying(int,)->void navigationEntriesChanged()->void navigationEntriesDeleted()->void navigationEntryCommitted(LoadCommittedDetails,)->void onBackgroundColorChanged()->void onVisibilityChanged(int,)->void onWebContentsFocused()->void onWebContentsLostFocus()->void primaryMainDocumentElementAvailable()->void primaryMainFrameRenderProcessGone(int,)->void primaryPageChanged(Page,)->void renderFrameCreated(int,int,)->void renderFrameDeleted(int,int,)->void safeAreaConstraintChanged(boolean,)->void titleWasSet(String,)->void viewportFitChanged(int,)->void virtualKeyboardModeChanged(int,)->void wasDiscarded()->void webContentsDestroyed()->void a(Page,wsb,GURL,boolean,int,)->void b(Page,wsb,int,)->void c(WebContents,)->void d(WindowAndroid,)->void didChangeThemeColor()->void didChangeVisibleSecurityState()->void didFailLoad(boolean,int,GURL,int,)->void didFinishNavigationInPrimaryMainFrame(NavigationHandle,)->void didFirstVisuallyNonEmptyPaint()->void didRedirectNavigation(NavigationHandle,)->void didStartLoading(GURL,)->void didStartNavigationInPrimaryMainFrame(NavigationHandle,)->void didStopLoading(GURL,boolean,)->void didToggleFullscreenModeForTab(boolean,boolean,)->void f(wsb,)->void frameReceivedUserActivation()->void g(wsb,)->void hasEffectivelyFullscreenVideoChange(boolean,)->void loadProgressChanged(float,)->void mediaSessionCreated(MediaSession,)->void mediaStartedPlaying(int,boolean,boolean,)->void mediaStoppedPlaying(int,)->void navigationEntriesChanged()->void navigationEntriesDeleted()->void navigationEntryCommitted(LoadCommittedDetails,)->void onBackgroundColorChanged()->void onVisibilityChanged(int,)->void onWebContentsFocused()->void onWebContentsLostFocus()->void primaryMainDocumentElementAvailable()->void primaryMainFrameRenderProcessGone(int,)->void primaryPageChanged(Page,)->void safeAreaConstraintChanged(boolean,)->void titleWasSet(String,)->void viewportFitChanged(int,)->void virtualKeyboardModeChanged(int,)->void wasDiscarded()->void webContentsDestroyed()->void clone()->Object equals(Object,)->boolean finalize()->void getClass()->Class hashCode()->int identityHashCode(Object,)->int identityHashCodeNative(Object,)->int internalClone()->Object notify()->void notifyAll()->void toString()->String wait()->void wait(long,)->void wait(long,int,)->void
-12-12 17:32:34.069  7368  7368 I CEM     : CEM reflect: JavascriptInjectorImpl constructors: (WebContentsImpl,)
-12-12 17:32:34.069  7368  7368 I CEM     : CEM reflect: JavascriptInjectorImpl declared methods: a(Object,String,OriginMatcher,)->void onDestroy()->void clone()->Object equals(Object,)->boolean finalize()->void getClass()->Class hashCode()->int identityHashCode(Object,)->int identityHashCodeNative(Object,)->int internalClone()->Object notify()->void notifyAll()->void toString()->String wait()->void wait(long,)->void wait(long,int,)->void
-12-12 17:32:34.069  7368  7368 I CEM     : CEM reflect: GURL declared methods: a(String,)->GURL b(String,)->GURL c()->void d(int,int,)->String e()->String emptyGURL()->GURL equals(Object,)->boolean f()->GURL g()->String h()->String hashCode()->int i()->String init(String,boolean,Parsed,)->void j()->String k()->String l()->String m(GURL,)->boolean n()->String o()->l9u toNativeGURL(long,long,)->void clone()->Object equals(Object,)->boolean finalize()->void getClass()->Class hashCode()->int identityHashCode(Object,)->int identityHashCodeNative(Object,)->int internalClone()->Object notify()->void notifyAll()->void toString()->String wait()->void wait(long,)->void wait(long,int,)->void
-12-12 17:32:34.070  7368  7368 I CEM     : CEM reflect: jni/WebContentsImplJni=missing — generated JNI proxy class not found
-12-12 17:32:34.070  7368  7368 I CEM     : CEM reflect: jni_zero/GEN_JNI=missing — dispatcher class not found
-12-12 17:32:34.071  7368  7368 I CEM     : CEM reflect: jni_zero/N=missing — dispatcher class not found
-12-12 17:32:34.071  7368  7368 I CEM     : CEM reflect: origin_matcher/create=ok — setRules=c/List serialize=missing destroy=b bad=[] serialized=unavailable
-12-12 17:32:34.071  7368  7368 I CEM     : CEM reflect: webcontents/evaluate-by-signature=missing — no void(String,JavaScriptCallback) on WebContents
-12-12 17:32:34.072  7368  7368 I CEM     : CEM reflect: webcontents/url-method/N=ok — value=null strings[e=127.0.0.1 g=/m6/nav.html h=8137 i= j=http k=http://127.0.0.1:8137/m6/nav.html l=http://127.0.0.1:8137/m6/nav.html n=91��1��true��0��4��0��-1��0��-1��7��9��17��4��21��12��0��-1��0��-1��false��false��http://127.0.0.1:8137/m6/nav.html ]
-12-12 17:32:34.072  7368  7368 I CEM     : CEM reflect: webcontents/url-method/v=ok — value=null strings[e=127.0.0.1 g=/m6/nav.html h=8137 i= j=http k=http://127.0.0.1:8137/m6/nav.html l=http://127.0.0.1:8137/m6/nav.html n=91��1��true��0��4��0��-1��0��-1��7��9��17��4��21��12��0��-1��0��-1��false��false��http://127.0.0.1:8137/m6/nav.html ]
-12-12 17:32:34.072  7368  7368 I CEM     : CEM native object probe (attempt 0): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:34.098  7368  7368 I CEM     : CEM toolbar entry injected: container=id=toolbar_buttons children=4 button=162px
-12-12 17:32:34.179  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.180  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.183  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:34.183  7368  7368 I CEM     : CEM native object probe (attempt 1): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:34.217  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.217  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.220  7368  7368 I CEM     : CEM live capability probe webcontents.isIncognito (handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:34.220  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.220  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.222  7368  7368 I CEM     : CEM live capability probe webcontents.isDestroyed (handle=472464848640, switch=130, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:34.226  7368  7475 I CEM     : CEM CDP WebSocket established on @chrome_devtools_remote /devtools/browser
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability AVAILABLE webcontents.is_incognito via jni-zero
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability AVAILABLE webcontents.is_destroyed via jni-zero
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability AVAILABLE host.browser_process via dex-java
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability AVAILABLE profile.regular via dex-java
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability RESOLVED profile.incognito via dex-java
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability RESOLVED tabs.model_list via dex-java
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability RESOLVED tabs.model_active via dex-java
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability UNSUPPORTED extensions.menu via dex-java — extension menu bridge factory is absent or a stub
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability UNSUPPORTED extensions.webui via dex-java — missing host class: extension_ui, extension_ui_backend_impl
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability AVAILABLE cdp.browser via cdp
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability AVAILABLE cdp.target via cdp
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability UNKNOWN engine.health via (none)
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability UNKNOWN engine.extension.list via (none)
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability UNKNOWN engine.event.broadcast via (none)
-12-12 17:32:34.228  7368  7475 I CEM     : CEM capability UNKNOWN engine.runtime.message via (none)
-12-12 17:32:34.228  7368  7475 I CEM     : CEM compatibility: INCOMPLETE; unsatisfied=[org.cem.loader.capability.CompatibilityReport$Row@7d32a7e]
-12-12 17:32:34.229  7368  7475 I CEM     : CEM compatibility report written to /data/user/0/com.android.chrome/files/cem/compatibility.json
-12-12 17:32:34.229  7368  7475 I CEM     : CEM connecting to engine host EngineHostConfig{org.chromorph.extension_runtime, action=org.chromorph.extension_runtime.IPC, engine=chromorph-extension-runtime-g5-159, protocol=1}
-12-12 17:32:34.290  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.290  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.294  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:34.294  7368  7368 I CEM     : CEM native object probe (attempt 2): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability AVAILABLE webcontents.is_incognito via jni-zero
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability AVAILABLE webcontents.is_destroyed via jni-zero
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability AVAILABLE host.browser_process via dex-java
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability AVAILABLE profile.regular via dex-java
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability RESOLVED profile.incognito via dex-java
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability RESOLVED tabs.model_list via dex-java
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability RESOLVED tabs.model_active via dex-java
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability UNSUPPORTED extensions.menu via dex-java — extension menu bridge factory is absent or a stub
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability UNSUPPORTED extensions.webui via dex-java — missing host class: extension_ui, extension_ui_backend_impl
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability AVAILABLE cdp.browser via cdp
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability AVAILABLE cdp.target via cdp
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability UNKNOWN engine.health via (none)
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability UNKNOWN engine.extension.list via (none)
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability UNKNOWN engine.event.broadcast via (none)
-12-12 17:32:34.294  7368  7475 I CEM     : CEM capability UNKNOWN engine.runtime.message via (none)
-12-12 17:32:34.295  7368  7475 I CEM     : CEM compatibility: INCOMPLETE; unsatisfied=[org.cem.loader.capability.CompatibilityReport$Row@82986e2]
-12-12 17:32:34.298  7368  7475 I CEM     : CEM compatibility report written to /data/user/0/com.android.chrome/files/cem/compatibility.json
-12-12 17:32:34.337  7368  7368 I CEM     : CEM tab created observed: host=53 logical=1000 generation=1
-12-12 17:32:34.338  7368  7368 I CEM     : CEM tab created observed: host=107 logical=1002 generation=1
-12-12 17:32:34.338  7368  7368 I CEM     : CEM tab created observed: host=55 logical=1003 generation=1
-12-12 17:32:34.338  7368  7368 I CEM     : CEM tab created observed: host=99 logical=1004 generation=1
-12-12 17:32:34.338  7368  7368 I CEM     : CEM tab created observed: host=78 logical=1005 generation=1
-12-12 17:32:34.338  7368  7368 I CEM     : CEM tab created observed: host=91 logical=1006 generation=1
-12-12 17:32:34.338  7368  7368 I CEM     : CEM tab created observed: host=76 logical=1007 generation=1
-12-12 17:32:34.338  7368  7368 I CEM     : CEM tab created observed: host=95 logical=1008 generation=1
-12-12 17:32:34.338  7368  7368 I CEM     : CEM tab created observed: host=127 logical=1009 generation=1
-12-12 17:32:34.338  7368  7368 I CEM     : CEM tab created observed: host=77 logical=1010 generation=1
-12-12 17:32:34.338  7368  7368 I CEM     : CEM tab created observed: host=131 logical=1011 generation=1
-12-12 17:32:34.339  7368  7368 I CEM     : CEM tab created observed: host=56 logical=1012 generation=1
-12-12 17:32:34.339  7368  7368 I CEM     : CEM tab created observed: host=81 logical=1013 generation=1
-12-12 17:32:34.339  7368  7368 I CEM     : CEM tab created observed: host=105 logical=1014 generation=1
-12-12 17:32:34.339  7368  7368 I CEM     : CEM tab created observed: host=101 logical=1015 generation=1
-12-12 17:32:34.339  7368  7368 I CEM     : CEM tab created observed: host=129 logical=1016 generation=1
-12-12 17:32:34.339  7368  7368 I CEM     : CEM tab created observed: host=84 logical=1017 generation=1
-12-12 17:32:34.339  7368  7368 I CEM     : CEM tab created observed: host=116 logical=1018 generation=1
-12-12 17:32:34.339  7368  7368 I CEM     : CEM tab created observed: host=125 logical=1019 generation=1
-12-12 17:32:34.339  7368  7368 I CEM     : CEM tab created observed: host=94 logical=1020 generation=1
-12-12 17:32:34.339  7368  7368 I CEM     : CEM tab created observed: host=118 logical=1021 generation=1
-12-12 17:32:34.339  7368  7368 I CEM     : CEM tab created observed: host=121 logical=1022 generation=1
-12-12 17:32:34.340  7368  7368 I CEM     : CEM tab created observed: host=67 logical=1023 generation=1
-12-12 17:32:34.340  7368  7368 I CEM     : CEM tab created observed: host=103 logical=1024 generation=1
-12-12 17:32:34.340  7368  7368 I CEM     : CEM tab created observed: host=2 logical=1025 generation=1
-12-12 17:32:34.340  7368  7368 I CEM     : CEM tab created observed: host=123 logical=1026 generation=1
-12-12 17:32:34.340  7368  7368 I CEM     : CEM tab created observed: host=52 logical=1027 generation=1
-12-12 17:32:34.340  7368  7368 I CEM     : CEM tab created observed: host=122 logical=1028 generation=1
-12-12 17:32:34.340  7368  7368 I CEM     : CEM tab created observed: host=62 logical=1029 generation=1
-12-12 17:32:34.340  7368  7368 I CEM     : CEM tab created observed: host=54 logical=1030 generation=1
-12-12 17:32:34.340  7368  7368 I CEM     : CEM tab created observed: host=82 logical=1031 generation=1
-12-12 17:32:34.340  7368  7368 I CEM     : CEM tab created observed: host=83 logical=1032 generation=1
-12-12 17:32:34.340  7368  7368 I CEM     : CEM tab created observed: host=115 logical=1033 generation=1
-12-12 17:32:34.341  7368  7368 I CEM     : CEM tab created observed: host=80 logical=1034 generation=1
-12-12 17:32:34.341  7368  7368 I CEM     : CEM tab created observed: host=114 logical=1035 generation=1
-12-12 17:32:34.341  7368  7368 I CEM     : CEM tab created observed: host=117 logical=1036 generation=1
-12-12 17:32:34.341  7368  7368 I CEM     : CEM tab created observed: host=104 logical=1037 generation=1
-12-12 17:32:34.341  7368  7368 I CEM     : CEM tab created observed: host=113 logical=1038 generation=1
-12-12 17:32:34.341  7368  7368 I CEM     : CEM tab created observed: host=97 logical=1039 generation=1
-12-12 17:32:34.341  7368  7368 I CEM     : CEM tab created observed: host=75 logical=1040 generation=1
-12-12 17:32:34.341  7368  7368 I CEM     : CEM tab created observed: host=61 logical=1041 generation=1
-12-12 17:32:34.341  7368  7368 I CEM     : CEM tab created observed: host=133 logical=1042 generation=1
-12-12 17:32:34.341  7368  7368 I CEM     : CEM tab activated observed: host=133 logical=1042 generation=1
-12-12 17:32:34.341  7368  7368 I CEM     : CEM tab created observed: host=87 logical=1043 generation=1
-12-12 17:32:34.341  7368  7368 I CEM     : CEM tab created observed: host=102 logical=1044 generation=1
-12-12 17:32:34.342  7368  7368 I CEM     : CEM tab created observed: host=120 logical=1045 generation=1
-12-12 17:32:34.342  7368  7368 I CEM     : CEM tab created observed: host=119 logical=1046 generation=1
-12-12 17:32:34.342  7368  7368 I CEM     : CEM tab created observed: host=60 logical=1047 generation=1
-12-12 17:32:34.342  7368  7368 I CEM     : CEM tab created observed: host=1 logical=1048 generation=1
-12-12 17:32:34.342  7368  7368 I CEM     : CEM tab created observed: host=65 logical=1049 generation=1
-12-12 17:32:34.342  7368  7368 I CEM     : CEM tab created observed: host=126 logical=1050 generation=1
-12-12 17:32:34.342  7368  7368 I CEM     : CEM tab created observed: host=106 logical=1051 generation=1
-12-12 17:32:34.342  7368  7368 I CEM     : CEM tab created observed: host=71 logical=1052 generation=1
-12-12 17:32:34.342  7368  7368 I CEM     : CEM tab created observed: host=74 logical=1053 generation=1
-12-12 17:32:34.342  7368  7368 I CEM     : CEM tab created observed: host=100 logical=1054 generation=1
-12-12 17:32:34.342  7368  7368 I CEM     : CEM tab created observed: host=93 logical=1055 generation=1
-12-12 17:32:34.342  7368  7368 I CEM     : CEM tab created observed: host=79 logical=1056 generation=1
-12-12 17:32:34.342  7368  7368 I CEM     : CEM tab created observed: host=49 logical=1057 generation=1
-12-12 17:32:34.342  7368  7368 I CEM     : CEM tab created observed: host=111 logical=1058 generation=1
-12-12 17:32:34.343  7368  7368 I CEM     : CEM tab created observed: host=57 logical=1059 generation=1
-12-12 17:32:34.343  7368  7368 I CEM     : CEM tab created observed: host=50 logical=1060 generation=1
-12-12 17:32:34.343  7368  7368 I CEM     : CEM tab created observed: host=112 logical=1061 generation=1
-12-12 17:32:34.343  7368  7368 I CEM     : CEM tab created observed: host=130 logical=1062 generation=1
-12-12 17:32:34.343  7368  7368 I CEM     : CEM tab created observed: host=86 logical=1063 generation=1
-12-12 17:32:34.343  7368  7368 I CEM     : CEM tab created observed: host=88 logical=1064 generation=1
-12-12 17:32:34.343  7368  7368 I CEM     : CEM tab created observed: host=85 logical=1065 generation=1
-12-12 17:32:34.343  7368  7368 I CEM     : CEM tab created observed: host=98 logical=1066 generation=1
-12-12 17:32:34.343  7368  7368 I CEM     : CEM tab created observed: host=109 logical=1067 generation=1
-12-12 17:32:34.343  7368  7368 I CEM     : CEM tab created observed: host=128 logical=1068 generation=1
-12-12 17:32:34.343  7368  7368 I CEM     : CEM tab created observed: host=89 logical=1069 generation=1
-12-12 17:32:34.400  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.400  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.403  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:34.404  7368  7368 I CEM     : CEM native object probe (attempt 3): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:34.421  7569  7569 I CEMEngine: CEM engine host started; build=chromorph-extension-runtime-g5-159
-12-12 17:32:34.476  7569  7569 I CEMEngine: CEM engine IPC server awaiting HELLO; build=chromorph-extension-runtime-g5-159; sessions=1
-12-12 17:32:34.508  7569  7580 I CEMEngine: CEM native runtime READY: native registry is available
-12-12 17:32:34.510  7569  7580 I CEMEngine: CEM restored unpacked extension jmmkcbjicaiajmfgelfanmgempmlaldl
-12-12 17:32:34.510  7569  7580 I CEMEngine: CEM restored unpacked extension emijdpcibgpbhehbekcjkcemalikamom
-12-12 17:32:34.510  7569  7580 I CEMEngine: CEM restored unpacked extension cchinagccheacnebkpnajdbcjecddcho
-12-12 17:32:34.510  7569  7580 I CEMEngine: CEM unpacked restore: loaded=3 installed=3
-12-12 17:32:34.511  7569  7580 I CEMEngine: CEM CRX restore: loaded=0 installed=3
-12-12 17:32:34.511  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.511  7569  7580 I CEMEngine: capabilities: native state=READY
-12-12 17:32:34.511  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.514  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:34.515  7368  7368 I CEM     : CEM native object probe (attempt 4): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:34.521  7368  7471 I CEM     : CEM engine session a643120c-d91f-4906-a1ae-daba5b2df9fe gen=0 caps=16
-12-12 17:32:34.537  7368  7475 D CEM     : CEM host dex unreadable (skipped): split_config.en.apk
-12-12 17:32:34.537  7368  7475 D CEM     : CEM host dex unreadable (skipped): split_config.ja.apk
-12-12 17:32:34.537  7368  7475 D CEM     : CEM host dex unreadable (skipped): split_config.zh.apk
-12-12 17:32:34.624  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.625  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.628  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:34.629  7368  7368 I CEM     : CEM native object probe (attempt 5): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:34.746  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.746  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.750  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:34.750  7368  7368 I CEM     : CEM native object probe (attempt 6): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:34.778  7368  7475 I CEM     : CEM engine attachment complete: session=a643120c-d91f-4906-a1ae-daba5b2df9fe caps={engine.health=AVAILABLE, engine.capabilities=AVAILABLE, engine.runtime_state=AVAILABLE, engine.extension.list=AVAILABLE, engine.extension.get=AVAILABLE, engine.extension.install=AVAILABLE, engine.extension.uninstall=AVAILABLE, engine.extension.enable=AVAILABLE, engine.extension.disable=AVAILABLE, engine.extension.reload=AVAILABLE, engine.extension.storage=AVAILABLE, engine.extension.action=AVAILABLE, engine.event.dispatch=AVAILABLE, engine.event.broadcast=AVAILABLE, engine.runtime.message=AVAILABLE, engine.dnr.evaluate=AVAILABLE} attempt=0
-12-12 17:32:34.790  7368  7475 I CEM     : CEM engine registry probe: count=3 first=cchinagccheacnebkpnajdbcjecddcho
-12-12 17:32:34.796  7368  7475 I CEM     : CEM engine registry get: id=cchinagccheacnebkpnajdbcjecddcho match=true
-12-12 17:32:34.796  7368  7475 I CEM     : CEM tab bridge attached to engine session a643120c-d91f-4906-a1ae-daba5b2df9fe
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE webcontents.is_incognito via jni-zero
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE webcontents.is_destroyed via jni-zero
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE host.browser_process via dex-java
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE profile.regular via dex-java
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability RESOLVED profile.incognito via dex-java
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE tabs.model_list via dex-java
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE tabs.model_active via dex-java
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability UNSUPPORTED extensions.menu via dex-java — extension menu bridge factory is absent or a stub
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability UNSUPPORTED extensions.webui via dex-java — missing host class: extension_ui, extension_ui_backend_impl
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE cdp.browser via cdp
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE cdp.target via cdp
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.health via engine-ipc
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.extension.list via engine-ipc
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.event.broadcast via engine-ipc
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.runtime.message via engine-ipc
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.capabilities via engine-ipc
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.runtime_state via engine-ipc
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.extension.get via engine-ipc
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.extension.install via engine-ipc
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.extension.uninstall via engine-ipc
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.extension.enable via engine-ipc
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.extension.disable via engine-ipc
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.extension.reload via engine-ipc
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.extension.storage via engine-ipc
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.extension.action via engine-ipc
-12-12 17:32:34.797  7368  7475 I CEM     : CEM capability AVAILABLE engine.event.dispatch via engine-ipc
-12-12 17:32:34.798  7368  7475 I CEM     : CEM capability AVAILABLE engine.dnr.evaluate via engine-ipc
-12-12 17:32:34.798  7368  7475 I CEM     : CEM compatibility: OK; unsatisfied=[]
-12-12 17:32:34.800  7368  7684 I CEM     : CEM CDP WebSocket established on @chrome_devtools_remote /devtools/browser
-12-12 17:32:34.800  7368  7685 D CEM     : CEM DNR cdp event: Target.targetCreated
-12-12 17:32:34.801  7368  7475 I CEM     : CEM compatibility report written to /data/user/0/com.android.chrome/files/cem/compatibility.json
-12-12 17:32:34.801  7368  7684 D CEM     : CEM DNR browser contexts: 0 explicit context(s)
-12-12 17:32:34.802  7368  7685 D CEM     : CEM DNR cdp event: Target.targetInfoChanged
-12-12 17:32:34.802  7368  7685 D CEM     : CEM DNR cdp event: Target.attachedToTarget
-12-12 17:32:34.803  7368  7684 I CEM     : CEM DNR attached target=268E9C0FD179C725E99D3FC9CE0084B2 session=70D9072D18C7453AA1B736B4D9D83439
-12-12 17:32:34.803  7368  7684 I CEM     : CEM DNR executor ready: attached 1 page target(s) of 1 scanned (page); pattern=http://127.0.0.1:*/*
-12-12 17:32:34.805  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.814  7368  7683 I CEM     : CEM page bridge authorization refreshed: 3 extension(s) visible
-12-12 17:32:34.819  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.827  7368  7686 I CEM     : CEM DNR ruleset ready: extension=cchinagccheacnebkpnajdbcjecddcho
-12-12 17:32:34.828  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.835  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.841  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.849  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.852  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.857  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.858  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.858  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.861  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:34.861  7368  7368 I CEM     : CEM native object probe (attempt 7): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:34.862  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.867  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.872  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.877  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.880  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.886  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.892  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.900  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.907  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.910  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.913  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.915  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.917  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.920  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.923  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.927  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.931  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.935  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.941  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.946  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.951  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.956  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.963  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.967  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.971  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.974  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.979  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.979  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:34.982  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.985  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:34.985  7368  7368 I CEM     : CEM native object probe (attempt 8): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:34.986  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:34.997  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.003  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.008  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.014  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.018  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.023  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.028  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.031  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.035  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.037  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.039  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.043  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.047  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.051  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.056  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.061  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.065  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.068  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.075  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.078  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.084  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.087  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.092  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.093  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.094  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.097  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:35.097  7368  7368 I CEM     : CEM native object probe (attempt 9): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:35.101  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.103  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.106  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.110  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.115  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.118  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.122  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.125  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.128  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.132  7368  7583 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
-12-12 17:32:35.205  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.205  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.209  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:35.209  7368  7368 I CEM     : CEM native object probe (attempt 10): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:35.315  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.315  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.318  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:35.318  7368  7368 I CEM     : CEM native object probe (attempt 11): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:35.479  7368  7368 I CEM     : CEM page bridge injected as cemHost for http://127.0.0.1:8137 (extension emijdpcibgpbhehbekcjkcemalikamom, tab 133, new injector)
-12-12 17:32:35.489  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.489  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.493  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:35.493  7368  7368 I CEM     : CEM native object probe (attempt 12): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:35.609  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.609  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.612  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:35.612  7368  7368 I CEM     : CEM native object probe (attempt 13): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:35.726  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.726  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.731  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:35.731  7368  7368 I CEM     : CEM native object probe (attempt 14): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:35.839  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.839  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.843  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:35.843  7368  7368 I CEM     : CEM native object probe (attempt 15): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:35.952  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.952  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:35.955  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:35.955  7368  7368 I CEM     : CEM native object probe (attempt 16): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:36.075  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:36.075  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:36.081  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:36.081  7368  7368 I CEM     : CEM native object probe (attempt 17): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:36.192  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:36.193  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:36.197  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:36.197  7368  7368 I CEM     : CEM native object probe (attempt 18): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:36.307  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:36.307  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
-12-12 17:32:36.311  7368  7368 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472464848640, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
-12-12 17:32:36.311  7368  7368 I CEM     : CEM native object probe (attempt 19): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
-12-12 17:32:36.426  7368  7368 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
-12-12 17:32:36.426  7368  7368 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:26.549 17690 17690 I CEM     : CEM module loaded in zygote (/data/app/~~OSfKWyRJ5IDe3iuWNSC54Q==/org.cem.loader-ZXU0f9FLRA5ZHI7G_BdODA==/base.apk)
+12-12 19:05:26.565 17690 17690 I CEM     : CEM attaching to com.android.chrome (com.android.chrome)
+12-12 19:05:26.588 17690 17690 I CEM     : CEM host: HostFingerprint{com.android.chrome, 158.0.8127.107 (812710704), arm64-v8a, chromium=158.0.8127.107}
+12-12 19:05:26.596 17690 17690 I CEM     : CEM native loader loaded from /data/user/0/com.android.chrome/files/cem/native/libcem_loader-arm64-v8a.so
+12-12 19:05:26.596 17690 17690 I CEM     : CEM native probe: status=2;message=host is missing 4/4 required symbols (0/13 total resolved);engine_build=;engine_abi=1;caps=host_allocator:0,host_allocator_array:0,host_delete:0,host_delete_array:0,host_commandline:0,host_pathservice:0,host_featurelist:0,host_task_runner:0,host_web_contents:0,host_extension_registry:0,host_extension_system:0,host_extension_actions:0
+12-12 19:05:26.596 17690 17690 I CEM     : CEM capability report: 5 present, 21 absent, 0 gaps
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT extension_ui — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionUi
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT extension_ui_backend — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionUiBackend
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT extension_ui_backend_impl — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionUiBackendImpl
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT extensions_menu_bridge — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionsMenuBridge
+12-12 19:05:26.596 17690 17690 I CEM     : PRESENT profiles — org.chromium.chrome.browser.profiles.Profile
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT tab_model_selector — class not found: org.chromium.chrome.browser.tabmodel.TabModelSelector
+12-12 19:05:26.596 17690 17690 I CEM     : PRESENT chrome_tabbed_activity — org.chromium.chrome.browser.ChromeTabbedActivity
+12-12 19:05:26.596 17690 17690 I CEM     : PRESENT browser_startup_controller — org.chromium.content.browser.BrowserStartupControllerImpl
+12-12 19:05:26.596 17690 17690 I CEM     : PRESENT application_status — org.chromium.base.ApplicationStatus
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT factory/browser_window_helper — factory class not found: org.chromium.chrome.browser.ui.extensions.browser_window_helper.ExtensionBrowserWindowHelperBridgeFactory
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT factory/side_panel — factory class not found: org.chromium.chrome.browser.ui.extensions.side_panel.ExtensionSidePanelManagerBridgeFactory
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT factory/windowing — factory class not found: org.chromium.chrome.browser.ui.extensions.windowing.ExtensionWindowControllerBridgeFactory
+12-12 19:05:26.596 17690 17690 I CEM     : PRESENT native/libchrome.so — /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!lib/arm64-v8a/libchrome.so
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT native/libmonochrome.so — not present in any installed APK
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT native/host_allocator — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT native/host_allocator_array — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT native/host_delete — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT native/host_delete_array — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT native/host_commandline — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT native/host_pathservice — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT native/host_featurelist — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT native/host_task_runner — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT native/host_web_contents — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT native/host_extension_registry — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT native/host_extension_system — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.596 17690 17690 I CEM     : ABSENT native/host_extension_actions — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.597 17690 17690 I CEM     : CEM adapter: chrome-generic
+12-12 19:05:26.597 17690 17690 W CEM     : CEM: host has no pinned extension system mapping; engine injection is not attempted for this build
+12-12 19:05:26.600 17690 17690 I CEM     : CEM lifecycle hook installed: T1 org.chromium.content.browser.BrowserStartupControllerImpl#browserStartupComplete
+12-12 19:05:26.600 17690 17690 I CEM     : CEM lifecycle hook installed: T1 org.chromium.content.browser.BrowserStartupControllerImpl#minimalBrowserStartupComplete
+12-12 19:05:26.600 17690 17690 I CEM     : CEM lifecycle hook installed: T3 org.chromium.chrome.browser.base.SplitChromeApplication#onCreate
+12-12 19:05:26.600 17690 17690 I CEM     : CEM early lifecycle hooks: 3
+12-12 19:05:26.739 17690 17690 I CEM     : CEM browser process ready (T1 org.chromium.content.browser.BrowserStartupControllerImpl#browserStartupComplete)
+12-12 19:05:26.739 17690 17690 I CEM     : CEM starting host attachment
+12-12 19:05:26.747 17690 17783 I CEM     : CEM attachment: resolving host artifact identity
+12-12 19:05:26.770 17690 17783 D CEM     : CEM host dex unreadable (skipped): split_config.en.apk
+12-12 19:05:26.770 17690 17783 D CEM     : CEM host dex unreadable (skipped): split_config.ja.apk
+12-12 19:05:26.770 17690 17783 D CEM     : CEM host dex unreadable (skipped): split_config.zh.apk
+12-12 19:05:26.776 17774 17774 I CEM     : CEM module loaded in zygote (/data/app/~~OSfKWyRJ5IDe3iuWNSC54Q==/org.cem.loader-ZXU0f9FLRA5ZHI7G_BdODA==/base.apk)
+12-12 19:05:26.790 17774 17774 I CEM     : CEM attaching to com.android.chrome (com.android.chrome:privileged_process0)
+12-12 19:05:26.790 17774 17774 I CEM     : CEM skipping child process com.android.chrome:privileged_process0
+12-12 19:05:26.982 17690 17690 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.ChromeTabbedActivity#finishNativeInitialization
+12-12 19:05:26.982 17690 17690 I CEM     : CEM late lifecycle hook installed: T2 e91#finishNativeInitialization (declared by org.chromium.chrome.browser.media.DocumentPictureInPictureActivity's base)
+12-12 19:05:26.982 17690 17690 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.media.PictureInPictureActivity#finishNativeInitialization
+12-12 19:05:26.982 17690 17690 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.customtabs.CustomTabActivity#finishNativeInitialization
+12-12 19:05:26.982 17690 17690 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.sync.ui.SyncTrustedVaultProxyActivity#finishNativeInitialization
+12-12 19:05:26.982 17690 17690 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.firstrun.LightweightFirstRunActivity#finishNativeInitialization
+12-12 19:05:26.982 17690 17690 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.firstrun.FirstRunActivity#finishNativeInitialization
+12-12 19:05:26.982 17690 17690 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.signin.SigninAndHistorySyncActivity#finishNativeInitialization
+12-12 19:05:26.982 17690 17690 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.customtabs.a#finishNativeInitialization (declared by org.chromium.chrome.browser.webapps.WebappActivity's base)
+12-12 19:05:26.982 17690 17690 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfShareTargetActivity#finishNativeInitialization
+12-12 19:05:26.982 17690 17690 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.searchwidget.SearchActivity#finishNativeInitialization
+12-12 19:05:26.982 17690 17690 I CEM     : CEM late lifecycle hook installed: T2 org.chromium.chrome.browser.devtools.DevToolsActivity#finishNativeInitialization
+12-12 19:05:26.994 17690 17690 I CEM     : CEM tab bridge installed: TabImpl constructors and JNI getters hooked
+12-12 19:05:26.994 17690 17690 I CEM     : CEM page bridge installed: injector=org.chromium.content.browser.JavascriptInjectorImpl add=a rules=c
+12-12 19:05:26.995 17690 17690 I CEM     : CEM post-split capability report: CEM capability report: 29 present, 21 absent, 1 gaps
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT extension_ui — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionUi
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT extension_ui_backend — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionUiBackend
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT extension_ui_backend_impl — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionUiBackendImpl
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT extensions_menu_bridge — class not found: org.chromium.chrome.browser.ui.extensions.ExtensionsMenuBridge
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT profiles — org.chromium.chrome.browser.profiles.Profile
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT tab_model_selector — class not found: org.chromium.chrome.browser.tabmodel.TabModelSelector
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT chrome_tabbed_activity — org.chromium.chrome.browser.ChromeTabbedActivity
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_startup_controller — org.chromium.content.browser.BrowserStartupControllerImpl
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT application_status — org.chromium.base.ApplicationStatus
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT factory/browser_window_helper — factory class not found: org.chromium.chrome.browser.ui.extensions.browser_window_helper.ExtensionBrowserWindowHelperBridgeFactory
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT factory/side_panel — factory class not found: org.chromium.chrome.browser.ui.extensions.side_panel.ExtensionSidePanelManagerBridgeFactory
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT factory/windowing — factory class not found: org.chromium.chrome.browser.ui.extensions.windowing.ExtensionWindowControllerBridgeFactory
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT native/libchrome.so — /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!lib/arm64-v8a/libchrome.so
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT native/libmonochrome.so — not present in any installed APK
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT native/host_allocator — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT native/host_allocator_array — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT native/host_delete — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT native/host_delete_array — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT native/host_commandline — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT native/host_pathservice — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT native/host_featurelist — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT native/host_task_runner — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT native/host_web_contents — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT native/host_extension_registry — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT native/host_extension_system — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.995 17690 17690 I CEM     : ABSENT native/host_extension_actions — loader status 2: host is missing 4/4 required symbols (0/13 total resolved)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook(early)/T1 org.chromium.content.browser.BrowserStartupControllerImpl#browserStartupComplete — installed
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook(early)/T1 org.chromium.content.browser.BrowserStartupControllerImpl#minimalBrowserStartupComplete — installed
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook(early)/T3 org.chromium.chrome.browser.base.SplitChromeApplication#onCreate — installed
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.ChromeTabbedActivity#finishNativeInitialization — installed (late pass)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook/T2 e91#finishNativeInitialization (declared by org.chromium.chrome.browser.media.DocumentPictureInPictureActivity's base) — installed (late pass)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.media.PictureInPictureActivity#finishNativeInitialization — installed (late pass)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.customtabs.CustomTabActivity#finishNativeInitialization — installed (late pass)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.sync.ui.SyncTrustedVaultProxyActivity#finishNativeInitialization — installed (late pass)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.firstrun.LightweightFirstRunActivity#finishNativeInitialization — installed (late pass)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.firstrun.FirstRunActivity#finishNativeInitialization — installed (late pass)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.signin.SigninAndHistorySyncActivity#finishNativeInitialization — installed (late pass)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.customtabs.a#finishNativeInitialization (declared by org.chromium.chrome.browser.webapps.WebappActivity's base) — installed (late pass)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfShareTargetActivity#finishNativeInitialization — installed (late pass)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.searchwidget.SearchActivity#finishNativeInitialization — installed (late pass)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT browser_process_hook/T2 org.chromium.chrome.browser.devtools.DevToolsActivity#finishNativeInitialization — installed (late pass)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT tabs.event_created — state diff over live TabImpl objects (constructors + JNI getters)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT tabs.event_activated — state diff over live TabImpl objects (constructors + JNI getters)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT tabs.event_updated — state diff over live TabImpl objects (constructors + JNI getters)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT tabs.event_removed — state diff over live TabImpl objects (constructors + JNI getters)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT tabs.info_url — TabImpl.getUrl() -> GURL spec accessor
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT tabs.info_title — TabImpl.getTitle()
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT host.tabs.events — real tab transitions forwarded through engine.event.broadcast
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT host.page.script — Chromium JavascriptInjectorImpl, origin-constrained injection (renamed members matched structurally)
+12-12 19:05:26.995 17690 17690 I CEM     : PRESENT host.page.bridge — cemHost Java interface bound to the tab; every send revalidates origin
+12-12 19:05:26.995 17690 17690 I CEM     : GAP extension_system: no extension-system class mapping for host 158.0.8127.107
+12-12 19:05:26.997 17690 17690 I CEM     : CEM host probe loaded from /data/user/0/com.android.chrome/files/cem/native/libcem_host_probe-arm64-v8a.so
+12-12 19:05:26.997 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:26.997 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.006 17690 17690 D CEM     : CEM host dex unreadable (skipped): split_config.en.apk
+12-12 19:05:27.006 17690 17690 D CEM     : CEM host dex unreadable (skipped): split_config.ja.apk
+12-12 19:05:27.006 17690 17690 D CEM     : CEM host dex unreadable (skipped): split_config.zh.apk
+12-12 19:05:27.032 17690 17783 I CEM     : CEM host interfaces: host-iface com.android.chrome 158.0.8127.107 (812710704) arm64-v8a build=12bc2fc5eb8176410e9dff1799a0dc9304705c30; webcontents.isIncognito=ZJ#133; webcontents.isDestroyed=ZJ#130
+12-12 19:05:27.211 17690 17690 I CEM     : CEM host-iface com.android.chrome 158.0.8127.107 (812710704) arm64-v8a build=12bc2fc5eb8176410e9dff1799a0dc9304705c30; webcontents.isIncognito=ZJ#133; webcontents.isDestroyed=ZJ#130
+12-12 19:05:27.214 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:27.215 17690 17690 I CEM     : CEM reflect: probing 21 classes, live wc=1
+12-12 19:05:27.215 17690 17690 I CEM     : CEM reflect: class/WebContentsImpl=ok — visible to the host loader
+12-12 19:05:27.215 17690 17690 I CEM     : CEM reflect: class/WebContentsObserverProxy=ok — visible to the host loader
+12-12 19:05:27.215 17690 17690 I CEM     : CEM reflect: class/JavascriptInjectorImpl=ok — visible to the host loader
+12-12 19:05:27.215 17690 17690 I CEM     : CEM reflect: class/WebContents=ok — visible to the host loader
+12-12 19:05:27.215 17690 17690 I CEM     : CEM reflect: class/JavaScriptCallback=ok — visible to the host loader
+12-12 19:05:27.215 17690 17690 I CEM     : CEM reflect: class/OriginMatcher=ok — visible to the host loader
+12-12 19:05:27.215 17690 17690 I CEM     : CEM reflect: class/TabImpl=ok — visible to the host loader
+12-12 19:05:27.216 17690 17690 I CEM     : CEM reflect: class/TabImplJni=missing — class not found
+12-12 19:05:27.216 17690 17690 I CEM     : CEM reflect: class/Tab=ok — visible to the host loader
+12-12 19:05:27.216 17690 17690 I CEM     : CEM reflect: class/GURL=ok — visible to the host loader
+12-12 19:05:27.216 17690 17690 I CEM     : CEM reflect: class/WebContentsImplJni=missing — class not found
+12-12 19:05:27.217 17690 17690 I CEM     : CEM reflect: class/JavascriptInjectorImplJni=missing — class not found
+12-12 19:05:27.218 17690 17690 I CEM     : CEM reflect: class/OriginMatcherJni=missing — class not found
+12-12 19:05:27.218 17690 17690 I CEM     : CEM reflect: class/GEN_JNI=missing — class not found
+12-12 19:05:27.219 17690 17690 I CEM     : CEM reflect: class/N=missing — class not found
+12-12 19:05:27.220 17690 17690 I CEM     : CEM reflect: class/TabImpl$Natives=missing — class not found
+12-12 19:05:27.220 17690 17690 I CEM     : CEM reflect: class/TabModelSelectorImpl=missing — class not found
+12-12 19:05:27.221 17690 17690 I CEM     : CEM reflect: class/TabModelObserver=missing — class not found
+12-12 19:05:27.221 17690 17690 I CEM     : CEM reflect: class/TabObserver=missing — class not found
+12-12 19:05:27.222 17690 17690 I CEM     : CEM reflect: class/TabCreationState=missing — class not found
+12-12 19:05:27.223 17690 17690 I CEM     : CEM reflect: class/TabLaunchType=missing — class not found
+12-12 19:05:27.223 17690 17690 I CEM     : CEM reflect: webcontents/evaluateJavaScript=missing — evaluateJavaScript(String,JavaScriptCallback) not found
+12-12 19:05:27.223 17690 17690 I CEM     : CEM reflect: webcontents/getUrl=missing — getUrl/getLastCommittedUrl not found
+12-12 19:05:27.223 17690 17690 I CEM     : CEM reflect: webcontents/getTitle=ok — return=java.lang.String
+12-12 19:05:27.224 17690 17690 I CEM     : CEM reflect: webcontents/getVisibility=missing — getVisibility not found
+12-12 19:05:27.224 17690 17690 I CEM     : CEM reflect: WebContents interface methods: getMainFrame/0 getRenderFrameHostFromId/1 getTitle/0 isDestroyed/0 isIncognito/0
+12-12 19:05:27.224 17690 17690 I CEM     : CEM reflect: WebContentsImpl methods: getJavaObject/1 getMainFrame/0 getNativePointer/0 getRenderFrameHostFromId/1 getTitle/0 isIncognito/0 getClass/0
+12-12 19:05:27.225 17690 17690 I CEM     : CEM reflect: tab/fromWebContents=missing — TabImplJni not visible; tab identity unavailable
+12-12 19:05:27.225 17690 17690 I CEM     : CEM reflect: injector/constructor=ok — present [class org.chromium.content.browser.webcontents.WebContentsImpl]
+12-12 19:05:27.225 17690 17690 I CEM     : CEM reflect: injector/instance=ok — created org.chromium.content.browser.JavascriptInjectorImpl
+12-12 19:05:27.225 17690 17690 I CEM     : CEM reflect: injector/addByOrigins=ok — method=a params=[class java.lang.Object, class java.lang.String, class org.chromium.components.origin_matcher.OriginMatcher]
+12-12 19:05:27.225 17690 17690 I CEM     : CEM reflect: injector/originMatcher=ok — method=c returns=List
+12-12 19:05:27.225 17690 17690 I CEM     : CEM reflect: WebContents-interface declared methods: A4()->boolean B1(boolean,)->void B3()->int E2()->ViewAndroidDelegate F(String,ViewAndroidDelegate,rtu,WindowAndroid,c8v,)->void F0(boolean,)->void G(String,)->void G0()->ibd G1()->boolean H2()->boolean I(int,)->void I1()->void J()->int K()->RenderWidgetHostViewImpl K0(GURL,ImageDownloadCallback,)->int L0(Rect,)->void M1()->MessagePort[] N()->GURL N1()->boolean P0()->boolean P1(WindowAndroid,)->void R0()->void S1()->WebContents T0(Class,d8v,)->wcu T2()->boolean T3()->RenderFrameHost V2()->boolean W0(boolean,)->void X2(String,)->void Z0()->void a()->int a0(int,int,int,int,)->void a1(OverscrollRefreshHandler,)->void a2()->int b()->int c()->int d()->boolean d1()->float destroy()->void e3()->void g1()->boolean getMainFrame()->RenderFrameHost getRenderFrameHostFromId(wsb,)->RenderFrameHost getTitle()->String h0(boolean,)->void i4()->boolean isDestroyed()->boolean isIncognito()->boolean k1()->void k3(BrowserControlsOffsetTagDefinitions,)->void l()->int l3()->EventForwarder m3(MessagePayload,String,String,MessagePort[],)->void n4(int,)->void o(int,int,)->void o0(boolean,)->void o3()->void p4()->void q2()->Rect q3()->boolean r1(Rect,)->void r3()->boolean s()->void setSmartClipResultHandler(Handler,)->void stop()->void t1()->WindowAndroid u(int,int,int,)->void u2()->boolean v()->GURL w1()->void x()->NavigationController y(Runnable,)->void y0(int,int,boolean,)->void y2()->boolean z(boolean,)->void z1(lqq,)->void z4(boolean,)->void
+12-12 19:05:27.225 17690 17690 I CEM     : CEM reflect: WebContentsImpl declared methods: A4()->boolean B1(boolean,)->void B3()->int E2()->ViewAndroidDelegate F(String,ViewAndroidDelegate,rtu,WindowAndroid,c8v,)->void F0(boolean,)->void G(String,)->void G0()->ibd G1()->boolean H2()->boolean I(int,)->void I1()->void J()->int K()->RenderWidgetHostViewImpl K0(GURL,ImageDownloadCallback,)->int L0(Rect,)->void M1()->MessagePort[] N()->GURL N1()->boolean P0()->boolean P1(WindowAndroid,)->void R0()->void S1()->WebContents T0(Class,d8v,)->wcu T2()->boolean T3()->RenderFrameHost V2()->boolean W0(boolean,)->void X2(String,)->void Z0()->void a()->int a0(int,int,int,int,)->void a1(OverscrollRefreshHandler,)->void a2()->int addRenderFrameHostToArray(RenderFrameHost[],int,RenderFrameHost,)->void addToBitmapList(List,Bitmap,)->void b()->int c()->int clearNativePtr()->void create(long,NavigationController,)->WebContentsImpl createBitmapList()->List createRenderFrameHostArray(int,)->RenderFrameHost[] createSize(int,int,)->Rect createSizeAndAddToList(List,int,int,)->void createSizeList()->List d()->boolean d1()->float describeContents()->int destroy()->void e(RenderFrameHostImpl,)->void e3()->void g1()->boolean getJavaObject(long,)->WebContentsImpl getMainFrame()->RenderFrameHost getNativePointer()->long getRenderFrameHostFromId(wsb,)->RenderFrameHost getTitle()->String h(RenderFrameHostImpl,)->void h0(boolean,)->void i()->void i4()->boolean isDestroyed()->boolean isIncognito()->boolean j()->Context k()->RenderWidgetHostViewImpl k1()->void k3(BrowserControlsOffsetTagDefinitions,)->void l()->int l3()->EventForwarder m3(MessagePayload,String,String,MessagePort[],)->void n(float,)->void n4(int,)->void o(int,int,)->void o0(boolean,)->void o3()->void onDownloadImageFinished(ImageDownloadCallback,int,int,GURL,List,List,)->void onEvaluateJavaScriptResult(String,JavaScriptCallback,)->void onSmartClipDataExtracted(String,String,int,int,int,int,WebContentsImpl$SmartClipCallback,)->void p4()->void q(int,)->void q2()->Rect q3()->boolean r1(Rect,)->void r3()->boolean reportDanglingPtrToBrowserContext(Throwable,)->void s()->void setSmartClipResultHandler(Handler,)->void stop()->void t1()->WindowAndroid u(int,int,int,)->void u2()->boolean v()->GURL w1()->void writeToParcel(Parcel,int,)->void x()->NavigationController y(Runnable,)->void y0(int,int,boolean,)->void y2()->boolean z(boolean,)->void z1(lqq,)->void z4(boolean,)->void clone()->Object equals(Object,)->boolean finalize()->void getClass()->Class hashCode()->int identityHashCode(Object,)->int identityHashCodeNative(Object,)->int internalClone()->Object notify()->void notifyAll()->void toString()->String wait()->void wait(long,)->void wait(long,int,)->void
+12-12 19:05:27.225 17690 17690 I CEM     : CEM reflect: TabImpl declared methods: A()->void A0(WebContents,)->void B()->void B0()->void C(long,)->void C0(boolean,)->boolean D()->boolean D0()->void E(Callback,)->void E0()->void F(WindowAndroid,ccr,)->void F0(int,)->void G(int,)->void G0()->void H(uoo,mar,)->void H0()->void I()->void I0(WindowAndroid,)->void J()->boolean K()->void L()->boolean M()->jas N()->LoadUrlParams O()->float P()->boolean Q()->int R()->long S()->long T()->boolean U(lxr,)->void V()->void W()->boolean X()->void Y()->GURL Z(lxr,)->void a()->int a0()->void b()->void b0()->void c()->void calculateUserAgentOverrideOption(GURL,)->int clearNativePtr()->void closeTabFromNative(Tab,)->void d()->boolean d0()->WindowAndroid deleteNavigationEntriesFromFrozenState(long,)->void destroy()->int destroyInternal(boolean,)->int e()->boolean e0()->void f()->boolean f0()->boolean g()->eg6 g0(boolean,)->void getCanonicalFilepath()->String getContext()->Context getId()->int getIsPinned()->boolean getJavaObject(long,)->TabImpl getLastShownTimestamp()->long getLaunchType()->int getNativePtr()->long getParentId()->int getProfile()->Profile getTabGroupId()->Token getTabLaunchTypeAtCreation()->int getTitle()->String getUrl()->GURL getUserAgent()->int getUserDataHost()->xcu getView()->View getWebContents()->WebContents getWebContentsStateByteBuffer()->ByteBuffer getWebContentsStateSavedStateVersion()->int h()->boolean h0(int,)->void hide(int,)->void i()->boolean i0()->void isActivated()->boolean isClosing()->boolean isCustomTab()->boolean isDestroyed()->boolean isDragging()->boolean isFrozen()->boolean isHidden()->boolean isIncognito()->boolean isInitialized()->boolean isMultiSelected()->boolean isNativePage()->boolean isOffscreenRendering()->boolean isPdf()->boolean isTrustedWebActivity()->boolean isUserInteractable()->boolean j(LoadUrlParams,)->c7r j0(GURL,)->void k()->boolean k0(int,)->void l()->int l0()->Context loadIfNeeded(boolean,)->boolean m()->void m0(boolean,)->void n()->boolean n0()->void o()->boolean o0(boolean,Runnable,)->void onAlertStateChanged(int,)->void p(int,)->void p0()->void q()->WebContentsState q0(WebContents,)->void r(LoadUrlParams,String,)->void r0(LoadUrlParams,GURL,)->c7r s()->int s0(Runnable,)->boolean setIsPinned(boolean,)->void setMediaState(int,)->void setNativePtr(long,)->void setTabGroupId(Token,)->void show(int,)->void t()->boolean t0(String,boolean,r5k,)->boolean u()->void u0()->void v(int,)->void v0()->void w(boolean,)->void w0()->void x()->muh x0(WebContents,eg6,)->void y()->void y0(ccr,)->void z()->boolean z0(boolean,)->void clone()->Object equals(Object,)->boolean finalize()->void getClass()->Class hashCode()->int identityHashCode(Object,)->int identityHashCodeNative(Object,)->int internalClone()->Object notify()->void notifyAll()->void toString()->String wait()->void wait(long,)->void wait(long,int,)->void
+12-12 19:05:27.225 17690 17690 I CEM     : CEM reflect: WebContentsObserverProxy declared methods: a(Page,wsb,GURL,boolean,int,)->void b(Page,wsb,int,)->void d(WindowAndroid,)->void didChangeThemeColor()->void didChangeVisibleSecurityState()->void didFailLoad(boolean,int,GURL,int,)->void didFinishLoadInPrimaryMainFrame(Page,int,int,GURL,boolean,int,)->void didFinishNavigationInPrimaryMainFrame(NavigationHandle,)->void didFirstVisuallyNonEmptyPaint()->void didRedirectNavigation(NavigationHandle,)->void didStartLoading(GURL,)->void didStartNavigationInPrimaryMainFrame(NavigationHandle,)->void didStopLoading(GURL,boolean,)->void didToggleFullscreenModeForTab(boolean,boolean,)->void documentLoadedInPrimaryMainFrame(Page,int,int,int,)->void f(wsb,)->void frameReceivedUserActivation()->void g(wsb,)->void getFromWebContents(WebContents,)->WebContentsObserverProxy h()->void hasEffectivelyFullscreenVideoChange(boolean,)->void j()->void loadProgressChanged(float,)->void mediaSessionCreated(MediaSession,)->void mediaStartedPlaying(int,boolean,boolean,)->void mediaStoppedPlaying(int,)->void navigationEntriesChanged()->void navigationEntriesDeleted()->void navigationEntryCommitted(LoadCommittedDetails,)->void onBackgroundColorChanged()->void onVisibilityChanged(int,)->void onWebContentsFocused()->void onWebContentsLostFocus()->void primaryMainDocumentElementAvailable()->void primaryMainFrameRenderProcessGone(int,)->void primaryPageChanged(Page,)->void renderFrameCreated(int,int,)->void renderFrameDeleted(int,int,)->void safeAreaConstraintChanged(boolean,)->void titleWasSet(String,)->void viewportFitChanged(int,)->void virtualKeyboardModeChanged(int,)->void wasDiscarded()->void webContentsDestroyed()->void a(Page,wsb,GURL,boolean,int,)->void b(Page,wsb,int,)->void c(WebContents,)->void d(WindowAndroid,)->void didChangeThemeColor()->void didChangeVisibleSecurityState()->void didFailLoad(boolean,int,GURL,int,)->void didFinishNavigationInPrimaryMainFrame(NavigationHandle,)->void didFirstVisuallyNonEmptyPaint()->void didRedirectNavigation(NavigationHandle,)->void didStartLoading(GURL,)->void didStartNavigationInPrimaryMainFrame(NavigationHandle,)->void didStopLoading(GURL,boolean,)->void didToggleFullscreenModeForTab(boolean,boolean,)->void f(wsb,)->void frameReceivedUserActivation()->void g(wsb,)->void hasEffectivelyFullscreenVideoChange(boolean,)->void loadProgressChanged(float,)->void mediaSessionCreated(MediaSession,)->void mediaStartedPlaying(int,boolean,boolean,)->void mediaStoppedPlaying(int,)->void navigationEntriesChanged()->void navigationEntriesDeleted()->void navigationEntryCommitted(LoadCommittedDetails,)->void onBackgroundColorChanged()->void onVisibilityChanged(int,)->void onWebContentsFocused()->void onWebContentsLostFocus()->void primaryMainDocumentElementAvailable()->void primaryMainFrameRenderProcessGone(int,)->void primaryPageChanged(Page,)->void safeAreaConstraintChanged(boolean,)->void titleWasSet(String,)->void viewportFitChanged(int,)->void virtualKeyboardModeChanged(int,)->void wasDiscarded()->void webContentsDestroyed()->void clone()->Object equals(Object,)->boolean finalize()->void getClass()->Class hashCode()->int identityHashCode(Object,)->int identityHashCodeNative(Object,)->int internalClone()->Object notify()->void notifyAll()->void toString()->String wait()->void wait(long,)->void wait(long,int,)->void
+12-12 19:05:27.226 17690 17690 I CEM     : CEM reflect: JavascriptInjectorImpl constructors: (WebContentsImpl,)
+12-12 19:05:27.226 17690 17690 I CEM     : CEM reflect: JavascriptInjectorImpl declared methods: a(Object,String,OriginMatcher,)->void onDestroy()->void clone()->Object equals(Object,)->boolean finalize()->void getClass()->Class hashCode()->int identityHashCode(Object,)->int identityHashCodeNative(Object,)->int internalClone()->Object notify()->void notifyAll()->void toString()->String wait()->void wait(long,)->void wait(long,int,)->void
+12-12 19:05:27.226 17690 17690 I CEM     : CEM reflect: GURL declared methods: a(String,)->GURL b(String,)->GURL c()->void d(int,int,)->String e()->String emptyGURL()->GURL equals(Object,)->boolean f()->GURL g()->String h()->String hashCode()->int i()->String init(String,boolean,Parsed,)->void j()->String k()->String l()->String m(GURL,)->boolean n()->String o()->l9u toNativeGURL(long,long,)->void clone()->Object equals(Object,)->boolean finalize()->void getClass()->Class hashCode()->int identityHashCode(Object,)->int identityHashCodeNative(Object,)->int internalClone()->Object notify()->void notifyAll()->void toString()->String wait()->void wait(long,)->void wait(long,int,)->void
+12-12 19:05:27.226 17690 17690 I CEM     : CEM reflect: jni/WebContentsImplJni=missing — generated JNI proxy class not found
+12-12 19:05:27.227 17690 17690 I CEM     : CEM reflect: jni_zero/GEN_JNI=missing — dispatcher class not found
+12-12 19:05:27.228 17690 17690 I CEM     : CEM reflect: jni_zero/N=missing — dispatcher class not found
+12-12 19:05:27.228 17690 17690 I CEM     : CEM reflect: origin_matcher/create=ok — setRules=c/List serialize=missing destroy=b bad=[] serialized=unavailable
+12-12 19:05:27.228 17690 17690 I CEM     : CEM reflect: webcontents/evaluate-by-signature=missing — no void(String,JavaScriptCallback) on WebContents
+12-12 19:05:27.228 17690 17690 I CEM     : CEM reflect: webcontents/url-method/N=ok — value=null strings[e=127.0.0.1 g=/m6/nav.html h=8137 i= j=http k=http://127.0.0.1:8137/m6/nav.html l=http://127.0.0.1:8137/m6/nav.html n=91��1��true��0��4��0��-1��0��-1��7��9��17��4��21��12��0��-1��0��-1��false��false��http://127.0.0.1:8137/m6/nav.html ]
+12-12 19:05:27.228 17690 17690 I CEM     : CEM reflect: webcontents/url-method/v=ok — value=null strings[e=127.0.0.1 g=/m6/nav.html h=8137 i= j=http k=http://127.0.0.1:8137/m6/nav.html l=http://127.0.0.1:8137/m6/nav.html n=91��1��true��0��4��0��-1��0��-1��7��9��17��4��21��12��0��-1��0��-1��false��false��http://127.0.0.1:8137/m6/nav.html ]
+12-12 19:05:27.228 17690 17690 I CEM     : CEM native object probe (attempt 0): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:27.250 17690 17783 I CEM     : CEM host identity: HostIdentity{com.android.chrome 158.0.8127.107 (812710704) abi=arm64-v8a build=12bc2fc5eb8176410e9dff1799a0dc9304705c30 complete=true}
+12-12 19:05:27.259 17690 17690 I CEM     : CEM toolbar entry injected: container=id=toolbar_buttons children=4 button=162px
+12-12 19:05:27.261 17690 17783 D CEM     : CEM host dex unreadable (skipped): split_config.en.apk
+12-12 19:05:27.261 17690 17783 D CEM     : CEM host dex unreadable (skipped): split_config.ja.apk
+12-12 19:05:27.261 17690 17783 D CEM     : CEM host dex unreadable (skipped): split_config.zh.apk
+12-12 19:05:27.267 17690 17690 W CEM     : CEM toolbar actions unavailable: engine not attached
+12-12 19:05:27.336 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.336 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.339 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:27.339 17690 17690 I CEM     : CEM native object probe (attempt 1): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:27.447 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.447 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.450 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:27.450 17690 17690 I CEM     : CEM native object probe (attempt 2): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:27.450 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.450 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.452 17690 17690 I CEM     : CEM live capability probe webcontents.isIncognito (handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:27.453 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.453 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.454 17690 17690 I CEM     : CEM live capability probe webcontents.isDestroyed (handle=472465103616, switch=130, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:27.459 17690 17783 I CEM     : CEM CDP WebSocket established on @chrome_devtools_remote /devtools/browser
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability AVAILABLE webcontents.is_incognito via jni-zero
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability AVAILABLE webcontents.is_destroyed via jni-zero
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability AVAILABLE host.browser_process via dex-java
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability AVAILABLE profile.regular via dex-java
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability RESOLVED profile.incognito via dex-java
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability RESOLVED tabs.model_list via dex-java
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability RESOLVED tabs.model_active via dex-java
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability UNSUPPORTED extensions.menu via dex-java — extension menu bridge factory is absent or a stub
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability UNSUPPORTED extensions.webui via dex-java — missing host class: extension_ui, extension_ui_backend_impl
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability AVAILABLE cdp.browser via cdp
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability AVAILABLE cdp.target via cdp
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability UNKNOWN engine.health via (none)
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability UNKNOWN engine.extension.list via (none)
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability UNKNOWN engine.event.broadcast via (none)
+12-12 19:05:27.460 17690 17783 I CEM     : CEM capability UNKNOWN engine.runtime.message via (none)
+12-12 19:05:27.460 17690 17783 I CEM     : CEM compatibility: INCOMPLETE; unsatisfied=[org.cem.loader.capability.CompatibilityReport$Row@64da924]
+12-12 19:05:27.464 17690 17783 I CEM     : CEM compatibility report written to /data/user/0/com.android.chrome/files/cem/compatibility.json
+12-12 19:05:27.464 17690 17783 I CEM     : CEM connecting to engine host EngineHostConfig{org.chromorph.extension_runtime, action=org.chromorph.extension_runtime.IPC, engine=chromorph-extension-runtime-g5-159, protocol=1}
+12-12 19:05:27.494 17690 17690 I CEM     : CEM tab created observed: host=97 logical=1000 generation=1
+12-12 19:05:27.494 17690 17690 I CEM     : CEM tab created observed: host=128 logical=1002 generation=1
+12-12 19:05:27.494 17690 17690 I CEM     : CEM tab created observed: host=99 logical=1003 generation=1
+12-12 19:05:27.495 17690 17690 I CEM     : CEM tab created observed: host=100 logical=1004 generation=1
+12-12 19:05:27.495 17690 17690 I CEM     : CEM tab created observed: host=93 logical=1005 generation=1
+12-12 19:05:27.495 17690 17690 I CEM     : CEM tab created observed: host=80 logical=1006 generation=1
+12-12 19:05:27.495 17690 17690 I CEM     : CEM tab created observed: host=125 logical=1007 generation=1
+12-12 19:05:27.495 17690 17690 I CEM     : CEM tab created observed: host=85 logical=1008 generation=1
+12-12 19:05:27.495 17690 17690 I CEM     : CEM tab created observed: host=77 logical=1009 generation=1
+12-12 19:05:27.495 17690 17690 I CEM     : CEM tab created observed: host=49 logical=1010 generation=1
+12-12 19:05:27.495 17690 17690 I CEM     : CEM tab created observed: host=107 logical=1011 generation=1
+12-12 19:05:27.495 17690 17690 I CEM     : CEM tab created observed: host=109 logical=1012 generation=1
+12-12 19:05:27.495 17690 17690 I CEM     : CEM tab created observed: host=52 logical=1013 generation=1
+12-12 19:05:27.496 17690 17690 I CEM     : CEM tab created observed: host=55 logical=1014 generation=1
+12-12 19:05:27.496 17690 17690 I CEM     : CEM tab created observed: host=157 logical=1015 generation=1
+12-12 19:05:27.496 17690 17690 I CEM     : CEM tab created observed: host=78 logical=1016 generation=1
+12-12 19:05:27.496 17690 17690 I CEM     : CEM tab created observed: host=131 logical=1017 generation=1
+12-12 19:05:27.496 17690 17690 I CEM     : CEM tab created observed: host=94 logical=1018 generation=1
+12-12 19:05:27.496 17690 17690 I CEM     : CEM tab created observed: host=106 logical=1019 generation=1
+12-12 19:05:27.496 17690 17690 I CEM     : CEM tab created observed: host=104 logical=1020 generation=1
+12-12 19:05:27.496 17690 17690 I CEM     : CEM tab created observed: host=102 logical=1021 generation=1
+12-12 19:05:27.496 17690 17690 I CEM     : CEM tab created observed: host=161 logical=1022 generation=1
+12-12 19:05:27.496 17690 17690 I CEM     : CEM tab created observed: host=136 logical=1023 generation=1
+12-12 19:05:27.496 17690 17690 I CEM     : CEM tab created observed: host=71 logical=1024 generation=1
+12-12 19:05:27.497 17690 17690 I CEM     : CEM tab created observed: host=156 logical=1025 generation=1
+12-12 19:05:27.497 17690 17690 I CEM     : CEM tab created observed: host=163 logical=1026 generation=1
+12-12 19:05:27.497 17690 17690 I CEM     : CEM tab created observed: host=101 logical=1027 generation=1
+12-12 19:05:27.497 17690 17690 I CEM     : CEM tab created observed: host=119 logical=1028 generation=1
+12-12 19:05:27.497 17690 17690 I CEM     : CEM tab created observed: host=141 logical=1029 generation=1
+12-12 19:05:27.497 17690 17690 I CEM     : CEM tab created observed: host=154 logical=1030 generation=1
+12-12 19:05:27.497 17690 17690 I CEM     : CEM tab created observed: host=126 logical=1031 generation=1
+12-12 19:05:27.497 17690 17690 I CEM     : CEM tab created observed: host=121 logical=1032 generation=1
+12-12 19:05:27.497 17690 17690 I CEM     : CEM tab created observed: host=57 logical=1033 generation=1
+12-12 19:05:27.497 17690 17690 I CEM     : CEM tab created observed: host=95 logical=1034 generation=1
+12-12 19:05:27.497 17690 17690 I CEM     : CEM tab created observed: host=123 logical=1035 generation=1
+12-12 19:05:27.498 17690 17690 I CEM     : CEM tab created observed: host=54 logical=1036 generation=1
+12-12 19:05:27.498 17690 17690 I CEM     : CEM tab created observed: host=122 logical=1037 generation=1
+12-12 19:05:27.498 17690 17690 I CEM     : CEM tab created observed: host=65 logical=1038 generation=1
+12-12 19:05:27.498 17690 17690 I CEM     : CEM tab created observed: host=83 logical=1039 generation=1
+12-12 19:05:27.498 17690 17690 I CEM     : CEM tab created observed: host=138 logical=1040 generation=1
+12-12 19:05:27.498 17690 17690 I CEM     : CEM tab created observed: host=158 logical=1041 generation=1
+12-12 19:05:27.498 17690 17690 I CEM     : CEM tab created observed: host=56 logical=1042 generation=1
+12-12 19:05:27.498 17690 17690 I CEM     : CEM tab created observed: host=116 logical=1043 generation=1
+12-12 19:05:27.498 17690 17690 I CEM     : CEM tab created observed: host=112 logical=1044 generation=1
+12-12 19:05:27.498 17690 17690 I CEM     : CEM tab created observed: host=129 logical=1045 generation=1
+12-12 19:05:27.498 17690 17690 I CEM     : CEM tab created observed: host=50 logical=1046 generation=1
+12-12 19:05:27.499 17690 17690 I CEM     : CEM tab created observed: host=74 logical=1047 generation=1
+12-12 19:05:27.499 17690 17690 I CEM     : CEM tab created observed: host=61 logical=1048 generation=1
+12-12 19:05:27.499 17690 17690 I CEM     : CEM tab created observed: host=115 logical=1049 generation=1
+12-12 19:05:27.499 17690 17690 I CEM     : CEM tab created observed: host=118 logical=1050 generation=1
+12-12 19:05:27.499 17690 17690 I CEM     : CEM tab created observed: host=142 logical=1051 generation=1
+12-12 19:05:27.499 17690 17690 I CEM     : CEM tab created observed: host=140 logical=1052 generation=1
+12-12 19:05:27.499 17690 17690 I CEM     : CEM tab created observed: host=114 logical=1053 generation=1
+12-12 19:05:27.499 17690 17690 I CEM     : CEM tab created observed: host=98 logical=1054 generation=1
+12-12 19:05:27.499 17690 17690 I CEM     : CEM tab created observed: host=137 logical=1055 generation=1
+12-12 19:05:27.500 17690 17690 I CEM     : CEM tab created observed: host=133 logical=1056 generation=1
+12-12 19:05:27.500 17690 17690 I CEM     : CEM tab created observed: host=164 logical=1057 generation=1
+12-12 19:05:27.500 17690 17690 I CEM     : CEM tab activated observed: host=164 logical=1057 generation=1
+12-12 19:05:27.500 17690 17690 I CEM     : CEM tab created observed: host=103 logical=1058 generation=1
+12-12 19:05:27.500 17690 17690 I CEM     : CEM tab created observed: host=88 logical=1059 generation=1
+12-12 19:05:27.500 17690 17690 I CEM     : CEM tab created observed: host=84 logical=1060 generation=1
+12-12 19:05:27.500 17690 17690 I CEM     : CEM tab created observed: host=120 logical=1061 generation=1
+12-12 19:05:27.500 17690 17690 I CEM     : CEM tab created observed: host=60 logical=1062 generation=1
+12-12 19:05:27.500 17690 17690 I CEM     : CEM tab created observed: host=67 logical=1063 generation=1
+12-12 19:05:27.500 17690 17690 I CEM     : CEM tab created observed: host=111 logical=1064 generation=1
+12-12 19:05:27.500 17690 17690 I CEM     : CEM tab created observed: host=1 logical=1065 generation=1
+12-12 19:05:27.501 17690 17690 I CEM     : CEM tab created observed: host=130 logical=1066 generation=1
+12-12 19:05:27.501 17690 17690 I CEM     : CEM tab created observed: host=89 logical=1067 generation=1
+12-12 19:05:27.501 17690 17690 I CEM     : CEM tab created observed: host=76 logical=1068 generation=1
+12-12 19:05:27.501 17690 17690 I CEM     : CEM tab created observed: host=105 logical=1069 generation=1
+12-12 19:05:27.501 17690 17690 I CEM     : CEM tab created observed: host=81 logical=1070 generation=1
+12-12 19:05:27.501 17690 17690 I CEM     : CEM tab created observed: host=160 logical=1071 generation=1
+12-12 19:05:27.501 17690 17690 I CEM     : CEM tab created observed: host=139 logical=1072 generation=1
+12-12 19:05:27.501 17690 17690 I CEM     : CEM tab created observed: host=91 logical=1073 generation=1
+12-12 19:05:27.501 17690 17690 I CEM     : CEM tab created observed: host=75 logical=1074 generation=1
+12-12 19:05:27.501 17690 17690 I CEM     : CEM tab created observed: host=135 logical=1075 generation=1
+12-12 19:05:27.501 17690 17690 I CEM     : CEM tab created observed: host=113 logical=1076 generation=1
+12-12 19:05:27.502 17690 17690 I CEM     : CEM tab created observed: host=162 logical=1077 generation=1
+12-12 19:05:27.502 17690 17690 I CEM     : CEM tab created observed: host=79 logical=1078 generation=1
+12-12 19:05:27.502 17690 17690 I CEM     : CEM tab created observed: host=87 logical=1079 generation=1
+12-12 19:05:27.502 17690 17690 I CEM     : CEM tab created observed: host=62 logical=1080 generation=1
+12-12 19:05:27.502 17690 17690 I CEM     : CEM tab created observed: host=86 logical=1081 generation=1
+12-12 19:05:27.502 17690 17690 I CEM     : CEM tab created observed: host=2 logical=1082 generation=1
+12-12 19:05:27.502 17690 17690 I CEM     : CEM tab created observed: host=117 logical=1083 generation=1
+12-12 19:05:27.502 17690 17690 I CEM     : CEM tab created observed: host=159 logical=1084 generation=1
+12-12 19:05:27.502 17690 17690 I CEM     : CEM tab created observed: host=82 logical=1085 generation=1
+12-12 19:05:27.502 17690 17690 I CEM     : CEM tab created observed: host=127 logical=1086 generation=1
+12-12 19:05:27.502 17690 17690 I CEM     : CEM tab created observed: host=53 logical=1087 generation=1
+12-12 19:05:27.558 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.558 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.565 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:27.566 17690 17690 I CEM     : CEM native object probe (attempt 3): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability AVAILABLE webcontents.is_incognito via jni-zero
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability AVAILABLE webcontents.is_destroyed via jni-zero
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability AVAILABLE host.browser_process via dex-java
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability AVAILABLE profile.regular via dex-java
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability RESOLVED profile.incognito via dex-java
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability AVAILABLE tabs.model_list via dex-java
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability AVAILABLE tabs.model_active via dex-java
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability UNSUPPORTED extensions.menu via dex-java — extension menu bridge factory is absent or a stub
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability UNSUPPORTED extensions.webui via dex-java — missing host class: extension_ui, extension_ui_backend_impl
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability AVAILABLE cdp.browser via cdp
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability AVAILABLE cdp.target via cdp
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability UNKNOWN engine.health via (none)
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability UNKNOWN engine.extension.list via (none)
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability UNKNOWN engine.event.broadcast via (none)
+12-12 19:05:27.569 17690 17783 I CEM     : CEM capability UNKNOWN engine.runtime.message via (none)
+12-12 19:05:27.569 17690 17783 I CEM     : CEM compatibility: INCOMPLETE; unsatisfied=[org.cem.loader.capability.CompatibilityReport$Row@784f56d]
+12-12 19:05:27.572 17690 17783 I CEM     : CEM compatibility report written to /data/user/0/com.android.chrome/files/cem/compatibility.json
+12-12 19:05:27.670 17887 17887 I CEMEngine: CEM engine host started; build=chromorph-extension-runtime-g5-159
+12-12 19:05:27.673 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.673 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.676 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:27.676 17690 17690 I CEM     : CEM native object probe (attempt 4): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:27.752 17887 17910 I CEMEngine: CEM engine IPC server awaiting HELLO; build=chromorph-extension-runtime-g5-159; uid=10335
+12-12 19:05:27.764 17887 17910 I CEMEngine: CEM native runtime READY: native registry is available
+12-12 19:05:27.765 17887 17910 I CEMEngine: CEM restored unpacked extension jmmkcbjicaiajmfgelfanmgempmlaldl
+12-12 19:05:27.765 17887 17910 I CEMEngine: CEM restored unpacked extension emijdpcibgpbhehbekcjkcemalikamom
+12-12 19:05:27.765 17887 17910 I CEMEngine: CEM restored unpacked extension cchinagccheacnebkpnajdbcjecddcho
+12-12 19:05:27.765 17887 17910 I CEMEngine: CEM unpacked restore: loaded=3 installed=3
+12-12 19:05:27.765 17887 17910 I CEMEngine: CEM CRX restore: loaded=0 installed=3
+12-12 19:05:27.765 17887 17910 I CEMEngine: capabilities: native state=READY
+12-12 19:05:27.770 17690 17878 I CEM     : CEM engine session e8dbc171-447b-4e99-991c-5a57e38ce24f gen=0 caps=16
+12-12 19:05:27.785 17690 17783 D CEM     : CEM host dex unreadable (skipped): split_config.en.apk
+12-12 19:05:27.785 17690 17783 D CEM     : CEM host dex unreadable (skipped): split_config.ja.apk
+12-12 19:05:27.785 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.785 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.785 17690 17783 D CEM     : CEM host dex unreadable (skipped): split_config.zh.apk
+12-12 19:05:27.788 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:27.788 17690 17690 I CEM     : CEM native object probe (attempt 5): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:27.896 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.896 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:27.899 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:27.899 17690 17690 I CEM     : CEM native object probe (attempt 6): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:28.004 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.004 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.007 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:28.007 17690 17690 I CEM     : CEM native object probe (attempt 7): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:28.036 17690 17783 I CEM     : CEM engine attachment complete: session=e8dbc171-447b-4e99-991c-5a57e38ce24f caps={engine.health=AVAILABLE, engine.capabilities=AVAILABLE, engine.runtime_state=AVAILABLE, engine.extension.list=AVAILABLE, engine.extension.get=AVAILABLE, engine.extension.install=AVAILABLE, engine.extension.uninstall=AVAILABLE, engine.extension.enable=AVAILABLE, engine.extension.disable=AVAILABLE, engine.extension.reload=AVAILABLE, engine.extension.storage=AVAILABLE, engine.extension.action=AVAILABLE, engine.event.dispatch=AVAILABLE, engine.event.broadcast=AVAILABLE, engine.runtime.message=AVAILABLE, engine.dnr.evaluate=AVAILABLE} attempt=0
+12-12 19:05:28.051 17690 17783 I CEM     : CEM engine registry probe: count=3 first=cchinagccheacnebkpnajdbcjecddcho
+12-12 19:05:28.058 17690 17783 I CEM     : CEM engine registry get: id=cchinagccheacnebkpnajdbcjecddcho match=true
+12-12 19:05:28.058 17690 17783 I CEM     : CEM tab bridge attached to engine session e8dbc171-447b-4e99-991c-5a57e38ce24f
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE webcontents.is_incognito via jni-zero
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE webcontents.is_destroyed via jni-zero
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE host.browser_process via dex-java
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE profile.regular via dex-java
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability RESOLVED profile.incognito via dex-java
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE tabs.model_list via dex-java
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE tabs.model_active via dex-java
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability UNSUPPORTED extensions.menu via dex-java — extension menu bridge factory is absent or a stub
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability UNSUPPORTED extensions.webui via dex-java — missing host class: extension_ui, extension_ui_backend_impl
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE cdp.browser via cdp
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE cdp.target via cdp
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.health via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.extension.list via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.event.broadcast via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.runtime.message via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.capabilities via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.runtime_state via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.extension.get via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.extension.install via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.extension.uninstall via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.extension.enable via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.extension.disable via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.extension.reload via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.extension.storage via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.extension.action via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.event.dispatch via engine-ipc
+12-12 19:05:28.059 17690 17783 I CEM     : CEM capability AVAILABLE engine.dnr.evaluate via engine-ipc
+12-12 19:05:28.060 17690 17783 I CEM     : CEM compatibility: OK; unsatisfied=[]
+12-12 19:05:28.061 17690 18008 I CEM     : CEM CDP WebSocket established on @chrome_devtools_remote /devtools/browser
+12-12 19:05:28.062 17690 18009 D CEM     : CEM DNR cdp event: Target.targetCreated
+12-12 19:05:28.062 17690 18008 D CEM     : CEM DNR browser contexts: 0 explicit context(s)
+12-12 19:05:28.063 17690 17783 I CEM     : CEM compatibility report written to /data/user/0/com.android.chrome/files/cem/compatibility.json
+12-12 19:05:28.063 17690 18009 D CEM     : CEM DNR cdp event: Target.targetInfoChanged
+12-12 19:05:28.064 17690 18009 D CEM     : CEM DNR cdp event: Target.attachedToTarget
+12-12 19:05:28.066 17690 18008 I CEM     : CEM DNR attached target=4EA905FCA6F304C6A9E32591D3D05B08 session=98BE93BAA39423ED1C0186824BF4CF0A
+12-12 19:05:28.066 17690 18008 I CEM     : CEM DNR executor ready: attached 1 page target(s) of 1 scanned (page); pattern=http://127.0.0.1:*/*
+12-12 19:05:28.066 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.079 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.085 17690 18007 I CEM     : CEM page bridge authorization refreshed: 3 extension(s) visible
+12-12 19:05:28.093 17690 18012 I CEM     : CEM DNR ruleset ready: extension=cchinagccheacnebkpnajdbcjecddcho
+12-12 19:05:28.093 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.098 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.102 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.108 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.114 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.114 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.114 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.116 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.118 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:28.118 17690 17690 I CEM     : CEM native object probe (attempt 8): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:28.118 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.120 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.122 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.125 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.130 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.135 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.140 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.144 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.149 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.153 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.169 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.174 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.179 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.183 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.189 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.193 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.199 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.204 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.206 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.208 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.210 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.212 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.213 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.216 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.222 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.225 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.225 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.226 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.228 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:28.228 17690 17690 I CEM     : CEM native object probe (attempt 9): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:28.232 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.237 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.242 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.247 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.251 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.255 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.259 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.264 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.268 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.272 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.277 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.281 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.286 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.290 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.297 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.302 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.307 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.311 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.315 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.319 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.323 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.327 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.330 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.336 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.336 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.336 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.339 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.340 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:28.340 17690 17690 I CEM     : CEM native object probe (attempt 10): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:28.342 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.346 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.348 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.350 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.353 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.355 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.358 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.360 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.362 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.367 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.369 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.373 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.378 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.381 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.383 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.386 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.389 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.393 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.396 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.398 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.401 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.404 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.406 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.409 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.412 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.415 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.418 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.421 17690 17888 I CEM     : CEM tab event tabs.onCreated delivered to [emijdpcibgpbhehbekcjkcemalikamom] (resync)
+12-12 19:05:28.448 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.448 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.452 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:28.452 17690 17690 I CEM     : CEM native object probe (attempt 11): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:28.662 17690 17690 I CEM     : CEM page bridge injected as cemHost for http://127.0.0.1:8137 (extension emijdpcibgpbhehbekcjkcemalikamom, tab 164, new injector)
+12-12 19:05:28.672 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.672 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.676 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:28.676 17690 17690 I CEM     : CEM native object probe (attempt 12): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:28.789 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.789 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.794 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:28.795 17690 17690 I CEM     : CEM native object probe (attempt 13): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:28.901 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.901 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:28.904 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:28.905 17690 17690 I CEM     : CEM native object probe (attempt 14): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:29.011 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:29.011 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:29.014 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:29.014 17690 17690 I CEM     : CEM native object probe (attempt 15): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:29.131 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:29.131 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:29.136 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:29.137 17690 17690 I CEM     : CEM native object probe (attempt 16): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:29.260 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:29.260 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:29.266 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:29.266 17690 17690 I CEM     : CEM native object probe (attempt 17): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:29.376 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:29.376 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:29.380 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:29.381 17690 17690 I CEM     : CEM native object probe (attempt 18): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)
+12-12 19:05:29.502 17690 17690 D CEM     : CEM host probe: WebContentsImpl not visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk"],nativeLibraryDirectories=[/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/lib/arm64, /data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/base.apk!/lib/arm64-v8a, /system/lib64, /system_ext/lib64]]]
+12-12 19:05:29.502 17690 17690 I CEM     : CEM host probe: WebContentsImpl visible via dalvik.system.PathClassLoader[DexPathList[[zip file "/data/app/~~0tPqEdkri5xhYEx4e4MGqg==/com.android.chrome-7tdQy_OAq6pbBuDkehMUIg==/split_chrome.apk"],nativeLibraryDirectories=[/system/lib64, /system_ext/lib64]]]
+12-12 19:05:29.507 17690 17690 I CEM     : CEM object probe (org.chromium.content.browser.webcontents.WebContentsImpl, handle=472465103616, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree
+12-12 19:05:29.507 17690 17690 I CEM     : CEM native object probe (attempt 19): 1/1 agreed; java=0,ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree; lifetime=wired(strong-ref-kept)

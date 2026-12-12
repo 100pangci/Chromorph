@@ -44,6 +44,8 @@ RUNTIME_INFO = (REPO_ROOT / "engine" / "extension_apk" / "java" / "src"
                 / "ExtensionRuntimeInfo.java")
 CAPABILITIES_FIXTURE_DIR = (
     REPO_ROOT / "tests" / "fixtures" / "extensions" / "engine-capabilities")
+ACTION_FIXTURE_DIR = (
+    REPO_ROOT / "tests" / "fixtures" / "extensions" / "action-badge")
 CRX_GENERATOR = REPO_ROOT / "tests" / "fixtures" / "crx" / "build_crx3.py"
 CRX_SOURCE = REPO_ROOT / "tests" / "fixtures" / "crx" / "src"
 LOADER_JAVA = (REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java")
@@ -68,6 +70,8 @@ DRIVER_SOURCES = [
     HERE / "RestoreCheckActivity.java",
     HERE / "CrxInstallActivity.java",
     HERE / "CrxRestoreActivity.java",
+    HERE / "ActionBadgeActivity.java",
+    HERE / "ActionBadgeCleanupActivity.java",
 ]
 MIN_API = 31
 TARGET_SDK = 36
@@ -126,6 +130,7 @@ def write_fixture_java(out: Path) -> Path:
     management = java_string_constant(fixture_zip_base64(FIXTURE_DIR))
     capabilities = java_string_constant(
         fixture_zip_base64(CAPABILITIES_FIXTURE_DIR))
+    action = java_string_constant(fixture_zip_base64(ACTION_FIXTURE_DIR))
     target = out / "gen" / "dev" / "cem" / "ipcdriver" / "FixtureData.java"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
@@ -136,6 +141,8 @@ def write_fixture_java(out: Path) -> Path:
         f"            {management};\n\n"
         "    static final String CAPABILITIES_ZIP_B64 =\n"
         f"            {capabilities};\n\n"
+        "    static final String ACTION_ZIP_B64 =\n"
+        f"            {action};\n\n"
         "    private FixtureData() {}\n"
         "}\n", encoding="utf-8")
     return target

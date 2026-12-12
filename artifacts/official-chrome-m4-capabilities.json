@@ -2,26 +2,33 @@
   "capabilities": {
     "action": {
       "action": {
+        "badge_background_color": 0,
         "badge_text": "",
+        "badge_text_color": 0,
+        "has_badge_background_color": false,
+        "has_badge_text_color": false,
         "has_popup": false,
+        "icon_height": 20,
+        "icon_png_base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAA9klEQVR4nOSUO6qDUBCGf492gjY+GhuVy61cQfZgYyO4AUFwMVYiZAGuwJ1YGEIKGzsbX5VGU4Q0MYk5hEC+6pxh5mNgmOF8398RQvYMw/zjDaZpOozj6HM0ZAuz449l2YSjIbvBJKDM9wu5RwmSJMF1XbRtC1EUIcsy4jhGWZbbhJ7noSgKZFl2+YdhCFVVtwlN04RhGEiS5BqLomitZF2o6zqapkHf93iWz065qioIggBFUUBFmOc56rqGbdvXmKZpsCzrbg0TBMGEFZbBOI4DnucxDAO6rkOappfuNwlf5Qd3mSyXFvQ4keVsz48j3uc0u4IzAAAA//+nJNlxAAAABklEQVQDAD+yUPmmKr4LAAAAAElFTkSuQmCC",
+        "icon_width": 20,
         "title": "CEM capabilities fixture",
         "type": "action",
         "visible": true
       },
-      "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+      "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
       "ok": true
     },
     "action_observed": true,
     "click": {
       "dispatched": true,
       "event": "action.onClicked",
-      "id": "kgegjgifhkopacncmehpanbopbiijlpf",
-      "listener": false,
+      "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
+      "listener": true,
       "ok": true
     },
     "dnr_allow": {
       "attempts": 1,
-      "duration_ms": 8,
+      "duration_ms": 7,
       "expected_action": "allow",
       "expected_matched": true,
       "expected_rule_id": 2,
@@ -30,14 +37,14 @@
       "ok": true,
       "result": {
         "action": {
-          "extension_id": "kgegjgifhkopacncmehpanbopbiijlpf",
+          "extension_id": "opfnijcomjdfklgdieoknkabkgodfmfo",
           "index_priority": 517.0,
           "rule_id": 2,
           "ruleset_id": 1,
           "type": "allow"
         },
         "evaluated": true,
-        "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+        "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
         "matched": true,
         "method": "get",
         "notify_request_withheld": false,
@@ -49,7 +56,7 @@
     },
     "dnr_block": {
       "attempts": 1,
-      "duration_ms": 10,
+      "duration_ms": 12,
       "expected_action": "block",
       "expected_matched": true,
       "expected_rule_id": 1,
@@ -58,14 +65,14 @@
       "ok": true,
       "result": {
         "action": {
-          "extension_id": "kgegjgifhkopacncmehpanbopbiijlpf",
+          "extension_id": "opfnijcomjdfklgdieoknkabkgodfmfo",
           "index_priority": 259.0,
           "rule_id": 1,
           "ruleset_id": 1,
           "type": "block"
         },
         "evaluated": true,
-        "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+        "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
         "matched": true,
         "method": "get",
         "notify_request_withheld": false,
@@ -77,7 +84,7 @@
     },
     "dnr_none": {
       "attempts": 1,
-      "duration_ms": 7,
+      "duration_ms": 5,
       "expected_action": null,
       "expected_matched": false,
       "expected_rule_id": -1,
@@ -86,7 +93,7 @@
       "ok": true,
       "result": {
         "evaluated": true,
-        "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+        "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
         "matched": false,
         "method": "get",
         "notify_request_withheld": false,
@@ -107,7 +114,7 @@
       "ok": true,
       "result": {
         "action": {
-          "extension_id": "kgegjgifhkopacncmehpanbopbiijlpf",
+          "extension_id": "opfnijcomjdfklgdieoknkabkgodfmfo",
           "index_priority": 769.0,
           "redirect_url": "http://127.0.0.1:8137/cem-target.txt",
           "rule_id": 3,
@@ -115,7 +122,7 @@
           "type": "redirect"
         },
         "evaluated": true,
-        "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+        "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
         "matched": true,
         "method": "get",
         "notify_request_withheld": false,
@@ -126,14 +133,14 @@
       }
     },
     "event_observed": true,
-    "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+    "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
     "observed": {
       "data": {
-        "cem_action_clicks": 1,
+        "cem_action_clicks": 2,
         "cem_event_name": "tabs.onActivated",
         "cem_event_tab_id": 424242
       },
-      "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+      "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
       "method": "engine.extension.storage",
       "ok": true,
       "op": "get",
@@ -161,10 +168,10 @@
     },
     "phase": "capabilities",
     "schema": "cem.ipcdriver-m3/1",
-    "session_id": "a73bd8ae-2494-4967-85bc-3d5d15509cd8",
+    "session_id": "433c2978-6d18-45e4-89f5-54f55283d2b7",
     "steps": [
       {
-        "duration_ms": 167,
+        "duration_ms": 131,
         "method": "engine.extension.install",
         "ok": true,
         "result": {
@@ -178,59 +185,66 @@
             "host_permissions": [
               "http://127.0.0.1/*"
             ],
-            "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+            "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
             "location": "unpacked",
             "name": "CEM Engine Capabilities Fixture",
             "type": "extension",
             "version": "1.0.0"
           },
-          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+          "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
           "method": "engine.extension.install",
           "name": "CEM Engine Capabilities Fixture",
           "ok": true,
           "operation_id": 1,
-          "path": "/data/user/0/org.chromorph.extension_runtime/files/cem/extension-staging/9d649267-d351-497f-b0ba-3e52c9b1b3eb",
+          "path": "/data/user/0/org.chromorph.extension_runtime/files/cem/extension-staging/4f0870fa-8a1e-44e2-bee8-71892115a2bb",
           "state": "INSTALLED",
           "version": "1.0.0"
         }
       },
       {
-        "duration_ms": 31,
+        "duration_ms": 80,
         "method": "engine.extension.action",
         "ok": true,
         "result": {
           "action": {
+            "badge_background_color": 0,
             "badge_text": "",
+            "badge_text_color": 0,
+            "has_badge_background_color": false,
+            "has_badge_text_color": false,
             "has_popup": false,
+            "icon_height": 20,
+            "icon_png_base64": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAA9klEQVR4nOSUO6qDUBCGf492gjY+GhuVy61cQfZgYyO4AUFwMVYiZAGuwJ1YGEIKGzsbX5VGU4Q0MYk5hEC+6pxh5mNgmOF8398RQvYMw/zjDaZpOozj6HM0ZAuz449l2YSjIbvBJKDM9wu5RwmSJMF1XbRtC1EUIcsy4jhGWZbbhJ7noSgKZFl2+YdhCFVVtwlN04RhGEiS5BqLomitZF2o6zqapkHf93iWz065qioIggBFUUBFmOc56rqGbdvXmKZpsCzrbg0TBMGEFZbBOI4DnucxDAO6rkOappfuNwlf5Qd3mSyXFvQ4keVsz48j3uc0u4IzAAAA//+nJNlxAAAABklEQVQDAD+yUPmmKr4LAAAAAElFTkSuQmCC",
+            "icon_width": 20,
             "title": "CEM capabilities fixture",
             "type": "action",
             "visible": true
           },
-          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+          "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
           "ok": true
         }
       },
       {
-        "duration_ms": 13,
+        "duration_ms": 17,
         "method": "engine.extension.action",
         "ok": true,
         "result": {
           "dispatched": true,
           "event": "action.onClicked",
-          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
-          "listener": false,
+          "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
+          "listener": true,
           "ok": true
         }
       },
       {
-        "duration_ms": 2,
+        "duration_ms": 7,
         "method": "engine.event.dispatch",
         "ok": true,
         "result": {
           "dispatched": true,
           "event": "tabs.onActivated",
-          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
-          "listener": false,
+          "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
+          "listener": true,
           "ok": true
         }
       },
@@ -239,11 +253,11 @@
         "ok": true,
         "result": {
           "data": {
-            "cem_action_clicks": 1,
+            "cem_action_clicks": 2,
             "cem_event_name": "tabs.onActivated",
             "cem_event_tab_id": 424242
           },
-          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+          "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
           "method": "engine.extension.storage",
           "ok": true,
           "op": "get",
@@ -254,7 +268,7 @@
       },
       {
         "attempts": 1,
-        "duration_ms": 10,
+        "duration_ms": 12,
         "expected_action": "block",
         "expected_matched": true,
         "expected_rule_id": 1,
@@ -263,14 +277,14 @@
         "ok": true,
         "result": {
           "action": {
-            "extension_id": "kgegjgifhkopacncmehpanbopbiijlpf",
+            "extension_id": "opfnijcomjdfklgdieoknkabkgodfmfo",
             "index_priority": 259.0,
             "rule_id": 1,
             "ruleset_id": 1,
             "type": "block"
           },
           "evaluated": true,
-          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+          "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
           "matched": true,
           "method": "get",
           "notify_request_withheld": false,
@@ -282,7 +296,7 @@
       },
       {
         "attempts": 1,
-        "duration_ms": 8,
+        "duration_ms": 7,
         "expected_action": "allow",
         "expected_matched": true,
         "expected_rule_id": 2,
@@ -291,14 +305,14 @@
         "ok": true,
         "result": {
           "action": {
-            "extension_id": "kgegjgifhkopacncmehpanbopbiijlpf",
+            "extension_id": "opfnijcomjdfklgdieoknkabkgodfmfo",
             "index_priority": 517.0,
             "rule_id": 2,
             "ruleset_id": 1,
             "type": "allow"
           },
           "evaluated": true,
-          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+          "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
           "matched": true,
           "method": "get",
           "notify_request_withheld": false,
@@ -319,7 +333,7 @@
         "ok": true,
         "result": {
           "action": {
-            "extension_id": "kgegjgifhkopacncmehpanbopbiijlpf",
+            "extension_id": "opfnijcomjdfklgdieoknkabkgodfmfo",
             "index_priority": 769.0,
             "redirect_url": "http://127.0.0.1:8137/cem-target.txt",
             "rule_id": 3,
@@ -327,7 +341,7 @@
             "type": "redirect"
           },
           "evaluated": true,
-          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+          "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
           "matched": true,
           "method": "get",
           "notify_request_withheld": false,
@@ -339,7 +353,7 @@
       },
       {
         "attempts": 1,
-        "duration_ms": 7,
+        "duration_ms": 5,
         "expected_action": null,
         "expected_matched": false,
         "expected_rule_id": -1,
@@ -348,7 +362,7 @@
         "ok": true,
         "result": {
           "evaluated": true,
-          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+          "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
           "matched": false,
           "method": "get",
           "notify_request_withheld": false,
@@ -359,13 +373,13 @@
         }
       },
       {
-        "duration_ms": 8,
+        "duration_ms": 14,
         "method": "engine.extension.uninstall",
         "ok": true,
         "result": {
           "enabled_count": 3,
           "extension": null,
-          "id": "kgegjgifhkopacncmehpanbopbiijlpf",
+          "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
           "installed_count": 3,
           "ok": true,
           "operation_in_progress": false,
@@ -376,8 +390,8 @@
     "tab_event": {
       "dispatched": true,
       "event": "tabs.onActivated",
-      "id": "kgegjgifhkopacncmehpanbopbiijlpf",
-      "listener": false,
+      "id": "opfnijcomjdfklgdieoknkabkgodfmfo",
+      "listener": true,
       "ok": true
     }
   },
@@ -389,52 +403,52 @@
     },
     {
       "check": "action-get",
-      "detail": "{\"badge_text\": \"\", \"has_popup\": false, \"title\": \"CEM capabilities fixture\", \"type\": \"action\", \"visible\": true}",
+      "detail": "{\"badge_background_color\": 0, \"badge_text\": \"\", \"badge_text_color\": 0, \"has_badge_background_color\": false, \"has_badge_text_color\": false, \"has_popup\": false, \"icon_height\": 20, \"icon_png_base64\": \"iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAA9klEQVR4nOSUO6qDUBCGf492gjY+GhuVy61cQfZgYyO4AUFwMVYiZAGuwJ1YGEIKGzsbX5VGU4Q0MYk5hEC+6pxh5mNgmOF8398RQvYMw/zjDaZpOozj6HM0ZAuz449l2YSjIbvBJKDM9wu5RwmSJMF1XbRtC1EUIcsy4jhGWZbbhJ7noSgKZFl2+YdhCFVVtwlN04RhGEiS5BqLomitZF2o6zqapkHf93iWz065qioIggBFUUBFmOc56rqGbdvXmKZpsCzrbg0TBMGEFZbBOI4DnucxDAO6rkOappfuNwlf5Qd3mSyXFvQ4keVsz48j3uc0u4IzAAAA//+nJNlxAAAABklEQVQDAD+yUPmmKr4LAAAAAElFTkSuQmCC\", \"icon_width\": 20, \"title\": \"CEM capabilities fixture\", \"type\": \"action\", \"visible\": true}",
       "pass": true
     },
     {
       "check": "action-click-dispatched",
-      "detail": "{\"dispatched\": true, \"event\": \"action.onClicked\", \"id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"listener\": false, \"ok\": true}",
+      "detail": "{\"dispatched\": true, \"event\": \"action.onClicked\", \"id\": \"opfnijcomjdfklgdieoknkabkgodfmfo\", \"listener\": true, \"ok\": true}",
       "pass": true
     },
     {
       "check": "event-dispatched",
-      "detail": "{\"dispatched\": true, \"event\": \"tabs.onActivated\", \"id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"listener\": false, \"ok\": true}",
+      "detail": "{\"dispatched\": true, \"event\": \"tabs.onActivated\", \"id\": \"opfnijcomjdfklgdieoknkabkgodfmfo\", \"listener\": true, \"ok\": true}",
       "pass": true
     },
     {
       "check": "worker-saw-action-click",
-      "detail": "{\"cem_action_clicks\": 1, \"cem_event_name\": \"tabs.onActivated\", \"cem_event_tab_id\": 424242}",
+      "detail": "{\"cem_action_clicks\": 2, \"cem_event_name\": \"tabs.onActivated\", \"cem_event_tab_id\": 424242}",
       "pass": true
     },
     {
       "check": "worker-saw-tabs-event",
-      "detail": "{\"cem_action_clicks\": 1, \"cem_event_name\": \"tabs.onActivated\", \"cem_event_tab_id\": 424242}",
+      "detail": "{\"cem_action_clicks\": 2, \"cem_event_name\": \"tabs.onActivated\", \"cem_event_tab_id\": 424242}",
       "pass": true
     },
     {
       "check": "dnr-block",
-      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"action\": {\"extension_id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"index_priority\": 259.0, \"rule_id\": 1, \"ruleset_id\": 1, \"type\": \"block\"}, \"evaluated\": true, \"id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"matched\": true, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-blocked.txt\"}, \"duration_ms\": 10, \"expected_action\": \"block\", \"expected_rule_id\": 1, \"expected_matched\": true, \"attempts\": 1, \"expected_satisfied\": true}",
+      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"action\": {\"extension_id\": \"opfnijcomjdfklgdieoknkabkgodfmfo\", \"index_priority\": 259.0, \"rule_id\": 1, \"ruleset_id\": 1, \"type\": \"block\"}, \"evaluated\": true, \"id\": \"opfnijcomjdfklgdieoknkabkgodfmfo\", \"matched\": true, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-blocked.txt\"}, \"duration_ms\": 12, \"expected_action\": \"block\", \"expected_rule_id\": 1, \"expected_matched\": true, \"attempts\": 1, \"expected_satisfied\": true}",
       "pass": true
     },
     {
       "check": "dnr-allow",
-      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"action\": {\"extension_id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"index_priority\": 517.0, \"rule_id\": 2, \"ruleset_id\": 1, \"type\": \"allow\"}, \"evaluated\": true, \"id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"matched\": true, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-allowed.txt\"}, \"duration_ms\": 8, \"expected_action\": \"allow\", \"expected_rule_id\": 2, \"expected_matched\": true, \"attempts\": 1, \"expected_satisfied\": true}",
+      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"action\": {\"extension_id\": \"opfnijcomjdfklgdieoknkabkgodfmfo\", \"index_priority\": 517.0, \"rule_id\": 2, \"ruleset_id\": 1, \"type\": \"allow\"}, \"evaluated\": true, \"id\": \"opfnijcomjdfklgdieoknkabkgodfmfo\", \"matched\": true, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-allowed.txt\"}, \"duration_ms\": 7, \"expected_action\": \"allow\", \"expected_rule_id\": 2, \"expected_matched\": true, \"attempts\": 1, \"expected_satisfied\": true}",
       "pass": true
     },
     {
       "check": "dnr-redirect",
-      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"action\": {\"extension_id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"index_priority\": 769.0, \"redirect_url\": \"http://127.0.0.1:8137/cem-target.txt\", \"rule_id\": 3, \"ruleset_id\": 1, \"type\": \"redirect\"}, \"evaluated\": true, \"id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"matched\": true, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-redirect.txt\"}, \"duration_ms\": 9, \"expected_action\": \"redirect\", \"expected_rule_id\": 3, \"expected_matched\": true, \"attempts\": 1, \"expected_satisfied\": true}",
+      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"action\": {\"extension_id\": \"opfnijcomjdfklgdieoknkabkgodfmfo\", \"index_priority\": 769.0, \"redirect_url\": \"http://127.0.0.1:8137/cem-target.txt\", \"rule_id\": 3, \"ruleset_id\": 1, \"type\": \"redirect\"}, \"evaluated\": true, \"id\": \"opfnijcomjdfklgdieoknkabkgodfmfo\", \"matched\": true, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-redirect.txt\"}, \"duration_ms\": 9, \"expected_action\": \"redirect\", \"expected_rule_id\": 3, \"expected_matched\": true, \"attempts\": 1, \"expected_satisfied\": true}",
       "pass": true
     },
     {
       "check": "dnr-no-match",
-      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"evaluated\": true, \"id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"matched\": false, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-unmatched.txt\"}, \"duration_ms\": 7, \"expected_action\": null, \"expected_rule_id\": -1, \"expected_matched\": false, \"attempts\": 1, \"expected_satisfied\": true}",
+      "detail": "{\"method\": \"engine.dnr.evaluate\", \"ok\": true, \"result\": {\"evaluated\": true, \"id\": \"opfnijcomjdfklgdieoknkabkgodfmfo\", \"matched\": false, \"method\": \"get\", \"notify_request_withheld\": false, \"ok\": true, \"page_access\": \"allowed\", \"type\": \"main_frame\", \"url\": \"http://127.0.0.1/cem-unmatched.txt\"}, \"duration_ms\": 5, \"expected_action\": null, \"expected_rule_id\": -1, \"expected_matched\": false, \"attempts\": 1, \"expected_satisfied\": true}",
       "pass": true
     },
     {
       "check": "capabilities-uninstalled",
-      "detail": "{\"enabled_count\": 3, \"extension\": null, \"id\": \"kgegjgifhkopacncmehpanbopbiijlpf\", \"installed_count\": 3, \"ok\": true, \"operation_in_progress\": false, \"unpacked_restores_in_progress\": 0}",
+      "detail": "{\"enabled_count\": 3, \"extension\": null, \"id\": \"opfnijcomjdfklgdieoknkabkgodfmfo\", \"installed_count\": 3, \"ok\": true, \"operation_in_progress\": false, \"unpacked_restores_in_progress\": 0}",
       "pass": true
     },
     {
@@ -443,10 +457,10 @@
       "pass": true
     }
   ],
-  "elapsed_ms": 1965,
+  "elapsed_ms": 1933,
   "expected_ok_steps": 4,
   "failed": 0,
   "log_out": "/home/ywpc/Project/Code/\u81ea\u7528\u5de5\u5177/Chromorph/artifacts/official-chrome-m4-capabilities-logcat.txt",
   "passed": 12,
-  "run_id": "20261212T093053Z"
+  "run_id": "20261212T110434Z"
 }

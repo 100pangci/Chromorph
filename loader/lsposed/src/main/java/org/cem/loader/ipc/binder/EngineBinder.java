@@ -107,6 +107,23 @@ public final class EngineBinder extends Binder implements IpcTransport {
         return clientCallback != null;
     }
 
+    /**
+     * Dispatches a transaction that reached a per-UID router rather than this
+     * binder directly.
+     *
+     * <p>Android calls {@code onBind} once per service instance even when
+     * several client processes are connected; every client then transacts on
+     * the same {@link Binder}. The engine host routes each transaction to the
+     * session registered for the calling UID (see
+     * {@code org.cem.enginehost.EngineIpcService}). The direct call preserves
+     * the kernel-provided calling UID, so the per-transaction authentication
+     * below still sees the real client.
+     */
+    public boolean dispatch(int code, Parcel data, Parcel reply, int flags)
+            throws RemoteException {
+        return onTransact(code, data, reply, flags);
+    }
+
     @Override
     protected boolean onTransact(int code, Parcel data, Parcel reply, int flags)
             throws RemoteException {
@@ -136,7 +153,7 @@ public final class EngineBinder extends Binder implements IpcTransport {
             case BinderIpcTransport.CODE_SEND:
                 return onSend(uid, decision, data, reply);
             case BinderIpcTransport.CODE_UNREGISTER:
-                return onUnregister(uid, reply);
+                return onUnregister(uid, data, reply);
             default:
                 return false;
         }
@@ -256,9 +273,24 @@ public final class EngineBinder extends Binder implements IpcTransport {
         return true;
     }
 
-    private boolean onUnregister(int uid, Parcel reply) {
+    private boolean onUnregister(int uid, Parcel data, Parcel reply) {
+        // The client sends the callback binder it registered with. A session
+        // is selected by UID, but a UID may have several successive clients
+        // (a transport reconnect creates a new callback). An old client's
+        // teardown must not unregister the session a newer client just
+        // installed; only an exact callback match may clear this session.
+        IBinder requested = null;
+        try {
+            requested = data.readStrongBinder();
+        } catch (RuntimeException ignored) {
+            // A malformed payload cannot identify a registration; leave the
+            // current session untouched.
+        }
         synchronized (this) {
-            if (uid == clientUid) {
+            boolean matches = uid == clientUid && clientCallback != null
+                    && (requested == clientCallback
+                        || (requested != null && requested.equals(clientCallback)));
+            if (matches) {
                 IBinder callback = clientCallback;
                 IBinder.DeathRecipient death = clientDeath;
                 clientCallback = null;

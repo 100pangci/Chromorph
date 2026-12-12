@@ -3,8 +3,8 @@
   "scope": "g8_extension_runtime_apk_static",
   "apk": {
     "path": "builds/engine/extension-apk-arm64/apks/ChromorphExtensionRuntime.apk",
-    "size": 209744099,
-    "sha256": "a9d3cf66fbd4190fb221e6e9e113cb24fb5ec87b2607a9a1a1451029cd1adda6"
+    "size": 209957091,
+    "sha256": "9b3980206b579f0fe4f4fedb6580100dd83f97f7739b603e34747368d210f2f8"
   },
   "badging": {
     "available": true,
@@ -34,7 +34,7 @@
       },
       {
         "name": "classes2.dex",
-        "size": 10004612
+        "size": 10006092
       },
       {
         "name": "classes3.dex",
@@ -44,9 +44,9 @@
     "libraries": [
       {
         "name": "lib/arm64-v8a/libchromorph_extension_runtime_apk.so",
-        "size": 176228936,
+        "size": 176425544,
         "stored": true,
-        "data_offset": 32374784,
+        "data_offset": 32391168,
         "sixteen_kb_aligned": true
       }
     ],
@@ -77,9 +77,9 @@
   },
   "elf": {
     "name": "libchromorph_extension_runtime_apk.so",
-    "build_id": "222790f8dda3d45f",
+    "build_id": "cbeff15d544bee5c",
     "machine": "AArch64",
-    "size_bytes": 176228936,
+    "size_bytes": 176425544,
     "dt_needed": [
       "libdl.so",
       "libm.so",
@@ -274,7 +274,7 @@
   },
   "symbols": {
     "available": true,
-    "defined_symbols": 760566,
+    "defined_symbols": 761252,
     "product_symbol_hits": {
       "ChromeBrowserMainParts": 0,
       "ChromeContentBrowserClient": 0,

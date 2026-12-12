@@ -5,15 +5,19 @@ package org.cem.enginehost;
 
 import android.app.Service;
 import android.content.Intent;
+import android.os.Binder;
 import android.os.IBinder;
+import android.os.Parcel;
+import android.os.RemoteException;
 import android.util.Log;
 
 import org.cem.loader.ipc.IpcException;
 import org.cem.loader.ipc.IpcPeer;
+import org.cem.loader.ipc.binder.BinderIpcTransport;
 import org.cem.loader.ipc.binder.EngineBinder;
 
-import java.util.LinkedHashSet;
-import java.util.Set;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -21,21 +25,28 @@ import java.util.concurrent.ThreadFactory;
 /**
  * Bound service that exposes the engine over the versioned IPC protocol.
  *
- * <p>The service is deliberately thin: each binding owns one
+ * <p>The service is deliberately thin: each client UID owns one
  * {@link EngineBinder} (transport + per-transaction authentication), one
  * {@link IpcPeer} in the SERVER role (handshake, capability negotiation,
  * requests, backpressure) and one {@link EngineRuntime}. All engine truth
  * comes from the runtime.
  *
- * <p>One protocol session per binding: a peer that reached {@code CLOSED} can
- * never re-enter {@code AWAITING_HELLO}. Android may cache a Binder after
- * {@code onUnbind} and call {@code onRebind} instead of {@code onBind} on the
- * next bind, so this service returns {@code false} from {@code onUnbind}: the
- * cached endpoint is never reused and the next bind creates a fresh pair. This
- * keeps two hosts (for example a stable and a beta Chrome) on independent
- * sessions instead of letting the second silently replace the first one's
- * callback. {@link #onUnbind} is only called when <em>every</em> client has
- * disconnected; it closes the sessions and the next binding starts over.
+ * <p>Sessions are keyed by caller UID, because Android calls
+ * {@link #onBind} once per service instance even when several processes bind
+ * concurrently: every client then transacts on the same returned {@link Binder}.
+ * The router handed to clients dispatches each transaction to the session
+ * registered for its caller's UID, so two clients (for example the official
+ * Chrome's in-process loader and a device-acceptance driver) each get their own
+ * handshake and callback instead of one silently replacing the other's.
+ *
+ * <p>One protocol session per client registration: a peer that reached
+ * {@code CLOSED} can never re-enter {@code AWAITING_HELLO}. A new registration
+ * from a UID closes that UID's previous session and starts over, which also
+ * covers a host that reconnects after a process restart. This keeps two hosts
+ * (for example a stable and a beta Chrome) on independent sessions.
+ * {@link #onUnbind} is only called when <em>every</em> client has
+ * disconnected; it closes all sessions, and the next registration starts
+ * over.
  *
  * <p>Session resume works across binder rebinding: every peer shares one
  * {@link IpcPeer.ResumeStore}, so a HELLO that presents a live resume token is
@@ -47,9 +58,14 @@ public class EngineIpcService extends Service {
 
     private static final String TAG = "CEMEngine";
 
-    /** Bound to this service instance; accessed under {@code this} only. */
-    private final Set<EngineBinder> binders = new LinkedHashSet<>();
+    /**
+     * Client sessions by caller UID; accessed under {@code this} only. The map
+     * is bounded by the ACL-approved packages, and a re-registration replaces
+     * its UID's entry.
+     */
+    private final Map<Integer, EngineBinder> sessions = new LinkedHashMap<>();
     private final IpcPeer.ResumeStore resumeStore = new IpcPeer.MemoryResumeStore();
+    private final RouterBinder router = new RouterBinder();
     private EngineRuntime runtime;
     private AuthPolicy authPolicy;
     private ExecutorService dispatcher;
@@ -100,10 +116,75 @@ public class EngineIpcService extends Service {
         if (closed) {
             return null;
         }
-        return startSession();
+        return router;
     }
 
-    private EngineBinder startSession() {
+    /**
+     * Routes every client transaction to the session for its calling UID.
+     *
+     * <p>Android delivers concurrent clients the same binder returned by
+     * {@link #onBind}, so authentication and session selection must happen
+     * here, per transaction. Registration is the only transaction that may
+     * create a session, and only after {@link AuthPolicy} allows the caller;
+     * other transactions are refused until the caller registered. Each
+     * {@link EngineBinder} still authenticates every transaction it handles,
+     * so the per-UID dispatch never widens the trust boundary.
+     */
+    private final class RouterBinder extends Binder {
+        @Override
+        protected boolean onTransact(int code, Parcel data, Parcel reply, int flags)
+                throws RemoteException {
+            int uid = Binder.getCallingUid();
+            if (code == BinderIpcTransport.CODE_REGISTER) {
+                IpcPeer.Authenticator.Decision decision = authPolicy.verify(uid);
+                if (decision == null || !decision.allowed) {
+                    return refuse(code, reply, EngineBinder.STATUS_DENIED);
+                }
+                EngineBinder created;
+                EngineBinder previous;
+                synchronized (EngineIpcService.this) {
+                    if (closed) {
+                        return refuse(code, reply, EngineBinder.STATUS_DENIED);
+                    }
+                    created = startSession(uid);
+                    previous = sessions.put(uid, created);
+                }
+                if (previous != null) {
+                    // A re-registration from the same UID starts a new protocol
+                    // session; the old callback must not keep a stale peer.
+                    previous.close();
+                }
+                return created.dispatch(code, data, reply, flags);
+            }
+            EngineBinder session;
+            synchronized (EngineIpcService.this) {
+                if (closed) {
+                    return refuse(code, reply, EngineBinder.STATUS_DENIED);
+                }
+                session = sessions.get(uid);
+            }
+            if (session == null) {
+                return refuse(code, reply, EngineBinder.STATUS_NOT_REGISTERED);
+            }
+            return session.dispatch(code, data, reply, flags);
+        }
+
+        /**
+         * Answers without touching protocol state. The status is only encoded
+         * for {@code CODE_SEND}, whose success value is {@code STATUS_OK};
+         * {@code CODE_REGISTER} and {@code CODE_UNREGISTER} answer 0 on
+         * refusal, the same encoding {@link EngineBinder} uses.
+         */
+        private boolean refuse(int code, Parcel reply, int status) {
+            if (reply != null) {
+                reply.writeNoException();
+                reply.writeInt(code == BinderIpcTransport.CODE_SEND ? status : 0);
+            }
+            return true;
+        }
+    }
+
+    private EngineBinder startSession(int uid) {
         final AuthPolicy policy = authPolicy;
         final String buildId = engineBuildId();
         EngineBinder binder = new EngineBinder(new EngineBinder.PeerVerifier() {
@@ -135,11 +216,10 @@ public class EngineIpcService extends Service {
             }
         });
         binder.bind(peer);
-        binders.add(binder);
         try {
             peer.startServer();
             Log.i(TAG, "CEM engine IPC server awaiting HELLO; build="
-                    + buildId + "; sessions=" + binders.size());
+                    + buildId + "; uid=" + uid);
         } catch (IpcException e) {
             Log.e(TAG, "CEM engine IPC server cannot start", e);
         }
@@ -185,9 +265,9 @@ public class EngineIpcService extends Service {
     }
 
     private void closeSessions(String reason) {
-        for (EngineBinder binder : binders) {
+        for (EngineBinder binder : sessions.values()) {
             binder.close();
         }
-        binders.clear();
+        sessions.clear();
     }
 }

@@ -14,7 +14,7 @@
       "status": "AVAILABLE",
       "thread": "browser UI thread",
       "tier": "T2",
-      "updated_at_ms": 1797067822545
+      "updated_at_ms": 1797073453801
     },
     {
       "contract": "detect a destroyed WebContents before using its handle",
@@ -30,7 +30,7 @@
       "status": "AVAILABLE",
       "thread": "browser UI thread",
       "tier": "T2",
-      "updated_at_ms": 1797067822545
+      "updated_at_ms": 1797073453801
     },
     {
       "contract": "the host browser process is reachable and its startup classes exist",
@@ -46,7 +46,7 @@
       "status": "AVAILABLE",
       "thread": "browser UI thread",
       "tier": "T3",
-      "updated_at_ms": 1797067822545
+      "updated_at_ms": 1797073453801
     },
     {
       "contract": "the regular Profile type exists in the host",
@@ -62,7 +62,7 @@
       "status": "AVAILABLE",
       "thread": "browser UI thread",
       "tier": "T3",
-      "updated_at_ms": 1797067822545
+      "updated_at_ms": 1797073453801
     },
     {
       "contract": "the incognito Profile type exists in the host",
@@ -78,7 +78,7 @@
       "status": "RESOLVED",
       "thread": "browser UI thread",
       "tier": "T3",
-      "updated_at_ms": 1797067822545
+      "updated_at_ms": 1797073453801
     },
     {
       "contract": "live tabs can be enumerated from the host's TabImpl surface",
@@ -94,7 +94,7 @@
       "status": "AVAILABLE",
       "thread": "browser UI thread",
       "tier": "T3",
-      "updated_at_ms": 1797067822545
+      "updated_at_ms": 1797073453802
     },
     {
       "contract": "the active tab can be read from the live tab surface",
@@ -110,7 +110,7 @@
       "status": "AVAILABLE",
       "thread": "browser UI thread",
       "tier": "T3",
-      "updated_at_ms": 1797067822545
+      "updated_at_ms": 1797073453802
     },
     {
       "contract": "construct the host extension menu bridge",
@@ -126,7 +126,7 @@
       "status": "UNSUPPORTED",
       "thread": "browser UI thread",
       "tier": "T3",
-      "updated_at_ms": 1797067822545
+      "updated_at_ms": 1797073453801
     },
     {
       "contract": "host chrome://extensions WebUI classes exist",
@@ -142,7 +142,7 @@
       "status": "UNSUPPORTED",
       "thread": "browser UI thread",
       "tier": "T3",
-      "updated_at_ms": 1797067822545
+      "updated_at_ms": 1797073453801
     },
     {
       "contract": "read browser identity over the host's own DevTools session",
@@ -158,7 +158,7 @@
       "status": "AVAILABLE",
       "thread": "any non-UI thread; calls block on the CDP reader",
       "tier": "T1",
-      "updated_at_ms": 1797067822546
+      "updated_at_ms": 1797073453802
     },
     {
       "contract": "enumerate the host's live DevTools targets",
@@ -174,7 +174,7 @@
       "status": "AVAILABLE",
       "thread": "any non-UI thread; calls block on the CDP reader",
       "tier": "T1",
-      "updated_at_ms": 1797067822546
+      "updated_at_ms": 1797073453802
     },
     {
       "contract": "engine capability engine.health",
@@ -190,7 +190,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822555
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.extension.list",
@@ -206,7 +206,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822555
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.event.broadcast",
@@ -222,7 +222,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822556
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.runtime.message",
@@ -238,7 +238,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822556
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.capabilities",
@@ -254,7 +254,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822555
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.runtime_state",
@@ -270,7 +270,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822555
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.extension.get",
@@ -286,7 +286,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822555
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.extension.install",
@@ -302,7 +302,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822555
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.extension.uninstall",
@@ -318,7 +318,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822556
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.extension.enable",
@@ -334,7 +334,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822556
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.extension.disable",
@@ -350,7 +350,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822556
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.extension.reload",
@@ -366,7 +366,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822556
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.extension.storage",
@@ -382,7 +382,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822556
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.extension.action",
@@ -398,7 +398,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822556
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.event.dispatch",
@@ -414,7 +414,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822556
+      "updated_at_ms": 1797073453813
     },
     {
       "contract": "engine capability engine.dnr.evaluate",
@@ -430,7 +430,7 @@
       "status": "AVAILABLE",
       "thread": "any; blocking request must not run on the UI thread",
       "tier": "engine",
-      "updated_at_ms": 1797067822556
+      "updated_at_ms": 1797073453813
     }
   ],
   "engine_build_id": "chromorph-extension-runtime-g5-159",

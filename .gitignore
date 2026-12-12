@@ -44,6 +44,14 @@ artifacts/*
 # real device frame from the same run.
 !artifacts/official-chrome-g6-extensions-ui-logcat.txt
 !artifacts/official-chrome-g6-extensions-ui.png
+# Phase 8 G6 action slice: real extension action button, icon and badge in the
+# official Chrome toolbar, plus the click -> worker -> badge-update round trip.
+!artifacts/official-chrome-g6-action-badge-logcat.txt
+!artifacts/official-chrome-g6-action-badge.png
+# Phase 8 G8: signed CRX3 install/run/restart evidence, and the M9 rerun on
+# the Chrome-only production ACL build.
+!artifacts/phase8-extension-g8-crx-install-logcat.txt
+!artifacts/phase8-extension-g8-production-m9-logcat.txt
 
 # Test-only engine host ACL variant. Selected by cem_enginehost_acceptance=true
 # and generated during the acceptance build; it must never enter a release

@@ -4,7 +4,7 @@
 
 Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩展框架，而是把上游 Chromium、Thorium 的扩展组件接进宿主进程。上游扩展源码保持完整，本仓库只维护嫁接层。
 
-> **状态：研究原型，Phase 7 M1–M9 与 Phase 8 G3–G8 已在真机闭环。** 官方 Chrome 本身不含扩展系统；Phase 8 的独立扩展运行时 `org.chromorph.extension_runtime`（Chromium 159 扩展栈）提供真实运行时，LSPosed 模块把官方 Chrome 的标签、网络、页面以及扩展工具栏入口与菜单接进去。已经真机验证：扩展管理、storage/action/event/DNR、宿主能力、tabs 事件、进程内 CDP、官方 Chrome 流量的 DNR block/allow/redirect、页面 ↔ MV3 service worker 双向消息、Chrome 工具栏内的扩展入口与菜单，以及签名 CRX3 安装、运行与重启恢复。**仍是研究原型**：Popup、`chrome://extensions`、安装确认 UI 与真实第三方扩展未验收。详见 [`docs/STATUS.md`](docs/STATUS.md)。
+> **状态：研究原型，Phase 7 M1–M9 与 Phase 8 G3–G8 已在真机闭环。** 官方 Chrome 本身不含扩展系统；Phase 8 的独立扩展运行时 `org.chromorph.extension_runtime`（Chromium 159 扩展栈）提供真实运行时，LSPosed 模块把官方 Chrome 的标签、网络、页面以及扩展工具栏入口、菜单与 action 按钮接进去。已经真机验证：扩展管理、storage/action/event/DNR、宿主能力、tabs 事件、进程内 CDP、官方 Chrome 流量的 DNR block/allow/redirect、页面 ↔ MV3 service worker 双向消息、Chrome 工具栏内的扩展入口、菜单与真实 action badge/icon/click，以及签名 CRX3 安装、运行与重启恢复。**仍是研究原型**：Popup、`chrome://extensions`、安装确认 UI 与真实第三方扩展未验收。详见 [`docs/STATUS.md`](docs/STATUS.md)。
 
 ## 这个项目证明了什么
 
@@ -17,7 +17,7 @@ Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩�
 | 同版本号**不等于**同一二进制 | 官方 158 与 Titanium 158 版本相同，签名、build-id、J/N 表均不同；三者 C++ 动态导出都是 0 |
 | 官方 Chrome 的流量可以服从引擎的真实 DNR 决策 | M8 真机：`CompositeMatcher` 决策经 CDP Fetch 施加，block 页面出现 `ERR_BLOCKED_BY_CLIENT`，allow/redirect/no-match 各按规则落地 |
 | 官方 Chrome 的页面可以与引擎的真实 MV3 service worker 双向消息 | M9 真机：`runtime.onMessageExternal` 端到端 13–116 ms；SW 自己的 storage 记录同一 nonce 与 `hasTab=false` |
-| 官方 Chrome 内可以呈现上游扩展工具栏入口与菜单 | G6 真机 12/12：`toolbar_buttons` 特征匹配注入、菜单行数与真实 registry 一致、行内开关完成禁用→刷新→恢复 |
+| 官方 Chrome 内可以呈现上游扩展工具栏入口、菜单与 action 按钮 | G6 真机 12/12 + action 17/17：`toolbar_buttons` 特征匹配注入、菜单行数与真实 registry 一致、行内开关完成禁用→刷新→恢复、真实 icon/badge 点击闭环到 `action.onClicked` |
 | 签名 CRX3 可以安装、运行并跨进程重启恢复 | G8 真机 19/19：上游 `CrxInstaller` 校验签名与 ID、SW 外部消息/storage、typed 签名拒绝、prefs 重建 |
 
 这些结论都有工具在测试里锁住，改坏会直接失败。
@@ -76,7 +76,7 @@ python chromorph.py build-module
 ## 已知限制
 
 - 扩展系统在官方手机 Chrome 中不存在；生产路线是独立扩展运行时 + 鉴权 IPC（Phase 8；Phase 7 的 EngineHost 方案 B 为历史基线），不是把引擎 `.so` 塞进 Chrome。官方 Chrome 不导出引擎所需的 C++ 符号，独立 .so 接入已被实测否决；
-- 官方 Chrome 上已有扩展工具栏入口与扩展菜单（G6），但**没有 Popup / `chrome://extensions` UI**；安装确认 UI 尚未移植，CRX 安装当前由鉴权 IPC 触发上游 settings-page silent 路径；
+- 官方 Chrome 上已有扩展工具栏入口、扩展菜单与 action 按钮/badge（G6），但**没有 Popup / `chrome://extensions` UI**；安装确认 UI 尚未移植，CRX 安装当前由鉴权 IPC 触发上游 settings-page silent 路径；
 - 第三方扩展（uBlock Origin Lite、AdGuard、Stylus、Tampermonkey、Bitwarden 等）**全部未验收**；已通过的只有仓库内置夹具与机制级 PoC（含 G8 测试密钥签名的 CRX3，`docs/COMPATIBILITY.md`）；
 - `windowId` 恒为 `-1`、`isWindowClosing` 恒为 `false`；页面桥只对新文档注入（已打开页面需 reload）；DNR 执行范围目前限定 loopback URL；多扩展同时匹配时取首个动作；
 - 模块 APK 只有在构建前 staging 了引擎产物与清单时才会打包 `libcem_engine.so`（`tools/build/build_module.py --engine-dir` / `builds/engine/asset`）；默认不打包时不冒充已打包。生产扩展能力来自独立扩展运行时 `org.chromorph.extension_runtime` 的鉴权 IPC 会话（Phase 7 的 EngineHost 为历史基线）；

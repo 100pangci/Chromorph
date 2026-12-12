@@ -1,10 +1,10 @@
 {
- "run_id": "20261212T093131Z",
+ "run_id": "20261212T110441Z",
  "host_browser_process_log": true,
  "is_destroyed_log": true,
  "probe_lines": [
-  "12-12 17:31:31.716  5228  5228 I CEM     : CEM live capability probe webcontents.isIncognito (handle=472454180352, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree",
-  "12-12 17:31:31.718  5228  5228 I CEM     : CEM live capability probe webcontents.isDestroyed (handle=472454180352, switch=130, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree"
+  "12-12 19:04:41.658 15785 15785 I CEM     : CEM live capability probe webcontents.isIncognito (handle=472453817216, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree",
+  "12-12 19:04:41.660 15785 15785 I CEM     : CEM live capability probe webcontents.isDestroyed (handle=472453817216, switch=130, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree"
  ],
  "compat": {
   "schema": 1,
@@ -33,7 +33,7 @@
    "errors": []
   },
   "session": {
-   "session_id": "ffdf8b76-bca5-4fcd-86f0-5f1d7f124bc9",
+   "session_id": "3f604ad4-2e5a-40ab-bbcd-693957408dcd",
    "state": "ACTIVE",
    "generation": 0,
    "engine_build_id": "chromorph-extension-runtime-g5-159",
@@ -157,7 +157,7 @@
     "coverage": "incognito bit only",
     "failure": "",
     "evidence_count": 6,
-    "updated_at_ms": 1797067892305
+    "updated_at_ms": 1797073482207
    },
    {
     "id": "webcontents.is_destroyed",
@@ -173,7 +173,7 @@
     "coverage": "destroyed bit only",
     "failure": "",
     "evidence_count": 6,
-    "updated_at_ms": 1797067892305
+    "updated_at_ms": 1797073482207
    },
    {
     "id": "host.browser_process",
@@ -189,7 +189,7 @@
     "coverage": "real BrowserStartupController instance reports full browser started",
     "failure": "",
     "evidence_count": 5,
-    "updated_at_ms": 1797067892305
+    "updated_at_ms": 1797073482207
    },
    {
     "id": "profile.regular",
@@ -205,7 +205,7 @@
     "coverage": "real Profile factory and BrowserContextHandle exercised",
     "failure": "",
     "evidence_count": 5,
-    "updated_at_ms": 1797067892305
+    "updated_at_ms": 1797073482207
    },
    {
     "id": "profile.incognito",
@@ -221,7 +221,7 @@
     "coverage": "type presence only",
     "failure": "",
     "evidence_count": 3,
-    "updated_at_ms": 1797067892305
+    "updated_at_ms": 1797073482207
    },
    {
     "id": "tabs.model_list",
@@ -237,7 +237,7 @@
     "coverage": "real TabModel enumeration",
     "failure": "",
     "evidence_count": 5,
-    "updated_at_ms": 1797067892305
+    "updated_at_ms": 1797073482207
    },
    {
     "id": "tabs.model_active",
@@ -253,7 +253,7 @@
     "coverage": "active tab read from the real TabModel",
     "failure": "",
     "evidence_count": 5,
-    "updated_at_ms": 1797067892305
+    "updated_at_ms": 1797073482207
    },
    {
     "id": "extensions.menu",
@@ -269,7 +269,7 @@
     "coverage": "bridge construction only; menu rendering not exercised",
     "failure": "extension menu bridge factory is absent or a stub",
     "evidence_count": 2,
-    "updated_at_ms": 1797067892305
+    "updated_at_ms": 1797073482207
    },
    {
     "id": "extensions.webui",
@@ -285,7 +285,7 @@
     "coverage": "type presence only",
     "failure": "missing host class: extension_ui, extension_ui_backend_impl",
     "evidence_count": 2,
-    "updated_at_ms": 1797067892305
+    "updated_at_ms": 1797073482207
    },
    {
     "id": "cdp.browser",
@@ -301,7 +301,7 @@
     "coverage": "Browser domain",
     "failure": "",
     "evidence_count": 6,
-    "updated_at_ms": 1797067892305
+    "updated_at_ms": 1797073482207
    },
    {
     "id": "cdp.target",
@@ -317,7 +317,7 @@
     "coverage": "Target domain",
     "failure": "",
     "evidence_count": 6,
-    "updated_at_ms": 1797067892305
+    "updated_at_ms": 1797073482207
    },
    {
     "id": "engine.health",
@@ -333,7 +333,7 @@
     "coverage": "complete",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.extension.list",
@@ -349,7 +349,7 @@
     "coverage": "complete",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.event.broadcast",
@@ -365,7 +365,7 @@
     "coverage": "complete",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.runtime.message",
@@ -381,7 +381,7 @@
     "coverage": "complete",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.capabilities",
@@ -397,7 +397,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.runtime_state",
@@ -413,7 +413,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.extension.get",
@@ -429,7 +429,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.extension.install",
@@ -445,7 +445,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.extension.uninstall",
@@ -461,7 +461,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.extension.enable",
@@ -477,7 +477,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.extension.disable",
@@ -493,7 +493,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.extension.reload",
@@ -509,7 +509,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.extension.storage",
@@ -525,7 +525,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.extension.action",
@@ -541,7 +541,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.event.dispatch",
@@ -557,7 +557,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    },
    {
     "id": "engine.dnr.evaluate",
@@ -573,7 +573,7 @@
     "coverage": "as declared by the engine in HELLO_ACK",
     "failure": "",
     "evidence_count": 4,
-    "updated_at_ms": 1797067892312
+    "updated_at_ms": 1797073482215
    }
   ],
   "notes": []
@@ -593,12 +593,12 @@
   {
    "check": "destroyed-switch-exercised",
    "pass": true,
-   "detail": "ontents.isDestroyed (handle=472454180352, switch=130, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree"
+   "detail": "ontents.isDestroyed (handle=472453817216, switch=130, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree"
   },
   {
    "check": "incognito-switch-exercised",
    "pass": true,
-   "detail": "ontents.isIncognito (handle=472454180352, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree"
+   "detail": "ontents.isIncognito (handle=472453817216, switch=133, java=false): ok=1;stage=ok;value=0;vm=0;fn=0x7194589be4;detail=ArtMethod word 2 = 0x7194589be4 inside [0x718d214000,0x7199347000); vm/direct agree"
   },
   {
    "check": "status-host.browser_process",

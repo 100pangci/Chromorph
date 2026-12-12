@@ -18,6 +18,7 @@
 #include "content/public/browser/web_contents_delegate.h"
 #include "engine/extension_apk/chromorph_extension_system.h"
 #include "engine/extension_apk/chromorph_extension_web_contents_observer.h"
+#include "engine/extension_apk/extension_action_api.h"
 #include "extensions/browser/api/core_extensions_browser_api_provider.h"
 #include "extensions/browser/blocklist.h"
 #include "extensions/browser/api/extensions_api_client.h"
@@ -123,6 +124,130 @@ class ChromorphWebstoreAPIProvider
           &NewExtensionFunction<ChromorphDisabledWebstoreFunction>, name,
           extensions::functions::UNKNOWN));
     }
+  }
+};
+
+// Registers the upstream extension-action state APIs. The implementations are
+// ported from chrome/browser/extensions/api/extension_action (see
+// extension_action_api.h): badge/title/icon/popup state is kept in the real
+// ExtensionAction, and host-specific toolbar/popup APIs stay unregistered.
+class ChromorphActionAPIProvider
+    : public extensions::ExtensionsBrowserAPIProvider {
+ public:
+  ChromorphActionAPIProvider() = default;
+  ~ChromorphActionAPIProvider() override = default;
+
+  void RegisterExtensionFunctions(
+      ExtensionFunctionRegistry* registry) override {
+#define CHROMORPH_REGISTER_ACTION_FUNCTION(name, cls, histogram)          \
+  registry->Register(ExtensionFunctionRegistry::FactoryEntry(             \
+      &NewExtensionFunction<extensions::cls>, name,                       \
+      extensions::functions::histogram))
+
+    CHROMORPH_REGISTER_ACTION_FUNCTION("action.setIcon",
+                                       ExtensionActionSetIconFunction,
+                                       ACTION_SETICON);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("action.getPopup",
+                                       ExtensionActionGetPopupFunction,
+                                       ACTION_GETPOPUP);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("action.setPopup",
+                                       ExtensionActionSetPopupFunction,
+                                       ACTION_SETPOPUP);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("action.getTitle",
+                                       ExtensionActionGetTitleFunction,
+                                       ACTION_GETTITLE);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("action.setTitle",
+                                       ExtensionActionSetTitleFunction,
+                                       ACTION_SETTITLE);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("action.getBadgeText",
+                                       ExtensionActionGetBadgeTextFunction,
+                                       ACTION_GETBADGETEXT);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("action.setBadgeText",
+                                       ExtensionActionSetBadgeTextFunction,
+                                       ACTION_SETBADGETEXT);
+    CHROMORPH_REGISTER_ACTION_FUNCTION(
+        "action.getBadgeBackgroundColor",
+        ExtensionActionGetBadgeBackgroundColorFunction,
+        ACTION_GETBADGEBACKGROUNDCOLOR);
+    CHROMORPH_REGISTER_ACTION_FUNCTION(
+        "action.setBadgeBackgroundColor",
+        ExtensionActionSetBadgeBackgroundColorFunction,
+        ACTION_SETBADGEBACKGROUNDCOLOR);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("action.getBadgeTextColor",
+                                       ActionGetBadgeTextColorFunction,
+                                       ACTION_GETBADGETEXTCOLOR);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("action.setBadgeTextColor",
+                                       ActionSetBadgeTextColorFunction,
+                                       ACTION_SETBADGETEXTCOLOR);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("action.enable",
+                                       ExtensionActionShowFunction,
+                                       ACTION_ENABLE);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("action.disable",
+                                       ExtensionActionHideFunction,
+                                       ACTION_DISABLE);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("action.isEnabled",
+                                       ActionIsEnabledFunction,
+                                       ACTION_ISENABLED);
+
+    CHROMORPH_REGISTER_ACTION_FUNCTION("browserAction.setIcon",
+                                       ExtensionActionSetIconFunction,
+                                       BROWSERACTION_SETICON);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("browserAction.getPopup",
+                                       ExtensionActionGetPopupFunction,
+                                       BROWSERACTION_GETPOPUP);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("browserAction.setPopup",
+                                       ExtensionActionSetPopupFunction,
+                                       BROWSERACTION_SETPOPUP);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("browserAction.getTitle",
+                                       ExtensionActionGetTitleFunction,
+                                       BROWSERACTION_GETTITLE);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("browserAction.setTitle",
+                                       ExtensionActionSetTitleFunction,
+                                       BROWSERACTION_SETTITLE);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("browserAction.getBadgeText",
+                                       ExtensionActionGetBadgeTextFunction,
+                                       BROWSERACTION_GETBADGETEXT);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("browserAction.setBadgeText",
+                                       ExtensionActionSetBadgeTextFunction,
+                                       BROWSERACTION_SETBADGETEXT);
+    CHROMORPH_REGISTER_ACTION_FUNCTION(
+        "browserAction.getBadgeBackgroundColor",
+        ExtensionActionGetBadgeBackgroundColorFunction,
+        BROWSERACTION_GETBADGEBACKGROUNDCOLOR);
+    CHROMORPH_REGISTER_ACTION_FUNCTION(
+        "browserAction.setBadgeBackgroundColor",
+        ExtensionActionSetBadgeBackgroundColorFunction,
+        BROWSERACTION_SETBADGEBACKGROUNDCOLOR);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("browserAction.enable",
+                                       ExtensionActionShowFunction,
+                                       BROWSERACTION_ENABLE);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("browserAction.disable",
+                                       ExtensionActionHideFunction,
+                                       BROWSERACTION_DISABLE);
+
+    CHROMORPH_REGISTER_ACTION_FUNCTION("pageAction.show",
+                                       ExtensionActionShowFunction,
+                                       PAGEACTION_SHOW);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("pageAction.hide",
+                                       ExtensionActionHideFunction,
+                                       PAGEACTION_HIDE);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("pageAction.setIcon",
+                                       ExtensionActionSetIconFunction,
+                                       PAGEACTION_SETICON);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("pageAction.setTitle",
+                                       ExtensionActionSetTitleFunction,
+                                       PAGEACTION_SETTITLE);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("pageAction.setPopup",
+                                       ExtensionActionSetPopupFunction,
+                                       PAGEACTION_SETPOPUP);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("pageAction.getTitle",
+                                       ExtensionActionGetTitleFunction,
+                                       PAGEACTION_GETTITLE);
+    CHROMORPH_REGISTER_ACTION_FUNCTION("pageAction.getPopup",
+                                       ExtensionActionGetPopupFunction,
+                                       PAGEACTION_GETPOPUP);
+
+#undef CHROMORPH_REGISTER_ACTION_FUNCTION
   }
 };
 
@@ -498,6 +623,7 @@ ChromorphExtensionsBrowserClient::ChromorphExtensionsBrowserClient()
   // embedder. Without this, an extension can load but no API function exists.
   AddAPIProvider(
       std::make_unique<extensions::CoreExtensionsBrowserAPIProvider>());
+  AddAPIProvider(std::make_unique<ChromorphActionAPIProvider>());
   AddAPIProvider(std::make_unique<ChromorphWebstoreAPIProvider>());
 }
 

@@ -34,5 +34,9 @@
                   android:exported="false"/>
         <activity android:name=".CrxRestoreActivity"
                   android:exported="false"/>
+        <activity android:name=".ActionBadgeActivity"
+                  android:exported="false"/>
+        <activity android:name=".ActionBadgeCleanupActivity"
+                  android:exported="false"/>
     </application>
 </manifest>

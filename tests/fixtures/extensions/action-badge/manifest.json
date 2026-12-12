@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "CEM Action Badge Fixture",
+  "version": "1.0.0",
+  "description": "Exercises the grafted toolbar action button: the real ExtensionAction icon, badge text/colors set by the worker, and action.onClicked routed through the runtime's EventRouter.",
+  "permissions": ["storage"],
+  "background": {
+    "service_worker": "service_worker.js"
+  },
+  "action": {
+    "default_title": "CEM Action Badge Fixture",
+    "default_icon": {
+      "32": "icon32.png"
+    }
+  }
+}

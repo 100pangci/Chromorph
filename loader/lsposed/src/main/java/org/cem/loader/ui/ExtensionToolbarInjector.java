@@ -158,6 +158,8 @@ public final class ExtensionToolbarInjector {
                 ExtensionsMenuPopup.show(activity, ui, v, DATA_SOURCE);
             }
         });
+        ExtensionActionButtons.attach(activity, ui, anchor.container, button,
+                DATA_SOURCE);
         Log.i(TAG, "CEM toolbar entry injected: container=" + anchor.evidence
                 + " button=" + width + "px");
     }

@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "base/android/jni_android.h"
+#include "base/base64.h"
 #include "base/base_paths.h"
 #include "base/base_paths_android.h"
 #include "base/check.h"
@@ -78,6 +79,7 @@
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_action.h"
+#include "extensions/browser/extension_action_icon_factory.h"
 #include "extensions/browser/extension_action_manager.h"
 #include "extensions/browser/extension_event_histogram_value.h"
 #include "extensions/browser/extension_prefs.h"
@@ -107,6 +109,7 @@
 #include "extensions/common/manifest.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/url_pattern.h"
+#include "ui/gfx/codec/png_codec.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -2082,7 +2085,36 @@ std::string JNI_ExtensionRuntimeService_NativeAction(
     if (has_popup) {
       action_state.Set("popup_url", action->GetPopupUrl(tab).spec());
     }
-    action_state.Set("badge_text", action->GetExplicitlySetBadgeText(tab));
+    // The toolbar reads the same composite text the upstream icon source
+    // paints: explicit badge text wins, otherwise the DNR matched count.
+    action_state.Set("badge_text", action->GetDisplayBadgeText(tab));
+    action_state.Set("badge_background_color",
+                     static_cast<int>(action->GetBadgeBackgroundColor(tab)));
+    action_state.Set("has_badge_background_color",
+                     action->HasBadgeBackgroundColor(tab));
+    action_state.Set("badge_text_color",
+                     static_cast<int>(action->GetBadgeTextColor(tab)));
+    action_state.Set("has_badge_text_color",
+                     action->HasBadgeTextColor(tab));
+
+    // ExtensionActionManager loads the manifest icon through IconImage; the
+    // factory returns the same image the upstream toolbar would use. The icon
+    // may still be empty on the first call while IconImage loads, so callers
+    // retry instead of substituting a local asset.
+    extensions::ExtensionActionIconFactory icon_factory(extension, action,
+                                                        nullptr);
+    const gfx::Image icon = icon_factory.GetIcon(tab);
+    if (!icon.IsEmpty()) {
+      std::optional<std::vector<uint8_t>> png =
+          gfx::PNGCodec::EncodeBGRASkBitmap(icon.AsBitmap(),
+                                            /*discard_transparency=*/false);
+      if (png) {
+        action_state.Set("icon_png_base64", base::Base64Encode(*png));
+        action_state.Set("icon_width", icon.Width());
+        action_state.Set("icon_height", icon.Height());
+      }
+    }
+
     base::DictValue dict;
     dict.Set("ok", true);
     dict.Set("id", *id);

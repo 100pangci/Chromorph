@@ -129,6 +129,26 @@ software at present.
   count 3 to 2, re-enable restored), and M2 still passes 19/19.
   [G6 evidence](artifacts/official-chrome-g6-extensions-ui.json) ·
   [screenshot](artifacts/official-chrome-g6-extensions-ui.png)
+- Phase 8 G6 also wires real extension actions into the toolbar. The M159
+  upstream `extension_action_api` is ported to `engine/extension_apk/` and
+  registered by `ChromorphActionAPIProvider` for `action`, `browserAction` and
+  `pageAction`; `engine.extension.action op=get` returns the live
+  `ExtensionAction` badge/title/popup state plus a PNG produced by
+  `ExtensionActionIconFactory`, and `op=click` dispatches
+  `action.onClicked` through `EventRouter`. The loader appends up to four
+  action buttons after the menu entry and polls them every three seconds.
+  Concurrent bind clients exposed a real defect: Android calls `onBind` once
+  per service instance, so the loader's registration was rejected after the
+  acceptance driver had connected. `EngineIpcService.RouterBinder` now routes
+  by `Binder.getCallingUid()` to an independent `EngineBinder`/`IpcPeer`
+  session per UID and re-runs the ACL on every registration. Unregister is
+  matched by the callback binder supplied at registration, so a replaced
+  client's teardown cannot clear the newer session for the same UID. The action-badge
+  suite passes 17/17 (pre-clean of same-name fixtures, install, real icon and
+  `G6` badge, accessibility reachability, click, runtime badge `G6+`, worker
+  click record, host refresh, uninstall), and M2 still passes 19/19.
+  [G6 action evidence](artifacts/official-chrome-g6-action-badge.json) ·
+  [screenshot](artifacts/official-chrome-g6-action-badge.png)
 - Phase 8 G8 installs and runs signed CRX3 packages through the production
   runtime. `engine.extension.install` accepts a staged CRX3 file and invokes
   upstream `CrxInstaller::CreateSilent` through the settings-page off-store
@@ -142,20 +162,26 @@ software at present.
   to the on-disk `manifest.json` and using `Extension::Create`). Uninstall,
   enable and disable also commit Preferences. Sandbox failures now report
   `CrxInstallError::sandbox_failure_detail()` instead of the non-sandbox
-  `detail()`. The acceptance APK is 209,744,099 B (sha256
-  `a9d3cf66fbd4190fb221e6e9e113cb24fb5ec87b2607a9a1a1451029cd1adda6`) with a
-  176,228,936 B arm64 library (Build ID `222790f8dda3d45f`); static checks
-  pass 15/15 and the G8 on-device suite passes 19/19, covering signed install,
+  `detail()`. The acceptance APK is 209,957,091 B (sha256
+  `9b3980206b579f0fe4f4fedb6580100dd83f97f7739b603e34747368d210f2f8`) with a
+  176,425,544 B arm64 library (Build ID `cbeff15d544bee5c`); static checks
+  pass 15/15 (761,252 defined symbols, zero Chrome product-class hits, 17,771
+  GN dependency edges over 15,965 targets, zero browser product targets) and
+  the G8 on-device suite passes 19/19, covering signed install,
   registry identity, a real MV3 service-worker external-message answer,
   `storage.local`, tampered-signature refusal typed as
   `CRX_SIGNATURE_VERIFICATION_FAILED` with `sandbox_failure_detail=18`,
   restart restoration and uninstall. The same build re-passes M2–M9
-  (102/102) plus M3b (5/5); the production ACL refuses the driver 4/4 and M9
-  passes 9/9 on the production APK.
+  (102/102) plus M3b (5/5) and the G6 action/badge suite (17/17); the
+  production APK (sha256
+  `4cecb5753ca11b1e440f998f7bd4ac61fdaeef973bfeaa961f880d8c22e17f6d`) passes
+  static checks 15/15, the production ACL refuses the driver 4/4 and M9 passes
+  9/9 on the production APK.
   [Build manifest](artifacts/phase8-extension-g8-build.json) ·
   [Static evidence](artifacts/phase8-extension-g8-static.json) ·
   [On-device evidence](artifacts/phase8-extension-g8-crx-install.json) ·
-  [Production static](artifacts/phase8-extension-g8-production-static.json)
+  [Production static](artifacts/phase8-extension-g8-production-static.json) ·
+  [Production M9](artifacts/phase8-extension-g8-production-m9.json)
 - Initial public source release under GPL-3.0-or-later.
 - Phase 6 capability framework: evidence-backed `CapabilityRegistry` (no
   AVAILABLE without validation, no provider stealing a validated contract),

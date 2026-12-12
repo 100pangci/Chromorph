@@ -3,6 +3,8 @@
 
 package org.cem.loader.ui;
 
+import android.graphics.Bitmap;
+
 import org.cem.loader.annotations.NonNull;
 
 import java.util.List;
@@ -34,6 +36,40 @@ public interface ExtensionsDataSource {
         }
     }
 
+    /**
+     * One manifest action as read through {@code engine.extension.action}.
+     *
+     * <p>{@code icon} is the bitmap produced by the runtime's upstream
+     * {@code ExtensionActionIconFactory}; the loader never invents an icon.
+     * It stays null while {@code IconImage} is still loading, and the toolbar
+     * retries on its next refresh.
+     */
+    final class Action {
+        public final String id;
+        public final String title;
+        public final String badgeText;
+        public final boolean hasPopup;
+        public final Bitmap icon;
+        public final int badgeBackgroundColor;
+        public final int badgeTextColor;
+        public final boolean hasBadgeBackgroundColor;
+        public final boolean hasBadgeTextColor;
+
+        public Action(String id, String title, String badgeText, boolean hasPopup,
+                      Bitmap icon, int badgeBackgroundColor, int badgeTextColor,
+                      boolean hasBadgeBackgroundColor, boolean hasBadgeTextColor) {
+            this.id = id;
+            this.title = title;
+            this.badgeText = badgeText;
+            this.hasPopup = hasPopup;
+            this.icon = icon;
+            this.badgeBackgroundColor = badgeBackgroundColor;
+            this.badgeTextColor = badgeTextColor;
+            this.hasBadgeBackgroundColor = hasBadgeBackgroundColor;
+            this.hasBadgeTextColor = hasBadgeTextColor;
+        }
+    }
+
     /** Result callback, always delivered on the main thread. */
     interface Callback {
         /**
@@ -44,13 +80,30 @@ public interface ExtensionsDataSource {
         void onResult(@NonNull List<Entry> entries, String error);
     }
 
-    /** Result of a management toggle, delivered on the main thread. */
+    /** Result of a management toggle or action click, delivered on the main thread. */
     interface ToggleCallback {
         void onResult(boolean ok, String error);
     }
 
+    /** Result callback for toolbar actions, always delivered on the main thread. */
+    interface ActionCallback {
+        void onResult(@NonNull List<Action> actions, String error);
+    }
+
     /** Requests the installed extension list. Never blocks the calling thread. */
     void list(@NonNull Callback callback);
+
+    /**
+     * Requests the enabled extensions that declare a manifest action, together
+     * with the action's icon, badge and popup state. Never blocks the caller.
+     */
+    void actions(@NonNull ActionCallback callback);
+
+    /**
+     * Dispatches {@code action.onClicked} through the runtime's existing
+     * {@code engine.extension.action op=click}. Never blocks the caller.
+     */
+    void clickAction(@NonNull String id, @NonNull ToggleCallback callback);
 
     /**
      * Enables or disables one extension through the engine's existing

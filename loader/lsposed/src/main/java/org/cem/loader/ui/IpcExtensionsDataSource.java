@@ -3,8 +3,11 @@
 
 package org.cem.loader.ui;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Base64;
 import android.util.Log;
 
 import org.cem.loader.annotations.NonNull;
@@ -48,6 +51,22 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                 }
             });
 
+    /**
+     * The toolbar polls every few seconds; a slow action-state read must not
+     * queue behind (or ahead of) an explicit menu open or click. Both
+     * executors still serialise their own requests, so the shared
+     * {@link IpcPeer} sees no new concurrency pattern.
+     */
+    private static final ExecutorService ACTION_EXECUTOR =
+            Executors.newSingleThreadExecutor(new ThreadFactory() {
+                @Override
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "cem-toolbar-actions");
+                    t.setDaemon(true);
+                    return t;
+                }
+            });
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Override
@@ -79,6 +98,120 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                     Log.w(TAG, "CEM extensions menu list failed: " + t);
                 }
                 final List<Entry> result = entries;
+                final String failure = error;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (delivered.compareAndSet(false, true)) {
+                            callback.onResult(result, failure);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    @Override
+    public void actions(@NonNull ActionCallback callback) {
+        final AtomicBoolean delivered = new AtomicBoolean(false);
+        ACTION_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                List<Action> actions = Collections.emptyList();
+                String error = null;
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        error = "engine not attached";
+                    } else {
+                        Map<String, Object> response = peer.requestBlocking(
+                                CapabilityIds.ENGINE_EXTENSION_LIST,
+                                new LinkedHashMap<String, Object>(), REQUEST_TIMEOUT_MS);
+                        if (Boolean.FALSE.equals(response.get("ok"))) {
+                            Object value = response.get("error");
+                            error = value instanceof String ? (String) value
+                                    : "engine.extension.list failed";
+                        } else {
+                            List<Action> found = new ArrayList<>();
+                            for (Entry entry : parse(response)) {
+                                if (!entry.enabled) {
+                                    continue;
+                                }
+                                // The runtime answers NOT_FOUND for extensions
+                                // without a manifest action; those extensions
+                                // simply have no toolbar button.
+                                try {
+                                    Map<String, Object> params = new LinkedHashMap<>();
+                                    params.put("op", "get");
+                                    params.put("id", entry.id);
+                                    Map<String, Object> answer = peer.requestBlocking(
+                                            CapabilityIds.ENGINE_EXTENSION_ACTION,
+                                            params, REQUEST_TIMEOUT_MS);
+                                    if (Boolean.FALSE.equals(answer.get("ok"))) {
+                                        continue;
+                                    }
+                                    Object raw = answer.get("action");
+                                    if (raw instanceof Map) {
+                                        found.add(parseAction(entry.id,
+                                                (Map<?, ?>) raw));
+                                    }
+                                } catch (Throwable t) {
+                                    Log.w(TAG, "CEM toolbar action state failed for "
+                                            + entry.id + ": " + t);
+                                }
+                            }
+                            actions = found;
+                        }
+                    }
+                } catch (Throwable t) {
+                    error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    Log.w(TAG, "CEM toolbar actions failed: " + t);
+                }
+                final List<Action> result = actions;
+                final String failure = error;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (delivered.compareAndSet(false, true)) {
+                            callback.onResult(result, failure);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    @Override
+    public void clickAction(@NonNull String id, @NonNull ToggleCallback callback) {
+        final AtomicBoolean delivered = new AtomicBoolean(false);
+        EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                String error = null;
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        error = "engine not attached";
+                    } else {
+                        Map<String, Object> params = new LinkedHashMap<>();
+                        params.put("op", "click");
+                        params.put("id", id);
+                        Map<String, Object> response = peer.requestBlocking(
+                                CapabilityIds.ENGINE_EXTENSION_ACTION,
+                                params, REQUEST_TIMEOUT_MS);
+                        ok = !Boolean.FALSE.equals(response.get("ok"));
+                        if (!ok) {
+                            Object value = response.get("error");
+                            error = value instanceof String ? (String) value
+                                    : "engine.extension.action click failed";
+                        }
+                    }
+                } catch (Throwable t) {
+                    error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    Log.w(TAG, "CEM toolbar action click failed: " + t);
+                }
+                final boolean result = ok;
                 final String failure = error;
                 mainHandler.post(new Runnable() {
                     @Override
@@ -136,6 +269,41 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                 });
             }
         });
+    }
+
+    @NonNull
+    private static Action parseAction(@NonNull String id, @NonNull Map<?, ?> map) {
+        String title = stringValue(map.get("title"), id);
+        String badge = stringValue(map.get("badge_text"), "");
+        Bitmap icon = null;
+        Object encoded = map.get("icon_png_base64");
+        if (encoded instanceof String && !((String) encoded).isEmpty()) {
+            try {
+                byte[] png = Base64.decode((String) encoded, Base64.DEFAULT);
+                icon = BitmapFactory.decodeByteArray(png, 0, png.length);
+            } catch (Throwable t) {
+                Log.w(TAG, "CEM toolbar icon decode failed for " + id + ": " + t);
+            }
+        }
+        return new Action(
+                id,
+                title,
+                badge,
+                Boolean.TRUE.equals(map.get("has_popup")),
+                icon,
+                intValue(map.get("badge_background_color"), 0),
+                intValue(map.get("badge_text_color"), 0),
+                Boolean.TRUE.equals(map.get("has_badge_background_color")),
+                Boolean.TRUE.equals(map.get("has_badge_text_color")));
+    }
+
+    @NonNull
+    private static String stringValue(Object value, @NonNull String fallback) {
+        return value instanceof String ? (String) value : fallback;
+    }
+
+    private static int intValue(Object value, int fallback) {
+        return value instanceof Number ? ((Number) value).intValue() : fallback;
     }
 
     @NonNull

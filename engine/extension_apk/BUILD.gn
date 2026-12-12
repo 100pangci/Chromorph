@@ -86,6 +86,8 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     "chromorph_extensions_browser_client.h",
     "chromorph_extensions_renderer_client.cc",
     "chromorph_extensions_renderer_client.h",
+    "extension_action_api.cc",
+    "extension_action_api.h",
     "extension_browser_client.cc",
     "extension_browser_client.h",
     "extension_browser_main_parts.cc",
@@ -140,6 +142,7 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     "//ui/android",
     "//ui/base",
     "//ui/gfx",
+    "//ui/gfx/codec:codec",
     "//ui/resources",
     "//url",
   ]
@@ -165,6 +168,10 @@ repack("extension_runtime_pak") {
     # in ResourceBundle before verification can even run.
     "$root_gen_dir/components/strings/components_strings_en-US.pak",
     "$root_gen_dir/content/content_resources.pak",
+    # ExtensionActionManager seeds every manifest action's IconImage with
+    # ExtensionAction::FallbackIcon() (IDR_EXTENSIONS_FAVICON), so the
+    # browser-side extension image pak is required for action creation.
+    "$root_gen_dir/extensions/extensions_browser_resources_100_percent.pak",
     "$root_gen_dir/extensions/extensions_renderer_generated_resources.pak",
     "$root_gen_dir/extensions/extensions_renderer_resources.pak",
     "$root_gen_dir/extensions/extensions_resources.pak",
@@ -182,6 +189,7 @@ repack("extension_runtime_pak") {
     "//chrome/common:resources",
     "//components/strings:components_strings",
     "//content:content_resources",
+    "//extensions:extensions_browser_resources",
     "//extensions/renderer/resources:extensions_renderer_generated_resources",
     "//extensions/renderer/resources:extensions_renderer_resources",
     "//extensions:extensions_resources_grd",
