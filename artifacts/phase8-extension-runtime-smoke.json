@@ -1,0 +1,75 @@
+{
+  "scope": "manifest_core_shell_process",
+  "artifacts": {
+    "chromorph_extension_runtime_smoke": "9ec41933fbe30ebe9995ce72a2d872673caf839a639647d8ce3e06daec11ca45",
+    "libchromorph_extension_runtime.so": "c3e9eeb509c9c0bced1b0a757408430a5f4db72849e068256c5a0d5c3c3fc8bb",
+    "chromorph_extension_api.pak": "ada71b87604b6af1f7ba376ea1f61ab1869106941df3aa425bd1a6a3c0fc85d7",
+    "icudtl.dat": "dd5268a11675e14a21e0224c055843e09435e0439d749751f8b9d5520a29438f"
+  },
+  "android_sdk": "37",
+  "android_abi": "arm64-v8a",
+  "checks": {
+    "valid_mv3": {
+      "pass": true,
+      "exit_code": 0,
+      "observed": {
+        "status": 0,
+        "extensionId": "emijdpcibgpbhehbekcjkcemalikamom",
+        "manifestVersion": 3,
+        "requestsStorage": true,
+        "explicitHostCount": 1
+      }
+    },
+    "invalid_version": {
+      "pass": true,
+      "exit_code": 3,
+      "observed": {
+        "status": 3
+      }
+    },
+    "non_object_manifest": {
+      "pass": true,
+      "exit_code": 3,
+      "observed": {
+        "status": 3
+      }
+    },
+    "unsupported_chrome_version": {
+      "pass": true,
+      "exit_code": 3,
+      "observed": {
+        "status": 3
+      }
+    },
+    "missing_manifest": {
+      "pass": true,
+      "exit_code": 3,
+      "observed": {
+        "status": 3
+      }
+    },
+    "relative_directory": {
+      "pass": true,
+      "exit_code": 1,
+      "observed": {
+        "status": 1
+      }
+    },
+    "missing_resource_pack": {
+      "pass": true,
+      "exit_code": 2,
+      "observed": {
+        "status": 2
+      }
+    },
+    "corrupt_resource_pack": {
+      "pass": true,
+      "exit_code": 2,
+      "observed": {
+        "status": 2
+      }
+    }
+  },
+  "device_cleanup_exit_code": 0,
+  "device_sleep_exit_code": 0
+}

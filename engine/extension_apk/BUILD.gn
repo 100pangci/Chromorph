@@ -1,0 +1,201 @@
+# Copyright 2025 The Chromorph Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/android/rules.gni")
+import("//tools/grit/repack.gni")
+import("//third_party/jni_zero/jni_zero.gni")
+
+# Production browser targets must never leak into the extension runtime. The
+# official Chrome APK remains the only complete browser in the product.
+_browser_product_targets = [
+  "//chrome/android:*",
+  "//chrome/browser:*",
+  "//chrome/browser/*",
+  "//content/shell:*",
+  "//content/shell/*",
+  "//engine/chromium:*",
+]
+
+generate_jni("extension_runtime_jni_headers") {
+  sources =
+      [ "java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java" ]
+}
+
+android_library("extension_runtime_java") {
+  sources = [
+    "java/src/org/chromorph/extension_runtime/ExtensionRuntimeApplication.java",
+    "java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
+  ]
+
+  deps = [
+    "//base:base_java",
+    # The browser process starts content services that JNI-call content,
+    # media capture, device and UI Java. content_main_dex_java only covers the
+    # child-process minimum, so use the same content Java closure as the
+    # upstream content embedder.
+    "//content/public/android:content_java",
+    "//net/android:net_java",
+    "//third_party/jni_zero:jni_zero_java",
+  ]
+
+  srcjar_deps = [ ":extension_runtime_jni_headers" ]
+}
+
+shared_library_with_jni("libchromorph_extension_runtime_apk") {
+  sources = [
+    "chromorph_browser_context.cc",
+    "chromorph_browser_context.h",
+    "chromorph_content_renderer_client.cc",
+    "chromorph_content_renderer_client.h",
+    "chromorph_extension_loader.cc",
+    "chromorph_extension_loader.h",
+    "chromorph_extension_system.cc",
+    "chromorph_extension_system.h",
+    "chromorph_extension_web_contents_observer.cc",
+    "chromorph_extension_web_contents_observer.h",
+    "chromorph_extensions_browser_client.cc",
+    "chromorph_extensions_browser_client.h",
+    "chromorph_extensions_renderer_client.cc",
+    "chromorph_extensions_renderer_client.h",
+    "extension_browser_client.cc",
+    "extension_browser_client.h",
+    "extension_browser_main_parts.cc",
+    "extension_browser_main_parts.h",
+    "extension_content_client.cc",
+    "extension_content_client.h",
+    "extension_descriptors.h",
+    "extension_library_loader.cc",
+    "extension_main_delegate.cc",
+    "extension_main_delegate.h",
+    "extension_runtime_jni.cc",
+  ]
+
+  deps = [
+    ":extension_runtime_jni_headers",
+    "//base",
+    "//base:i18n",
+    "//chrome/app:branded_strings",
+    "//chrome/common:resources",
+    "//chrome/common/extensions",
+    "//components/crash/core/common:crash_key",
+    "//components/keyed_service/content",
+    "//components/keyed_service/core",
+    "//components/pref_registry",
+    "//components/prefs",
+    "//components/sync/model",
+    # content_java brings org.chromium.components.variations Java, whose JNI
+    # implementation lives in this target rather than in //components/variations.
+    "//components/variations:variations_associated_data",
+    "//components/user_prefs",
+    "//components/value_store",
+    "//content/public/app",
+    "//content/public/browser",
+    "//content/public/common",
+    "//content/public/renderer",
+    "//extensions/browser",
+    "//extensions/common",
+    "//extensions/common:mojom",
+    "//extensions/renderer:renderer",
+    "//extensions:extensions_resources_grd",
+    "//extensions/strings",
+    "//net",
+    "//services/network:network_service",
+    "//services/service_manager/public/cpp",
+    "//ui/android",
+    "//ui/base",
+    "//ui/gfx",
+    "//ui/resources",
+    "//url",
+  ]
+
+  configs -= [ "//build/config/android:hide_all_but_jni_onload" ]
+  configs += [ "//build/config/android:hide_all_but_jni" ]
+
+  assert_no_deps = _browser_product_targets
+
+  java_targets = [ ":chromorph_extension_runtime_apk" ]
+
+  # The runtime APK deliberately ships only its own Java closure; drop JNI
+  # bindings for browser Java classes that are not part of this dex.
+  remove_uncalled_jni = true
+}
+
+repack("extension_runtime_pak") {
+  sources = [
+    "$root_gen_dir/chrome/branded_strings_en-US.pak",
+    "$root_gen_dir/chrome/common_resources.pak",
+    "$root_gen_dir/content/content_resources.pak",
+    "$root_gen_dir/extensions/extensions_renderer_generated_resources.pak",
+    "$root_gen_dir/extensions/extensions_renderer_resources.pak",
+    "$root_gen_dir/extensions/extensions_resources.pak",
+    "$root_gen_dir/extensions/strings/extensions_strings_en-US.pak",
+    "$root_gen_dir/mojo/public/js/mojo_bindings_resources.pak",
+    "$root_gen_dir/net/net_resources.pak",
+    "$root_gen_dir/third_party/blink/public/resources/blink_resources.pak",
+    "$root_gen_dir/third_party/blink/public/strings/blink_strings_en-US.pak",
+    "$root_gen_dir/ui/resources/ui_resources_100_percent.pak",
+    "$root_gen_dir/ui/strings/app_locale_settings_en-US.pak",
+    "$root_gen_dir/ui/strings/ui_strings_en-US.pak",
+  ]
+  deps = [
+    "//chrome/app:branded_strings",
+    "//chrome/common:resources",
+    "//content:content_resources",
+    "//extensions/renderer/resources:extensions_renderer_generated_resources",
+    "//extensions/renderer/resources:extensions_renderer_resources",
+    "//extensions:extensions_resources_grd",
+    "//extensions/strings",
+    "//mojo/public/js:resources",
+    "//net:net_resources",
+    "//third_party/blink/public:resources",
+    "//third_party/blink/public/strings",
+    "//ui/resources",
+    "//ui/strings",
+  ]
+  output = "$root_out_dir/chromorph_extension_runtime.pak"
+}
+
+android_assets("extension_runtime_assets") {
+  sources = [ "$root_out_dir/chromorph_extension_runtime.pak" ]
+  disable_compression = true
+  deps = [
+    ":extension_runtime_pak",
+    "//gin:v8_snapshot_assets",
+    "//third_party/icu:icu_assets",
+  ]
+}
+
+chromorph_extension_runtime_manifest =
+    "$target_gen_dir/chromorph_extension_runtime_manifest/AndroidManifest.xml"
+
+jinja_template("chromorph_extension_runtime_manifest") {
+  input = "java/AndroidManifest.xml.jinja2"
+  output = chromorph_extension_runtime_manifest
+  variables = [
+    "manifest_package=org.chromorph.extension_runtime",
+    # The app zygote and the native child process service load the APK's
+    # shared library by name; it must match shared_libraries below.
+    "library_name=chromorph_extension_runtime_apk",
+  ]
+}
+
+android_apk("chromorph_extension_runtime_apk") {
+  apk_name = "ChromorphExtensionRuntime"
+  android_manifest = chromorph_extension_runtime_manifest
+  android_manifest_dep = ":chromorph_extension_runtime_manifest"
+
+  shared_libraries = [ ":libchromorph_extension_runtime_apk" ]
+  srcjar_deps = [ ":libchromorph_extension_runtime_apk__jni_registration" ]
+
+  command_line_flags_file = "chromorph-extension-runtime-command-line"
+
+  deps = [
+    ":extension_runtime_assets",
+    ":extension_runtime_java",
+  ]
+}
+
+group("extension_apk_artifacts") {
+  deps = [ ":chromorph_extension_runtime_apk" ]
+}

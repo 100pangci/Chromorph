@@ -1,4 +1,6 @@
-# 方案 B：扩展运行时与官方 Chrome 宿主嫁接
+# Phase 7 历史基线：EngineHost 与官方 Chrome 宿主嫁接
+
+本文记录完整 Chromium EngineHost 的 M1–M9 验收路径。后续生产扩展运行时采用独立 GN 构建目标：原生 manifest 核心已在 Android 真机验证，G3 Service-only APK 已真实构建，静态 15/15、真机 14/14 通过。 [Phase 8 生产方向、迁移门禁与复现](phase8-extension-runtime.md)
 
 **状态**：架构方向已确定；参考运行时侧已在真机跑到 Running 级验收。Phase 6 已实现官方 Chrome 侧的能力框架、带鉴权的生产 IPC 传输、宿主挂载流水线与独立引擎宿主 App（`org.cem.enginehost`）；M1–M9 已在官方 Chrome 158 真机闭环：Binder 握手与真实 Chromium 浏览器进程/扩展系统、扩展管理与持久恢复、storage/action/event/DNR 求值、六项宿主能力、官方 Chrome tabs 事件进入 MV3 SW、进程内 CDP、官方 Chrome 流量上的真实 DNR block/allow/redirect、页面 ↔ SW 双向消息。详细证据与限制见 `docs/STATUS.md` §12.4–§12.12。
 **证据基线**：Chromium `159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`（本仓库 `upstream/chromium/src`）。

@@ -1,0 +1,29 @@
+{
+  "role": "PRODUCTION_EXTENSION_RUNTIME",
+  "scope": "manifest_core",
+  "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+  "elf_build_id": "4156909961f36555",
+  "gn_args_sha256": "10cd0511fd25c37c7404715c205e9d7ade19fd0289ef01b9410df01e45e21d0e",
+  "artifacts": {
+    "libchromorph_extension_runtime.so": {
+      "size": 4895960,
+      "sha256": "c3e9eeb509c9c0bced1b0a757408430a5f4db72849e068256c5a0d5c3c3fc8bb"
+    },
+    "chromorph_extension_api.pak": {
+      "size": 38068,
+      "sha256": "ada71b87604b6af1f7ba376ea1f61ab1869106941df3aa425bd1a6a3c0fc85d7"
+    },
+    "icudtl.dat": {
+      "size": 9121744,
+      "sha256": "dd5268a11675e14a21e0224c055843e09435e0439d749751f8b9d5520a29438f"
+    },
+    "lib.unstripped/libchromorph_extension_runtime.so.map.gz": {
+      "size": 4777702,
+      "sha256": "19216aeb153e1c89e1a616610b50faf701fa010f699247990d4176f012807f62"
+    },
+    "chromorph_extension_runtime_smoke": {
+      "size": 12912,
+      "sha256": "9ec41933fbe30ebe9995ce72a2d872673caf839a639647d8ce3e06daec11ca45"
+    }
+  }
+}

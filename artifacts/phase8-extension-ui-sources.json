@@ -1,0 +1,193 @@
+{
+  "scope": "phase8_ui_source_inventory_only",
+  "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+  "thorium_commit": "95f35c9152e0f8ee83f9d9d795a6aa59663377e4",
+  "files": {
+    "settings_ui": {
+      "path": "chrome/browser/ui/webui/extensions/extensions_ui.cc",
+      "state_relative_to_chromium": "modified",
+      "chromium_blob": "94c66bc85e205ca14e282acaf66fb54745f6d9f9",
+      "chromium_sha256": "297d57631f31756833e451512586818387234ca9aedc25d2c42f3e4abe9aff92",
+      "observed_checkout_sha256": "7ce32dd4b2fd28ee217dbf06e5b376d164d76ca4c1d144f037d9ec8b650c13d8",
+      "patches_naming_path": {
+        "patches/vendor/thorium/android-extensions-opt-in-ui.patch": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9"
+      }
+    },
+    "registration": {
+      "path": "chrome/browser/ui/webui/chrome_web_ui_configs.cc",
+      "state_relative_to_chromium": "modified",
+      "chromium_blob": "4503ab6e3466f8ef43bbc21c151d2724cdb19ace",
+      "chromium_sha256": "7ddac5f7ff19d69ac5879fd5e5e81e31f47b81f041bd620b6fc391cbbca09829",
+      "observed_checkout_sha256": "62de9c96eac5a3df397fe463802633a2dfc1bfc9eb0dc35cf711ee8a4be59fd0",
+      "patches_naming_path": {
+        "patches/vendor/thorium/android-extensions-support.patch": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+      }
+    },
+    "developer_private": {
+      "path": "chrome/browser/extensions/api/developer_private/developer_private_functions.cc",
+      "state_relative_to_chromium": "modified",
+      "chromium_blob": "163b6cc69e7c32501cd40a15f29bfef07e48a0e5",
+      "chromium_sha256": "80c883a65e8ed973d4fdd4ca0c04682c3b1598c47f68fd3cf3bbd7886626b0ad",
+      "observed_checkout_sha256": "fa6064edc4b48048a8d6871c8e9796a5ecc7c1eafca94e1ecd7009f1ce8a544b",
+      "patches_naming_path": {
+        "patches/vendor/thorium/enable-extension-in-incognito.patch": "68ac4719a3836953b25332566fbab78cbe4558d065abeca6eedcae75f0992687"
+      }
+    },
+    "management_frontend": {
+      "path": "chrome/browser/resources/extensions/extensions.ts",
+      "state_relative_to_chromium": "modified",
+      "chromium_blob": "12032e33269dbfee6ac1af64cbb0976a9429ca8e",
+      "chromium_sha256": "fa5675cc773722fcdb0960894620b49848ee3d48efc78fd65d50465473b2009a",
+      "observed_checkout_sha256": "9ae1f0c82867b3f4b4b79177901dbb4c043ea61aefa5c90517bcd53f99782c53",
+      "patches_naming_path": {
+        "patches/vendor/thorium/android-extensions-opt-in-ui.patch": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9"
+      }
+    },
+    "thorium_opt_in": {
+      "path": "chrome/browser/resources/extensions/app.ts",
+      "state_relative_to_chromium": "added",
+      "chromium_blob": null,
+      "chromium_sha256": null,
+      "observed_checkout_sha256": "0d7641bd32cd9df4d68efb8be5774222b505cf0cc99fa3c1041d926d44962ff3",
+      "patches_naming_path": {
+        "patches/vendor/thorium/android-extensions-opt-in-ui.patch": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9"
+      }
+    },
+    "toolbar_entry": {
+      "path": "chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionsToolbarCoordinatorImpl.java",
+      "state_relative_to_chromium": "modified",
+      "chromium_blob": "5ab7710131bc8048cdb9f80c6085f0fe0c488f58",
+      "chromium_sha256": "602707e97cf9d36e243fe3d655f54edb992b78580a3556ba49e576bf0d3672dc",
+      "observed_checkout_sha256": "5f471e1c5337d5fc2458aa88c9b3133ccdb0be4e7487a6f37ab14d77aa4542c1",
+      "patches_naming_path": {
+        "patches/vendor/thorium/android-extensions-support.patch": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b",
+        "patches/vendor/thorium/enable-extension-in-incognito.patch": "68ac4719a3836953b25332566fbab78cbe4558d065abeca6eedcae75f0992687"
+      }
+    },
+    "toolbar_phone": {
+      "path": "chrome/browser/ui/android/toolbar/java/res/layout/toolbar_phone.xml",
+      "state_relative_to_chromium": "modified",
+      "chromium_blob": "9e1f21d5a0c8ec9cdf75ca8a24c30adadd16af0c",
+      "chromium_sha256": "e85721c57d57eb37bd17fbabf810261b465968156c7a64cb7cff0bf894bd7cda",
+      "observed_checkout_sha256": "824f967f390ae61a9dba8deffeb126dd153a672e7f0bd7b244e547f91da3eb3a",
+      "patches_naming_path": {
+        "patches/vendor/thorium/android-extensions-support.patch": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+      }
+    },
+    "toolbar_tablet": {
+      "path": "chrome/browser/ui/android/toolbar/java/res/layout/toolbar_tablet.xml",
+      "state_relative_to_chromium": "unchanged",
+      "chromium_blob": "48d5fca22fdf099d263f5d70c982a6dd7a93c442",
+      "chromium_sha256": "267077cf781a4b79594b6d0e1809f9e5165622464725fde58a73cc0546996d5f",
+      "observed_checkout_sha256": "267077cf781a4b79594b6d0e1809f9e5165622464725fde58a73cc0546996d5f",
+      "patches_naming_path": {}
+    },
+    "toolbar_manager": {
+      "path": "chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java",
+      "state_relative_to_chromium": "modified",
+      "chromium_blob": "4de5939da4edaac599cb5a03fbcaa77c7dea4b71",
+      "chromium_sha256": "a62469bece0541498e3408ff9d3144c3a932dc311d42b670e2ac99423e80d45a",
+      "observed_checkout_sha256": "c6def8fba5a7addd1693a462fbf69af7011d85350be3f0dc543a521f5161beb0",
+      "patches_naming_path": {
+        "patches/vendor/thorium/android-extensions-support.patch": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b",
+        "patches/vendor/thorium/enable-extension-in-incognito.patch": "68ac4719a3836953b25332566fbab78cbe4558d065abeca6eedcae75f0992687"
+      }
+    },
+    "menu": {
+      "path": "chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionsMenuCoordinator.java",
+      "state_relative_to_chromium": "modified",
+      "chromium_blob": "3452712141f267f8fcbb69c3c3951f9cb695a250",
+      "chromium_sha256": "0af323f36a0dbe703cb8c5817a6bfb34211c2b23748816d11d0e4fa87c3a5908",
+      "observed_checkout_sha256": "980949e2bb4b9f6252a4b256926583d78c66b0263349fd91460bda701e2c97ed",
+      "patches_naming_path": {
+        "patches/vendor/thorium/android-extensions-opt-in-ui.patch": "626e69a6a46651545350c7b7c31c51525d665d3c98ec0566e5866d321ce882b9",
+        "patches/vendor/thorium/android-extensions-support.patch": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b",
+        "patches/vendor/thorium/enable-extension-in-incognito.patch": "68ac4719a3836953b25332566fbab78cbe4558d065abeca6eedcae75f0992687"
+      }
+    },
+    "menu_item": {
+      "path": "chrome/browser/ui/android/extensions/java/res/layout/extensions_menu_item.xml",
+      "state_relative_to_chromium": "unchanged",
+      "chromium_blob": "d0b01444da3d0f917572a8ea6fff834461a8df72",
+      "chromium_sha256": "dda704681572a1bfaf43a2cdf3cb60ae9d3f80297b5fb2c7a3fe46d4fd41bef4",
+      "observed_checkout_sha256": "dda704681572a1bfaf43a2cdf3cb60ae9d3f80297b5fb2c7a3fe46d4fd41bef4",
+      "patches_naming_path": {}
+    },
+    "menu_binder": {
+      "path": "chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionsMenuItemViewBinder.java",
+      "state_relative_to_chromium": "modified",
+      "chromium_blob": "a8f402040320cad93dc7a1aabf6441636dc0007e",
+      "chromium_sha256": "5bbab10f8886cce97d76170af07e263d9e62a4fe79e8033e036bdf2955febd35",
+      "observed_checkout_sha256": "c41590464698c2f5e427c9a87ce3dcb9134d52b82ad5908253ba964f319836d1",
+      "patches_naming_path": {
+        "patches/vendor/thorium/android-extensions-support.patch": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+      }
+    },
+    "action_icons": {
+      "path": "chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionActionIconUtil.java",
+      "state_relative_to_chromium": "unchanged",
+      "chromium_blob": "a6318ebbd789fc1d4013f5b588d05e91a652998c",
+      "chromium_sha256": "1201d9acf7fecadede729e4d178c062776e5cb2b62799d3e320c0003e1946906",
+      "observed_checkout_sha256": "1201d9acf7fecadede729e4d178c062776e5cb2b62799d3e320c0003e1946906",
+      "patches_naming_path": {}
+    },
+    "badge": {
+      "path": "chrome/browser/ui/extensions/icon_with_badge_image_source.cc",
+      "state_relative_to_chromium": "unchanged",
+      "chromium_blob": "3c8e018779cee84c6b65300bc6be0149be7f58e8",
+      "chromium_sha256": "c649de72ccfbbfa539a3dfa518f26d1f0432aeebedbba32675b77c0f0419eab5",
+      "observed_checkout_sha256": "c649de72ccfbbfa539a3dfa518f26d1f0432aeebedbba32675b77c0f0419eab5",
+      "patches_naming_path": {}
+    },
+    "pin_prefs": {
+      "path": "chrome/browser/ui/toolbar/toolbar_actions_model.cc",
+      "state_relative_to_chromium": "unchanged",
+      "chromium_blob": "f35b42be33952f9d4b01728c82ce064830bda1e4",
+      "chromium_sha256": "50ed721ed7589ff686319cb4624076c46696464819fad891157793fb5ad5f588",
+      "observed_checkout_sha256": "50ed721ed7589ff686319cb4624076c46696464819fad891157793fb5ad5f588",
+      "patches_naming_path": {}
+    },
+    "popup_container": {
+      "path": "chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionActionPopup.java",
+      "state_relative_to_chromium": "unchanged",
+      "chromium_blob": "157f6a21a919023ea9aa73819c28218a28bbef4e",
+      "chromium_sha256": "5e0fff578f3ae1cbe4a8013aae3fefbb5c38f40242058baa98407bf91ababfeb",
+      "observed_checkout_sha256": "5e0fff578f3ae1cbe4a8013aae3fefbb5c38f40242058baa98407bf91ababfeb",
+      "patches_naming_path": {}
+    },
+    "popup_contents": {
+      "path": "chrome/browser/ui/android/extensions/extension_action_popup_contents.cc",
+      "state_relative_to_chromium": "unchanged",
+      "chromium_blob": "d26cb84ce48cc9aee3effd248d5a6a3745aa0d3a",
+      "chromium_sha256": "f4a7c700e095795660a9cd0c8a6c9f6efdfbed28094b3c6dffe3ab7325947782",
+      "observed_checkout_sha256": "f4a7c700e095795660a9cd0c8a6c9f6efdfbed28094b3c6dffe3ab7325947782",
+      "patches_naming_path": {}
+    },
+    "popup_anchor": {
+      "path": "chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/extensions/ExtensionActionListMediator.java",
+      "state_relative_to_chromium": "modified",
+      "chromium_blob": "da03f2af9890d720c06e442c5a61ffcf4820bdc3",
+      "chromium_sha256": "86ec64b5ee006bca102baa513c7d80100998ef82691768a0579bda5de656d402",
+      "observed_checkout_sha256": "c826de1a3919f69f22616bd342ce09aa8bbdedff3c692978b439ef799b873db2",
+      "patches_naming_path": {
+        "patches/vendor/thorium/enable-extension-in-incognito.patch": "68ac4719a3836953b25332566fbab78cbe4558d065abeca6eedcae75f0992687"
+      }
+    },
+    "installation_prompt": {
+      "path": "chrome/browser/ui/android/extensions/extension_install_dialog_view_android.cc",
+      "state_relative_to_chromium": "unchanged",
+      "chromium_blob": "69ada0bbda3bd3f4789a4db545ddae6b8fff69ce",
+      "chromium_sha256": "5b2ebe18fa3cde06bc225d4dccf3c3c6801ea5185e873d1c0010f8c72af4b4ec",
+      "observed_checkout_sha256": "5b2ebe18fa3cde06bc225d4dccf3c3c6801ea5185e873d1c0010f8c72af4b4ec",
+      "patches_naming_path": {}
+    },
+    "installation_layout": {
+      "path": "chrome/browser/ui/android/extensions/java/res/layout/extension_install_dialog.xml",
+      "state_relative_to_chromium": "unchanged",
+      "chromium_blob": "22b1acd7facc33275d9329d941512d0e8f30a2f2",
+      "chromium_sha256": "92b007217e3e9155bbe26740f44b794077662d6f4965d89b40254e7f87a51052",
+      "observed_checkout_sha256": "92b007217e3e9155bbe26740f44b794077662d6f4965d89b40254e7f87a51052",
+      "patches_naming_path": {}
+    }
+  }
+}

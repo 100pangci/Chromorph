@@ -1,0 +1,264 @@
+# Phase 8.0 原生扩展运行时基础
+
+## 产品与运行时边界
+
+官方 Android Google Chrome 负责普通网页、标签页、工具栏、账户、同步和更新。Chromorph Loader 在已验证的官方 Chrome 制品上提供宿主适配。独立扩展运行时逐步承接上游扩展安装、持久化、规则、事件、MV3 Worker 和扩展页面。宿主与扩展运行时通过经过鉴权的 Binder 交换逻辑 ID、代次及结构化数据。每个进程各自负责 allocator、FeatureList、Mojo 和对象销毁。
+
+| 制品角色 | 构建入口 | 当前验证范围 |
+|---|---|---|
+| `OFFICIAL_CHROME_LOADER` | `tools/build/build_module.py` | Phase 7 官方 Chrome M158 验收基线 |
+| `PRODUCTION_EXTENSION_RUNTIME` | `//engine/extension_runtime:runtime_artifacts` | Android ARM64 原生 manifest、ID、声明权限和资源初始化 |
+| `REFERENCE_RUNTIME` | 完整 Chromium 的 `chrome_public_apk`，参考 APK 与 Phase 7 EngineHost 分别保留其构建形态 | 参考运行时 45/45 required、DNR 与 Tabs 13/13。Phase 7 官方 Chrome M1–M9 使用完整 EngineHost 验证 |
+| `NATIVE_SMOKE_HOST` | `//engine/extension_runtime:chromorph_extension_runtime_smoke` | Android shell 进程通过 `dlopen` 调用唯一 C ABI。`libcem_engine.so` 的历史冒烟宿主仍可作对照 |
+| `SERVICE_ONLY_RUNTIME_APK`（NATIVE_SMOKE_HOST 变体） | `//engine/extension_apk:chromorph_extension_runtime_apk` | 无 Activity 的 Service-only APK；真实 BrowserContext、ExtensionSystem、Registry、javaless sandboxed renderer、MV3 Service Worker、storage 与 DNR。G3 真机 14/14，G4 真机 19/19，静态 15/15 |
+| `TEST_DRIVER` | `tests/run_extension_runtime_smoke.py`、`tests/run_extension_apk_smoke.py`、`tests/run_extension_g4_smoke.py` 及既有 `tests/*-acceptance/` | 新驱动验证当前独立制品，既有驱动保留参考行为合同 |
+
+当前生产目标已完成**原生 manifest 核心**并封装为 Service-only APK（G3），并在 G4 接入真实无 JVM 的 sandboxed extension renderer、MV3 Service Worker、`storage.local` 与 declarativeNetRequest 静态规则：G3 真机 14/14、G4 真机 19/19，静态证据 15/15。官方 Chrome Loader 产品化、扩展消息与页面承载、UI 嫁接仍待后续门禁验证。Phase 7 完整 EngineHost 继续承担历史基线的角色。 [Phase 7 架构与证据](engine-host-graft.md)
+
+### 嫁接形态
+
+| 形态 | 现有证据 | 运行边界 |
+|---|---|---|
+| A，宿主进程内组件 | 官方 `libchrome.so` 的历史 ELF 检查为零个直接可链接的 C++ 导出。新 ARM64 库初始化独立进程全局状态 | 适配层仅使用已验证宿主接口。需要单独测量符号隔离、allocator、JNI、CFI、线程及生命周期，才能增加独立 native 组件 |
+| B，独立扩展运行时 | 当前 `.so` 在单独 Android 进程使用真实 upstream loader 解析 manifest | 独立分支继续承接扩展 BrowserContext、持久化和 renderer，经过 Binder 调用官方宿主能力 |
+| C，混合式 | Phase 7 已验证 Loader、Binder 和官方 Chrome 的标签事件等宿主能力。Phase 8 已建立独立核心链接边界 | 以形态 C 为后续集成方向。宿主内运行 UI 和轻量能力，形态 B 提供独立扩展运行时 |
+
+[宿主 ABI 证据](../NATIVE_FEASIBILITY.md) · [历史扩展行为基线](../../artifacts/reference-acceptance.json) · [历史 DNR 与 Tabs 基线](../../artifacts/reference-acceptance-pocs.json)
+
+## 源码与依赖闭包
+
+Chromorph 基线为 `5fd83f205d061d8e3cdb6ef8771b79d8610aa057`。Chromium M159 为 `159.0.8154.58`，提交 `dddaafb376caed960222ec039fe068737c3bb2db`。本机复用了已有 Android 构建树，其中包含此前应用的 Chromium／Thorium 补丁。Thorium 锁定提交为 `95f35c9152e0f8ee83f9d9d795a6aa59663377e4`。 [上游锁](../../upstream.lock)
+
+| 类别 | 已复核的主要边界 | 处理方向 |
+|---|---|---|
+| A · 扩展核心 | `extensions/common`、API 生成、`ExtensionRegistry`、`ExtensionRegistrar`、`CompositeMatcher`、`CrxInstaller` | 直接保留上游对象和行为。G3 确立 common 层与 registry；G4 接入 registrar 生命周期、Service Worker 与静态规则引擎；动态规则与消息在 G5–G7 继续 |
+| B · 必要基础设施 | `base`、ICU、资源、`PrefService`、ValueStore、Mojo、Content、Blink、V8 | G4 已接入扩展专用 BrowserContext、javaless renderer 与 Service Worker，并完成真实链接与真机启动测量；普通网页渲染与宿主 UI 仍不在当前闭包运行路径 |
+| C · 宿主委派 | 官方 Chrome `TabModel`、工具栏、窗口、导航、文档、普通网页网络、下载 | 沿用 `CapabilityRegistry`、`CapabilityResolver`、`HostObjectRegistry`。逐个对象和调用定义身份、访问权限、所有者与失效条件 |
+| D · 浏览器产品 | `ChromeBrowserMainParts`、BrowserProcess、普通 Activity、账户、同步、首页与浏览器产品服务 | 生产 GN 门禁禁止 Chrome Android、Chrome Browser、Content Shell 和历史 EngineHost 目标进入闭包 |
+| E · 需要适配 | `ChromeExtensionSystem::Shared`、`ChromeExtensionsBrowserClient`、`ChromeExtensionsClient`、Android 菜单和 Extensions WebUI | 按具体接缝处理。当前复用 `chrome/common/extensions` 提供真实 manifest handler、schema 和权限定义。浏览器侧 embedder、UI 数据源与管理页控制器另行抽取 |
+
+不同目标的 GN 闭包包含主工具链、宿主编译工具、生成动作、资源和测试相关元数据，目标数量反映依赖规模。Ninja 链接节点显示实际传给链接规则的对象与 archive。LLD map 可继续验证哪些对象有可加载段保留。参考 ELF 符号提供具体组件的存在证据。四种数据分别记录，便于追查 GN 依赖、编译、链接和运行之间的区别。参考版本的原始 LLD map 缺失，因此参考侧使用同 Build ID 的未剥离 ELF 和 Ninja 链接输入。
+
+参考配置下，`chrome_public_apk` 有 30,415 个传递目标，`libchrome` 有 20,605 个，旧 `cem_engine` 有 17,349 个，`content_shell_lib` 有 15,235 个。`extensions/common:common` 有 7,396 个，`extensions/browser:browser_sources` 有 13,839 个，`extensions/renderer:renderer` 有 9,569 个。生产目标有 7,461 个传递目标，完整浏览器产品目标命中数为 0。参考和生产 ELF 的 Ninja 显式对象及静态库输入分别为 19,195 和 7,857。生产 map 中有 1,044 个对象文件或 archive 成员保留了可加载段。`extensions/components` 下各自拥有子目录目标，本轮检查了 `javascript_dialog_extensions_client`。 [闭包摘要](../../artifacts/phase8-extension-runtime-closure.json) · [分类源数据](../../tools/analysis/extension_runtime_dependencies.json)
+
+### BrowserContext 的具体接缝
+
+1. `NativeEngineRuntime.java` 的 `ChromeBrowserInitializer.handleSynchronousStartup()` 与 `ProfileManager.getLastUsedRegularProfile()` 是历史 EngineHost 对完整 Chrome 产品的启动依赖。独立目标拥有自己的 GN 根、库、资源和主线程入口。 [历史启动路径](../../engine/chromium/java/src/org/cem/enginehost/NativeEngineRuntime.java)
+2. `extensions/browser/extension_system.cc` 中的 `ExtensionSystem::Get()` 通过 `ExtensionsBrowserClient` 提供的 `ExtensionSystemProvider` 取实例。独立实现应建立每个扩展 BrowserContext 的唯一工厂并控制 ready 时机。
+3. `extensions/browser/extension_registry_factory.cc` 的 `GetBrowserContextToUse()` 依赖 `ExtensionsBrowserClient::GetContextRedirectedToOriginal()`。在创建原生 Registry 之前，必须发布支持上下文身份和生命周期的 client。常驻上下文的实现与宿主无痕策略需要各自明确。
+4. `chrome/browser/extensions/chrome_extension_system.cc` 的 `Shared::InitPrefs()` 和 `Shared::Init()` 结合 Chrome Profile、安装策略、更新组件、管理策略和注册器。独立 embedder 应复用其真实 keyed services，按需持有 `PrefService`、`StateStore`、`ManagementPolicy` 和 `ExtensionRegistrarDelegate`。存储根属于独立扩展进程。
+5. `content/shell/browser/shell_browser_context.cc` 提供 Content 启动和析构顺序参考，尤其是 `NotifyWillBeDestroyed()`、keyed service Shutdown 与 `ShutdownStoragePartitions()`。独立生产扩展运行时使用自己的 Content embedder。
+6. 结合 `ProcessManager`、`ServiceWorkerTaskQueue`、`EventRouter`、`ExtensionFunctionDispatcher`、`MessageService` 和 `RulesetManager` 形成顺序可测的启动链。扩展 Origin、资源授权、代码缓存及 API bindings 通过 ContentClient、ExtensionsRendererClient 和扩展 renderer 分别接入。
+
+### 已验证的启动链
+
+`ChromorphInspectManifest` 在独立 native 进程内装载 ICU 与上游 GRIT 数据，发布 `CommandLine`、`FeatureList`、URL scheme 和 `ChromeExtensionsClient`，随后调用 `extensions::file_util::LoadExtension`。结果只返回扩展 ID、manifest 版本、是否声明 storage 和显式主机权限数量。unpacked 输入路径与资源包由运行时所属进程控制。读取结果可用于安装前检查，正式安装还需 CRX3 签名、ID 核验、用户确认和持久化。当前 C ABI 按主线程、整个进程生命周期使用，资源文件来自同一 GN 构建。 [实现](../../engine/extension_runtime/extension_runtime.cc) · [ABI](../../engine/extension_runtime/extension_runtime.h)
+
+真机负例发现了两个先前隐藏在 Chrome 启动链中的依赖。缺失 manifest 会请求扩展 locale 的 `IDS_EXTENSION_MANIFEST_UNREADABLE`。更高的 `minimum_chrome_version` 会读取当前 Android 包版本并使用 `IDS_PRODUCT_NAME` 形成拒绝信息。前者通过打包上游扩展字符串解决，后者在无 JVM 的独立进程中将生成的 `CHROME_VERSION_STRING` 交给上游 `apk_info::Set()`，保留 Chrome 自身的版本检查。带 JVM 的未来 APK 路径应提供真实包身份。 [真机结果](../../artifacts/phase8-extension-runtime-smoke.json)
+
+## G3 服务级扩展运行时 APK（真机通过）
+
+`//engine/extension_apk:chromorph_extension_runtime_apk` 把独立原生核心封装为 Service-only Android 应用：没有 Activity、Launcher 或浏览器窗口。`ExtensionRuntimeApplication` 只初始化 `LibraryLoader`、`PathUtils` 私有数据目录和 `NetworkChangeNotifier`；`ExtensionRuntimeService` 以前台服务锚定进程，同步启动 Content browser 进程，然后调用 JNI `NativeStart`。Java 侧写入一个无 background 的最小 MV3 样例（`manifest_version` 3、`name` `Chromorph G3 Smoke`、`version` `1.0.0`、`storage` 权限）。原生侧建立真实 `PrefService`、`ChromorphBrowserContext`、扩展 keyed services 与 `ExtensionSystem`，通过 `ChromorphExtensionLoader` 把 unpacked 扩展注册进真实 `ExtensionRegistry`。`dumpsys activity service` 输出结构化状态 JSON（扩展 ID、路径、版本、location、enabled、pid），`Preferences` 落在 `app_chromorph_extension_runtime/extension_profile/Preferences`。
+
+构建于 2026-12-12 完成。APK 206,008,468 B（debug 构建）；`lib/arm64-v8a/libchromorph_extension_runtime_apk.so` 172,886,600 B（已剥离），未剥离 ELF 约 486 MB，另有 41 MB LLD map，Build ID `526f7014b522370a`；合并资源包 229,799 B；`assets/icudtl.dat` 9,121,744 B；`assets/snapshot_blob_64.bin` 76,081 B。APK 使用 v2 签名（证书 SHA-256 `32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0`），包名 `org.chromorph.extension_runtime`，minSdk 29、targetSdk 37；aapt2 与合并清单均无 Activity。GN 闭包有 17,763 条依赖边、15,957 个唯一目标，浏览器产品目标命中 0，`//extensions/browser:browser`、`//extensions/common:common`、`//content/public/app:app` 和 `//third_party/blink/public:blink` 均在闭包内。真机 smoke 14/14 通过（Android 16 / SDK 37、arm64、型号 22127RK46C）：安装、Service 启动、扩展字段、进程存活、Preferences 落盘、force-stop 重启、稳定 ID 与重启后持久化全部通过。 [构建清单](../../artifacts/phase8-extension-apk-build.json) · [静态证据](../../artifacts/phase8-extension-apk-static.json) · [冒烟证据](../../artifacts/phase8-extension-apk-smoke.json)
+
+静态证据工具 `tools/analysis/extension_apk_static.py` 覆盖 15 项检查：包名、清单无 Activity、二进制清单中的 Application 类、Service 组件、exported、`foregroundServiceType` 与 `extractNativeLibs=false`、单一 arm64 `.so` 以 stored 方式打包且 ZIP 数据偏移 16 KB 对齐、三个 assets、三个 DEX 中的运行时类与 `J/N` mux 类、APK v2 签名、ELF Build ID、16 KB 段对齐、`JNI_OnLoad`、三个 JNI 服务方法、未剥离 ELF 无 Chrome 产品类符号、自研运行时符号存在、闭包无浏览器产品目标、四个关键扩展与内容目标。当前 15/15 通过。APK 内三个 DEX 分别为 9,891,340 B、9,926,212 B 和 2,723,132 B；`.so` 的数据偏移为 31,981,568 B（0x1E80000），三个 LOAD 段对齐分别为 16,384、16,384 和 65,536 B。未剥离 ELF 共 744,776 个符号，`ChromeBrowserMainParts`、`ChromeContentBrowserClient`、`ProfileImpl`、`BrowserProcessImpl` 与 `ChromeExtensionsBrowserClient` 命中均为 0；`ChromorphExtensionsBrowserClient`、`ExtensionBrowserClient` 和 `ExtensionRegistrar` 分别命中 58、13 和 72 次。证据可按同一命令重复生成。
+
+实现期间修复的接缝：
+
+1. `@JNINamespace` 必须写 C++ 命名空间分隔符 `org::chromorph::extension_runtime`；点号形式会生成非法的 JNI 头文件。
+2. keyed service 工厂创建前必须调用 `SetMainContext()`；否则 `GetContextRedirectedToOriginal()` 返回空，`ExtensionPrefs`、`ExtensionRegistry` 和 `ExtensionRegistrar` 全部缺失。
+3. `BrowserContext` 必须 `MarkBrowserContextLive()`，与 `Profile` 生命周期一致，才能创建 keyed services 并平衡销毁检查。
+4. `NativeStop` 在 context 销毁后调用 `ClearMainContext()`，避免悬挂指针。
+5. 最小 APK 不包含浏览器 Java，JNI registration 需要 `remove_uncalled_jni = true` 删除未被 dex 调用的绑定。
+6. 直接调用 ninja 时 `android_static_analysis` 必须为 `off`，否则静态分析动作因缺少 `AUTONINJA_BUILD_ID` 失败。
+7. Android UI 线程由 Java Looper 驱动，`MessagePumpAndroid::Run()` 是 `NOTREACHED`；`NativeStart` 不能嵌套 `base::RunLoop().Run()` 等待 Preferences 落盘。改为 `CommitPendingWrite` 异步回调发布 `ready`，并用 generation 阻止 stop 后旧回调覆盖状态。
+8. `content_main_dex_java` 只覆盖子进程最小集；浏览器进程启动会经 JNI 调用 content、media capture、device 和 UI Java。Java 闭包必须使用 `//content/public/android:content_java`，并补上 `//components/variations:variations_associated_data` 提供的 JNI 实现。
+9. `content_java` 带入 Google Play Services 的 `GoogleApiActivity`。运行时不用 GMS，通过 manifest merger 的 `tools:node="remove"` 保持 Service-only 清单。
+10. 冒烟脚本必须按 Chromium Preferences 的嵌套结构读取 `extensions.settings.<id>`；扁平点号键 `"extensions.settings"` 会误报持久化失败。
+
+真机验证已于 2026-12-12 完成：`tests/run_extension_apk_smoke.py` 在 Android 16（SDK 37）arm64 设备上 14/14 通过。首次启动与 force-stop 重启后的状态 JSON 均包含相同的扩展 ID、名称、版本、manifest 版本、location、enabled 与 PID；Preferences 写入 `app_chromorph_extension_runtime/extension_profile/Preferences` 的 `extensions.settings.<id>`，重启后仍存在；脚本结束时 force-stop 并锁屏。G3 样例刻意不含 background page，最小 manifest-only 加载路径不创建 renderer、Service Worker 或 GPU 子进程。
+
+**独立语义审查**：扩展语义、APK 打包和内容层启动链三个维度分别只读审查，逐条对抗验证。共 19 项发现：1 项 confirmed、7 项 uncertain、11 项 refuted。扩展语义与 APK 打包的 8 项证伪中，6 项对应修复前代码，2 项为 nit 或自述无缺陷；内容层启动链未确认 G3 最小加载路径的新阻断。Preferences 异步落盘补丁另行做了独立审查，未发现线程、生命周期或状态竞态问题。完整发现、上游调用点和裁决见 [审查证据](../../artifacts/phase8-extension-semantic-review.json)。
+
+**G3 阶段登记的 G4 边界（G4 已全部关闭）**：
+
+1. `ChromorphExtensionsBrowserClient::CreateExtensionHostDelegate()` 与 `GetProcessManagerDelegate()` 曾返回 nullptr。G4 已提供 `ChromorphExtensionHostDelegate` 与 `ChromorphProcessManagerDelegate`，后台宿主创建路径不再解引用空委托。
+2. 合并清单曾只声明 `ExtensionRuntimeService`。G4 已补齐 `NativeOnlySandboxedProcessService0/1`（`nativeService=true`、app zygote 与 native 入口属性）、`SandboxedProcessService0/1`、`PrivilegedProcessService0..4`、`NUM_PRIVILEGED_SERVICES=5` 及 application 级 `zygotePreloadName`／`zygotePreloadNativeLib`。
+3. `AddAdditionalSchemes()` 只注册 content scheme 的问题已处理：`chrome-native`、`chrome-search`、`web-distiller`、`android-app` 及对应分类已按上游 scheme 表注册。
+4. `IsHandledURL()` 曾只承认 `chrome-extension://`。G4 的实现覆盖 extension/http/https/ws/wss/file/data/blob/filesystem/about/chrome-native/chrome-search/chrome-distiller/android-app/content。
+5. `PreSandboxStartup()` 的缺口已补：浏览器进程在 `BasicStartupComplete()` 初始化 `Compositor`，`PreSandboxStartup()` 初始化 crash keys 与 ResourceBundle。
+
+**G3 剩余风险**：资源包缺失时 `CHECK_GE` 会终止进程（上游 Shell 有磁盘 pak 兜底且仅 DCHECK）；`BrowserMainRunner::Initialize()` 返回错误后 release 构建仍按成功返回。这两条异常路径在本次真机正常启动中未触发，仍需故障注入验证。两参数 `startForeground()` 在本次 Android 16 设备上被系统允许（logcat 记录 `Background started FGS: Allowed`），但不同 ROM 的后台启动限制仍需多设备验证。
+
+## G4 扩展原生能力（真机通过）
+
+G4 在 G3 的同一 Service-only APK 内把扩展系统推进到真实运行路径：扩展 Service Worker 在独立的无 JVM sandboxed renderer（javaless renderer）中执行，通过真实的 `ProcessManager`、`ServiceWorkerTaskQueue`、`StorageFrontend`、`RulesMonitorService` 与 `ExtensionFunctionDispatcher` 和浏览器进程通信。没有引入 Activity、浏览器窗口、WebView 或第二套浏览器产品。
+
+运行时结构：
+
+1. **清单与进程**：application 声明 `android:zygotePreloadName="org.chromium.content_public.app.ZygotePreload"` 与 `android:zygotePreloadNativeLib="libchromorph_extension_runtime_apk.so"`；声明 `NativeOnlySandboxedProcessService0/1`（`nativeService=true`、`PROPERTY_NATIVE_SERVICE_LIBRARY_NAME`/`FUNCTION_NAME`、index 0 `useAppZygote`）、`SandboxedProcessService0/1`、`PrivilegedProcessService0..4` 与 `NUM_PRIVILEGED_SERVICES=5`。javaless renderer 不执行 `JNI_OnLoad`，入口是 app zygote 预加载库和系统调用的 `NativeChildProcessService_onCreate`；`extension_library_loader.cc` 提供强符号 `NativeInitializationHook`，在其中执行 `OnJNIOnLoadInit()` 并安装 `ExtensionMainDelegate`。
+2. **Renderer**：`ChromorphContentRendererClient` 在 `RenderThreadStarted` 中先安装 `CoreExtensionsRendererAPIProvider` 再调用基类；`RenderFrameCreated` 为每个帧建立独立 `service_manager::BinderRegistry`；四个 Service Worker 生命周期回调转发到 `Dispatcher`。`ChromorphExtensionsRendererClient` 覆写 isolated world 范围。
+3. **资源传递**：sandboxed renderer 无权读取 APK asset；浏览器在 `GetAdditionalMappedFilesForChildProcess` 中把 pak fd 作为 `kExtensionRuntimePakDescriptor` 传给子进程，V8 snapshot 与 ICU 由 content 自行传递。
+4. **浏览器接缝**：`ExtensionBrowserClient` 提供四个非网络 loader factory、完整 `IsHandledURL` scheme 集合、`ExtensionWebContentsObserver`，并通过 `SiteInstanceGotProcessAndSite` 把扩展进程写入 `ProcessMap`；`DoesSiteRequireDedicatedProcess` 与 `IsSuitableHost` 保证扩展专用进程且不被其他主体复用。`ExposeInterfacesToRenderer`、`RegisterAssociatedInterfaceBindersForServiceWorker` 与 `RegisterAssociatedInterfaceBindersForRenderFrameHost` 注册 `RendererHost`、`ServiceWorkerHost`、`EventRouter`、`WebRequestHost` 以及扩展 frame 的 `LocalFrameHost` 关联接口。
+5. **安装语义**：`ChromorphExtensionLoader` 在 `AddNewOrUpdatedExtension` 前执行上游 `InstallIndexHelper::IndexAndPersistRulesOnInstall`、`PermissionsUpdater::InitializePermissions()` 与 `GrantActivePermissions()`，并把返回的 `ruleset_install_prefs` 交给 registrar，与 `UnpackedInstaller` 的安装路径一致。
+6. **委托**：`ChromorphWebstorePrivateAPIDelegate`（缺失时 `webstore_private_api.cc` 会空指针崩溃）、`ChromorphExtensionsAPIClient`、`ChromorphExtensionHostDelegate`、`ChromorphProcessManagerDelegate` 与无策略的 `ChromorphExtensionManagementClient`。
+
+最终构建于 2026-12-12 完成：APK 209,203,348 B，sha256 `4fe600adfe1f9ed34c7c77e3799604b6ff8afdf0571dc15648147d5651600772`；`lib/arm64-v8a/libchromorph_extension_runtime_apk.so` 175,966,792 B（已剥离），sha256 `a4a3368f3f9c5b399cceef6378a0f440b577bca6146e6fc846403f3f067bc841`，Build ID `8a606651b47de771`，未剥离 ELF 约 493 MB。未剥离 ELF 共 758,841 个定义符号，`ChromeBrowserMainParts`、`ChromeContentBrowserClient`、`ProfileImpl`、`BrowserProcessImpl`、`ChromeExtensionsBrowserClient` 命中均为 0；`ChromorphExtensionsBrowserClient`、`ExtensionBrowserClient`、`ExtensionRegistrar`、`CoreExtensionsRendererAPIProvider`、`ExtensionsRendererClient` 分别命中 59、29、75、9、39 次。GN 闭包有 17,766 条依赖边、15,960 个唯一目标，浏览器产品目标命中 0；`//extensions/browser:browser`、`//extensions/renderer:renderer`、`//content/public/renderer:renderer` 均在闭包内。静态证据 15/15 通过。
+
+真机 smoke 19/19 通过（Android 16 / SDK 37、arm64、22127RK46C）：
+
+- MV3 Service Worker：`ProcessManager::GetServiceWorkersForExtension()` 观察到运行中的 worker（`render_process_id=2`、`thread_id=1`），脚本真实执行并向 `storage.local` 写入 `g4_sw_starts` 与 `g4_install_nonce`。
+- Storage：最终证据首启 `g4_sw_starts=17`（同一 profile 已跨多轮运行保留），force-stop 重启后为 18，nonce 保持不变，证明跨进程重启持久化。
+- DNR：`RulesMonitorService` 加载 manifest 声明的静态规则集 `g4_static_rules`（`ruleset_id=1`、`rule_count=2`、`regex_rule_count=0`），与 `rule_resources` 一致；重启后规则仍在。
+- 重启后扩展 ID、DNR 规则与 storage 保持一致；脚本结束 force-stop 并锁屏。
+- 同一最终 APK 上复跑 G3 最小路径冒烟，14/14 通过。该次运行记录在 `phase8-extension-apk-smoke.json`，因此该文件现在对应累计 G4 APK 的 G3 路径回归；G3 专用构建的历史制品仍由 `phase8-extension-apk-build.json` 记录。
+
+G4 期间修复的阻断：
+
+1. **SW API 无响应**：浏览器未实现 `RegisterAssociatedInterfaceBindersForServiceWorker`，renderer 的 `ServiceWorkerHost` 关联接口请求无人应答，`DidInitializeServiceWorkerContext` 从未到达浏览器，SW 虽已注册却无法被跟踪或调用 API。补齐 `RendererHost`/`ServiceWorkerHost`/`EventRouter`/`WebRequestHost` 绑定后恢复。
+2. **`worker_count=0`**：`ServiceWorkerHost::DidInitializeServiceWorkerContext` 要求 `ProcessMap::Contains(extension_id, process_id)`；只有 Chrome 的 `SiteInstanceGotProcessAndSite` 会插入该记录，而本 embedder 缺失。补齐后 worker 被 `ProcessManager` 跟踪，并触发 `ActivateExtensionInProcess`。
+3. **`dnr_rulesets=[]`**：直接 `file_util::LoadExtension` 绕过了 `UnpackedInstaller` 的安装期索引，`RulesMonitorService::OnExtensionLoaded` 找不到静态规则 checksum 而跳过。补齐 `IndexAndPersistRulesOnInstall` 与 `ruleset_install_prefs` 后规则集真实加载。
+4. **启动崩溃（权限）**：`PermissionsUpdater::ApplyPolicyHostRestrictions` 解引用空的 `ExtensionManagementClient`。提供无策略实现后恢复。
+5. **首次 G4 启动崩溃（webstore）**：`webstore_private_api.cc` 的 `PendingApprovalsShutdownNotifierFactory` 依赖空 `WebstorePrivateAPIDelegate`；提供最小 delegate 后恢复。
+6. **子进程清单**：G3 清单只声明主 Service；按 content shell 清单补齐 app zygote 与 native sandboxed／privileged 服务。
+7. **测试驱动误报**：G4 smoke 的 aapt2 清单检查曾使用旧语法，误报 `native_services=0`；改为 `aapt2 dump xmltree --file AndroidManifest.xml <apk>` 后确认真实条目存在。
+
+独立复核后的加固（同日完成，最终制品 `4fe600ad…`）：
+
+1. **多扩展进程隔离**：补齐 `DoesSiteRequireDedicatedProcess` 与 `IsSuitableHost`，语义对齐 `ChromeContentBrowserClientExtensionsPart`。每个启用扩展获得专用进程，且扩展进程不会被非扩展主体复用；避免两个扩展共享 renderer 时 `ProcessMap` 只能记录其中一个、第二个扩展的 SW 初始化被 `ServiceWorkerHost` 丢弃。该缺陷需要多扩展夹具才能真机触发，当前由上游语义比对和独立对抗复核确认。
+2. **扩展 frame 的 `LocalFrameHost`**：在 `RegisterAssociatedInterfaceBindersForRenderFrameHost` 中按 Chrome 的绑定方式注册 `ExtensionWebContentsObserver::BindLocalFrameHost`。仅有 `ExtensionWebContentsObserver` 实例并不会自动提供该关联接口；缺失时扩展页面的 `chrome.storage`/`chrome.runtime` 请求无法到达 `ExtensionFrameHost`。G5–G7 页面路径的前置接线。
+3. **Web Store API 空指针面**：无 sign-in 栈时 `WebstorePrivateAPIDelegate::GetIdentityManager()` 返回 nullptr，无安装流程时 `GetExtensionAllowlist()` 返回 nullptr，而上游 `getBrowserLogin` 与 `beginInstallWithManifest3` 都会无空值检查地解引用。新增后置 API provider 覆盖整个 `webstorePrivate` 函数面，统一返回明确错误；当前运行时仍不提供 Web Store 安装或账户能力。
+
+上述三项未改变 G4 的既有可观测行为：最终 APK 复跑 G4 19/19、G3 路径 14/14、静态 15/15。多扩展隔离与扩展页面 API 尚无真机夹具，属于 G5 的验收内容。
+
+尚未覆盖：扩展上下文之间的消息、动态 DNR 规则、事件唤醒调度、CRX3 第三方安装、Popup／管理页与官方 Chrome 宿主对接。这些属于 G5–G8 的验收范围。 [构建清单](../../artifacts/phase8-extension-g4-build.json) · [静态证据](../../artifacts/phase8-extension-g4-static.json) · [真机证据](../../artifacts/phase8-extension-g4-smoke.json)
+
+复现：
+
+```bash
+python tools/build/build_extension_apk.py --jobs 6
+python tools/analysis/extension_apk_static.py \
+  --output artifacts/phase8-extension-g4-static.json
+python tests/run_extension_g4_smoke.py \
+  --serial <serial> --json artifacts/phase8-extension-g4-smoke.json
+# 仅从现有制品刷新构建清单
+python tools/build/build_extension_apk.py --manifest-only
+```
+
+## 上游 Android 扩展 UI 的移植接缝
+
+Chromium M159 已有 Desktop Android 扩展 UI。其编译受 `enable_extensions_core` 控制；上游 `ToolbarManager` 以 tablet 工具栏装配该 UI。本机验证过的 Thorium phone 形态增加 `toolbar_phone.xml` 的扩展容器，并调整 `ToolbarManager`、`ToolbarPhone` 与桥接生命周期。官方 Chrome 158 制品检查缺少这些扩展桥和扩展 UI 类，因此 Loader 需要供给上游移植类、资源和数据源适配。 [宿主制品矩阵](../../artifacts/HOST_MATRIX_CHROME_158.md) · [20 个上游文件的 commit、blob、哈希和补丁路径](../../artifacts/phase8-extension-ui-sources.json)
+
+| 能力 | 已确认的上游结构 | 移植接缝 |
+|---|---|---|
+| 工具栏与菜单 | `ExtensionsToolbarCoordinatorImpl`、`ExtensionsMenuCoordinator`、`ExtensionActionListMediator` 和 `extensions_menu*.xml` | 保留 coordinator、mediator、binder、布局与主题；通过宿主 Provider 发现可挂载容器，并将当前 tab 与扩展状态从独立运行时交给上游模型 |
+| 图标、badge 与 pin | `ExtensionActionIconUtil` 显示图标；`IconWithBadgeImageSource` 在原生侧合成 badge；`ToolbarActionsModel` 与 `ExtensionPrefs` 管理 pin | 提供真实扩展状态及按 tab 区分的数据；保留上游模型和权限边界 |
+| Popup | Android `ExtensionActionPopup` 负责容器，`extension_action_popup_contents.cc` 负责扩展内容与生命周期 | 宿主拥有锚点和原生输入，扩展 renderer 拥有页面与 API。需单独验证扩展 Origin、焦点、滚动、IME、无障碍、销毁和消息 |
+| 安装确认 | `ExtensionInstallDialogBridge`、`extension_install_dialog_view_android.cc` 和 `extension_install_dialog.xml` | 宿主承载上游确认 UI，运行时保存经过签名、ID 与授权检查的结果 |
+| 管理页 | `chrome_web_ui_configs.cc` 注册控制器，`ExtensionsUI`、`developerPrivate` 和 `chrome/browser/resources/extensions` 联动 | 验证宿主内显示、真实 WebUI 生命周期、资源协议、权限和错误。Thorium `app.ts` 的 opt-in 引导作为独立补丁来源记录 |
+
+上游 Java、布局和字符串适合按原路径进行来源追踪。上游 C++ 模型依赖 Profile、当前标签和 JNI，优先把依赖替换收束在数据访问边界。官方宿主界面的运行时分析和 UI 实际移植仍属 G6–G7。
+
+## 构建与复现
+
+使用当前 Chromium checkout 和其固定 GN、Ninja、Clang、Android SDK／NDK。对于新环境，先按项目上游同步流程准备源码和补丁。正式构建入口使用单独输出目录，原有 EngineHost 与 Reference APK 构建入口继续为历史基线服务。
+
+```bash
+python tools/build/build_extension_runtime.py --gen-only --with-smoke
+python tools/build/build_extension_runtime.py --with-smoke --jobs 6
+python tests/run_extension_runtime_smoke.py \
+  --out builds/engine/extension-runtime-arm64 \
+  --json artifacts/phase8-extension-runtime-smoke.json
+```
+
+第一条生成 GN 图，已在空输出目录和增量目录分别验证。构建脚本核验 `upstream.lock` 中的 Chromium 提交，再将 `engine/extension_runtime` 暂存至上游树的同名目录。第二条编译并输出 ARM64 `.so`、PAK、ICU、LLD map、冒烟工具及哈希清单。第三条在已连接的 ARM64 Android 设备执行八项检查，删除该驱动创建的临时目录后请求休眠。连接多台设备时用 `--serial` 选测试设备。
+
+G3／G4 Service-only APK 的构建与证据：
+
+```bash
+python tools/build/build_extension_apk.py --gen-only
+python tools/build/build_extension_apk.py --jobs 6
+python tools/analysis/extension_apk_static.py \
+  --output artifacts/phase8-extension-g4-static.json
+# 已连接设备执行，2026-12-12 G4 真机 19/19 通过：
+python tests/run_extension_g4_smoke.py \
+  --serial <serial> --json artifacts/phase8-extension-g4-smoke.json
+# 历史 G3 最小路径，真机 14/14 通过：
+python tests/run_extension_apk_smoke.py \
+  --json artifacts/phase8-extension-apk-smoke.json
+# 仅从现有制品刷新构建清单，不重新编译：
+python tools/build/build_extension_apk.py --manifest-only
+```
+
+构建脚本把 `engine/extension_apk` 暂存到上游树，按 `engine/configs/cem_extension_runtime.args.gn` 写参数，先生成 GN 图再调度 Ninja，成功后执行 APK 静态检查并写 `extension-apk-manifest.json`。静态证据工具读取 APK、ELF、JNI 生成文件和 `gn desc --all` 输出，覆盖结构、签名、JNI 与闭包四类断言。
+
+本机使用增量复用完成本次 ELF 和冒烟工具的真实编译及链接。对比参考输出与新目标的 Ninja 展开命令后，22,963 条相同命令已有产物，工具变化集中于生成 linker map 的宿主工具。新对象、PAK、`.so` 和冒烟程序用 Ninja 生成的命令实际执行，链接响应文件由对应 Ninja 节点和 GN 变量生成。系统 Ninja 与 Chromium 固定 Ninja 的日志格式不同，分析期间参考输出的 `.ninja_log` 丢失，参考 APK、ELF 和 `.ninja_deps` 仍在。完整 `ninja` 调度与干净目录重编另需验证。今后对缓存使用 checkout 内的 Ninja，并给不同产物配置独立输出目录。 [制品清单](../../artifacts/phase8-extension-runtime-build.json)
+
+### 重新生成证据
+
+```bash
+src="$PWD/upstream/chromium/src"
+ref="$PWD/builds/engine/reference-apk-arm64"
+run="$PWD/builds/engine/extension-runtime-arm64"
+gn="$src/buildtools/linux64/gn"
+ninja="$src/third_party/ninja/ninja"
+mkdir -p logs
+
+"$gn" desc "$ref" '*' --format=json --root="$src" > logs/phase8-reference-gn.json
+"$gn" desc "$run" '*' --format=json --root="$src" \
+  --root-target=//engine/extension_runtime:runtime_artifacts \
+  --root-pattern='//engine/extension_runtime:*' > logs/phase8-production-gn.json
+"$ninja" -C "$ref" -t query lib.unstripped/libchrome.so > logs/phase8-reference-ninja-query.log
+"$ninja" -C "$run" -t query libchromorph_extension_runtime.so > logs/phase8-production-ninja-query.log
+"$ninja" -C "$ref" -t compdb cxx cc > logs/phase8-reference-compdb.json
+"$ninja" -C "$run" -t compdb cxx cc > logs/phase8-production-compdb.json
+nm -C --defined-only "$ref/lib.unstripped/libchrome.so" > logs/phase8-reference-elf-symbols.log
+
+python tools/analysis/extension_runtime_closure.py \
+  --reference-gn logs/phase8-reference-gn.json --runtime-gn logs/phase8-production-gn.json \
+  --reference-ninja logs/phase8-reference-ninja-query.log --runtime-ninja logs/phase8-production-ninja-query.log \
+  --reference-compdb logs/phase8-reference-compdb.json --runtime-compdb logs/phase8-production-compdb.json \
+  --reference-elf "$ref/libchrome.so" --runtime-elf "$run/libchromorph_extension_runtime.so" \
+  --reference-symbols logs/phase8-reference-elf-symbols.log \
+  --runtime-map "$run/lib.unstripped/libchromorph_extension_runtime.so.map.gz" \
+  --output "$run/extension-runtime-closure.json" \
+  --summary artifacts/phase8-extension-runtime-closure.json
+```
+
+完整报告的 `reference_graph` 与 `production_graph` 包含每条直接边。从目标沿边走访即可恢复传递集。`dependencies` 为逐项复核的分类及所有权决策，含目标的直接依赖、传递数量、对象证据和同步影响。未来新增目标时应优先补充影响初始化、权限或产品边界的分类说明。
+
+## 已测体积与后续性能口径
+
+| 场景 | APK 文件大小 | APK 中 ARM64 `libchrome.so` | 原生核心制品 |
+|---|---:|---:|---|
+| A · 官方 Chrome 158 已抓取的两个 APK | base 230,592,792 B，split_chrome 8,409,295 B | 207,227,464 B | 无 Chromorph 独立运行时 |
+| B · Phase 7 完整 EngineHost 验收构建 | 373,360,476 B | 228,002,376 B | 完整浏览器运行时与扩展系统 |
+| C · Phase 8 manifest 核心 | 当前为独立 ELF、PAK 和 ICU 数据 | 生产闭包排除 `libchrome` | ELF、语言及 schema 资源、ICU 体积见制品清单 |
+| D · Phase 8 G3 Service-only APK | 206,008,468 B（debug） | 172,886,600 B（已剥离；未剥离约 486 MB） | 独立 ELF，含 Content 与 Blink，无 `libchrome`；体积偏大源于 `symbol_level=1`、完整 V8／Blink 代码与 content 浏览器 Java 闭包 |
+| E · Phase 8 G4 Service-only APK | 209,203,348 B（debug） | 175,966,792 B（已剥离；未剥离约 493 MB） | 在 D 的基础上加入 javaless renderer、MV3 SW、storage、DNR、关联接口与多扩展隔离；Build ID `8a606651b47de771` |
+
+表中为 APK 文件及其 ZIP 条目大小。安装占用、进程 PSS／RSS、CPU、线程数、电量、冷启动、SW、Popup、IPC 与 DNR 延迟需在 G3/G4 运行路径上用同一设备、官方 Chrome 版本和工作负载重新测量；G4 已有真实 Service、Content browser、扩展 SW renderer 与 DNR 静态规则，但仍无 Popup 或页面负载。核心制品大小与完整使用场景的占用分别记录。 [G4 构建清单](../../artifacts/phase8-extension-g4-build.json) · [历史运行时制品清单](../../artifacts/phase8-extension-runtime-build.json)
+
+## 门禁状态与后续接入点
+
+| 门禁 | 状态 | 下一份验收证据 |
+|---|---|---|
+| G1 | 两套配置的真实 GN 闭包、Ninja 链接输入、编译数据库、参考 ELF 和生产 map 已生成。25 个重点目标分类 | 新 BrowserContext、renderer 和 UI 目标加入后扩充依赖分类及初始化证据 |
+| G2 | 独立 manifest 核心 ARM64 GN 目标、库、资源和冒烟程序已实际生成 | 走标准 Ninja 完整调度，接入独立应用服务构建、CI 和制品发布 |
+| G3 | 原生 manifest 核心在 Android shell 成立 | 独立 Content embedder、真实 BrowserContext、ExtensionSystem 和 Registry |
+| G4 | 安装、存储、MV3 SW、静态 DNR 与重启持久化真机 19/19 通过；多扩展隔离与 `LocalFrameHost` 已按上游接线，待 G5 夹具 | 扩展上下文间消息、动态规则、事件唤醒、多扩展与页面承载在 G5–G7 验收 |
+| G5 | Phase 7 M1–M9 为历史对照 | 新 runtime 通过同样的官方 Chrome 端到端验收 |
+| G6 | UI 源码研究 | 工具栏、上游菜单与管理入口由官方 Chrome 承载 |
+| G7 | 真实页面承载待验证 | Popup Origin、输入、生命周期、无障碍、API、SW 与管理页 |
+| G8 | 第三方扩展运行待验收 | 第三方 CRX3 验证、授权、运行和影响官方 Chrome |
+| G9 | 当前 manifest 目标已通过生产 GN 产品依赖门禁 | 应用清单、组件、进程、资源及 A/B/C 性能审计 |
+
+### 迁移完成功能的验收约束
+
+- M1–M2 迁移时保留构建 ID、调用方证书、每事务 UID、连接代次和取消语义。分别验证断连、进程死亡和关键帧队列背压。
+- M3–M4 使用真实 Registrar、Registry、StorageFrontend、ExtensionAction、EventRouter 和 RulesetManager。为安装、禁用、重载及卸载记录 operation ID，并将状态与完成通知绑定到同一操作。
+- M5–M6 先从 `Tabs` 建立宿主接口。存活校验基于 `HostObjectRegistry`。事件投递按扩展分发，在确定无痕授权和 `tabs`／主机权限后决定 URL、标题等敏感字段。
+- M7–M8 沿用有范围限制的 CDP 验收作为参考。新网络执行合同将官方 Chrome 请求身份、暂停生命周期与全局多扩展 DNR 优先级一起验证。
+- M9 分别处理外部消息和扩展内容脚本。校验发送方及文档身份，撤销权限时即时失效，覆盖多扩展匹配。生产日志遵循最小披露。
+- UI 接入应采用锁定的 Chromium／Thorium 源文件、GRIT 字符串、布局、资源、模型及 coordinator。将上游源码出处与适配层分开记录。Popup 和管理页以真实扩展页面生命周期和授权为验收基础。

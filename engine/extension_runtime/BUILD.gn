@@ -1,0 +1,76 @@
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+import("//tools/grit/repack.gni")
+
+# Chrome 的扩展权限与 schema provider 属于 common 层。禁止引入产品启动路径。
+_browser_product_targets = [
+  "//chrome/android:*",
+  "//chrome/browser:*",
+  "//chrome/browser/*",
+  "//content/shell:*",
+  "//content/shell/*",
+  "//engine/chromium:*",
+]
+
+group("runtime_artifacts") {
+  deps = [
+    ":chromorph_extension_runtime",
+    ":extension_api_resources",
+  ]
+  assert_no_deps = _browser_product_targets
+}
+
+shared_library("chromorph_extension_runtime") {
+  sources = [
+    "extension_runtime.cc",
+    "extension_runtime.h",
+  ]
+  deps = [
+    "//base",
+    "//base:build_info_aidl_native",
+    "//base:i18n",
+    "//chrome/app:branded_strings",
+    "//chrome/common:resources",
+    "//chrome/common:version_header",
+    "//chrome/common/extensions",
+    "//extensions:extensions_resources_grd",
+    "//extensions/common",
+    "//extensions/common:mojom",
+    "//extensions/strings",
+    "//ui/base",
+    "//url",
+  ]
+  assert_no_deps = _browser_product_targets
+
+  configs -= [ "//build/config/android:hide_all_but_jni_onload" ]
+  inputs = [ "extension_runtime.map" ]
+  ldflags = [ "-Wl,--version-script=" +
+              rebase_path("extension_runtime.map", root_build_dir) ]
+}
+
+repack("extension_api_resources") {
+  sources = [
+    "$root_gen_dir/chrome/branded_strings_en-US.pak",
+    "$root_gen_dir/chrome/common_resources.pak",
+    "$root_gen_dir/extensions/extensions_resources.pak",
+    "$root_gen_dir/extensions/strings/extensions_strings_en-US.pak",
+  ]
+  deps = [
+    "//chrome/app:branded_strings",
+    "//chrome/common:resources",
+    "//extensions:extensions_resources_grd",
+    "//extensions/strings",
+  ]
+  output = "$root_out_dir/chromorph_extension_api.pak"
+}
+
+executable("chromorph_extension_runtime_smoke") {
+  testonly = true
+  sources = [
+    "extension_runtime.h",
+    "runtime_smoke.cc",
+  ]
+  data_deps = [ ":runtime_artifacts" ]
+  assert_no_deps = _browser_product_targets
+}

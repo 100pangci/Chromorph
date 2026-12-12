@@ -1,0 +1,46 @@
+# Chromium M159 原生扩展运行时。入口由 --root-target 显式指定。
+target_os = "android"
+is_debug = false
+is_official_build = false
+is_component_build = false
+symbol_level = 1
+strip_debug_info = false
+dcheck_always_on = false
+treat_warnings_as_errors = false
+use_thin_lto = false
+generate_linker_map = true
+
+enable_extensions_core = true
+enable_platform_apps = false
+enable_hosted_apps = false
+
+android_sdk_release = "public"
+is_high_end_android = true
+optimize_for_size = false
+enable_resource_allowlist_generation = false
+disable_android_lint = true
+# This build is driven by ninja directly (not autoninja), so the build-server
+# static-analysis integration is unavailable.
+android_static_analysis = "off"
+
+enable_stripping = false
+exclude_unwind_tables = true
+use_lld = true
+use_mold = false
+use_siso = false
+enable_rust = true
+enable_precompiled_headers = false
+clang_use_chrome_plugins = true
+
+media_use_ffmpeg = true
+media_use_libvpx = true
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+enable_reporting = false
+enable_remoting = false
+enable_vr = false
+enable_arcore = false
+enable_openxr = false
+enable_cardboard = false
+include_both_v8_snapshots = false
+disable_fieldtrial_testing_config = true

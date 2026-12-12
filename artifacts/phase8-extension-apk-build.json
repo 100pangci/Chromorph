@@ -1,0 +1,35 @@
+{
+  "role": "NATIVE_SMOKE_HOST",
+  "scope": "g3_extension_runtime_apk",
+  "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+  "elf_build_id": "526f7014b522370a",
+  "gn_args_sha256": "1907e21f3496583cc9005911153be79b9d6a4ad8ecb6d3980fbadbb3e9d1f573",
+  "apk_package": "org.chromorph.extension_runtime",
+  "apk_static": {
+    "package": "org.chromorph.extension_runtime",
+    "launchable_activity": false,
+    "native_library": true,
+    "assets": {
+      "assets/chromorph_extension_runtime.pak": true,
+      "assets/icudtl.dat": true,
+      "assets/snapshot_blob_64.bin": true
+    },
+    "lib_entries": [
+      "lib/arm64-v8a/libchromorph_extension_runtime_apk.so"
+    ]
+  },
+  "artifacts": {
+    "libchromorph_extension_runtime_apk.so": {
+      "size": 172886600,
+      "sha256": "29e46a6095576bd584ac7e2a3749330f973bd2f9699a9fe7fb4666ab6ab920f9"
+    },
+    "lib.unstripped/libchromorph_extension_runtime_apk.so.map.gz": {
+      "size": 41303556,
+      "sha256": "9236a05409e397e153866d5573f391745cf9cced2d6ef9a15a69e4d650d37871"
+    },
+    "ChromorphExtensionRuntime.apk": {
+      "size": 206008468,
+      "sha256": "c5f882ecb093bfaea37842d652562e14daa44472f19805f73a2b3ba5eb3251fe"
+    }
+  }
+}

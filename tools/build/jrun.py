@@ -342,16 +342,25 @@ def run_java(
     timeout: float = 900.0,
     quiet: bool = False,
     allow_orphans: bool = False,
+    use_java_tool_options: bool = True,
 ) -> JavaRunResult:
     """Run a command that spawns a JVM, guaranteeing tree cleanup afterwards.
 
     The command need not be `java` itself — javac, d8.bat, apksigner.bat and
     gradle all qualify. Processes are killed even on success because some
     wrappers (gradle daemon, kotlin daemon) outlive the parent by design.
+
+    `use_java_tool_options=False` removes JAVA_TOOL_OPTIONS from the child
+    environment. The JVM launcher always echoes "Picked up JAVA_TOOL_OPTIONS"
+    to stderr (even for an empty value), and Chromium's build_utils.CheckOutput
+    treats any stderr as failure — so building Chromium must not inject it.
     """
     merged_env = os.environ.copy()
     merged_env.setdefault("GRADLE_OPTS", "-Dorg.gradle.daemon=false -Xmx2g")
-    merged_env.setdefault("JAVA_TOOL_OPTIONS", "-XX:+UseSerialGC -Xmx2g")
+    if use_java_tool_options:
+        merged_env.setdefault("JAVA_TOOL_OPTIONS", "-XX:+UseSerialGC -Xmx2g")
+    else:
+        merged_env.pop("JAVA_TOOL_OPTIONS", None)
     merged_env[_JOB_ENV] = uuid.uuid4().hex
     if env:
         merged_env.update(env)
@@ -405,6 +414,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run a Java-backed command with tree cleanup")
     parser.add_argument("--sweep", action="store_true", help="only sweep orphan JVMs")
     parser.add_argument("--timeout", type=float, default=900.0)
+    parser.add_argument(
+        "--no-java-tool-options",
+        action="store_true",
+        help="do not inject JAVA_TOOL_OPTIONS (needed for Chromium builds)",
+    )
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
 
@@ -418,7 +432,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not cmd:
         parser.print_help()
         return 2
-    result = run_java(cmd, timeout=args.timeout)
+    result = run_java(
+        cmd,
+        timeout=args.timeout,
+        use_java_tool_options=not args.no_java_tool_options,
+    )
     if result.stdout:
         sys.stdout.write(result.stdout)
     if result.stderr:

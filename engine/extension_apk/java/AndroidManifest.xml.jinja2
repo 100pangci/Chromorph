@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+Copyright 2025 The Chromorph Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    package="{{ manifest_package }}">
+
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
+    <!--
+      Service-only application: there is intentionally no Activity and no
+      LAUNCHER intent filter. The extension host service is exported solely so
+      that the smoke test can start it with
+      `adb shell am start-foreground-service`; it requires no binding and
+      exposes no Binder interface.
+
+      The child service entries mirror //content/shell/android/shell_apk. On
+      SDK 36+ content launches javaless renderers through the system native
+      service (zygote_next), which requires both the app zygote preload
+      attributes and the matching NativeOnlySandboxedProcessService entries.
+      The Java SandboxedProcessService entries remain for configurations where
+      the javaless feature is disabled.
+    -->
+    <application
+        android:name="org.chromorph.extension_runtime.ExtensionRuntimeApplication"
+        android:debuggable="true"
+        android:label="Chromorph Extension Runtime"
+        android:usesCleartextTraffic="false"
+        android:zygotePreloadName="org.chromium.content_public.app.ZygotePreload"
+        android:zygotePreloadNativeLib="lib{{ library_name }}.so">
+
+        <service
+            android:name="org.chromorph.extension_runtime.ExtensionRuntimeService"
+            android:exported="true"
+            android:foregroundServiceType="dataSync"/>
+
+        <!-- Java (+ JNI) sandboxed renderers, kept as the fallback path. -->
+        {% for i in range(2) %}
+        <service android:name="org.chromium.content.app.SandboxedProcessService{{ i }}"
+                 android:process=":sandboxed_process{{ i }}"
+                 {% if i == 0 %}
+                 android:useAppZygote="true"
+                 {% endif %}
+                 android:isolatedProcess="true"
+                 android:exported="false" />
+        {% endfor %}
+
+        <!-- Javaless sandboxed renderers for the MV3 extension service worker. -->
+        {% for i in range(2) %}
+        <service android:name="org.chromium.content.app.NativeOnlySandboxedProcessService{{ i }}"
+                 android:nativeService="true"
+                 android:process=":sandboxed_process{{ i }}"
+                 android:isolatedProcess="true"
+                 {% if i == 0 %}
+                 android:useAppZygote="true"
+                 {% endif %}
+                 android:exported="false">
+            <property android:name="android.app.PROPERTY_NATIVE_SERVICE_LIBRARY_NAME"
+                      android:value="lib{{ library_name }}.so" />
+            <property android:name="android.app.PROPERTY_NATIVE_SERVICE_FUNCTION_NAME"
+                      android:value="NativeChildProcessService_onCreate" />
+        </service>
+        {% endfor %}
+
+        {% set num_privileged_services = 5 %}
+        <meta-data android:name="org.chromium.content.browser.NUM_PRIVILEGED_SERVICES"
+                   android:value="{{ num_privileged_services }}"/>
+        {% for i in range(num_privileged_services) %}
+        <service android:name="org.chromium.content.app.PrivilegedProcessService{{ i }}"
+                 android:process=":privileged_process{{ i }}"
+                 android:isolatedProcess="false"
+                 android:exported="false" />
+        {% endfor %}
+
+        <!--
+          content_java depends on Google Play Services, whose library manifest
+          contributes an Activity. This runtime has no UI and does not use GMS,
+          so keep the merged manifest service-only.
+        -->
+        <activity
+            android:name="com.google.android.gms.common.api.GoogleApiActivity"
+            tools:node="remove"/>
+    </application>
+</manifest>

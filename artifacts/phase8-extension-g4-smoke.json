@@ -1,0 +1,456 @@
+{
+  "scope": "g4_native_extension_runtime_sw_storage_dnr",
+  "apk": "/home/ywpc/Project/Code/自用工具/Chromorph/builds/engine/extension-apk-arm64/apks/ChromorphExtensionRuntime.apk",
+  "apk_sha256": "4fe600adfe1f9ed34c7c77e3799604b6ff8afdf0571dc15648147d5651600772",
+  "android_sdk": "37",
+  "android_abi": "arm64-v8a",
+  "device_model": "22127RK46C",
+  "expected_extension_ids": {
+    "g3": "aokocdknmfgeafbfhceidmhaemblanmj",
+    "g4": "ldjhkbfecbolfpnhkjafpnikkfhejkdn"
+  },
+  "checks": {
+    "apk_native_library": {
+      "pass": true,
+      "entries": [
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so"
+      ]
+    },
+    "apk_assets": {
+      "pass": true,
+      "entries": [
+        "assets/chromorph_extension_runtime.pak",
+        "assets/icudtl.dat",
+        "assets/snapshot_blob_64.bin"
+      ]
+    },
+    "apk_manifest": {
+      "pass": true,
+      "native_services": 4,
+      "zygote_preload": true
+    },
+    "install": {
+      "pass": true,
+      "output": "Serving...\nPerforming Incremental Install\nSuccess\ness\ness\ness\nInstall command complete in 3559 ms\nAll files should be loaded. Notifying the device."
+    },
+    "service_start": {
+      "pass": true,
+      "output": "Starting service: Intent { cmp=org.chromorph.extension_runtime/.ExtensionRuntimeService (has extras) }"
+    },
+    "runtime_ready": {
+      "pass": true,
+      "observed": {
+        "enabled": true,
+        "extension_id": "aokocdknmfgeafbfhceidmhaemblanmj",
+        "extension_name": "Chromorph G3 Smoke",
+        "extension_path": "/data/user/0/org.chromorph.extension_runtime/app_unpacked_extensions/g3_smoke",
+        "extension_version": "1.0.0",
+        "g4": {
+          "dnr_rulesets": [
+            {
+              "manifest_id": "g4_static_rules",
+              "regex_rule_count": 0,
+              "rule_count": 2,
+              "ruleset_id": 1
+            }
+          ],
+          "extension_id": "ldjhkbfecbolfpnhkjafpnikkfhejkdn",
+          "extension_name": "Chromorph G4 Runtime Probe",
+          "extension_version": "1.0.0",
+          "storage_local": {
+            "g4_install_nonce": "mxjuxk4r-ofd0yof9gwb",
+            "g4_sw_starts": 17
+          },
+          "worker_count": 1,
+          "workers": [
+            {
+              "render_process_id": 2,
+              "thread_id": 1,
+              "version_id": 0.0
+            }
+          ]
+        },
+        "g4_extension_id": "ldjhkbfecbolfpnhkjafpnikkfhejkdn",
+        "g4_extension_name": "Chromorph G4 Runtime Probe",
+        "install_dir": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Extensions",
+        "location": 4,
+        "manifest_version": 3,
+        "pid": 24589,
+        "prefs_path": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Preferences",
+        "profile_path": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile",
+        "ready": true,
+        "unpacked_install_dir": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/UnpackedExtensions"
+      }
+    },
+    "g3_extension_loaded": {
+      "pass": true,
+      "observed_id": "aokocdknmfgeafbfhceidmhaemblanmj",
+      "expected_id": "aokocdknmfgeafbfhceidmhaemblanmj"
+    },
+    "g4_extension_loaded": {
+      "pass": true,
+      "expected_id": "ldjhkbfecbolfpnhkjafpnikkfhejkdn",
+      "observed": {
+        "enabled": true,
+        "extension_id": "aokocdknmfgeafbfhceidmhaemblanmj",
+        "extension_name": "Chromorph G3 Smoke",
+        "extension_path": "/data/user/0/org.chromorph.extension_runtime/app_unpacked_extensions/g3_smoke",
+        "extension_version": "1.0.0",
+        "g4": {
+          "dnr_rulesets": [
+            {
+              "manifest_id": "g4_static_rules",
+              "regex_rule_count": 0,
+              "rule_count": 2,
+              "ruleset_id": 1
+            }
+          ],
+          "extension_id": "ldjhkbfecbolfpnhkjafpnikkfhejkdn",
+          "extension_name": "Chromorph G4 Runtime Probe",
+          "extension_version": "1.0.0",
+          "storage_local": {
+            "g4_install_nonce": "mxjuxk4r-ofd0yof9gwb",
+            "g4_sw_starts": 17
+          },
+          "worker_count": 1,
+          "workers": [
+            {
+              "render_process_id": 2,
+              "thread_id": 1,
+              "version_id": 0.0
+            }
+          ]
+        },
+        "g4_extension_id": "ldjhkbfecbolfpnhkjafpnikkfhejkdn",
+        "g4_extension_name": "Chromorph G4 Runtime Probe",
+        "install_dir": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Extensions",
+        "location": 4,
+        "manifest_version": 3,
+        "pid": 24589,
+        "prefs_path": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Preferences",
+        "profile_path": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile",
+        "ready": true,
+        "unpacked_install_dir": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/UnpackedExtensions"
+      }
+    },
+    "g4_extension_fields": {
+      "pass": true,
+      "observed": {
+        "dnr_rulesets": [
+          {
+            "manifest_id": "g4_static_rules",
+            "regex_rule_count": 0,
+            "rule_count": 2,
+            "ruleset_id": 1
+          }
+        ],
+        "extension_id": "ldjhkbfecbolfpnhkjafpnikkfhejkdn",
+        "extension_name": "Chromorph G4 Runtime Probe",
+        "extension_version": "1.0.0",
+        "storage_local": {
+          "g4_install_nonce": "mxjuxk4r-ofd0yof9gwb",
+          "g4_sw_starts": 17
+        },
+        "worker_count": 1,
+        "workers": [
+          {
+            "render_process_id": 2,
+            "thread_id": 1,
+            "version_id": 0.0
+          }
+        ]
+      }
+    },
+    "g4_service_worker": {
+      "pass": true,
+      "worker_count": 1,
+      "workers": [
+        {
+          "render_process_id": 2,
+          "thread_id": 1,
+          "version_id": 0.0
+        }
+      ]
+    },
+    "g4_storage": {
+      "pass": true,
+      "storage_local": {
+        "g4_install_nonce": "mxjuxk4r-ofd0yof9gwb",
+        "g4_sw_starts": 17
+      }
+    },
+    "g4_dnr_static_rules": {
+      "pass": true,
+      "manifest_id": "g4_static_rules",
+      "observed": {
+        "manifest_id": "g4_static_rules",
+        "regex_rule_count": 0,
+        "rule_count": 2,
+        "ruleset_id": 1
+      },
+      "all_rulesets": [
+        {
+          "manifest_id": "g4_static_rules",
+          "regex_rule_count": 0,
+          "rule_count": 2,
+          "ruleset_id": 1
+        }
+      ]
+    },
+    "process_alive": {
+      "pass": true,
+      "pidof": 24589,
+      "status_pid": 24589
+    },
+    "profile_persisted": {
+      "pass": true,
+      "listing": ".chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Service Worker/ScriptCache:\ntotal 11\n-rw------- 1 u0_a222 u0_a222 1364 2026-12-12 11:04 2cc80dabc69f58b6_0\n-rw------- 1 u0_a222 u0_a222   24 2026-12-12 11:04 index\ndrwx------ 2 u0_a222 u0_a222 3452 2026-12-12 11:04 index-dir\n\n/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Service Worker/ScriptCache/index-dir:\ntotal 4\n-rw------- 1 u0_a222 u0_a222 72 2026-12-12 11:04 the-real-index\n\n/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Shared Dictionary:\ntotal 51\ndrwx------ 3 u0_a222 u0_a222  3452 2026-12-12 11:04 cache\n-rw------- 1 u0_a222 u0_a222 49152 2026-12-12 11:04 db\n-rw------- 1 u0_a222 u0_a222     0 2026-12-12 11:04 db-journal\n\n/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Shared Dictionary/cache:\ntotal 7\n-rw------- 1 u0_a222 u0_a222   24 2026-12-12 11:04 index\ndrwx------ 2 u0_a222 u0_a222 3452 2026-12-12 11:04 index-dir\n\n/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Shared Dictionary/cache/index-dir:\ntotal 4\n-rw------- 1 u0_a222 u0_a222 48 2026-12-12 11:04 the-real-index\n\n/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/UnpackedExtensions:\ntotal 0\n\n/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/WebStorage:\ntotal 44\n-rw------- 1 u0_a222 u0_a222 45056 2026-12-12 11:22 QuotaManager\n-rw------- 1 u0_a222 u0_a222     0 2026-12-12 11:05 QuotaManager-journal\n\n/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/blob_storage:\ntotal 3\ndrwx------ 2 u0_a222 u0_a222 3452 2026-12-12 13:07 5eb60f50-bac2-46e1-aa98-2ccb89ac31de\n\n/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/blob_storage/5eb60f50-bac2-46e1-aa98-2ccb89ac31de:\ntotal 0\n"
+    },
+    "prefs_recorded_both": {
+      "pass": true,
+      "settings_keys": [
+        "aokocdknmfgeafbfhceidmhaemblanmj",
+        "ldjhkbfecbolfpnhkjafpnikkfhejkdn"
+      ],
+      "g3_present": true,
+      "g4_present": true
+    },
+    "force_stop": {
+      "pass": true
+    },
+    "restart_ready": {
+      "pass": true,
+      "observed": {
+        "enabled": true,
+        "extension_id": "aokocdknmfgeafbfhceidmhaemblanmj",
+        "extension_name": "Chromorph G3 Smoke",
+        "extension_path": "/data/user/0/org.chromorph.extension_runtime/app_unpacked_extensions/g3_smoke",
+        "extension_version": "1.0.0",
+        "g4": {
+          "dnr_rulesets": [
+            {
+              "manifest_id": "g4_static_rules",
+              "regex_rule_count": 0,
+              "rule_count": 2,
+              "ruleset_id": 1
+            }
+          ],
+          "extension_id": "ldjhkbfecbolfpnhkjafpnikkfhejkdn",
+          "extension_name": "Chromorph G4 Runtime Probe",
+          "extension_version": "1.0.0",
+          "storage_local": {
+            "g4_install_nonce": "mxjuxk4r-ofd0yof9gwb",
+            "g4_sw_starts": 18
+          },
+          "worker_count": 1,
+          "workers": [
+            {
+              "render_process_id": 2,
+              "thread_id": 1,
+              "version_id": 0.0
+            }
+          ]
+        },
+        "g4_extension_id": "ldjhkbfecbolfpnhkjafpnikkfhejkdn",
+        "g4_extension_name": "Chromorph G4 Runtime Probe",
+        "install_dir": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Extensions",
+        "location": 4,
+        "manifest_version": 3,
+        "pid": 24990,
+        "prefs_path": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Preferences",
+        "profile_path": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile",
+        "ready": true,
+        "unpacked_install_dir": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/UnpackedExtensions"
+      }
+    },
+    "restart_g4_worker": {
+      "pass": true,
+      "worker_count": 1,
+      "workers": [
+        {
+          "render_process_id": 2,
+          "thread_id": 1,
+          "version_id": 0.0
+        }
+      ]
+    },
+    "restart_storage_persisted": {
+      "pass": true,
+      "first_starts": 17,
+      "second_starts": 18,
+      "nonce_stable": true,
+      "second_storage": {
+        "g4_install_nonce": "mxjuxk4r-ofd0yof9gwb",
+        "g4_sw_starts": 18
+      }
+    },
+    "restart_dnr_rules": {
+      "pass": true,
+      "observed": {
+        "manifest_id": "g4_static_rules",
+        "regex_rule_count": 0,
+        "rule_count": 2,
+        "ruleset_id": 1
+      }
+    },
+    "restart_same_extension_ids": {
+      "pass": true,
+      "first": {
+        "g3": "aokocdknmfgeafbfhceidmhaemblanmj",
+        "g4": "ldjhkbfecbolfpnhkjafpnikkfhejkdn"
+      },
+      "second": {
+        "g3": "aokocdknmfgeafbfhceidmhaemblanmj",
+        "g4": "ldjhkbfecbolfpnhkjafpnikkfhejkdn"
+      }
+    },
+    "prefs_survive_restart": {
+      "pass": true,
+      "settings_keys": [
+        "aokocdknmfgeafbfhceidmhaemblanmj",
+        "ldjhkbfecbolfpnhkjafpnikkfhejkdn"
+      ]
+    }
+  },
+  "status": {
+    "first_start": {
+      "enabled": true,
+      "extension_id": "aokocdknmfgeafbfhceidmhaemblanmj",
+      "extension_name": "Chromorph G3 Smoke",
+      "extension_path": "/data/user/0/org.chromorph.extension_runtime/app_unpacked_extensions/g3_smoke",
+      "extension_version": "1.0.0",
+      "g4": {
+        "dnr_rulesets": [
+          {
+            "manifest_id": "g4_static_rules",
+            "regex_rule_count": 0,
+            "rule_count": 2,
+            "ruleset_id": 1
+          }
+        ],
+        "extension_id": "ldjhkbfecbolfpnhkjafpnikkfhejkdn",
+        "extension_name": "Chromorph G4 Runtime Probe",
+        "extension_version": "1.0.0",
+        "storage_local": {
+          "g4_install_nonce": "mxjuxk4r-ofd0yof9gwb",
+          "g4_sw_starts": 17
+        },
+        "worker_count": 1,
+        "workers": [
+          {
+            "render_process_id": 2,
+            "thread_id": 1,
+            "version_id": 0.0
+          }
+        ]
+      },
+      "g4_extension_id": "ldjhkbfecbolfpnhkjafpnikkfhejkdn",
+      "g4_extension_name": "Chromorph G4 Runtime Probe",
+      "install_dir": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Extensions",
+      "location": 4,
+      "manifest_version": 3,
+      "pid": 24589,
+      "prefs_path": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Preferences",
+      "profile_path": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile",
+      "ready": true,
+      "unpacked_install_dir": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/UnpackedExtensions"
+    },
+    "first_g4": {
+      "enabled": true,
+      "extension_id": "aokocdknmfgeafbfhceidmhaemblanmj",
+      "extension_name": "Chromorph G3 Smoke",
+      "extension_path": "/data/user/0/org.chromorph.extension_runtime/app_unpacked_extensions/g3_smoke",
+      "extension_version": "1.0.0",
+      "g4": {
+        "dnr_rulesets": [
+          {
+            "manifest_id": "g4_static_rules",
+            "regex_rule_count": 0,
+            "rule_count": 2,
+            "ruleset_id": 1
+          }
+        ],
+        "extension_id": "ldjhkbfecbolfpnhkjafpnikkfhejkdn",
+        "extension_name": "Chromorph G4 Runtime Probe",
+        "extension_version": "1.0.0",
+        "storage_local": {
+          "g4_install_nonce": "mxjuxk4r-ofd0yof9gwb",
+          "g4_sw_starts": 17
+        },
+        "worker_count": 1,
+        "workers": [
+          {
+            "render_process_id": 2,
+            "thread_id": 1,
+            "version_id": 0.0
+          }
+        ]
+      },
+      "g4_extension_id": "ldjhkbfecbolfpnhkjafpnikkfhejkdn",
+      "g4_extension_name": "Chromorph G4 Runtime Probe",
+      "install_dir": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Extensions",
+      "location": 4,
+      "manifest_version": 3,
+      "pid": 24589,
+      "prefs_path": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Preferences",
+      "profile_path": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile",
+      "ready": true,
+      "unpacked_install_dir": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/UnpackedExtensions"
+    },
+    "second_start": {
+      "enabled": true,
+      "extension_id": "aokocdknmfgeafbfhceidmhaemblanmj",
+      "extension_name": "Chromorph G3 Smoke",
+      "extension_path": "/data/user/0/org.chromorph.extension_runtime/app_unpacked_extensions/g3_smoke",
+      "extension_version": "1.0.0",
+      "g4": {
+        "dnr_rulesets": [
+          {
+            "manifest_id": "g4_static_rules",
+            "regex_rule_count": 0,
+            "rule_count": 2,
+            "ruleset_id": 1
+          }
+        ],
+        "extension_id": "ldjhkbfecbolfpnhkjafpnikkfhejkdn",
+        "extension_name": "Chromorph G4 Runtime Probe",
+        "extension_version": "1.0.0",
+        "storage_local": {
+          "g4_install_nonce": "mxjuxk4r-ofd0yof9gwb",
+          "g4_sw_starts": 18
+        },
+        "worker_count": 1,
+        "workers": [
+          {
+            "render_process_id": 2,
+            "thread_id": 1,
+            "version_id": 0.0
+          }
+        ]
+      },
+      "g4_extension_id": "ldjhkbfecbolfpnhkjafpnikkfhejkdn",
+      "g4_extension_name": "Chromorph G4 Runtime Probe",
+      "install_dir": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Extensions",
+      "location": 4,
+      "manifest_version": 3,
+      "pid": 24990,
+      "prefs_path": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Preferences",
+      "profile_path": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile",
+      "ready": true,
+      "unpacked_install_dir": "/data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/UnpackedExtensions"
+    }
+  },
+  "notes": {
+    "logcat": {
+      "g4_console_marker": false,
+      "g4_static_rules_marker": false,
+      "sandboxed_process_marker": true,
+      "native_service_marker": true
+    }
+  },
+  "logcat_tail": "--------- beginning of main\nW/MediaProvider( 7965): WorkProfileOwnerApps cache is empty\nD/PickerSyncLockManager( 7965): Trying to acquire lock com.android.providers.media.photopicker.sync.CloseableReentrantLock@b8022be[Unlocked]. Lock Name = CLOUD_PROVIDER_LOCK. Threads that may be waiting to acquire this lock = []\nD/CloseableReentrantLock( 7965): Successfully acquired lock com.android.providers.media.photopicker.sync.CloseableReentrantLock@b8022be[Locked by thread main]. Lock Name = CLOUD_PROVIDER_LOCK. Threads that may be waiting to acquire this lock = []\nD/CloseableReentrantLock( 7965): Successfully released lock com.android.providers.media.photopicker.sync.CloseableReentrantLock@b8022be[Unlocked]. Lock Name = CLOUD_PROVIDER_LOCK. Threads that may be waiting to acquire this lock = []\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:am start-foreground-service -n org.chromorph.extension_runtime/.ExtensionRuntimeService --ez chromorph_g4 true'\nI/AppBackupStateCleanupIO( 9846): Backup state cleanup on uninstall is disabled. [CONTEXT service_id=229 ]\nI/FraudProtectUtils( 9846): Not in testing population, skipping local test bank apps. [CONTEXT service_id=469 ]\nI/FraudProtectUtils( 9846): (REDACTED) Latest bank app list size: %d, %s isBankApp: false\nI/PackageInstallIntentOp( 9846): (REDACTED) Package %s is not a bank app. Skipping updates.\nD/BoundBrokerSvc( 9846): onRebind: Intent { act=com.google.android.gms.auth.aang.events.services.START dat=chimera-action:/... xflg=0x4 cmp=com.google.android.gms/.chimera.PersistentApiService }\nI/ProximityAuth( 9846): [RecentAppsMediator] Package added: (user=UserHandle{0}) org.chromorph.extension_runtime\n--------- beginning of system\nI/ActivityManager( 2030): Background started FGS: Allowed [callingPackage: com.android.shell; callingUid: 0; uidState: NONE; uidBFSL: n/a; BFGS denied: false; intent: Intent { xflg=0x4 cmp=org.chromorph.extension_runtime/.ExtensionRuntimeService (has extras) }; code:SYSTEM_UID; tempAllowListReason:<null>; allowWiu:51; targetSdkVersion:37; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null; isBindService:false]\nI/Auth    ( 9846): (REDACTED) [SupervisedAccountIntentOperation] onHandleIntent: %s\nI/AppsFilter( 2030): interaction: PackageSetting{b678e3b dev.cem.ipcdriver/10216} -> PackageSetting{1851562 org.chromorph.extension_runtime/10222} BLOCKED\nI/AppsFilter( 2030): interaction: PackageSetting{43aeab1 dev.cem.probe.smoke.test/10313} -> PackageSetting{1851562 org.chromorph.extension_runtime/10222} BLOCKED\nI/AppsFilter( 2030): interaction: PackageSetting{67e0b96 dev.karaokemp.android/10166} -> PackageSetting{1851562 org.chromorph.extension_runtime/10222} BLOCKED\nW/AppInstallOperation( 9846): FDL Migration::InstallIntentOperation by FDL Module [CONTEXT service_id=77 ]\nI/AppsFilter( 2030): interaction: PackageSetting{736d317 bin.mt.termex/10188} -> PackageSetting{1851562 org.chromorph.extension_runtime/10222} BLOCKED\nI/AppsFilter( 2030): interaction: PackageSetting{1731304 dev.cem.probe.smoke/10310} -> PackageSetting{1851562 org.chromorph.extension_runtime/10222} BLOCKED\nI/FraudProtectUtils( 9846): Not in testing population, skipping local test bank apps. [CONTEXT service_id=469 ]\nI/FraudProtectUtils( 9846): (REDACTED) Latest bank app list size: %d, %s isBankApp: false\nI/PackageInstallIntentOp( 9846): (REDACTED) Package %s is not a bank app. Skipping updates.\nV/GrammaticalInflectionUtils( 2030): AttributionSource: android.content.AttributionSource@977ac63 does not have READ_SYSTEM_GRAMMATICAL_GENDER permission.\nV/BinderSender( 4758): Uid 10222 starts\nI/NearbyDiscovery( 9846): (REDACTED) processGrantSlicePermission: %s\nI/PackageManager( 2030): getInstalledPackages: callingUid=10109 flags=0 updatedFlags=786432 userId=0\nI/Fitness ( 9846): (REDACTED) FitCleanupIntentOperation received Intent %s\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:dumpsys activity service org.chromorph.extension_runtime/.ExtensionRuntimeService'\nW/SQLiteLog( 9846): (28) double-quoted string literal: \"org.chromorph.extension_runtime\"\nD/Zygote  ( 1395): Forked child process 24589\nI/ActivityManager( 2030): Start proc 24589:org.chromorph.extension_runtime/u0a222 for started-service {org.chromorph.extension_runtime/org.chromorph.extension_runtime.ExtensionRuntimeService}\nD/BoundBrokerSvc( 9846): onBind: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS xflg=0x4 pkg=com.google.android.gms }\nD/BoundBrokerSvc( 9846): Loading bound service for intent: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS xflg=0x4 pkg=com.google.android.gms }\nI/PackageManager( 2030): getInstalledPackages: callingUid=10109 flags=0 updatedFlags=786432 userId=0\nI/libprocessgroup(24589): Created cgroup /sys/fs/cgroup/apps/uid_10222/pid_24589\nW/ActivityManager( 2030): Skipping manifest association check for null package. SourceUid: 10109, SourcePkg: null, TargetUid: 10109, TargetPkg: com.google.android.gms\nI/Zygote  (24589): Process 24589 created for org.chromorph.extension_runtime\nI/tension_runtime(24589): Late-enabling -Xcheck:jni\nD/ActivityManager( 2030): freezer override set to true\nD/AudioFlinger( 1613): onStateChanged: pid:29072  uid:10145  state:unfrozen - no freeze activity\n--------- beginning of kernel\nW/servicemanager(  843): Isolated app with UID 99013 requested 'binder_stats_consumer', but the service is not allowed for isolated apps.\nD/ActivityManager( 2030): sync unfroze 29072 com.android.systemui:screenshot for 19\nD/ActivityManager( 2030): sync unfroze 3824 one.dot.rex for 19\nD/ActivityManager( 2030): sync unfroze 8626 com.android.shell for 19\nD/ActivityManager( 2030): sync unfroze 12754 com.aeidolon.vaultexplorer for 19\nD/ActivityManager( 2030): sync unfroze 9620 com.android.healthconnect.controller for 19\nD/ActivityManager( 2030): sync unfroze 22342 org.cem.enginehost:privileged_process0 for 19\nD/ActivityManager( 2030): sync unfroze 823 com.google.android.gm.exchange for 19\nD/ActivityManager( 2030): sync unfroze 1959 com.instagram.android:pretosproc for 19\nD/ActivityManager( 2030): sync unfroze 2533 com.instagram.android:fbns for 19\nD/ActivityManager( 2030): sync unfroze 2986 com.microsoft.office.word for 19\nD/ActivityManager( 2030): sync unfroze 4326 com.okinc.okex.gp:remote for 19\nD/ActivityManager( 2030): sync unfroze 3456 com.okinc.okex.gp for 19\nD/ActivityManager( 2030): sync unfroze 4753 net.quetta.browser for 19\nD/ActivityManager( 2030): sync unfroze 2028 com.instagram.android for 19\nD/ActivityManager( 2030): sync unfroze 7920 com.android.statementservice for 19\nD/ActivityManager( 2030): sync unfroze 8412 com.ichi2.anki for 19\nD/ActivityManager( 2030): sync unfroze 8469 com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 for 19\nD/ActivityManager( 2030): sync unfroze 19473 com.android.adservices.api for 19\nD/AudioFlinger( 1613): onStateChanged: pid:9143  uid:10122  state:unfrozen - no freeze activity\nD/ActivityManager( 2030): sync unfroze 9143 com.android.deskclock for 19\nW/servicemanager(  843): Isolated app with UID 99008 requested 'binder_stats_consumer', but the service is not allowed for isolated apps.\nD/ActivityManager( 2030): sync unfroze 17506 com.android.providers.calendar for 19\nD/ActivityManager( 2030): sync unfroze 10545 com.v2ray.ang for 19\nD/ActivityManager( 2030): sync unfroze 7301 com.android.packageinstaller for 19\nD/ActivityManager( 2030): sync unfroze 12725 bin.mt.plus for 19\nD/ActivityManager( 2030): sync unfroze 8451 io.github.vvb2060.magisk for 19\nD/ActivityManager( 2030): sync unfroze 32310 org.localsend.localsend_app for 19\nI/tension_runtime(24589): Using generational CollectorTypeCMC GC.\nD/ActivityManager( 2030): sync unfroze 15765 com.android.carrierdefaultapp for 19\nD/ActivityManager( 2030): sync unfroze 16686 com.android.carrierconfig for 19\nD/ActivityManager( 2030): sync unfroze 15796 com.android.imsserviceentitlement for 19\nD/ActivityManager( 2030): sync unfroze 15817 com.android.messaging for 19\nD/ActivityManager( 2030): sync unfroze 10201 com.rosan.installer.x.revived for 19\nD/ActivityManager( 2030): sync unfroze 15323 com.android.dialer for 19\nD/AudioFlinger( 1613): onStateChanged: pid:4854  uid:10290  state:unfrozen - no freeze activity\nD/ActivityManager( 2030): sync unfroze 4854 org.thoughtcrime.securesms for 19\nD/AudioFlinger( 1613): onStateChanged: pid:1392  uid:10123  state:unfrozen - no freeze activity\nD/ActivityManager( 2030): sync unfroze 1392 com.google.android.tts for 19\nI/adbd    ( 7526): jdwp connection from 24589\nD/ActivityManager( 2030): sync unfroze 26671 com.google.android.apps.translate for 19\nD/ActivityManager( 2030): sync unfroze 8968 com.google.android.apps.maps for 19\nD/ActivityManager( 2030): sync unfroze 9879 com.google.android.setupwizard for 19\nD/ActivityManager( 2030): sync unfroze 25972 com.google.ar.core for 19\nD/ActivityManager( 2030): sync unfroze 9409 com.google.android.projection.gearhead:shared for 19\nD/ActivityManager( 2030): sync unfroze 28214 com.google.android.syncadapters.calendar for 19\nD/ActivityManager( 2030): sync unfroze 9395 com.google.android.apps.restore for 19\nD/nativeloader(24589): Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok\nD/ActivityManager( 2030): sync unfroze 9848 com.google.android.projection.gearhead:car for 19\nD/ActivityManager( 2030): sync unfroze 24763 com.google.android.setupwizard:remote for 19\nD/ActivityManager( 2030): sync unfroze 23624 com.android.vending:quick_launch for 19\nD/ActivityManager( 2030): sync unfroze 9263 com.android.externalstorage for 19\nD/ActivityManager( 2030): sync unfroze 24860 org.mozilla.firefox:crashhelper_disable_art_image_ for 19\nD/ActivityManager( 2030): sync unfroze 24797 org.mozilla.firefox for 19\nD/ActivityManager( 2030): sync unfroze 6906 com.windyty.android for 19\nD/ActivityManager( 2030): sync unfroze 6071 com.android.cellbroadcastreceiver.module for 19\nD/ActivityManager( 2030): sync unfroze 8061 com.google.android.partnersetup for 19\nD/ActivityManager( 2030): sync unfroze 25654 com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 for 19\nD/ActivityManager( 2030): sync unfroze 18904 com.google.android.gm for 19\nD/ActivityManager( 2030): sync unfroze 11010 com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 for 19\nD/ActivityManager( 2030): sync unfroze 10895 com.liuzh.deviceinfo for 19\nD/ActivityManager( 2030): sync unfroze 8877 com.google.android.gms.unstable for 19\nD/AudioFlinger( 1613): onStateChanged: pid:32415  uid:10202  state:unfrozen - no freeze activity\nD/ActivityManager( 2030): sync unfroze 32415 com.discord for 19\nD/AudioFlinger( 1613): onStateChanged: pid:25460  uid:10224  state:unfrozen - no freeze activity\nD/ActivityManager( 2030): sync unfroze 25460 com.google.android.youtube for 19\nD/ActivityManager( 2030): sync unfroze 31556 com.anthropic.claude for 19\nD/ActivityManager( 2030): sync unfroze 12792 mega.privacy.android.app for 19\nD/ActivityManager( 2030): sync unfroze 31980 com.github.android for 19\nD/AudioFlinger( 1613): onStateChanged: pid:3545  uid:10258  state:unfrozen - no freeze activity\nD/ActivityManager( 2030): sync unfroze 3545 com.twitter.android for 19\nD/ActivityManager( 2030): sync unfroze 31800 ai.x.grok for 19\nD/ActivityManager( 2030): sync unfroze 23586 com.google.android.projection.gearhead:provider for 19\nD/ActivityManager( 2030): sync unfroze 410 com.google.android.googlequicksearchbox:interactor for 19\nD/ActivityManager( 2030): sync unfroze 28183 com.google.android.googlequicksearchbox:search for 19\nD/ActivityManager( 2030): sync unfroze 11687 org.cem.enginehost:privileged_process2 for 19\nD/ActivityManager( 2030): sync unfroze 18595 org.cem.enginehost for 19\nD/ActivityManager( 2030): sync unfroze 17612 com.android.chrome for 19\nD/ActivityManager( 2030): sync unfroze 4222 android.process.acore for 19\nD/ActivityManager( 2030): sync unfroze 12688 com.android.documentsui for 19\nD/ActivityManager( 2030): sync unfroze 12574 org.fdroid.fdroid for 19\nD/ActivityManager( 2030): sync unfroze 17701 com.android.chrome:privileged_process0 for 19\nD/ActivityManager( 2030): sync unfroze 21899 dev.cem.ipcprobe for 19\nD/ActivityManager( 2030): sync unfroze 20113 dev.cem.ipcdriver for 19\nD/ActivityManager( 2030): sync unfroze 6109 com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 for 19\nD/ActivityManager( 2030): sync unfroze 14480 com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 for 19\nD/AudioFlinger( 1613): onStateChanged: pid:29376  uid:10033  state:unfrozen - no freeze activity\nD/ActivityManager( 2030): sync unfroze 29376 fork.risin42.nagramx for 19\nD/AudioFlinger( 1613): onStateChanged: pid:12912  uid:10299  state:unfrozen - no freeze activity\nD/ActivityManager( 2030): sync unfroze 12912 com.openai.chatgpt for 19\nD/ActivityManager( 2030): freezer override set to false\nD/WM-DelayedWorkTracker( 3545): Scheduling work ffd72cce-5a55-4aa5-9c91-11508c2d065b\nD/WM-GreedyScheduler( 3545): Starting tracking for ffd72cce-5a55-4aa5-9c91-11508c2d065b\nI/Choreographer(29376): Skipped 7151 frames!  The application may be doing too much work on its main thread.\nD/WM-WorkConstraintsTrack( 3545): NetworkRequestConstraintController register shared callback\nD/ConnectivityService( 2030): requestNetwork for uid/pid:10258/3545 activeRequest: null callbackRequest: 5197 [NetworkRequest [ TRACK_DEFAULT id=5198, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10258 RequestorUid: 10258 RequestorPkg: com.twitter.android UnderlyingNetworks: Null] ], NetworkRequest [ REQUEST id=5199, [ Transports: SATELLITE Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10258 RequestorUid: 10258 RequestorPkg: com.twitter.android UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647 isUidTracked: false declaredMethods: AVAIL|LOST|NC|BLK\nD/ConnectivityService( 2030): NetReassign [5198 : null → 112] [c 0] [a 1] [i 0]\nD/CompatChangeReporter(24589): Compat change id reported: 333566037; UID 10222; state: ENABLED\nD/ApplicationLoaders(24589): Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar\nI/Finsky:quick_launch(23624): [41] Stats for Executor: bgExecutor yyj@c57fee9[Running, pool size = 4, active threads = 0, queued tasks = 0, completed tasks = 54]\nI/Finsky:quick_launch(23624): [41] Stats for Executor: LightweightExecutor yyj@e0668f7[Running, pool size = 4, active threads = 0, queued tasks = 0, completed tasks = 67]\nI/Finsky:quick_launch(23624): [41] Stats for Executor: BlockingExecutor yyj@f945a1a[Running, pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 3]\nI/Finsky:quick_launch(23624): [2] Memory trim requested to level 40\nI/FenixApplication(24860): onTrimMemory(), level=40, main=false\nE/AppHost.Android( 2986): Low memory. Level : 40. App part of LRU list. Likely to be killed anytime\nD/FileUtils( 2030): Rounded bytes from 11733299200 to 16000000000\nD/FileUtils( 2030): Rounded bytes from 11733299200 to 16000000000\nI/CEMIPC  (17612): request engine.extension.list id=201 thread=cem-page-bridge state=ACTIVE\nW/m.okinc.okex.gp( 3456): Suspending all threads took: 41.162ms\nI/CEM     (17612): CEM page bridge authorization refreshed: 5 extension(s) visible\nD/WM-WorkConstraintsTrack( 3545): NetworkRequestConstraintController onCapabilitiesChanged callback\nD/WM-WorkConstraintsTrack( 3545): Not dispatching constraint state yet: isBlocked=null, capabilitiesInitialized=true\nD/WM-WorkConstraintsTrack( 3545): NetworkRequestConstraintController onBlockedStatusChanged callback true\nI/MemoryController(24797): onTrimMemory(40)\nI/MemoryController(24797): onTrimMemory(40)\nI/FenixApplication(24797): onTrimMemory(), level=40, main=true\nI/LogMiddleware - BrowserStore(24797): nsh$a\nD/FileUtils( 2030): Rounded bytes from 11733299200 to 16000000000\nD/WM-GreedyScheduler( 3545): Constraints not met: Cancelling work ID WorkGenerationalId(workSpecId=ffd72cce-5a55-4aa5-9c91-11508c2d065b, generation=102)\nD/nativeloader(24589): Configuring clns-9 for other apk /data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk. target_sdk_version=37, uses_libraries=, library_path=/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/lib/arm64:/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand:/data/user/0/org.chromorph.extension_runtime\nV/GraphicsEnvironment(24589): Currently set values for:\nV/GraphicsEnvironment(24589):   angle_gl_driver_selection_pkgs=[]\nV/GraphicsEnvironment(24589):   angle_gl_driver_selection_values=[]\nV/GraphicsEnvironment(24589): org.chromorph.extension_runtime is not listed in per-application setting\nV/GraphicsEnvironment(24589): No special selections for ANGLE, returning default driver choice\nV/GraphicsEnvironment(24589): Updatable production driver is not supported on the device.\nD/CompatChangeReporter(24589): Compat change id reported: 407952621; UID 10222; state: ENABLED\nD/CompatChangeReporter(24589): Compat change id reported: 419020719; UID 10222; state: ENABLED\nD/CompatChangeReporter(24589): Compat change id reported: 418924588; UID 10222; state: ENABLED\nI/cr_BindingManager(17612): onTrimMemory: level=40, size=0\nI/GoLog   (10631): from 127.0.0.1:47876 accepted //www.okx.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:47886 accepted //www.okx.com:443 [socks >> proxy]\nD/CompatChangeReporter(24589): Compat change id reported: 458413887; UID 10222; state: ENABLED\nV/BinderSender( 4758): Uid 10222 already starts\nI/ActivityManager( 2030): Background started FGS: Allowed [callingPackage: org.chromorph.extension_runtime; callingUid: 10222; uidState: FGS ; uidBFSL: [BFSL]; BFGS denied: false; intent: Intent { cmp=org.chromorph.extension_runtime/.ExtensionRuntimeService }; code:PROC_STATE_FGS; tempAllowListReason:<fg-service-launch,reasonCode:SERVICE_LAUNCH,duration:30000,callingUid:0>; allowWiu:-1; targetSdkVersion:37; callerTargetSdkVersion:37; startForegroundCount:0; bindFromPackage:null; isBindService:false]\nW/ForegroundServiceTypeLoggerModule( 2030): Foreground service start for UID: 10222 does not have any types\nD/BoundBrokerSvc( 9846): onRebind: Intent { act=com.google.android.gms.clearcut.sampler.service.START dat=chimera-action:/... xflg=0x4 cmp=com.google.android.gms/.chimera.PersistentDirectBootAwareApiService }\nD/nativeloader(24589): Load /data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!/lib/arm64-v8a/libchromorph_extension_runtime_apk.so using class loader ns clns-9 (caller=/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!classes2.dex): ok\nI/cr_LibraryLoader(24589): Successfully loaded native library\nI/cr_DisplayManager(24589): Is Display Topology available: true\nI/GoLog   (10631): from 127.0.0.1:47898 accepted //www.okx-dns2.com:443 [socks >> proxy]\nI/DisplayManager(24589): Implicitly registering for refresh rate\nI/GoLog   (10631): from 127.0.0.1:47902 accepted //www.okx-dns2.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:47910 accepted //www.okx-dns2.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:47918 accepted //www.okx-dns2.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:47932 accepted //gitee.com:443 [socks -> direct]\nI/GoLog   (10631): from DNS accepted udp:223.5.5.5:53 [domestic-dns -> direct]\nI/CameraManagerGlobal(24589): Connecting to camera service\nW/CameraManagerGlobal(24589): Ignoring status update of camera 0\nW/CameraManagerGlobal(24589): Ignoring status update of camera 0\nW/CameraManagerGlobal(24589): Ignoring status update of camera 0\nW/CameraManagerGlobal(24589): Ignoring status update of camera 0\nW/CameraManagerGlobal(24589): Ignoring status update of camera 0\nW/CameraManagerGlobal(24589): Ignoring status update of camera 0\nW/CameraManagerGlobal(24589): Ignoring status update of camera 0\nW/CameraManagerGlobal(24589): Ignoring status update of camera 0\nI/ChromorphExtRuntime(24589): nativeStart: {\"pid\":24589,\"ready\":false,\"starting\":true}\nI/incfs-mounts( 2030): [incfs] Loaded incremental-fs mount info: 5 instances, 10 mount points\nW/cr_media(24589): BLUETOOTH_CONNECT permission is missing.\nW/cr_media(24589): getBluetoothAdapter() requires BLUETOOTH permission\nW/cr_media(24589): registerBluetoothIntentsIfNeeded: Requires BLUETOOTH permission\nD/AudioSystem(24589): onNewService: media.audio_policy service obtained 0xb40000731e286ed0\nD/AudioSystem(24589): getService: IAudioPolicyService retrieved: 0xb40000731e286ed0  cached: 0xb40000731e286ed0\nW/AidlConversionCppNdk( 1613): legacy2aidl_audio_channel_mask_t_AudioChannelLayout: no AudioChannelLayout found for legacy output audio_channel_mask_t value 0x10\nI/tension_runtime(24589): hiddenapi: Accessing hidden method Landroid/content/Context;->bindServiceAsUser(Landroid/content/Intent;Landroid/content/ServiceConnection;ILandroid/os/Handler;Landroid/os/UserHandle;)Z (runtime_flags=0, domain=platform, api=unsupported) from Lorg/chromium/base/process_launcher/BindService; (domain=app, TargetSdkVersion=37) using reflection: allowed\nW/AidlConversionCppNdk(24589): aidl2legacy_AudioChannelLayout_audio_channel_mask_t: no legacy output audio_channel_mask_t found for AudioChannelLayout{layoutMask: 16}\nV/GrammaticalInflectionUtils( 2030): AttributionSource: android.content.AttributionSource@977ac63 does not have READ_SYSTEM_GRAMMATICAL_GENDER permission.\nI/incfs-dataloaderconnector( 2030): Reported status back to IncrementalService. DataLoaderId=197, status=0\nV/GrammaticalInflectionUtils( 2030): AttributionSource: android.content.AttributionSource@18ab4e6b does not have READ_SYSTEM_GRAMMATICAL_GENDER permission.\nD/Zygote  ( 1395): Forked child process 24659\nI/ActivityManager( 2030): Start proc 24659:org.chromorph.extension_runtime:privileged_process0/u0a222 for bound-service {org.chromorph.extension_runtime/org.chromium.content.app.PrivilegedProcessService0}\nW/ZygoteProcess( 2030): Got error connecting to zygote, retrying. msg= Connection refused\nI/libprocessgroup(24659): Created cgroup /sys/fs/cgroup/apps/uid_10222/pid_24659\nI/libprocessgroup(24660): Created cgroup /sys/fs/cgroup/apps/uid_10222/pid_24660\nW/ZygoteProcess( 2030): Got error connecting to zygote, retrying. msg= Connection refused\nW/libprocessgroup(24660): A JoinCgroup action in the SystemMemoryProcess profile is used for controller memory in the cgroup v2 hierarchy and will be ignored\nI/Zygote  (24659): Process 24659 created for org.chromorph.extension_runtime:privileged_process0\nI/ileged_process0(24659): Late-enabling -Xcheck:jni\nW/ZygoteProcess( 2030): Got error connecting to zygote, retrying. msg= Connection refused\nW/ZygoteProcess( 2030): Got error connecting to zygote, retrying. msg= Connection refused\nI/libc    (24660): SetHeapTaggingLevel: tag level set to 0\nI/ileged_process0(24659): Using generational CollectorTypeCMC GC.\nW/ZygoteProcess( 2030): Got error connecting to zygote, retrying. msg= Connection refused\nI/adbd    ( 7526): jdwp connection from 24659\nW/ZygoteProcess( 2030): Got error connecting to zygote, retrying. msg= Connection refused\nD/nativeloader(24659): Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok\nW/ZygoteProcess( 2030): Got error connecting to zygote, retrying. msg= Connection refused\nW/ZygoteProcess( 2030): Got error connecting to zygote, retrying. msg= Connection refused\nI/zygote_next(24660): zygote::file_descriptors: Resetting FileDescriptorRegistry for subspecies\nI/zygote_next(24674): zygote: Native Zygote: Exiting server\nI/libprocessgroup( 2030): Created cgroup /sys/fs/cgroup/apps/uid_90342\nI/libprocessgroup( 2030): Created cgroup /sys/fs/cgroup/apps/uid_90342/pid_24674\nE/libc    (24674): SetHeapTaggingLevel: re-enabling tagging after it was disabled is not supported\nW/ActivityManager( 2030): Slow operation: 62ms so far, now at startProcess: returned from zygote!\nW/ActivityManager( 2030): Slow operation: 62ms so far, now at startProcess: done updating battery stats\nW/ActivityManager( 2030): Slow operation: 62ms so far, now at startProcess: building log message\nI/ActivityManager( 2030): Start proc 24674:org.chromorph.extension_runtime:sandboxed_process0:org.chromium.content.app.NativeOnlySandboxedProcessService0:0/u0ai342 for bound-service {org.chromorph.extension_runtime/org.chromium.content.app.NativeOnlySandboxedProcessService0:0}\nW/ActivityManager( 2030): Slow operation: 62ms so far, now at startProcess: starting to update pids map\nW/ActivityManager( 2030): Slow operation: 63ms so far, now at startProcess: done updating pids map\nW/zygote_next(24674): native_activity_thread::utils: Failed to mallopt(M_BIONIC_SET_HEAP_TAGGING_LEVEL): Invalid argument (os error 22)\nI/zygote_next(24674): native_activity_thread: Hello from the native activity thread! start_seq=1056\nI/zygote_next(24674): native_activity_thread::task: A handler is activated on the thread ThreadId(1)\nI/zygote_next(24674): native_activity_thread::native_application_thread: bindApplication thread id=ThreadId(3)\nI/zygote_next(24674): native_activity_thread::native_application_thread: setProcessState thread id=ThreadId(3)\nV/BinderSender( 4758): Uid 90342 starts\nI/zygote_next(24674): native_activity_thread::native_application_thread: setProcessState thread id=ThreadId(4)\nD/CompatChangeReporter(24659): Compat change id reported: 333566037; UID 10222; state: ENABLED\nI/ActivityManager( 2030): Scheduling native service – lib: libchromorph_extension_runtime_apk.so, base symbol: NativeChildProcessService_onCreate, nativeLibraryDir: /data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/lib/arm64\nV/BinderSender( 4758): Uid 90342 already starts\nV/BinderSender( 4758): Uid 90342 already starts\nI/ActivityManager( 2030): libPath: /data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/lib/arm64:/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!/lib/arm64-v8a\nI/zygote_next(24674): native_activity_thread::native_application_thread: scheduleCreateService thread id=ThreadId(4)\nI/zygote_next(24674): native_activity_thread::native_application_thread: scheduleBindService thread id=ThreadId(4)\nD/ApplicationLoaders(24659): Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar\nE/AppOps  ( 2030): attributionTag VCN not declared in manifest of android\nD/nativeloader(24659): Configuring clns-9 for other apk /data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk. target_sdk_version=37, uses_libraries=, library_path=/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/lib/arm64:/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand:/data/user/0/org.chromorph.extension_runtime\nV/GraphicsEnvironment(24659): Currently set values for:\nV/GraphicsEnvironment(24659):   angle_gl_driver_selection_pkgs=[]\nV/GraphicsEnvironment(24659):   angle_gl_driver_selection_values=[]\nV/GraphicsEnvironment(24659): org.chromorph.extension_runtime is not listed in per-application setting\nV/GraphicsEnvironment(24659): No special selections for ANGLE, returning default driver choice\nV/GraphicsEnvironment(24659): Updatable production driver is not supported on the device.\nI/binder  ( 8545): 8483:8545 ioctl c0306201 6fd4cad230 returned -11\nI/binder  (13806): 8483:13806 ioctl c0306201 6fd4cad1b0 returned -11\nD/CompatChangeReporter(24659): Compat change id reported: 407952621; UID 10222; state: ENABLED\nD/CompatChangeReporter(24659): Compat change id reported: 419020719; UID 10222; state: ENABLED\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s\nD/CompatChangeReporter(24659): Compat change id reported: 458413887; UID 10222; state: ENABLED\nI/FontLog ( 9846): (REDACTED) Font PFD returned from cache for %s\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/cr_ChildProcessService(24659): Creating new ChildProcessService pid=24659\nI/WifiHAL ( 1491): event received NL80211_CMD_VENDOR, vendor_id = 0x1374, subcmd = 0xd\nI/cnss-daemon( 2363): nl80211 response handler invoked\nI/cnss-daemon( 2363): nl80211_response_handler: cmd 103, vendorID 4980, subcmd 13  received\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s (compat=%s)\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s\nI/FontLog ( 9846): (REDACTED) Font PFD returned from cache for %s\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s\nI/FontLog ( 9846): (REDACTED) Font PFD returned from cache for %s\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nD/nativeloader(24659): Load /data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!/lib/arm64-v8a/libchromorph_extension_runtime_apk.so using class loader ns clns-9 (caller=/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!classes2.dex): ok\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s\nI/FontLog ( 9846): (REDACTED) Font PFD returned from cache for %s\nI/cr_LibraryLoader(24659): Successfully loaded native library\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nW/chromium(24659): [WARNING:../upstream/chromium/src/content/app/android/content_main_android.cc:82] android_setCpu already initialized\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s\nI/FontLog ( 9846): (REDACTED) Font PFD returned from cache for %s\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s\nI/FontLog ( 9846): (REDACTED) Font PFD returned from cache for %s\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s\nI/FontLog ( 9846): (REDACTED) Font PFD returned from cache for %s\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nI/AdrenoGLES-0(24659): QUALCOMM build                   : bad34dcf83, I1064ae0a1f\nI/AdrenoGLES-0(24659): Build Date                       : 11/28/25\nI/AdrenoGLES-0(24659): OpenGL ES Shader Compiler Version: E031.41.03.64\nI/AdrenoGLES-0(24659): Local Branch                     : \nI/AdrenoGLES-0(24659): Remote Branch                    : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.13.2.0.11.00.00.856.062\nI/AdrenoGLES-0(24659): Remote Branch                    : NONE\nI/AdrenoGLES-0(24659): Reconstruct Branch               : NOTHING\nI/AdrenoGLES-0(24659): Build Config                     : S P 14.1.4 AArch64\nI/AdrenoGLES-0(24659): Driver Path                      : /vendor/lib64/egl/libGLESv2_adreno.so\nI/AdrenoGLES-0(24659): Driver Version                   : 0676.76.1\nI/AdrenoGLES-0(24659): PFP: 0x01740181, ME: 0x00000000\nI/AdrenoUtils(24659): <ReadGpuID:407>: Reading chip ID through GSL\nD/vulkan  (24659): searching for layers in '/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/lib/arm64'\nD/vulkan  (24659): searching for layers in '/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!/lib/arm64-v8a'\nI/AdrenoVK-0(24659): ===== BEGIN DUMP OF OVERRIDDEN SETTINGS =====\nI/AdrenoVK-0(24659): ===== END DUMP OF OVERRIDDEN SETTINGS =====\nI/AdrenoVK-0(24659): QUALCOMM build          : bad34dcf83, I1064ae0a1f\nI/AdrenoVK-0(24659): Build Date              : 11/28/25\nI/AdrenoVK-0(24659): Shader Compiler Version : E031.41.03.64\nI/AdrenoVK-0(24659): Local Branch            : \nI/AdrenoVK-0(24659): Remote Branch           : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.13.2.0.11.00.00.856.062\nI/AdrenoVK-0(24659): Remote Branch           : NONE\nI/AdrenoVK-0(24659): Reconstruct Branch      : NOTHING\nI/AdrenoVK-0(24659): Build Config            : S P 14.1.4 AArch64\nI/AdrenoVK-0(24659): Driver Path             : /vendor/lib64/hw/vulkan.adreno.so\nI/AdrenoVK-0(24659): Driver Version          : 0676.76.1\nI/AdrenoVK-0(24659): PFP                     : 0x01740181\nI/AdrenoVK-0(24659): ME                      : 0x00000000\nI/AdrenoVK-0(24659): Application Name    : Chromium\nI/AdrenoVK-0(24659): Application Version : 0x00000000\nI/AdrenoVK-0(24659): Engine Name         : (null)\nI/AdrenoVK-0(24659): Engine Version      : 0x00000000\nI/AdrenoVK-0(24659): Api Version         : 0x00401000\nI/chromium(24659): [INFO:../upstream/chromium/src/third_party/skia/src/gpu/vk/VulkanPreferredFeatures.cpp:463] WARNING: VulkanPreferredFeatures::addFeaturesToQuery() was not called\nI/chromium(24659): \nI/chromium(24659): [INFO:../upstream/chromium/src/third_party/skia/src/gpu/vk/VulkanPreferredFeatures.cpp:466] WARNING: VulkanPreferredFeatures::addFeaturesToEnable() was not called\nI/chromium(24659): \nW/AudioCapabilities(24659): Unsupported mediaType audio/alac\nW/AudioCapabilities(24659): Unsupported mediaType audio/x-ape\nW/AudioCapabilities(24659): Unsupported mediaType audio/dsd\nW/AudioCapabilities(24659): Unsupported mediaType audio/amr-wb-plus\nW/AudioCapabilities(24659): Unsupported mediaType audio/amr-wb+\nW/AudioCapabilities(24659): Unsupported mediaType audio/x-ms-wma\nW/AudioCapabilities(24659): Unsupported mediaType audio/alac\nW/AudioCapabilities(24659): Unsupported mediaType audio/x-ape\nW/VideoCapabilities(24659): Unsupported mime image/vnd.android.heic\nW/AudioCapabilities(24659): Unsupported mime audio/alac\nW/AudioCapabilities(24659): Unsupported mime audio/x-ape\nW/AudioCapabilities(24659): Unsupported mime audio/dsd\nW/AudioCapabilities(24659): Unsupported mime audio/amr-wb-plus\nW/AudioCapabilities(24659): Unsupported mime audio/amr-wb+\nW/AudioCapabilities(24659): Unsupported mime audio/x-ms-wma\nW/AudioCapabilities(24659): Unsupported mime audio/alac\nW/AudioCapabilities(24659): Unsupported mime audio/x-ape\nW/VideoCapabilities(24659): Unsupported mime image/vnd.android.heic\nW/VideoCapabilities(24659): Unsupported mime image/vnd.android.heic\nI/zygote_next(24674): native_activity_thread::native_application_thread: setProcessState thread id=ThreadId(4)\nI/GoLog   (10631): from 127.0.0.1:47936 accepted //47.98.188.132:443 [socks -> direct]\nI/GoLog   (10631): from 127.0.0.1:47940 accepted //47.98.188.132:443 [socks -> direct]\nI/GoLog   (10631): from 127.0.0.1:47952 accepted //47.98.188.132:443 [socks -> direct]\nI/GoLog   (10631): from 127.0.0.1:47954 accepted //47.99.54.158:443 [socks -> direct]\nD/FileUtils( 2030): Rounded bytes from 11733299200 to 16000000000\nI/GoLog   (10631): from 127.0.0.1:47966 accepted //47.99.54.158:443 [socks -> direct]\nI/GoLog   (10631): from 127.0.0.1:47982 accepted //47.99.54.158:443 [socks -> direct]\nI/GoLog   (10631): from 127.0.0.1:48006 accepted //www.gnmobile1.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:48014 accepted //www.gnmobile1.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:48046 accepted //www.gnmobile1.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:48030 accepted //www.gnmobile1.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:47986 accepted //www.gnmobile1.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:47992 accepted //www.gnmobile1.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:48060 accepted //d1stg7nxvupg0p.cloudfront.net:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:48070 accepted //gitee.com:443 [socks -> direct]\nI/binder  ( 8545): 8483:8545 ioctl c0306201 6fd4cad230 returned -11\nI/binder  (13806): 8483:13806 ioctl c0306201 6fd4cad1b0 returned -11\nI/GoLog   (10631): from 127.0.0.1:48078 accepted //www.gnmobile2.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:48080 accepted //www.gnmobile2.com:443 [socks >> proxy]\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:dumpsys activity service org.chromorph.extension_runtime/.ExtensionRuntimeService'\nD/ActivityManager( 2030): freezer override set to true\nD/ActivityManager( 2030): freezer override set to false\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:dumpsys activity service org.chromorph.extension_runtime/.ExtensionRuntimeService'\nD/ActivityManager( 2030): freezer override set to true\nD/ActivityManager( 2030): freezer override set to false\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:pidof -s org.chromorph.extension_runtime'\nD/FileUtils( 2030): Rounded bytes from 11733299200 to 16000000000\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:run-as org.chromorph.extension_runtime ls -lR /data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile'\nW/ls      (24919): type=1400 audit(0.0:12585): avc:  denied  { ioctl } for  path=\"socket:[4732608]\" dev=\"sockfs\" ino=4732608 ioctlcmd=0x5401 scontext=u:r:runas_app:s0:c222,c256,c512,c768 tcontext=u:r:su:s0 tclass=unix_stream_socket permissive=0 app=org.chromorph.extension_runtime\nW/ls      (24919): type=1400 audit(0.0:12586): avc:  denied  { ioctl } for  path=\"socket:[4732608]\" dev=\"sockfs\" ino=4732608 ioctlcmd=0x5401 scontext=u:r:runas_app:s0:c222,c256,c512,c768 tcontext=u:r:su:s0 tclass=unix_stream_socket permissive=0 app=org.chromorph.extension_runtime\nW/ls      (24919): type=1400 audit(0.0:12587): avc:  denied  { ioctl } for  path=\"socket:[4732608]\" dev=\"sockfs\" ino=4732608 ioctlcmd=0x5401 scontext=u:r:runas_app:s0:c222,c256,c512,c768 tcontext=u:r:su:s0 tclass=unix_stream_socket permissive=0 app=org.chromorph.extension_runtime\nW/ls      (24919): type=1400 audit(0.0:12588): avc:  denied  { ioctl } for  path=\"socket:[4732610]\" dev=\"sockfs\" ino=4732610 ioctlcmd=0x5401 scontext=u:r:runas_app:s0:c222,c256,c512,c768 tcontext=u:r:su:s0 tclass=unix_stream_socket permissive=0\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:run-as org.chromorph.extension_runtime cat /data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Preferences'\nI/GoLog   (10631): from 127.0.0.1:48088 accepted //www.gnmobile2.com:443 [socks >> proxy]\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:logcat -d -v brief -t 800'\nI/GoLog   (10631): from 127.0.0.1:48102 accepted //www.gnmobile2.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:48118 accepted //www.gnmobile2.com:443 [socks >> proxy]\nI/logd    (  849): logdr: UID=0 GID=0 PID=24943 n tail=800 logMask=99 pid=0 start=0ns deadline=0ns\nI/GoLog   (10631): from 127.0.0.1:48120 accepted //www.gnmobile2.com:443 [socks >> proxy]\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:am force-stop org.chromorph.extension_runtime'\nI/ActivityManager( 2030): Force stopping org.chromorph.extension_runtime appid=10222 user=0: from pid 24955\nI/ActivityManager( 2030): Killing 24659:org.chromorph.extension_runtime:privileged_process0/u0a222 (adj 200): stop org.chromorph.extension_runtime due to from pid 24955\nI/ActivityManager( 2030): Killing 24589:org.chromorph.extension_runtime/u0a222 (adj 200): stop org.chromorph.extension_runtime due to from pid 24955\nV/BinderSender( 4758): Uid 10222 already starts\nV/BinderSender( 4758): Uid 10222 dead\nI/zygote_next(24674): native_activity_thread::native_application_thread: setProcessState thread id=ThreadId(4)\nI/zygote_next(24674): native_activity_thread::native_application_thread: scheduleUnbindService thread id=ThreadId(4)\nV/BinderSender( 4758): Uid 90342 already starts\nW/servicemanager(  843): Isolated app with UID 90342 requested 'binder_stats_consumer', but the service is not allowed for isolated apps.\nI/zygote_next(24674): native_activity_thread::native_application_thread: scheduleDestroyService thread id=ThreadId(3)\nW/AppOps  ( 2030): Operation not started: uid=10222 pkg=org.chromorph.extension_runtime(null) op=START_FOREGROUND\nW/ForegroundServiceTypeLoggerModule( 2030): FGS stop call for: 10222 has no types!\nI/ActivityManager( 2030): Killing 24674:org.chromorph.extension_runtime:sandboxed_process0:org.chromium.content.app.NativeOnlySandboxedProcessService0:0/u0a222i-8658 (adj 0): isolated not needed\nI/AppsFilter( 2030): interaction: PackageSetting{b678e3b dev.cem.ipcdriver/10216} -> PackageSetting{a539288 org.chromorph.extension_runtime/10222} BLOCKED\nI/AppsFilter( 2030): interaction: PackageSetting{43aeab1 dev.cem.probe.smoke.test/10313} -> PackageSetting{a539288 org.chromorph.extension_runtime/10222} BLOCKED\nI/AppsFilter( 2030): interaction: PackageSetting{67e0b96 dev.karaokemp.android/10166} -> PackageSetting{a539288 org.chromorph.extension_runtime/10222} BLOCKED\nI/AppsFilter( 2030): interaction: PackageSetting{736d317 bin.mt.termex/10188} -> PackageSetting{a539288 org.chromorph.extension_runtime/10222} BLOCKED\nI/AppsFilter( 2030): interaction: PackageSetting{1731304 dev.cem.probe.smoke/10310} -> PackageSetting{a539288 org.chromorph.extension_runtime/10222} BLOCKED\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:pidof -s org.chromorph.extension_runtime'\nD/CarrierSvcBindHelper( 3511): onHandleForceStop: [org.chromorph.extension_runtime]\nD/CarrierSvcBindHelper( 3511): No carrier app for: 0\nD/CarrierSvcBindHelper( 3511): No carrier app for: 1\nV/ActivityManager( 2030): Got obituary of 24659:org.chromorph.extension_runtime:privileged_process0\nI/binder  ( 9428): undelivered transaction 18884165, process died.\nI/binder  ( 9428): undelivered transaction 18884166, process died.\nV/ActivityManager( 2030): Got obituary of 24589:org.chromorph.extension_runtime\nI/adbd    ( 7526): Remote process closed the socket (on MSG_PEEK)\nI/adbd    ( 7526): Remote process closed the socket (on MSG_PEEK)\nI/Zygote  ( 1395): Process 24659 exited due to signal 9 (Killed)\nI/libprocessgroup( 2030): Removed cgroup /sys/fs/cgroup/apps/uid_10222/pid_24659\nI/Zygote  ( 1395): Process 24589 exited due to signal 9 (Killed)\nV/BinderSender( 4758): Uid 90342 already starts\nI/libprocessgroup( 2030): Removed cgroup /sys/fs/cgroup/apps/uid_10222/pid_24589\nV/BinderSender( 4758): Uid 90342 dead\nI/libprocessgroup( 2030): Removed cgroup /sys/fs/cgroup/apps/uid_90342/pid_24674\nI/libprocessgroup( 2030): Removed cgroup /sys/fs/cgroup/apps/uid_90342\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:pidof -s org.chromorph.extension_runtime'\nI/cnss-daemon( 2363): nl80211 response handler invoked\nI/cnss-daemon( 2363): nl80211_response_handler: cmd 103, vendorID 4980, subcmd 13  received\nI/WifiHAL ( 1491): event received NL80211_CMD_VENDOR, vendor_id = 0x1374, subcmd = 0xd\nI/binder  (13806): 8483:13806 ioctl c0306201 6fd4cad230 returned -11\nI/binder  (13806): 8483:13806 ioctl c0306201 6fd4cad1b0 returned -11\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:am start-foreground-service -n org.chromorph.extension_runtime/.ExtensionRuntimeService --ez chromorph_g4 true'\nI/GoLog   (10631): from 127.0.0.1:45312 accepted //gitee.com:443 [socks -> direct]\nI/ActivityManager( 2030): Background started FGS: Allowed [callingPackage: com.android.shell; callingUid: 0; uidState: NONE; uidBFSL: n/a; BFGS denied: false; intent: Intent { xflg=0x4 cmp=org.chromorph.extension_runtime/.ExtensionRuntimeService (has extras) }; code:SYSTEM_UID; tempAllowListReason:<null>; allowWiu:51; targetSdkVersion:37; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null; isBindService:false]\nI/AppsFilter( 2030): interaction: PackageSetting{b678e3b dev.cem.ipcdriver/10216} -> PackageSetting{fe771ef org.chromorph.extension_runtime/10222} BLOCKED\nI/AppsFilter( 2030): interaction: PackageSetting{43aeab1 dev.cem.probe.smoke.test/10313} -> PackageSetting{fe771ef org.chromorph.extension_runtime/10222} BLOCKED\nI/AppsFilter( 2030): interaction: PackageSetting{67e0b96 dev.karaokemp.android/10166} -> PackageSetting{fe771ef org.chromorph.extension_runtime/10222} BLOCKED\nI/AppsFilter( 2030): interaction: PackageSetting{736d317 bin.mt.termex/10188} -> PackageSetting{fe771ef org.chromorph.extension_runtime/10222} BLOCKED\nI/AppsFilter( 2030): interaction: PackageSetting{1731304 dev.cem.probe.smoke/10310} -> PackageSetting{fe771ef org.chromorph.extension_runtime/10222} BLOCKED\nV/GrammaticalInflectionUtils( 2030): AttributionSource: android.content.AttributionSource@977ac63 does not have READ_SYSTEM_GRAMMATICAL_GENDER permission.\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:dumpsys activity service org.chromorph.extension_runtime/.ExtensionRuntimeService'\nD/Zygote  ( 1395): Forked child process 24990\nI/ActivityManager( 2030): Start proc 24990:org.chromorph.extension_runtime/u0a222 for started-service {org.chromorph.extension_runtime/org.chromorph.extension_runtime.ExtensionRuntimeService}\nI/libprocessgroup(24990): Created cgroup /sys/fs/cgroup/apps/uid_10222/pid_24990\nI/Zygote  (24990): Process 24990 created for org.chromorph.extension_runtime\nI/tension_runtime(24990): Late-enabling -Xcheck:jni\nD/ActivityManager( 2030): freezer override set to true\nD/ActivityManager( 2030): freezer override set to false\nI/tension_runtime(24990): Using generational CollectorTypeCMC GC.\nI/adbd    ( 7526): jdwp connection from 24990\nD/nativeloader(24990): Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok\nV/BinderSender( 4758): Uid 10222 starts\nD/CompatChangeReporter(24990): Compat change id reported: 333566037; UID 10222; state: ENABLED\nD/ApplicationLoaders(24990): Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar\nD/nativeloader(24990): Configuring clns-9 for other apk /data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk. target_sdk_version=37, uses_libraries=, library_path=/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/lib/arm64:/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand:/data/user/0/org.chromorph.extension_runtime\nV/GraphicsEnvironment(24990): Currently set values for:\nV/GraphicsEnvironment(24990):   angle_gl_driver_selection_pkgs=[]\nV/GraphicsEnvironment(24990):   angle_gl_driver_selection_values=[]\nV/GraphicsEnvironment(24990): org.chromorph.extension_runtime is not listed in per-application setting\nV/GraphicsEnvironment(24990): No special selections for ANGLE, returning default driver choice\nV/GraphicsEnvironment(24990): Updatable production driver is not supported on the device.\nD/CompatChangeReporter(24990): Compat change id reported: 407952621; UID 10222; state: ENABLED\nD/CompatChangeReporter(24990): Compat change id reported: 419020719; UID 10222; state: ENABLED\nD/CompatChangeReporter(24990): Compat change id reported: 418924588; UID 10222; state: ENABLED\nV/BinderSender( 4758): Uid 10222 already starts\nD/CompatChangeReporter(24990): Compat change id reported: 458413887; UID 10222; state: ENABLED\nI/ActivityManager( 2030): Background started FGS: Allowed [callingPackage: org.chromorph.extension_runtime; callingUid: 10222; uidState: FGS ; uidBFSL: [BFSL]; BFGS denied: false; intent: Intent { cmp=org.chromorph.extension_runtime/.ExtensionRuntimeService }; code:PROC_STATE_FGS; tempAllowListReason:<fg-service-launch,reasonCode:SERVICE_LAUNCH,duration:30000,callingUid:0>; allowWiu:-1; targetSdkVersion:37; callerTargetSdkVersion:37; startForegroundCount:0; bindFromPackage:null; isBindService:false]\nW/ForegroundServiceTypeLoggerModule( 2030): Foreground service start for UID: 10222 does not have any types\nD/nativeloader(24990): Load /data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!/lib/arm64-v8a/libchromorph_extension_runtime_apk.so using class loader ns clns-9 (caller=/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!classes2.dex): ok\nI/cr_LibraryLoader(24990): Successfully loaded native library\nI/cr_DisplayManager(24990): Is Display Topology available: true\nI/DisplayManager(24990): Implicitly registering for refresh rate\nI/CameraManagerGlobal(24990): Connecting to camera service\nW/CameraManagerGlobal(24990): Ignoring status update of camera 0\nW/CameraManagerGlobal(24990): Ignoring status update of camera 0\nW/CameraManagerGlobal(24990): Ignoring status update of camera 0\nW/CameraManagerGlobal(24990): Ignoring status update of camera 0\nI/ChromorphExtRuntime(24990): nativeStart: {\"pid\":24990,\"ready\":false,\"starting\":true}\nW/CameraManagerGlobal(24990): Ignoring status update of camera 0\nW/CameraManagerGlobal(24990): Ignoring status update of camera 0\nW/CameraManagerGlobal(24990): Ignoring status update of camera 0\nW/CameraManagerGlobal(24990): Ignoring status update of camera 0\nI/GoLog   (10631): from 127.0.0.1:45324 accepted //8.210.73.205:443 [socks -> direct]\nW/cr_media(24990): BLUETOOTH_CONNECT permission is missing.\nW/cr_media(24990): getBluetoothAdapter() requires BLUETOOTH permission\nW/cr_media(24990): registerBluetoothIntentsIfNeeded: Requires BLUETOOTH permission\nD/AudioSystem(24990): onNewService: media.audio_policy service obtained 0xb40000731e286110\nD/AudioSystem(24990): getService: IAudioPolicyService retrieved: 0xb40000731e286110  cached: 0xb40000731e286110\nW/AidlConversionCppNdk( 1613): legacy2aidl_audio_channel_mask_t_AudioChannelLayout: no AudioChannelLayout found for legacy output audio_channel_mask_t value 0x10\nW/AidlConversionCppNdk(24990): aidl2legacy_AudioChannelLayout_audio_channel_mask_t: no legacy output audio_channel_mask_t found for AudioChannelLayout{layoutMask: 16}\nI/tension_runtime(24990): hiddenapi: Accessing hidden method Landroid/content/Context;->bindServiceAsUser(Landroid/content/Intent;Landroid/content/ServiceConnection;ILandroid/os/Handler;Landroid/os/UserHandle;)Z (runtime_flags=0, domain=platform, api=unsupported) from Lorg/chromium/base/process_launcher/BindService; (domain=app, TargetSdkVersion=37) using reflection: allowed\nV/GrammaticalInflectionUtils( 2030): AttributionSource: android.content.AttributionSource@977ac63 does not have READ_SYSTEM_GRAMMATICAL_GENDER permission.\nD/Zygote  ( 1395): Forked child process 25039\nI/ActivityManager( 2030): Start proc 25039:org.chromorph.extension_runtime:privileged_process0/u0a222 for bound-service {org.chromorph.extension_runtime/org.chromium.content.app.PrivilegedProcessService0}\nV/GrammaticalInflectionUtils( 2030): AttributionSource: android.content.AttributionSource@1a60270a does not have READ_SYSTEM_GRAMMATICAL_GENDER permission.\nI/libprocessgroup(25039): Created cgroup /sys/fs/cgroup/apps/uid_10222/pid_25039\nI/Zygote  (25039): Process 25039 created for org.chromorph.extension_runtime:privileged_process0\nI/ileged_process0(25039): Late-enabling -Xcheck:jni\nI/zygote_next(25040): zygote: Native Zygote: Exiting server\nI/libprocessgroup( 2030): Created cgroup /sys/fs/cgroup/apps/uid_90343\nI/libprocessgroup( 2030): Created cgroup /sys/fs/cgroup/apps/uid_90343/pid_25040\nI/ActivityManager( 2030): Start proc 25040:org.chromorph.extension_runtime:sandboxed_process0:org.chromium.content.app.NativeOnlySandboxedProcessService0:0/u0ai343 for bound-service {org.chromorph.extension_runtime/org.chromium.content.app.NativeOnlySandboxedProcessService0:0}\nE/libc    (25040): SetHeapTaggingLevel: re-enabling tagging after it was disabled is not supported\nW/zygote_next(25040): native_activity_thread::utils: Failed to mallopt(M_BIONIC_SET_HEAP_TAGGING_LEVEL): Invalid argument (os error 22)\nI/zygote_next(25040): native_activity_thread: Hello from the native activity thread! start_seq=1059\nI/zygote_next(25040): native_activity_thread::task: A handler is activated on the thread ThreadId(1)\nI/ileged_process0(25039): Using generational CollectorTypeCMC GC.\nI/zygote_next(25040): native_activity_thread::native_application_thread: bindApplication thread id=ThreadId(3)\nI/zygote_next(25040): native_activity_thread::native_application_thread: setProcessState thread id=ThreadId(3)\nI/adbd    ( 7526): jdwp connection from 25039\nV/BinderSender( 4758): Uid 90343 starts\nI/zygote_next(25040): native_activity_thread::native_application_thread: setProcessState thread id=ThreadId(3)\nV/BinderSender( 4758): Uid 90343 already starts\nD/nativeloader(25039): Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok\nV/BinderSender( 4758): Uid 90343 already starts\nI/ActivityManager( 2030): Scheduling native service – lib: libchromorph_extension_runtime_apk.so, base symbol: NativeChildProcessService_onCreate, nativeLibraryDir: /data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/lib/arm64\nI/ActivityManager( 2030): libPath: /data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/lib/arm64:/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!/lib/arm64-v8a\nI/zygote_next(25040): native_activity_thread::native_application_thread: scheduleCreateService thread id=ThreadId(3)\nI/zygote_next(25040): native_activity_thread::native_application_thread: scheduleBindService thread id=ThreadId(3)\nD/CompatChangeReporter(25039): Compat change id reported: 333566037; UID 10222; state: ENABLED\nD/ApplicationLoaders(25039): Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s\nI/FontLog ( 9846): (REDACTED) Font PFD returned from cache for %s\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s (compat=%s)\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s\nI/FontLog ( 9846): (REDACTED) Font PFD returned from cache for %s\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s\nI/FontLog ( 9846): (REDACTED) Font PFD returned from cache for %s\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s\nI/FontLog ( 9846): (REDACTED) Font PFD returned from cache for %s\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s\nI/FontLog ( 9846): (REDACTED) Font PFD returned from cache for %s\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s\nI/FontLog ( 9846): (REDACTED) Font PFD returned from cache for %s\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nI/FontLog ( 9846): (REDACTED) Received query %s, URI %s\nI/FontLog ( 9846): (REDACTED) Query [%s] resolved to %s\nI/FontLog ( 9846): (REDACTED) Font PFD returned from cache for %s\nI/FontLog ( 9846): (REDACTED) Fetch %s end status %s\nI/FontLog ( 9846): (REDACTED) Pulling font file for id = %d, cache size = %d\nD/nativeloader(25039): Configuring clns-9 for other apk /data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk. target_sdk_version=37, uses_libraries=, library_path=/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/lib/arm64:/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand:/data/user/0/org.chromorph.extension_runtime\nV/GraphicsEnvironment(25039): Currently set values for:\nV/GraphicsEnvironment(25039):   angle_gl_driver_selection_pkgs=[]\nV/GraphicsEnvironment(25039):   angle_gl_driver_selection_values=[]\nV/GraphicsEnvironment(25039): org.chromorph.extension_runtime is not listed in per-application setting\nV/GraphicsEnvironment(25039): No special selections for ANGLE, returning default driver choice\nV/GraphicsEnvironment(25039): Updatable production driver is not supported on the device.\nD/CompatChangeReporter(25039): Compat change id reported: 407952621; UID 10222; state: ENABLED\nD/CompatChangeReporter(25039): Compat change id reported: 419020719; UID 10222; state: ENABLED\nI/GoLog   (10631): from 127.0.0.1:45332 accepted //47.97.124.22:443 [socks -> direct]\nD/CompatChangeReporter(25039): Compat change id reported: 458413887; UID 10222; state: ENABLED\nI/cr_ChildProcessService(25039): Creating new ChildProcessService pid=25039\nD/nativeloader(25039): Load /data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!/lib/arm64-v8a/libchromorph_extension_runtime_apk.so using class loader ns clns-9 (caller=/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!classes2.dex): ok\nI/cr_LibraryLoader(25039): Successfully loaded native library\nW/chromium(25039): [WARNING:../upstream/chromium/src/content/app/android/content_main_android.cc:82] android_setCpu already initialized\nI/AdrenoGLES-0(25039): QUALCOMM build                   : bad34dcf83, I1064ae0a1f\nI/AdrenoGLES-0(25039): Build Date                       : 11/28/25\nI/AdrenoGLES-0(25039): OpenGL ES Shader Compiler Version: E031.41.03.64\nI/AdrenoGLES-0(25039): Local Branch                     : \nI/AdrenoGLES-0(25039): Remote Branch                    : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.13.2.0.11.00.00.856.062\nI/AdrenoGLES-0(25039): Remote Branch                    : NONE\nI/AdrenoGLES-0(25039): Reconstruct Branch               : NOTHING\nI/AdrenoGLES-0(25039): Build Config                     : S P 14.1.4 AArch64\nI/AdrenoGLES-0(25039): Driver Path                      : /vendor/lib64/egl/libGLESv2_adreno.so\nI/AdrenoGLES-0(25039): Driver Version                   : 0676.76.1\nI/AdrenoGLES-0(25039): PFP: 0x01740181, ME: 0x00000000\nI/AdrenoUtils(25039): <ReadGpuID:407>: Reading chip ID through GSL\nD/vulkan  (25039): searching for layers in '/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/lib/arm64'\nD/vulkan  (25039): searching for layers in '/data/app/~~lYdQFSP5J4ys28WKgnEjxQ==/org.chromorph.extension_runtime-1xU0CLaYoP8G6O532VBP1A==/base.apk!/lib/arm64-v8a'\nI/AdrenoVK-0(25039): ===== BEGIN DUMP OF OVERRIDDEN SETTINGS =====\nI/AdrenoVK-0(25039): ===== END DUMP OF OVERRIDDEN SETTINGS =====\nI/AdrenoVK-0(25039): QUALCOMM build          : bad34dcf83, I1064ae0a1f\nI/AdrenoVK-0(25039): Build Date              : 11/28/25\nI/AdrenoVK-0(25039): Shader Compiler Version : E031.41.03.64\nI/AdrenoVK-0(25039): Local Branch            : \nI/AdrenoVK-0(25039): Remote Branch           : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.13.2.0.11.00.00.856.062\nI/AdrenoVK-0(25039): Remote Branch           : NONE\nI/AdrenoVK-0(25039): Reconstruct Branch      : NOTHING\nI/AdrenoVK-0(25039): Build Config            : S P 14.1.4 AArch64\nI/AdrenoVK-0(25039): Driver Path             : /vendor/lib64/hw/vulkan.adreno.so\nI/AdrenoVK-0(25039): Driver Version          : 0676.76.1\nI/AdrenoVK-0(25039): PFP                     : 0x01740181\nI/AdrenoVK-0(25039): ME                      : 0x00000000\nI/AdrenoVK-0(25039): Application Name    : Chromium\nI/AdrenoVK-0(25039): Application Version : 0x00000000\nI/AdrenoVK-0(25039): Engine Name         : (null)\nI/AdrenoVK-0(25039): Engine Version      : 0x00000000\nI/AdrenoVK-0(25039): Api Version         : 0x00401000\nI/chromium(25039): [INFO:../upstream/chromium/src/third_party/skia/src/gpu/vk/VulkanPreferredFeatures.cpp:463] WARNING: VulkanPreferredFeatures::addFeaturesToQuery() was not called\nI/chromium(25039): \nI/chromium(25039): [INFO:../upstream/chromium/src/third_party/skia/src/gpu/vk/VulkanPreferredFeatures.cpp:466] WARNING: VulkanPreferredFeatures::addFeaturesToEnable() was not called\nI/chromium(25039): \nW/AudioCapabilities(25039): Unsupported mediaType audio/alac\nW/AudioCapabilities(25039): Unsupported mediaType audio/x-ape\nW/AudioCapabilities(25039): Unsupported mediaType audio/dsd\nW/AudioCapabilities(25039): Unsupported mediaType audio/amr-wb-plus\nW/AudioCapabilities(25039): Unsupported mediaType audio/amr-wb+\nW/AudioCapabilities(25039): Unsupported mediaType audio/x-ms-wma\nW/AudioCapabilities(25039): Unsupported mediaType audio/alac\nW/AudioCapabilities(25039): Unsupported mediaType audio/x-ape\nI/GoLog   (10631): from 127.0.0.1:45336 accepted //47.242.92.56:443 [socks -> direct]\nW/VideoCapabilities(25039): Unsupported mime image/vnd.android.heic\nW/AudioCapabilities(25039): Unsupported mime audio/alac\nW/AudioCapabilities(25039): Unsupported mime audio/x-ape\nW/AudioCapabilities(25039): Unsupported mime audio/dsd\nW/AudioCapabilities(25039): Unsupported mime audio/amr-wb-plus\nW/AudioCapabilities(25039): Unsupported mime audio/amr-wb+\nW/AudioCapabilities(25039): Unsupported mime audio/x-ms-wma\nW/AudioCapabilities(25039): Unsupported mime audio/alac\nW/AudioCapabilities(25039): Unsupported mime audio/x-ape\nD/FileUtils( 2030): Rounded bytes from 11733299200 to 16000000000\nW/VideoCapabilities(25039): Unsupported mime image/vnd.android.heic\nW/VideoCapabilities(25039): Unsupported mime image/vnd.android.heic\nI/GoLog   (10631): from 127.0.0.1:45348 accepted //47.242.92.56:443 [socks -> direct]\nI/GoLog   (10631): from 127.0.0.1:45374 accepted //www.okx-dns.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:45364 accepted //www.okx-dns.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:45384 accepted //www.okx-dns.com:443 [socks >> proxy]\nI/zygote_next(25040): native_activity_thread::native_application_thread: setProcessState thread id=ThreadId(4)\nI/GoLog   (10631): from 127.0.0.1:45400 accepted //www.okx-dns.com:443 [socks >> proxy]\nI/binder  ( 8545): 8483:8545 ioctl c0306201 6fd4cad230 returned -11\nI/binder  ( 8545): 8483:8545 ioctl c0306201 6fd4cad1b0 returned -11\nI/GoLog   (10631): from 127.0.0.1:45410 accepted //47.97.124.22:443 [socks -> direct]\nI/GoLog   (10631): from 127.0.0.1:45418 accepted //www.okx-dns.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:45434 accepted //gitee.com:443 [socks -> direct]\nI/GoLog   (10631): from 127.0.0.1:45442 accepted //www.okx-dns.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:45458 accepted //www.okx-dns1.com:443 [socks >> proxy]\nD/FileUtils( 2030): Rounded bytes from 11733299200 to 16000000000\nI/GoLog   (10631): from 127.0.0.1:45460 accepted //www.okx-dns1.com:443 [socks >> proxy]\nI/WifiHAL ( 1491): event received NL80211_CMD_VENDOR, vendor_id = 0x1374, subcmd = 0xd\nI/cnss-daemon( 2363): nl80211 response handler invoked\nI/cnss-daemon( 2363): nl80211_response_handler: cmd 103, vendorID 4980, subcmd 13  received\nI/GoLog   (10631): from 127.0.0.1:45470 accepted //www.okx-dns1.com:443 [socks >> proxy]\nI/GoLog   (10631): from 127.0.0.1:45482 accepted //www.okx-dns1.com:443 [socks >> proxy]\nI/binder  ( 8545): 8483:8545 ioctl c0306201 6fd4cad230 returned -11\nI/binder  ( 8545): 8483:8545 ioctl c0306201 6fd4cad1b0 returned -11\nI/GoLog   (10631): from 127.0.0.1:45498 accepted //www.okx-dns1.com:443 [socks >> proxy]\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:dumpsys activity service org.chromorph.extension_runtime/.ExtensionRuntimeService'\nD/ActivityManager( 2030): freezer override set to true\nD/ActivityManager( 2030): freezer override set to false\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:run-as org.chromorph.extension_runtime cat /data/user/0/org.chromorph.extension_runtime/app_chromorph_extension_runtime/extension_profile/Preferences'\nI/adbd    ( 7526): adbd service requested 'shell,v2,TERM=xterm-kitty,raw:logcat -d -v brief -t 800'\n",
+  "device_cleanup": {
+    "force_stop_exit_code": 0,
+    "screen_locked": true
+  }
+}

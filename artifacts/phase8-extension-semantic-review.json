@@ -1,0 +1,326 @@
+{
+  "kind": "static-semantic-review",
+  "scope": "Phase 8 G3 service-only extension runtime",
+  "reviewed_at": "2026-12-12",
+  "workflow_run": "wf_54340007-956",
+  "git_head": "5fd83f2",
+  "dimensions": [
+    {
+      "key": "extension-semantics",
+      "findings": [
+        {
+          "file": "engine/extension_apk/chromorph_browser_context.cc",
+          "line": 17,
+          "severity": "important",
+          "summary": "BrowserContext 未标记为 live，KeyedService 生命周期不完整",
+          "failure_scenario": "StartExtensionRuntime 创建 ChromorphBrowserContext 时没有调用 BrowserContextDependencyManager::MarkBrowserContextLive(context)，随后直接调用 CreateBrowserContextServices()。CreateContextServices() 入口 AssertContextWasntDestroyed() 在启用 tight registration 的构建下会检查该 context 已注册；即使非 tight 构建允许继续，卸载时的 PerformInterlockedTwoPhaseShutdown 也会 MarkContextDead()，但没有对应的 live 注册，存在生命周期账簿不一致。所有实际加载路径都在该调用之后，因此这是加载路径上的失败。",
+          "verification": {
+            "verdict": "refuted",
+            "reason": "当前 engine/extension_apk/extension_runtime_jni.cc:175-178 已在 CreateBrowserContextServices 之前调用 BrowserContextDependencyManager::MarkBrowserContextLive，且所有相关 factory 都在该调用前通过 GetInstance 注册；MarkContextDead 与 live 记账成对。原问题已被修复，当前源码不触发。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/chromorph_extension_system.cc",
+          "line": 135,
+          "severity": "important",
+          "summary": "ExtensionSystem 工厂依赖集不完整，加载时底层 KeyedService 可能缺失",
+          "failure_scenario": "ChromorphExtensionSystemFactory 的依赖只列 ExtensionPrefsFactory 和 ExtensionRegistryFactory，但 ExtensionSystem 通过构造 StateStore、UserScriptManager、ServiceWorkerManager 等使用 ExtensionSystem::Get/UserPrefs/ValueStore 组件；与 ChromeExtensionSystemSharedFactory 相比缺少 ProcessManagerFactory、RendererStartupHelperFactory、ServiceWorkerTaskQueueFactory 等关键依赖。CreateBrowserContextServices 按依赖顺序创建服务时，可能在 task queue / renderer helper 尚未存在时构造系统并被加载路径使用，导致 ExtensionSystem::Get(browser_context) 返回的对象缺少底层服务或使用时解引用空指针（例如 task_queue_util.cc 中 ServiceWorkerTaskQueue::Get(browser_context) 后直接 queue->ActivateExtension）。",
+          "verification": {
+            "verdict": "refuted",
+            "reason": "当前 engine/extension_apk/chromorph_extension_system.cc:140-146 已同时 DependsOn ExtensionPrefs、ExtensionRegistry、ProcessManagerFactory 和 RendererStartupHelperFactory；ExtensionRegistrar 构造函数也通过 ProcessManager::Get 获取服务。未显式注册 ServiceWorkerTaskQueueFactory，但本项目 Android 构建 use_blink=true 导致 KEYED_SERVICE_HAS_TIGHT_REGISTRATION=false，ServiceWorkerTaskQueue::Get 会懒注册工厂且 FindOrCreateMapping 会建立 kContextInitialized 映射，不产生原描述的解引用空指针。原失败路径不成立。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/chromorph_extension_system.cc",
+          "line": 46,
+          "severity": "nit",
+          "summary": "InitForRegularProfile 判重与 ready 信号状态不一致",
+          "failure_scenario": "ChromorphExtensionSystem 的 three StateStore 在构造函数里基于 context->GetPath() 构造，但 ExtensionSystem 创建发生在 BrowserContext 构造完成（含 SimpleFactoryKey 关联）后；如果后续 StateStore::Init 被 PostTask 延迟（deferred_load=true），OneShotEvent/KeyedService shutdown 与后台文件线程回调交错时，缺少对 context 生命周期的显式约束。更重要的是 InitForRegularProfile() 用 user_script_manager_ 判重，而 state/rules/script stores 在构造函数创建，若 CreateBrowserContextServices 因依赖再次实例化或 InitForRegularProfile 被调用第二次，ready_ 不会被重置，SignalReady 第二次会 CHECK。加载路径上 StartExtensionRuntime 每次 Start 都重建 context，但同一进程内若已有 ready 信号残留则失败。",
+          "verification": {
+            "verdict": "refuted",
+            "reason": "ready_ 是每个 ChromorphExtensionSystem 实例自身的 OneShotEvent。NativeStop 销毁 BrowserContext 后会销毁旧 ExtensionSystem；下一次 Start 创建新 context 和新的 ExtensionSystem，ready_ 重置。StartExtensionRuntime 每次只在 line 217 调用一次 SignalReady，InitForRegularProfile（line 48-50）判重保护同一实例。原 '残留 ready 信号导致二次 CHECK' 的触发条件不存在。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/extension_runtime_jni.cc",
+          "line": 225,
+          "severity": "important",
+          "summary": "JNI 入口无线程亲和断言，Stop 可从错误线程销毁 KeyedService",
+          "failure_scenario": "JNI_ExtensionRuntimeService_NativeStart 在 Java Service.onCreate 主线程/UI Looper 上执行完整加载路径，包括 LoadUnpacked（文件 IO）以及 CommitPendingWrite + RunLoop::Run()。PrefService 的 sequence_checker 要求所有访问在同一序列，这里 sync 文件写入回调 run_loop.QuitClosure 在同一 UI 线程执行是可以的，但整个 Start 期间阻塞 UI 线程；更关键的是 NativeStop 未做任何线程亲和检查，若从非 UI 线程调用 loader.reset()/context.reset()，则 BrowserContext 析构中的 PerformInterlockedTwoPhaseShutdown、SimpleKeyMap Dissociate 与 UI 线程上 KeyedService 的 sequence_checker 冲突并触发 CHECK/DCHECK。NativeStart 同样缺少 CHECK_CURRENTLY_ON(BrowserThread::UI)，线程错误时 KeyedService/UserPrefs/OneShotEvent::Signal 的 sequence_checker 会直接失败。",
+          "verification": {
+            "verdict": "refuted",
+            "reason": "当前 engine/extension_apk/extension_runtime_jni.cc:244 和 :255 已分别为 NativeStart/NativeStop 加上 DCHECK_CURRENTLY_ON(BrowserThread::UI)。Java 侧 onCreate/onDestroy 都在主线程调用，且项目构建 dcheck_always_on=false/is_debug=false，正常调用链不会跨线程。原 '无线程亲和断言、Stop 可从错误线程销毁' 的当前代码假设已被修复。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/chromorph_extensions_browser_client.cc",
+          "line": 71,
+          "severity": "important",
+          "summary": "SetMainContext 生命周期未清理导致重启时 DCHECK 或悬垂指针",
+          "failure_scenario": "ChromorphExtensionsBrowserClient::SetMainContext 设置的是 raw_ptr，NativeStop 中 context.reset() 销毁 BrowserContext 后没有把 main_context_ 清回 nullptr。由于 ExtensionsBrowserClient 是进程级单例且不会随 context 销毁，下一次 NativeStart 调用 SetMainContext 会触发 DCHECK(!main_context_)（debug 构建直接 abort）。在 release 构建中 main_context_ 悬垂，GetContextRedirectedToOriginal/GetOriginalContext 等返回已释放指针，下一次 Start 的 keyed service 查找直接 UAF。",
+          "verification": {
+            "verdict": "refuted",
+            "reason": "当前 engine/extension_apk/extension_runtime_jni.cc:257-268 在 context.reset() 后显式调用 ChromorphExtensionsBrowserClient::ClearMainContext()；对应实现在 engine/extension_apk/chromorph_extensions_browser_client.cc:79-81 把 main_context_ 置 nullptr。重启时 SetMainContext 不再触发 DCHECK，也不会返回悬垂指针。原问题已修复。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/chromorph_extension_loader.cc",
+          "line": 32,
+          "severity": "important",
+          "summary": "registrar 初始化缺少完整前置依赖校验",
+          "failure_scenario": "ChromorphExtensionLoader::Init() 取 ExtensionRegistrar::Get(context_) 后调用 AddNewOrUpdatedExtension。上游 AddNewOrUpdatedExtension 第一行是 delegate_->GetDisableReasonsOnInstalled(...) 并继续调用 extension_prefs_->OnExtensionInstalled、delayed_install_manager_->Remove；前置要求 registrar 由 ExtensionRegistrarFactory 创建并 Init 过。这里 factory 依赖链若因未注册 main context 或依赖顺序导致 ExtensionRegistry/ExtensionPrefs 为空，ExtensionRegistrar 构造函数中的 ExtensionPrefs::Get/ExtensionRegistry::Get 会产生空指针随后解引用。加载路径在 Init 之后立即 AddNewOrUpdatedExtension，没有对 registry/prefs 做可恢复校验。",
+          "verification": {
+            "verdict": "refuted",
+            "reason": "当前 engine/extension_apk/extension_runtime_jni.cc:183-188 在加载前显式校验 ExtensionPrefs::Get、ExtensionRegistry::Get 和 ExtensionRegistrar::Get；engine/extension_apk/chromorph_extension_loader.cc:32-45 还检查 registrar 与 IsInitialized，失败会返回带 stage 的错误。相关工厂均在 MarkBrowserContextLive 之前注册，原 '前置依赖为空后仍加载' 的路径已被拦截。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/chromorph_extensions_browser_client.cc",
+          "line": 222,
+          "severity": "important",
+          "summary": "CreateExtensionHostDelegate 返回 nullptr，background page 加载会解引用空指针",
+          "failure_scenario": "ChromorphExtensionsBrowserClient::CreateExtensionHostDelegate() 返回 nullptr。ExtensionHost 构造函数立即把返回值赋给 delegate_ 并 DCHECK(delegate_)，后续 LoadInitialURL 会调用 delegate_->OnExtensionHostCreated。任何带 background page / popup 的扩展（非 smoke 的 MV3 最小扩展）在被 AddNewOrUpdatedExtension 激活时都会走到 ProcessManager::CreateBackgroundHostForExtensionLoad -> new ExtensionHost -> 解引用空 delegate，导致崩溃。",
+          "verification": {
+            "verdict": "confirmed",
+            "reason": "当前 engine/extension_apk/chromorph_extensions_browser_client.cc:226-229 的 CreateExtensionHostDelegate() 仍返回 nullptr，且 engine/extension_apk/chromorph_extensions_browser_client.cc:213-216 的 GetProcessManagerDelegate() 返回 nullptr，不阻止后台页。带 persistent background page 的扩展通过 AddNewOrUpdatedExtension 激活后，SignalReady 触发 ProcessManager 构造时注册的 ready().Post → MaybeCreateStartupBackgroundHosts → CreateBackgroundHostForExtensionLoad → new ExtensionHost；上游 extension_host.cc:137 取 delegate_，:170 直接 delegate_->OnExtensionHostCreated，release 构建 DCHECK 关闭后即空指针解引用。当前 smoke MV3 无 background page 不触发，但 LoadUnpacked 接受任意目录，真实扩展可触发。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/chromorph_extension_loader.cc",
+          "line": 49,
+          "severity": "nit",
+          "summary": "LoadUnpacked 未校验扩展路径规范性",
+          "failure_scenario": "ChromorphExtensionLoader::LoadUnpacked 加载任意目录并以 kUnpacked 位置调用 AddNewOrUpdatedExtension，但没有先校验 extension->path() 是否为规范/绝对路径。ExtensionPrefs::MakePathsRelative 与 ScopedExtensionPrefUpdate 写入的 path 可用于后续 ExtensionRegistry/ExtensionProtocol 定位文件；如果传入相对路径或含 .. 的路径，后续加载/资源解析可能指向非预期目录。这是潜在安全语义缺陷，但不属于明确的 CHECK/解引用路径，故低优先级。",
+          "verification": {
+            "verdict": "refuted",
+            "reason": "该条本身标注为 nit 且自述无明确 CHECK/解引用路径。实际调用入口 engine/extension_apk/extension_runtime_jni.cc:107-109 从 Java 的 getDir(...).getAbsolutePath() 获取应用私有目录下的绝对路径；上游 file_util::LoadExtension 直接用该路径生成扩展 ID/读取资源。当前没有其他外部传入相对路径或 '..' 的调用点，原风险场景不在本项目加载路径中触发。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/extension_runtime_jni.cc",
+          "line": 131,
+          "severity": "nit",
+          "summary": "ExtensionPrefs 注册覆盖检查通过，无缺陷",
+          "failure_scenario": "ExtensionPrefs::RegisterProfilePrefs 只注册 extensions.* / pinned 等 pref；加载路径还会通过 ExtensionPrefs::PopulateExtensionInfoPrefs 写入一些嵌套键（如 kPrefIncognitoPreferences、kPrefContentSettings 等），这些是 extensions 字典内的子键，不需要单独注册，因此 pref 覆盖本身足够。PermissionsManager::RegisterProfilePrefs 也注册了 kUserPermissions。该方向未发现明确缺失，不报重要问题。",
+          "verification": {
+            "verdict": "refuted",
+            "reason": "该发现自述 '未发现明确缺失，不报重要问题'，本身即无缺陷结论。当前 engine/extension_apk/extension_runtime_jni.cc:134-135 同时调用 ExtensionPrefs::RegisterProfilePrefs 与 PermissionsManager::RegisterProfilePrefs；上游 ExtensionPrefs::RegisterProfilePrefs 注册 kExtensions 字典，kPrefIncognitoPreferences/kPrefContentSettings 等为其子键，无需单独注册。该条不成立。"
+          }
+        }
+      ],
+      "review_status": "reviewed and adversarially verified"
+    },
+    {
+      "key": "apk-packaging",
+      "findings": [
+        {
+          "file": "engine/extension_apk/java/AndroidManifest.xml.jinja2",
+          "line": 30,
+          "severity": "important",
+          "summary": "Manifest 缺少 Chromium content 子进程 Service 声明和 NUM_PRIVILEGED_SERVICES 元数据",
+          "failure_scenario": "ExtensionRuntimeService.java:49-53 以 singleProcess=false 启动完整 content browser。任何 renderer/gpu/utility 子进程创建都会进入 ChildProcessLauncherHelperImpl.getConnectionAllocator()：特权进程走 ChildConnectionAllocator.create() 读取 org.chromium.content.browser.NUM_PRIVILEGED_SERVICES meta-data，缺失时直接抛 RuntimeException；沙箱进程走 createVariableSize()/checkServiceExists() 查找 org.chromium.content.app.SandboxedProcessService0，当前 APK 的 merged manifest 只有 ExtensionRuntimeService（及 AndroidX InitializationProvider），PackageManager.getServiceInfo() 会抛 NameNotFoundException。结果是子进程启动失败，扩展运行时不能承载页面/Worker。对照 upstream content/shell/android/shell_apk/AndroidManifest.xml.jinja2:58-92，必须声明 SandboxedProcessService0..、NativeOnlySandboxedProcessService0..、PrivilegedProcessService0.. 并设置 NUM_PRIVILEGED_SERVICES。",
+          "verification": {
+            "verdict": "uncertain",
+            "reason": "清单缺失可被静态确认：engine/extension_apk/java/AndroidManifest.xml.jinja2 只声明 ExtensionRuntimeService；本地已构建 APK 的 aapt2 xmltree 也只含该 Service 与 AndroidX InitializationProvider，没有 SandboxedProcessService0、PrivilegedProcessService0 或 NUM_PRIVILEGED_SERVICES。上游 ChildProcessLauncherHelperImpl.getConnectionAllocator() 确实会在特权进程读取该 meta-data，缺失则 RuntimeException；ChildConnectionAllocator.create()/createVariableSize() 的 checkServiceExists() 也会查找对应 Service0，缺失则 NameNotFoundException。但这不足以证实现有 G3 路径必然触发：engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java 启动的是无页面、无 Worker 的最小 manifest-only 扩展，startGpuProcess=false；engine/extension_apk/extension_runtime_jni.cc 只做 PrefService、BrowserContext、Registry 与 unpacked 加载。当前未发现创建 RenderProcessHost/ServiceWorker 或调用 ChildProcessLauncherHelper 的项目代码，Android 网络服务和低内存 GPU 还可走 in-process。因此这是未来承载页面/Worker 时很可能会暴露的清单前置缺口，但当前是否实际触发无法仅靠静态审查确认。"
+          }
+        }
+      ],
+      "review_status": "reviewed and adversarially verified"
+    },
+    {
+      "key": "content-startup",
+      "review_status": "reviewed and adversarially verified",
+      "findings": [
+        {
+          "file": "engine/extension_apk/extension_main_delegate.cc",
+          "line": 112,
+          "summary": "资源包缺失时使用 CHECK_GE 直接终止进程，而同文件其他启动失败路径仅以 DCHECK/退出码表示；上游 Shell 对同一场景仅 DCHECK，并且还有磁盘 pak 兜底。",
+          "failure_scenario": "真机 APK 的 asset 压缩/打包方式异常、资源被裁剪或 OpenApkAsset 返回 -1 时，PreSandboxStartup 在 Java 同步启动的 ContentMain.start() 内立即 CHECK 失败，进程崩溃且 Java 层无法形成可读的启动失败状态。",
+          "severity": "important",
+          "verification": {
+            "verdict": "uncertain",
+            "reason": "当前 extension_main_delegate.cc:102-121 在 OpenApkAsset 返回 -1 时确实执行 CHECK_GE 并终止进程；上游 content/shell/app/shell_main_delegate.cc:382-407 有磁盘 pak 兜底且只 DCHECK_GE。release 下 CHECK 仍生效，但 G3 正常 APK 把该 pak 作为必需 asset，触发依赖打包/裁剪异常；G3 真机尚未执行，无法确认最小路径必然触发。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/extension_content_client.cc",
+          "line": 20,
+          "summary": "AddAdditionalSchemes() 只注册 chrome-extension 及 content scheme，遗漏 Chrome 在 Android 上注册的 chrome-native、chrome-search、web-distiller、android-app 等 standard/secure/savable/empty/noAccess/referrer scheme。",
+          "failure_scenario": "扩展或 content 运行时解析 chrome://、chrome-native://、android-app:// 等 URL 时，scheme registry 已由 content 启动锁定；这些 URL 会被当作非标准/外部协议，导航或权限判断进入错误分支（如 NavigationRequest::IsExternalProtocol、ChildProcessSecurityPolicyImpl 的 external 判定），导致功能启动后不可用而非正常加载。",
+          "severity": "important",
+          "verification": {
+            "verdict": "uncertain",
+            "reason": "extension_content_client.cc:20-36 相比上游 chrome/common/chrome_content_client.cc 确实遗漏 chrome-native、chrome-search、web-distiller、android-app 等注册；Shell 同场景只注册 content scheme。G3 manifest-only 样例不导航这些 URL，未影响启动；承载普通页面、Worker 或 chrome:// 等 URL 时会出现 scheme 分类错误，属于 G4 前置条件。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/extension_browser_client.cc",
+          "line": 22,
+          "summary": "IsHandledURL() 只承认 chrome-extension://；上游 Shell/Chrome 至少还承认 http/https/ws/wss/blob/filesystem/data/file/chrome/devtools 等 scheme。",
+          "failure_scenario": "Chrome content 在 NavigationRequest::IsExternalProtocol() 与 ChildProcessSecurityPolicyImpl::CanRequestURL() 中调用此方法。同步启动后加载任何普通 http/https/data/file URL 时会被判为 external protocol，导航/子资源请求被错误拦截或交给外部处理，扩展运行时表现为启动后无法正常工作。",
+          "severity": "important",
+          "verification": {
+            "verdict": "uncertain",
+            "reason": "extension_browser_client.cc:22-24 确实只承认 chrome-extension://，上游 Shell 与 Chrome 还承认 http/https/ws/wss/blob/filesystem/data/file/chrome/devtools 等。NavigationRequest::IsExternalProtocol 与 ChildProcessSecurityPolicyImpl::CanRequestURL 会调用该方法；缺陷真实，但 G3 manifest-only 不创建页面或普通导航，G4 承载页面时必然需要修正。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/extension_browser_main_parts.cc",
+          "line": 17,
+          "summary": "在 PreEarlyInitialization() 中无条件调用 net::NetworkChangeNotifier::SetFactory()；上游 net 实现在该全局 factory 已存在时直接 CHECK。",
+          "failure_scenario": "应用进程此前已创建 native NetworkChangeNotifier（其他组件初始化或重复启动路径），BrowserMainRunner::Initialize() 执行到 PreEarlyInitialization() 时触发 CHECK(!g_network_change_notifier_factory)，在 ContentMain.start() 同步栈中崩溃。",
+          "severity": "pre_existing",
+          "verification": {
+            "verdict": "refuted",
+            "reason": "extension_browser_main_parts.cc:17-20 虽无条件调用 SetFactory，上游 network_change_notifier.cc 在 factory 已存在时 CHECK；但 G3 启动链中 Java 侧只初始化 Java 单例，不设置 native 全局 factory，BrowserMainLoop 在 PreEarlyInitialization 之后才 CreateIfNeeded，Shell Android 实现同样无条件 SetFactory。当前 G3 可达路径中 CHECK 条件不成立。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/extension_main_delegate.cc",
+          "line": 85,
+          "summary": "BrowserMainRunner::Initialize() 失败后仅 DCHECK_LT，在 release/DCHECK 关闭构建中仍 release runner 并返回 0。",
+          "failure_scenario": "Initialize() 返回正错误码（早期初始化、toolkit 或 startup 任务失败）时，通知浏览器已启动成功；Java startBrowserProcessesSync() 继续调用 nativeStart()，随后对尚未完成建立的 BrowserContext/keyed service/UI 线程设施执行操作，产生空指针或线程 CHECK 崩溃。",
+          "severity": "important",
+          "verification": {
+            "verdict": "uncertain",
+            "reason": "extension_main_delegate.cc:81-88 与上游 shell_main_delegate.cc Android 路径一样，Initialize 失败后只 DCHECK_LT、release runner 并返回 0；release 关闭 DCHECK，错误码不会阻止 Java 继续 nativeStart，问题本身真实，但正常 G3 最小启动路径没有证据证明 Initialize 会返回正错误码。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/extension_main_delegate.cc",
+          "line": 56,
+          "summary": "直接使用 ChromeExtensionsClient 构造并 Set，未经过生产路径 ScopedChromeExtensionsClient 补充的 delegated availability checks 与平台 API providers。",
+          "failure_scenario": "ExtensionsClient::Set() 会调用 DoInitialize()，随后 LoadExtension 解析 manifest/权限和 API feature 时，ExtensionsClient::GetAPISchema()/CreateFeatureProvider() 查不到对应 provider；MV3 扩展加载失败，若某权限或 manifest handler 对空 schema 使用非空断言则会在 nativeStart 同步栈中崩溃。",
+          "severity": "important",
+          "verification": {
+            "verdict": "refuted",
+            "reason": "ChromeExtensionsClient 构造函数已包含 CoreExtensionsAPIProvider 与 ChromeExtensionsAPIProvider，ExtensionsClient::Set 会 DoInitialize；ScopedChromeExtensionsClient 额外提供的 delegated availability checks、controlled frame、平台 apps 与 ChromeOS provider 在本项目 enable_platform_apps=false、非 ChromeOS 下不影响 G3 最小 MV3 storage；G2 真机 manifest 冒烟已验证该直接使用方式。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/extension_runtime_jni.cc",
+          "line": 256,
+          "summary": "NativeStop() 在销毁 BrowserContext 前先从 ExtensionsBrowserClient 清除 main context，但所有扩展 keyed service 的 GetContextRedirectedToOriginal()/GetForBrowserContext() 都依赖该指针。",
+          "failure_scenario": "Service 被销毁时 ChromorphBrowserContext 析构触发 BrowserContextDependencyManager keyed-service shutdown；ExtensionPrefs、ExtensionRegistry、ProcessManager 等服务的关闭逻辑经重定向工厂查找 context，此时 main_context_ 已为 nullptr，得到 nullptr 后在访问 pref 或 observer 时崩溃。",
+          "severity": "important",
+          "verification": {
+            "verdict": "refuted",
+            "reason": "extension_runtime_jni.cc:254-269 先 reset loader、context、prefs，之后才调用 ClearMainContext；ChromorphBrowserContext 析构中的 keyed-service shutdown 执行时 main_context_ 仍指向正在销毁的 context，当前代码顺序已正确，不会拿到 nullptr。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/extension_main_delegate.cc",
+          "line": 44,
+          "summary": "PreSandboxStartup() 只初始化 ResourceBundle，遗漏 Android BrowserMainParts/BasicStartupComplete 中的 Compositor::Initialize() 与 crash key 初始化。",
+          "failure_scenario": "后续内容层创建 RenderWidgetHostViewAndroid 时按 CompositorImpl::IsInitialized() 选择浏览器合成器路径；未初始化的 compositor 状态使视图走错构造分支，或依赖 crash key 的日志/崩溃上报路径访问未初始化全局，导致 STARTUP 失败时难以及时暴露具体错误并在部分路径上 CHECK。",
+          "severity": "pre_existing",
+          "verification": {
+            "verdict": "uncertain",
+            "reason": "extension_main_delegate.cc:44-46 确实只初始化 ResourceBundle，上游 Shell/Chrome Android 另有 Compositor::Initialize 与 crash key 初始化；但 G3 无 Activity、无窗口、无 renderer view，CompositorImpl::IsInitialized 分支不会进入，crash key 主要影响诊断。属于 G4 承载页面与崩溃诊断的前置条件。"
+          }
+        },
+        {
+          "file": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
+          "line": 46,
+          "summary": "两参数 startForeground() 依赖系统从 manifest 推断 foregroundServiceType；上游 Chromium 在 API 29+ 使用显式传 type 的三参数版本。",
+          "failure_scenario": "Android 14/15 从后台启动 exported dataSync 前台服务且未满足对应前台服务类型限制时，Service.startForeground() 抛 ForegroundServiceStartNotAllowedException/安全异常；异常发生在 startBrowserProcessesSync() 之前，整个内容层启动链无法开始。",
+          "severity": "important",
+          "verification": {
+            "verdict": "uncertain",
+            "reason": "ExtensionRuntimeService.java:43-53 的两参数 startForeground 会在 G3 启动前调用，上游 ForegroundServiceUtils.java 在 API 29+ 使用显式三参数版本；当前 manifest 已声明 FOREGROUND_SERVICE_DATA_SYNC 与 foregroundServiceType=dataSync，是否抛 ForegroundServiceStartNotAllowedException 取决于后台启动限制和平台类型检查，无真机结果无法确认必然触发。"
+          }
+        }
+      ]
+    }
+  ],
+  "pending_dimensions": [],
+  "summary": {
+    "findings": 19,
+    "refuted": 11,
+    "confirmed": 1,
+    "uncertain": 7
+  },
+  "g4_prerequisites": [
+    {
+      "status": "confirmed",
+      "g3_triggered": false,
+      "file": "engine/extension_apk/chromorph_extensions_browser_client.cc",
+      "symbols": [
+        "CreateExtensionHostDelegate",
+        "GetProcessManagerDelegate"
+      ],
+      "reason": "background-page activation constructs ExtensionHost; upstream extension_host.cc dereferences the null delegate"
+    },
+    {
+      "status": "uncertain",
+      "g3_triggered": false,
+      "file": "engine/extension_apk/java/AndroidManifest.xml.jinja2",
+      "symbols": [
+        "SandboxedProcessService0",
+        "PrivilegedProcessService0",
+        "NUM_PRIVILEGED_SERVICES"
+      ],
+      "reason": "merged manifest lacks content child-process services; current manifest-only G3 path does not spawn renderers, so it does not trigger yet"
+    },
+    {
+      "status": "uncertain",
+      "g3_triggered": false,
+      "file": "engine/extension_apk/extension_content_client.cc",
+      "symbols": [
+        "AddAdditionalSchemes"
+      ],
+      "reason": "missing chrome-native/chrome-search/web-distiller/android-app and related schemes; page and extension URL handling will misclassify them"
+    },
+    {
+      "status": "uncertain",
+      "g3_triggered": false,
+      "file": "engine/extension_apk/extension_browser_client.cc",
+      "symbols": [
+        "IsHandledURL"
+      ],
+      "reason": "only chrome-extension is handled; ordinary http/https/data/file navigation would be treated as external protocol"
+    },
+    {
+      "status": "uncertain",
+      "g3_triggered": false,
+      "file": "engine/extension_apk/extension_main_delegate.cc",
+      "symbols": [
+        "PreSandboxStartup",
+        "Compositor::Initialize"
+      ],
+      "reason": "Compositor and crash-key initialization are missing for extension page renderer views and diagnostics"
+    }
+  ],
+  "content_startup_review": "separate read-only reviewer and adversarial verifier on 2026-12-12; the original workflow agent for this dimension was terminated by the harness before returning",
+  "review_status": "complete: three dimensions reviewed and adversarially verified",
+  "verifier_prompt_note": "the content-startup verifier prompt accidentally repeated finding 1 as index 10; that duplicate verdict was discarded",
+  "patch_reviews": [
+    {
+      "scope": "Preferences async commit (nested RunLoop removal, generation guard)",
+      "workflow_run": "wf_1c8a9366-3a5",
+      "findings": 0,
+      "result": "no thread, lifetime or state-race issue found"
+    }
+  ],
+  "on_device_smoke": {
+    "date": "2026-12-12",
+    "device": "Android 16 / SDK 37 / arm64 / 22127RK46C",
+    "apk_sha256": "c5f882ecb093bfaea37842d652562e14daa44472f19805f73a2b3ba5eb3251fe",
+    "checks": "14/14",
+    "evidence": "artifacts/phase8-extension-apk-smoke.json"
+  },
+  "g3_residual_risks": [
+    {
+      "item": "missing resource pak hits CHECK_GE",
+      "status": "not exercised by the normal on-device path"
+    },
+    {
+      "item": "BrowserMainRunner::Initialize failure is treated as success in release",
+      "status": "not exercised by the normal on-device path"
+    },
+    {
+      "item": "two-argument startForeground type inference",
+      "status": "allowed on the tested Android 16 device; other ROMs still unverified"
+    }
+  ]
+}

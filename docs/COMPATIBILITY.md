@@ -2,7 +2,20 @@
 
 本文只记录**实际发生并被验证**的兼容性事实。安装成功不等于兼容；进入 registry 不等于可运行；夹具通过不等于第三方扩展可用。
 
-**基线**：参考运行时 `org.cem.reference`（Chromium `159.0.8154.58` + `android-extensions-support` 最小补丁栈），2026-12-09 真机验收。官方 Chrome 不编译扩展系统，因此官方 Chrome 列全部为“不适用”。
+**基线**：参考运行时 `org.cem.reference`（Chromium `159.0.8154.58` 与 `android-extensions-support` 最小补丁栈），2026-12-09 真机验收。官方 Chrome M158 和完整 EngineHost 的嫁接验证单独记录在 §4–§5。
+
+## Phase 8 独立原生核心
+
+| 验证项 | 制品和环境 | 结果 |
+|---|---|---|
+| manifest、固定扩展 ID、storage 声明和显式 host 权限 | Chromium `159.0.8154.58` 原生核心，Android SDK 37／ARM64 shell 进程 | 真机通过 |
+| 无效版本、非对象及缺失 manifest、超出当前 Chrome 版本、无效路径和缺失或损坏资源 | 同一原生核心制品 | 真机按预期拒绝 |
+| unpacked 扩展安装路径、真实 `ExtensionRegistry` 注册与 `Preferences` 写入 | `ChromorphExtensionRuntime.apk`（G3，Service-only，Chromium `159.0.8154.58`，Android 16／SDK 37 ARM64） | 真机 14/14 通过；静态 15/15。累计 G4 APK 上同一路径复跑仍为 14/14 |
+| MV3 Service Worker 执行、`storage.local` 持久化与 declarativeNetRequest 静态规则 | `ChromorphExtensionRuntime.apk`（G4，同一 Service-only 制品） | 真机 19/19 通过：worker 被 `ProcessManager` 跟踪，storage nonce 跨 force-stop 重启稳定，`g4_static_rules` 加载 2 条规则且重启后保持；静态 15/15。多扩展隔离与扩展 frame 的 `LocalFrameHost` 已按上游接线，`webstorePrivate` 整体在无身份/无安装后端时显式拒绝；前两项待 G5 多扩展／页面夹具 |
+| 扩展上下文间消息、动态 DNR、事件唤醒调度 | 新生产运行时 | 待验证（G5–G7） |
+| 官方 Chrome 兼容、原生 Popup、管理页和第三方 CRX | 新生产运行时与 Loader | 待验证 |
+
+下方关于参考运行时及 M1–M9 的记录沿用各自验证时的制品。Phase 8 基础冒烟复用现有 MV3 夹具做解析输入。 [新运行时证据](../artifacts/phase8-extension-runtime-smoke.json) · [G3 构建清单](../artifacts/phase8-extension-apk-build.json) · [G3 静态证据](../artifacts/phase8-extension-apk-static.json) · [G3 真机证据](../artifacts/phase8-extension-apk-smoke.json) · [G4 构建清单](../artifacts/phase8-extension-g4-build.json) · [G4 静态证据](../artifacts/phase8-extension-g4-static.json) · [G4 真机证据](../artifacts/phase8-extension-g4-smoke.json) · [架构与门禁](architecture/phase8-extension-runtime.md)
 
 ## 1. 状态词表
 

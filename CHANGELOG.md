@@ -9,6 +9,71 @@ software at present.
 
 ### Added
 
+- Phase 8 foundation separates the Android ARM64 `chromorph_extension_runtime`
+  target from the full Chromium reference and EngineHost builds. The native
+  manifest core uses upstream extension loaders, schema and permissions and
+  passes eight on-device checks. The build records GN and Ninja closures,
+  native link evidence, ELF identity and artifact hashes.
+  [Architecture and reproduction](docs/architecture/phase8-extension-runtime.md)
+- Phase 8 G3 builds a Service-only Android APK with no activity or launcher.
+  A foreground service boots the Chromium content browser process in-process,
+  and JNI creates the real `PrefService`, `BrowserContext`, extension keyed
+  services, `ExtensionSystem`, `ExtensionRegistry` and registrar before
+  loading an unpacked MV3 sample. The APK passes fifteen static checks covering
+  package identity, activity absence, the merged service manifest, arm64
+  library packaging, assets, DEX classes, v2 signature, ELF build id, 16 KB
+  segment alignment, `JNI_OnLoad`, JNI service methods, absence of Chrome
+  product symbols in 744,776 defined symbols, presence of the runtime classes,
+  and a 17,763-edge GN closure with zero browser-product targets. Fourteen
+  on-device checks pass on Android 16 arm64: install, service start, real
+  extension fields, process liveness, Preferences persistence, force-stop
+  restart, stable extension id, and persistence across restart.
+  [Build manifest](artifacts/phase8-extension-apk-build.json) ·
+  [Static evidence](artifacts/phase8-extension-apk-static.json) ·
+  [On-device evidence](artifacts/phase8-extension-apk-smoke.json)
+- Phase 8 G3 independent semantic review covers extension semantics, APK
+  packaging and the content startup chain, with every finding adversarially
+  verified. Of 19 findings, one confirmed and four uncertain items are
+  recorded as G4 prerequisites (extension host delegate, content
+  child-process services, URL scheme sets, compositor initialization); three
+  uncertain items are G3 risks exercised by the on-device smoke, and eleven
+  are refuted. No additional blocker was confirmed for the minimal G3 load
+  path. [Review evidence](artifacts/phase8-extension-semantic-review.json)
+- Phase 8 G4 runs real MV3 extension service workers inside the Service-only
+  APK. The manifest now carries an app zygote and the upstream native
+  sandboxed/privileged child-process services; the javaless renderer installs
+  the Chromium extensions renderer client, maps the runtime pak, and routes
+  Service Worker lifecycle callbacks into the extensions dispatcher. The
+  browser client populates `ProcessMap`, exposes the extension associated
+  interfaces (`RendererHost`, `ServiceWorkerHost`, `EventRouter`,
+  `WebRequestHost`), indexes declarativeNetRequest static rulesets at install
+  time, initializes permissions through a no-policy management client, and
+  supplies the webstore delegate. The final APK is 209,203,348 B with a
+  175,966,792 B arm64 library (Build ID `31afacfd6fd798c3`); static checks
+  pass 15/15 and nineteen on-device checks pass on Android 16 arm64, covering
+  worker tracking, `storage.local` persistence across force-stop restart, the
+  `g4_static_rules` static ruleset, and stable extension ids. The G3
+  minimal-path smoke also passes 14/14 on the same final APK.
+  [Build manifest](artifacts/phase8-extension-g4-build.json) ·
+  [Static evidence](artifacts/phase8-extension-g4-static.json) ·
+  [On-device evidence](artifacts/phase8-extension-g4-smoke.json)
+- Phase 8 G4 hardening after an independent adversarial review of the new
+  browser seams. The embedder now implements
+  `DoesSiteRequireDedicatedProcess`/`IsSuitableHost` so two enabled
+  extensions cannot share a renderer and leave `ProcessMap` ambiguous,
+  registers the per-frame `LocalFrameHost` associated interface required by
+  extension pages, and denies the whole `webstorePrivate` function surface
+  with an explicit error because the standalone runtime has neither an
+  `IdentityManager` nor a Web Store install flow.
+  The rebuilt APK is 209,203,348 B (sha256
+  `4fe600adfe1f9ed34c7c77e3799604b6ff8afdf0571dc15648147d5651600772`) with
+  a 175,966,792 B arm64 library (Build ID `8a606651b47de771`). Static checks
+  pass 15/15, the G4 on-device suite passes 19/19, and the G3 minimal path
+  passes 14/14 on the same APK. Multi-extension isolation and extension-page
+  API delivery still need G5 fixtures.
+  [Build manifest](artifacts/phase8-extension-g4-build.json) ·
+  [Static evidence](artifacts/phase8-extension-g4-static.json) ·
+  [On-device evidence](artifacts/phase8-extension-g4-smoke.json)
 - Initial public source release under GPL-3.0-or-later.
 - Phase 6 capability framework: evidence-backed `CapabilityRegistry` (no
   AVAILABLE without validation, no provider stealing a validated contract),
@@ -146,6 +211,17 @@ software at present.
 
 ### Fixed
 
+- G3 on-device startup. `NativeStart` waited for the Preferences write with a
+  nested `base::RunLoop().Run()`, which is `NOTREACHED` on Android because the
+  UI thread is driven by the Java Looper; the write is now asynchronous and a
+  generation counter prevents a stopped run from republishing `ready`. The APK
+  also switched from the child-process-only `content_main_dex_java` to the
+  browser-process `content_java` closure, added the variations JNI
+  implementation it requires, and removed the Google Play Services
+  `GoogleApiActivity` that closure contributes so the manifest stays
+  Service-only. The smoke harness now reads Chromium's nested
+  `extensions.settings` Preferences instead of a flat dotted key. All fourteen
+  on-device checks pass.
 - Cross-process deadlock between the loader and the engine host. Both sides
   called the other's synchronous Binder endpoint while holding their own
   IPC lock; the delivery callback needed that same lock, so the two

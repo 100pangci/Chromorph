@@ -1,6 +1,6 @@
 # CEM 2.0 状态报告
 
-**日期**：2026-12-11
+**日期**：2026-12-12
 **目标宿主**：`com.android.chrome` 159.0.8154.58（锁定）
 **实测宿主**：**`com.android.chrome` 158.0.8127.107**（实测设备，Android 17/SDK 37）
 **Chromium**：`159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`
@@ -10,11 +10,17 @@
 
 本报告只记录**已经发生并被验证**的事实。未完成项明确标注，不以推测代替。
 
+**Phase 8.0 基础阶段（2026-12-11）**：独立 `chromorph_extension_runtime` 已在 Android ARM64 完成真实编译与链接。`.so` 为 4,895,960 B，Build ID `4156909961f36555`。真机 8/8 检查验证了 Chromium manifest、扩展 ID、权限解析及拒绝路径。GN 闭包包含 7,461 个传递目标，完整浏览器产品目标命中数为 0。下一阶段为独立 Content embedder、真实 BrowserContext 和 ExtensionSystem。Phase 7 M1–M9 的验证仍属于完整 EngineHost 基线。 [Phase 8 架构与复现](architecture/phase8-extension-runtime.md) · [制品清单](../artifacts/phase8-extension-runtime-build.json) · [真机记录](../artifacts/phase8-extension-runtime-smoke.json)
+
+**Phase 8 G3（2026-12-12，真机通过）**：Service-only `ChromorphExtensionRuntime.apk` 已真实构建，并在 Android 16（SDK 37）arm64 设备上以 14/14 通过真机冒烟；包名 `org.chromorph.extension_runtime`，无 Activity/Launcher。APK 206,008,468 B，`libchromorph_extension_runtime_apk.so` 172,886,600 B，Build ID `526f7014b522370a`；APK v2 签名。运行时在 Service 进程内启动真实 Content browser，JNI 建立 `PrefService`、`ChromorphBrowserContext`、扩展 keyed services、`ExtensionSystem` 与 `ExtensionRegistry`，并加载 unpacked 最小 MV3 样例。APK 静态证据 15/15 通过；未剥离 ELF 的 744,776 个符号中 Chrome 产品类命中 0；三个 LOAD 段均为 16 KB 以上对齐；GN 闭包 17,763 条依赖边、15,957 个唯一目标，浏览器产品目标命中 0。真机验证覆盖 Service 启动、扩展字段、进程存活、Preferences 落盘、force-stop 重启、稳定 ID 与重启后持久化；脚本结束时 force-stop 并锁屏。独立三维度语义审查共 19 项（1 confirmed、7 uncertain、11 refuted），未发现 G3 最小加载路径的新阻断；Preferences 异步落盘补丁另行审查无发现。后续在累计 G4 APK 上复跑同一路径仍为 14/14；冒烟证据链接记录最近一次累计运行，G3 专用构建制品仍由构建清单记录。 [构建清单](../artifacts/phase8-extension-apk-build.json) · [静态证据](../artifacts/phase8-extension-apk-static.json) · [冒烟证据](../artifacts/phase8-extension-apk-smoke.json) · [审查证据](../artifacts/phase8-extension-semantic-review.json)
+
+**Phase 8 G4（2026-12-12，真机通过）**：同一 Service-only APK 已打通无 JVM 的 sandboxed extension renderer 与 MV3 Service Worker。最终 APK 209,203,348 B（sha256 `4fe600adfe1f9ed34c7c77e3799604b6ff8afdf0571dc15648147d5651600772`），`libchromorph_extension_runtime_apk.so` 175,966,792 B（sha256 `a4a3368f3f9c5b399cceef6378a0f440b577bca6146e6fc846403f3f067bc841`），Build ID `8a606651b47de771`；未剥离 ELF 758,841 个符号，Chrome 产品类命中 0；GN 闭包 17,766 条依赖边、15,960 个唯一目标，浏览器产品目标 0；静态证据 15/15。真机 19/19 通过：`ProcessManager` 跟踪运行中的 SW（`render_process_id=2`）、`storage.local` 写入并跨 force-stop 重启持久化（nonce 稳定，`g4_sw_starts` 17→18）、DNR 静态规则集 `g4_static_rules` 加载 2 条规则且重启后保持。期间补齐 `SiteInstanceGotProcessAndSite` → `ProcessMap`、SW 关联接口绑定（`ServiceWorkerHost`/`RendererHost`/`EventRouter`/`WebRequestHost`）、安装期 DNR 索引、`PermissionsUpdater` 所需的 `ExtensionManagementClient` 与 webstore 委托；独立复核后又补齐 `DoesSiteRequireDedicatedProcess`/`IsSuitableHost` 多扩展进程隔离、扩展 frame 的 `LocalFrameHost` 绑定，并统一拒绝整个 `webstorePrivate` API 面以消除无 sign-in/无安装后端的空指针路径。最终 APK 上 G3 路径回归 14/14；脚本结束 force-stop 并锁屏。多扩展与扩展页面尚无真机夹具，扩展上下文间消息、动态规则、事件唤醒、页面承载与官方 Chrome 宿主对接仍属 G5–G8。 [构建清单](../artifacts/phase8-extension-g4-build.json) · [静态证据](../artifacts/phase8-extension-g4-static.json) · [冒烟证据](../artifacts/phase8-extension-g4-smoke.json)
+
 **Phase 6.0（2026-12-10）补充**：能力框架、宿主身份完整性、生产 IPC（自定义帧 + Binder 传输 + 每事务 UID/签名鉴权）、宿主挂载流水线与独立引擎宿主 App 已实现并通过构建与 JVM 测试；DEX 解析在真实 Chrome 158 APK 上复核。引擎宿主尚未嵌入原生扩展运行时，扩展能力如实为 UNSUPPORTED。真机挂载证据待设备解锁后补齐，详见 §11。
 
 **Phase 7.0 M3–M9（2026-12-11）真机闭环**：M3 扩展管理、M4 storage/action/event/DNR、M5 六项宿主能力、M6 真实标签事件进入 MV3 SW、M7 进程内 CDP、M8 原生 DNR 决策经 CDP Fetch 真实 block/allow/redirect、M9 官方 Chrome 页面 ↔ 引擎 MV3 SW 双向消息，全部在官方 Chrome 158.0.8127.107 上通过验收。期间修复了一个双向同步 Binder 事务死锁（两个进程都在持锁状态下调用对方回调），根因与修复见 §12.10。M10–M12 仍未开始，边界见 §12.12。
 
-**当前结论（2026-12-09 Phase 5.0）**：正式架构确定为**方案 B**（独立 Chromium 扩展运行时 + 版本化 IPC + 官方 Chrome 宿主嫁接层 + 上游同步），边界与分工见 `docs/architecture/engine-host-graft.md`，逐能力源码分类见 `docs/ENGINE_CAPABILITY_MATRIX.md`。扩展运行时的能力已在参考 APK `org.cem.reference` 上完成真机验收：**Seeded、Registered、Running 三级全部通过**（45/45 required checks + 1 informational），DNR 与 `chrome.tabs` 两个运行时 PoC 通过（§8.3）。这证明上游 M159 扩展系统在本仓库的补丁构建中真实工作；它**不**证明官方 Chrome 已获得扩展能力——官方 Chrome 仍不编译扩展系统、`libchrome.so` 仍无 C++ 导出，方案 B 的生产 IPC 与官方宿主嫁接层尚未实现，引擎 `.so` 仍未进入官方 Chrome 进程。本轮 Linux 构建主机凭据缺失，无法重编参考 APK/引擎/上游补丁，因此参考 APK 内嵌夹具仍是旧版，验收通过 `run-as` 刷新（报告记录刷新前后哈希，不隐藏差异）。
+**历史结论（2026-12-09 Phase 5.0）**：当时选用**方案 B**（独立 Chromium 扩展运行时 + 版本化 IPC + 官方 Chrome 宿主嫁接层 + 上游同步），边界与分工见 `docs/architecture/engine-host-graft.md`，逐能力源码分类见 `docs/ENGINE_CAPABILITY_MATRIX.md`。扩展运行时的能力已在参考 APK `org.cem.reference` 上完成真机验收：**Seeded、Registered、Running 三级全部通过**（45/45 required checks + 1 informational），DNR 与 `chrome.tabs` 两个运行时 PoC 通过（§8.3）。这证明上游 M159 扩展系统在本仓库的补丁构建中真实工作；它**不**证明官方 Chrome 已获得扩展能力——官方 Chrome 仍不编译扩展系统、`libchrome.so` 仍无 C++ 导出，方案 B 的生产 IPC 与官方宿主嫁接层尚未实现，引擎 `.so` 仍未进入官方 Chrome 进程。本轮 Linux 构建主机凭据缺失，无法重编参考 APK/引擎/上游补丁，因此参考 APK 内嵌夹具仍是旧版，验收通过 `run-as` 刷新（报告记录刷新前后哈希，不隐藏差异）。
 
 **进度等级**（Phase 2.1–3.0 §13 要求的区分；每项只标它**真正到达**的等级）：
 
@@ -32,6 +38,7 @@
 | 参考运行时扩展验收（Seeded/Registered/Running） | ✅ 驱动 | — | **✅ 参考 APK** | ✅ 真机 | ✅ 扩展系统 | **✅ 真机（2026-12-09，§8.2）** | **✅ 内置夹具；第三方 ❌** |
 | DNR / tabs 运行时 PoC | ✅ 夹具 | — | ✅ | ✅ 真机 | ✅ | **✅ 真机（2026-12-09，§8.3）** | — |
 | 方案 B 生产 IPC / 官方 Chrome 宿主嫁接 | ✅ 设计 | — | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Phase 8 G4 扩展运行时 APK（SW/storage/DNR） | ✅ | — | **✅ APK** | **✅ 真机** | **✅ 真机** | **✅ 真机（MV3 SW）** | **✅ 内置 G4 夹具；第三方 ❌** |
 | 第三方扩展验收 | **✅ 驱动就绪（§8）** | — | — | — | — | — | ❌ |
 
 引擎已构建（2026-12-08 重编，27 符号含状态阶梯）、`install_unpacked` 已编译进产物；引擎**已在独立的 Android 冒烟宿主进程中完成 dlopen、初始化与状态阶梯 0→2→0 的全部断言**（§7.5，`artifacts/engine-smoke-logcat.txt`），但**从未进入官方 Chrome 进程**——独立 .so 路线被实测否决（§4），加载需要方案 B 的架构决策。扩展验收驱动（`AcceptanceHarness` + 夹具 + 结构化 Profile 解析）已完成静态实现，等待引擎接入宿主后即可运行。表中 ✅ 的每一格都有下文对应实测输出。
@@ -49,6 +56,7 @@
 | Phase 5 | Chrome Integration | **独立 .so 形态不可能；方案 B 已采纳** | 参考运行时扩展验收跑到 Running（§8.2）；官方 Chrome 侧 IPC/宿主嫁接未实现（`docs/architecture/engine-host-graft.md`） |
 | Phase 6 | Upstream Update Verification | **完成（制品侧）+ 工具就绪（源码侧）** | 真实版本切换实验通过（§3.7）；`gen_lock.py` 可执行一次版本迁移 |
 | Phase 7 | 官方 Chrome × 原生扩展引擎（方案 B） | **M1–M9 真机通过（2026-12-10/11）；M10–M12 未开始** | 独立 EngineHost 真正启动 Chromium 浏览器进程与扩展系统；M3 管理、M4 storage/action/event/DNR、M5 宿主能力、M6 tabs、M7 CDP、M8 DNR 执行、M9 页面↔SW 消息均已在官方 Chrome 158 上验收，证据见 `artifacts/official-chrome-m{2..9}*.json` 与 §12.3–§12.11 |
+| Phase 8 | 独立原生扩展运行时（重制） | **G1/G2 真机通过；G3 真机 14/14；G4 真机 19/19（2026-12-12）；G5–G9 未开始** | 独立运行时 `.so` 真机 8/8；Service-only APK 无 Activity，闭包 0 个浏览器产品目标，静态 15/15；G3 验证真实 BrowserContext/Registry/Preferences；G4 验证 javaless renderer、MV3 SW、storage 与静态 DNR。证据见 `artifacts/phase8-extension-{runtime,apk,g4-}-*.json` 与 `artifacts/phase8-extension-semantic-review.json` |
 
 ---
 
