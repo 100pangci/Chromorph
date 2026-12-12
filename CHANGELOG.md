@@ -117,12 +117,16 @@ software at present.
   upstream M159 `chrome_extension` vector. Tapping it opens an extensions menu
   ported from the M159 `extensions_menu` layout structure; rows come from
   `engine.extension.list` over the authenticated IPC session, not from a local
-  model. Module resources are resolved through the module's own package
-  context: resolving module ids against the host had crashed Chrome with
-  `Resources$NotFoundException` on the first injection attempt. Eight
+  model. Each row's switch drives the existing
+  `engine.extension.enable/disable` and both success and failure re-read the
+  real registry, so a failed toggle snaps back instead of keeping a lie.
+  Module resources are resolved through the module's own package context:
+  resolving module ids against the host had crashed Chrome with
+  `Resources$NotFoundException` on the first injection attempt. Twelve
   on-device checks pass (injection, engine session, registry probe,
   accessibility reachability, menu open, row count equals the registry count,
-  menu text in the host, screenshot), and M2 still passes 19/19.
+  menu text in the host, screenshot, switch visible, disable applied, refresh
+  count 3 to 2, re-enable restored), and M2 still passes 19/19.
   [G6 evidence](artifacts/official-chrome-g6-extensions-ui.json) ·
   [screenshot](artifacts/official-chrome-g6-extensions-ui.png)
 - Initial public source release under GPL-3.0-or-later.

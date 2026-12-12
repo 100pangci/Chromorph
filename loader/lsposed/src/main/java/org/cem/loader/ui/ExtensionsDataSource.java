@@ -44,6 +44,17 @@ public interface ExtensionsDataSource {
         void onResult(@NonNull List<Entry> entries, String error);
     }
 
+    /** Result of a management toggle, delivered on the main thread. */
+    interface ToggleCallback {
+        void onResult(boolean ok, String error);
+    }
+
     /** Requests the installed extension list. Never blocks the calling thread. */
     void list(@NonNull Callback callback);
+
+    /**
+     * Enables or disables one extension through the engine's existing
+     * {@code engine.extension.enable/disable}. Never blocks the calling thread.
+     */
+    void setEnabled(@NonNull String id, boolean enabled, @NonNull ToggleCallback callback);
 }

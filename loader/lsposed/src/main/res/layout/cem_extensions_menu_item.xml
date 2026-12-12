@@ -49,4 +49,15 @@
             android:maxLines="1"
             android:textAppearance="?android:attr/textAppearanceSmall" />
     </LinearLayout>
+
+    <!-- Upstream extensions_menu_item.xml uses MaterialSwitchWithText here;
+         that class ships in the host but is not linkable from the module, so
+         the standard Switch fills the same slot and is driven through the
+         same engine enable/disable calls. -->
+    <Switch
+        android:id="@+id/extensions_menu_item_toggle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:focusable="false" />
 </LinearLayout>

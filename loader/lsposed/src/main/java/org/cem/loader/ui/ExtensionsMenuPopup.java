@@ -116,7 +116,14 @@ public final class ExtensionsMenuPopup {
         if (empty) {
             zeroState.setText(ui.getString(R.string.cem_extensions_menu_empty));
         }
+        int enabledCount = 0;
+        for (ExtensionsDataSource.Entry entry : entries) {
+            if (entry.enabled) {
+                enabledCount++;
+            }
+        }
         Log.i(TAG, "CEM extensions menu rows=" + entries.size()
+                + " enabled=" + enabledCount
                 + (empty ? "" : " first=" + entries.get(0).id));
     }
 
@@ -159,6 +166,25 @@ public final class ExtensionsMenuPopup {
                     : R.string.cem_extensions_menu_disabled);
             status.setText(entry.version.isEmpty() ? state
                     : entry.version + " · " + state);
+
+            android.widget.Switch toggle =
+                    view.findViewById(R.id.extensions_menu_item_toggle);
+            // Rebind on every getView: rows are recycled and a listener that
+            // captured the previous row would toggle the wrong extension.
+            toggle.setOnCheckedChangeListener(null);
+            toggle.setChecked(entry.enabled);
+            toggle.setEnabled(true);
+            toggle.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                toggle.setEnabled(false);
+                source.setEnabled(entry.id, isChecked, (ok, error) -> {
+                    Log.i(TAG, "CEM extensions menu toggled id=" + entry.id
+                            + " enabled=" + isChecked + " ok=" + ok
+                            + (error == null ? "" : " error=" + error));
+                    // Always refresh: a failed toggle must snap the switch back
+                    // to the engine's real state instead of keeping a lie.
+                    refresh();
+                });
+            });
             return view;
         }
     }

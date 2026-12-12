@@ -168,7 +168,8 @@ Chromium M159 已有 Desktop Android 扩展 UI。其编译受 `enable_extensions
 - **入口视图**：追加 `ImageButton`，图标为上游 M159 `chrome_extension.xml` 矢量（复制时保留 BSD 版权头），尺寸读宿主 `toolbar_button_width`（回退 48 dp），content description 使用上游扩展按钮语义。按钮以私有 tag 保证幂等。
 - **菜单**：`cem_extensions_menu.xml`/`cem_extensions_menu_item.xml` 按 M159 `extensions_menu.xml`/`extensions_menu_item.xml` 的头部/分隔线/列表/零状态结构移植；行数据由 `ExtensionsDataSource` 提供，实现经鉴权 IPC 调用 `engine.extension.list`，读取真实 `ExtensionRegistry`。
 - **模块资源边界**：模块资源 ID 不属于宿主资源表。首次实现直接以宿主 `Context.getString`/`setImageResource` 解析，导致 `Resources$NotFoundException` 杀死宿主进程；现所有模块资源（图标、字符串、布局）均经模块包 Context（`createPackageContext("org.cem.loader")`）解析，注入路径整体包在 try-catch 内。
-- **验收**：`run_g6_extensions_ui.py` 通过无障碍树定位入口（content description，不依赖固定坐标），点击后要求菜单行数与 engine registry 探针一致，并保存截图与完整日志。真机 8/8 通过，M2 回归 19/19。 [G6 验收](../../artifacts/official-chrome-g6-extensions-ui.json) · [截图](../../artifacts/official-chrome-g6-extensions-ui.png)
+- **菜单管理**：每行右侧开关调用运行时已有的 `engine.extension.enable/disable`；成功或失败后都以 `engine.extension.list` 重新读取真实状态，失败时开关回弹而不是保留错误状态。真机闭环为禁用→`enabled` 计数 3→2→重新启用→恢复。
+- **验收**：`run_g6_extensions_ui.py` 通过无障碍树定位入口与开关（content description / class，不依赖固定坐标），点击后要求菜单行数与 engine registry 探针一致，并验证开关状态反转、刷新计数与恢复，保存截图与完整日志。真机 12/12 通过，M2 回归 19/19。 [G6 验收](../../artifacts/official-chrome-g6-extensions-ui.json) · [截图](../../artifacts/official-chrome-g6-extensions-ui.png)
 
 尚未覆盖：上游 action 按钮与 badge、菜单的 toggle/站点权限/页脚、`ExtensionsMenuMediator` 与 coordinator 的完整移植、管理入口与 Popup（G7）。
 
@@ -262,7 +263,7 @@ python tools/analysis/extension_runtime_closure.py \
 | G3 | 原生 manifest 核心在 Android shell 成立 | 独立 Content embedder、真实 BrowserContext、ExtensionSystem 和 Registry |
 | G4 | 安装、存储、MV3 SW、静态 DNR 与重启持久化真机 19/19 通过；多扩展隔离与 `LocalFrameHost` 已按上游接线，待 G5 夹具 | 扩展上下文间消息、动态规则、事件唤醒、多扩展与页面承载在 G5–G7 验收 |
 | G5 | 生产运行时接入完成：官方 Chrome M2–M9 102/102 + M3b 5/5 通过（2026-12-12），生产 ACL 拒绝验收驱动 4/4；管理/storage/action/event、宿主能力、tabs、CDP、DNR 执行与页面↔SW 消息均在 `org.chromorph.extension_runtime` 上重跑 | G6–G9：上游 UI 移植、Popup/管理页、CRX3/CWS、多版本与审计；动态 DNR 与 incognito UI 分支仍待覆盖 |
-| G6 | 工具栏入口切片真机 8/8 通过（2026-12-12）：官方 Chrome `toolbar_buttons` 条内呈现上游 `chrome_extension` 图标入口，菜单以 M159 `extensions_menu` 结构移植并经 `engine.extension.list` 读取真实 registry | 上游 action 按钮/badge、`ExtensionsMenuMediator`/coordinator 完整移植、管理入口；Popup 与 `chrome://extensions` 归 G7 |
+| G6 | 工具栏入口与菜单管理切片真机 12/12 通过（2026-12-12）：官方 Chrome `toolbar_buttons` 条内呈现上游 `chrome_extension` 图标入口，菜单以 M159 `extensions_menu` 结构移植并经 `engine.extension.list` 读取真实 registry，行内开关经 `engine.extension.enable/disable` 完成禁用→刷新→恢复 | 上游 action 按钮/badge、`ExtensionsMenuMediator`/coordinator 完整移植、管理入口；Popup 与 `chrome://extensions` 归 G7 |
 | G7 | 真实页面承载待验证 | Popup Origin、输入、生命周期、无障碍、API、SW 与管理页 |
 | G8 | 第三方扩展运行待验收 | 第三方 CRX3 验证、授权、运行和影响官方 Chrome |
 | G9 | 当前 manifest 目标已通过生产 GN 产品依赖门禁 | 应用清单、组件、进程、资源及 A/B/C 性能审计 |

@@ -518,7 +518,8 @@ def _nodes(xml: str) -> list[dict]:
     for match in re.finditer(r"<node[^>]*>", xml):
         node = match.group(0)
         attrs = {}
-        for key in ("text", "content-desc", "resource-id", "bounds"):
+        for key in ("text", "content-desc", "resource-id", "bounds",
+                    "class", "checked", "checkable"):
             found = re.search(key + r'="([^"]*)"', node)
             attrs[key] = found.group(1) if found else ""
         nodes.append(attrs)

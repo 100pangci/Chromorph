@@ -1,8 +1,8 @@
 {
   "schema": "cem.official-chrome-m2/1",
-  "run_id": "20261212T080811Z",
+  "run_id": "20261212T081243Z",
   "result": "pass",
-  "attached_after_seconds": 3.18,
+  "attached_after_seconds": 3.17,
   "chrome_version": "158.0.8127.107",
   "engine_build_id": "chromorph-extension-runtime-g5-159",
   "expected_engine_build_id": "chromorph-extension-runtime-g5-159",
@@ -63,7 +63,7 @@
     {
       "check": "server commits the session before HELLO_ACK is sent",
       "pass": true,
-      "detail": "binder:18459_4 -> binder:18459_4"
+      "detail": "binder:19819_4 -> binder:19819_4"
     },
     {
       "check": "engine.health is requested after the client handshake is ACTIVE",

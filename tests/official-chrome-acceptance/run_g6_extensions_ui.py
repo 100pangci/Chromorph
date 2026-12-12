@@ -32,6 +32,7 @@ import datetime
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -75,6 +76,36 @@ def tap_entry(serial: str, xml: str) -> tuple[bool, str]:
                               str((top + bottom) // 2)], check=False)
         return adb.returncode == 0, "toolbar strip fallback " + strip["bounds"]
     return False, "extension entry not present in the accessibility tree"
+
+
+def wait_log_sequence(serial: str, needles: list[str], before_len: int,
+                      timeout: float) -> str:
+    """Waits for ``needles`` in order inside log text added after before_len.
+
+    The CEM buffer already contains a rows line from opening the menu, so a
+    plain substring wait would return the stale one. Offsetting by the length
+    captured before the action isolates the new tail; the tail can only shrink
+    if logd rotated, in which case the full text is used rather than guessing.
+    """
+    deadline = time.time() + timeout
+    last = ""
+    while time.time() < deadline:
+        text = cd.logcat(serial)
+        tail = text[before_len:] if len(text) >= before_len else text
+        pos = 0
+        matched = True
+        for needle in needles:
+            index = tail.find(needle, pos)
+            if index < 0:
+                matched = False
+                break
+            pos = index + len(needle)
+        if matched:
+            return tail
+        last = tail
+        time.sleep(0.4)
+    raise cd.ProbeError("timed out waiting for log sequence " + repr(needles)
+                        + "; tail=" + repr(last[-400:]))
 
 
 def main() -> int:
@@ -144,13 +175,12 @@ def main() -> int:
         log_text = cd.wait_for_log(serial, "CEM extensions menu rows=", 30)
         menu_line = next((line for line in log_text.splitlines()
                           if "CEM extensions menu rows=" in line), "")
-        match = re.search(r"rows=(\d+)", menu_line)
+        match = re.search(r"rows=(\d+) enabled=(\d+)", menu_line)
         menu_rows = int(match.group(1)) if match else -1
+        menu_enabled = int(match.group(2)) if match else -1
         add("menu-opened", menu_rows >= 0, menu_line.strip())
         add("menu-rows-match-registry", menu_rows == registry_count,
             f"menu rows={menu_rows} registry count={registry_count}")
-
-        import time
 
         time.sleep(0.5)
         menu_xml = cd.ui_xml(serial)
@@ -168,6 +198,56 @@ def main() -> int:
             Path(args.screenshot).write_bytes(png)
             screenshot_saved = True
         add("screenshot-captured", screenshot_saved, args.screenshot)
+
+        # The menu's enable/disable switch drives the engine's existing
+        # management API. Disable one extension and restore it so the run
+        # leaves the fixture set exactly as it found it.
+        toggles = [node for node in cd._nodes(menu_xml)
+                   if node.get("class", "").endswith("Switch")]
+        add("menu-toggle-visible", bool(toggles),
+            toggles[0]["bounds"] if toggles else "no Switch node in menu")
+        if toggles:
+            toggle = toggles[0]
+            initially_checked = toggle.get("checked") == "true"
+            before = cd.logcat(serial)
+            before_len = len(before)
+            cd._tap_bounds(serial, toggle["bounds"])
+            tail = wait_log_sequence(
+                serial,
+                ["CEM extensions menu toggled id=", "CEM extensions menu rows="],
+                before_len, 30)
+            toggled_line = next((line for line in tail.splitlines()
+                                 if "CEM extensions menu toggled" in line), "")
+            target = "enabled=false" if initially_checked else "enabled=true"
+            add("menu-toggle-applied",
+                "ok=true" in toggled_line and target in toggled_line,
+                toggled_line.strip())
+            refresh_line = next((line for line in tail.splitlines()
+                                 if "CEM extensions menu rows=" in line), "")
+            match = re.search(r"rows=(\d+) enabled=(\d+)", refresh_line)
+            expected = menu_enabled - 1 if initially_checked else menu_enabled + 1
+            add("menu-toggle-refresh",
+                bool(match) and int(match.group(2)) == expected,
+                refresh_line.strip() + f" expected enabled={expected}")
+
+            refreshed = cd.ui_xml(serial)
+            toggles_after = [node for node in cd._nodes(refreshed)
+                             if node.get("class", "").endswith("Switch")]
+            if toggles_after:
+                before = cd.logcat(serial)
+                before_len = len(before)
+                cd._tap_bounds(serial, toggles_after[0]["bounds"])
+                tail = wait_log_sequence(
+                    serial, ["CEM extensions menu toggled id="], before_len, 30)
+                restore_line = next((line for line in tail.splitlines()
+                                     if "CEM extensions menu toggled" in line), "")
+                restore_target = "enabled=true" if initially_checked else "enabled=false"
+                add("menu-toggle-restored",
+                    "ok=true" in restore_line and restore_target in restore_line,
+                    restore_line.strip())
+            else:
+                add("menu-toggle-restored", False,
+                    "toggle row missing after refresh")
 
         cd.press_back(serial)
     except cd.ProbeError as error:

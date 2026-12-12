@@ -3,7 +3,7 @@
   "protocol_version": 1,
   "engine_build_id": "chromorph-extension-runtime-g5-159",
   "session": {
-    "session_id": "5e65dd66-a443-4267-8657-c38681f3a748",
+    "session_id": "b0431a8e-4958-491c-bff9-c5467324b421",
     "state": "ACTIVE",
     "generation": 0,
     "engine_build_id": "chromorph-extension-runtime-g5-159",
@@ -127,7 +127,7 @@
       "coverage": "complete",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.extension.list",
@@ -143,7 +143,7 @@
       "coverage": "complete",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.event.broadcast",
@@ -159,7 +159,7 @@
       "coverage": "complete",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.runtime.message",
@@ -175,7 +175,7 @@
       "coverage": "complete",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.capabilities",
@@ -191,7 +191,7 @@
       "coverage": "as declared by the engine in HELLO_ACK",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.runtime_state",
@@ -207,7 +207,7 @@
       "coverage": "as declared by the engine in HELLO_ACK",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.extension.get",
@@ -223,7 +223,7 @@
       "coverage": "as declared by the engine in HELLO_ACK",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.extension.install",
@@ -239,7 +239,7 @@
       "coverage": "as declared by the engine in HELLO_ACK",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.extension.uninstall",
@@ -255,7 +255,7 @@
       "coverage": "as declared by the engine in HELLO_ACK",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.extension.enable",
@@ -271,7 +271,7 @@
       "coverage": "as declared by the engine in HELLO_ACK",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.extension.disable",
@@ -287,7 +287,7 @@
       "coverage": "as declared by the engine in HELLO_ACK",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.extension.reload",
@@ -303,7 +303,7 @@
       "coverage": "as declared by the engine in HELLO_ACK",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.extension.storage",
@@ -319,7 +319,7 @@
       "coverage": "as declared by the engine in HELLO_ACK",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.extension.action",
@@ -335,7 +335,7 @@
       "coverage": "as declared by the engine in HELLO_ACK",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.event.dispatch",
@@ -351,7 +351,7 @@
       "coverage": "as declared by the engine in HELLO_ACK",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     },
     {
       "id": "engine.dnr.evaluate",
@@ -367,7 +367,7 @@
       "coverage": "as declared by the engine in HELLO_ACK",
       "failure": "",
       "evidence_count": 4,
-      "updated_at_ms": 1797062892195
+      "updated_at_ms": 1797063164687
     }
   ]
 }

@@ -92,6 +92,52 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
         });
     }
 
+    @Override
+    public void setEnabled(@NonNull String id, boolean enabled,
+                           @NonNull ToggleCallback callback) {
+        final AtomicBoolean delivered = new AtomicBoolean(false);
+        final String method = enabled
+                ? CapabilityIds.ENGINE_EXTENSION_ENABLE
+                : CapabilityIds.ENGINE_EXTENSION_DISABLE;
+        EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                String error = null;
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        error = "engine not attached";
+                    } else {
+                        Map<String, Object> params = new LinkedHashMap<>();
+                        params.put("id", id);
+                        Map<String, Object> response = peer.requestBlocking(
+                                method, params, REQUEST_TIMEOUT_MS);
+                        ok = !Boolean.FALSE.equals(response.get("ok"));
+                        if (!ok) {
+                            Object value = response.get("error");
+                            error = value instanceof String ? (String) value
+                                    : method + " failed";
+                        }
+                    }
+                } catch (Throwable t) {
+                    error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    Log.w(TAG, "CEM extensions menu " + method + " failed: " + t);
+                }
+                final boolean result = ok;
+                final String failure = error;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (delivered.compareAndSet(false, true)) {
+                            callback.onResult(result, failure);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
     @NonNull
     private static List<Entry> parse(@NonNull Map<String, Object> response) {
         List<Entry> entries = new ArrayList<>();
