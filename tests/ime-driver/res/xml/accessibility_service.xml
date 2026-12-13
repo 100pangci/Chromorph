@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test-only accessibility service: sees every interactive window (including
+     the floating ActionMode panel, which is not the active window) so the
+     acceptance run can assert the host selection menu and activate its items
+     through the same AccessibilityNodeInfo actions TalkBack uses. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:notificationTimeout="100"
+    android:canRetrieveWindowContent="true"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagIncludeNotImportantViews" />

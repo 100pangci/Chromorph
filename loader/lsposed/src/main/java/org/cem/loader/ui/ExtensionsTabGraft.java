@@ -19,6 +19,7 @@ import org.cem.loader.host.HostCapabilityReport;
 import org.cem.loader.host.HostDexSource;
 import org.cem.loader.host.HostProbe;
 import org.cem.loader.host.HostTabBridge;
+import org.cem.loader.host.HostTabContext;
 import org.cem.loader.host.NativePageSemantics;
 import org.cem.loader.host.NavigationMirror;
 
@@ -715,6 +716,20 @@ public final class ExtensionsTabGraft {
                 param.setResult(candidate);
                 return;
             }
+            if (commit.entryIndex == HostTabContext.UNKNOWN_INDEX) {
+                // The host exposed no committed entry identity. The page may
+                // still follow the committed URL, but no history entry is
+                // invented or remapped; a later traversal stays unmapped
+                // rather than selecting a guessed entry.
+                Log.w(TAG, "CEM extensions tab graft commit has no entry identity;"
+                        + " following " + url + " without history mapping");
+                if (!url.equals(session.url)) {
+                    session.url = url;
+                    existing.navigate(url, NavigationMirror.NONE);
+                }
+                param.setResult(candidate);
+                return;
+            }
             session.hostEntryIndex = commit.entryIndex;
             session.hostEntryCount = commit.entryCount;
             int mirroredEntry = session.mirror.completeMirror(
@@ -800,6 +815,13 @@ public final class ExtensionsTabGraft {
         session.page = page;
         param.setResult(page.proxy());
         HostTabBridge.CommitInfo commit = postCommit ? HostTabBridge.commitOf(tab) : null;
+        if (commit != null && commit.entryIndex == HostTabContext.UNKNOWN_INDEX) {
+            // No committed-entry identity on this build. The page is still
+            // created for the URL; nothing is mapped into the host history.
+            Log.w(TAG, "CEM extensions tab graft page created without entry identity: "
+                    + url);
+            commit = null;
+        }
         if (commit != null) {
             session.hostEntryIndex = commit.entryIndex;
             session.hostEntryCount = commit.entryCount;
@@ -1001,15 +1023,16 @@ public final class ExtensionsTabGraft {
                 }
                 if (session.runtimeEntryId == NavigationMirror.NONE) {
                     // First runtime commit: it is the document the host entry
-                    // installed. Only map when the host is on the same URL;
-                    // otherwise the histories disagree (a fast Back before the
-                    // page opened) and no identity is invented. Without a host
-                    // commit the URL cannot be confirmed, so nothing is mapped
-                    // and the log says "unknown" instead of claiming a match.
-                    boolean hostMatches = commit == null
-                            || hostUrl.equals(ExtensionsUrl.toHostUrl(commit.url));
+                    // installed. A missing host commit is not evidence of a
+                    // match, so nothing is mapped; the entry stays unmapped
+                    // until a later host commit carries an identity.
                     session.runtimeEntryId = runtimeEntryId;
                     session.url = hostUrl;
+                    boolean hostMatches = false;
+                    if (commit != null) {
+                        hostMatches = commit.entryIndex != HostTabContext.UNKNOWN_INDEX
+                                && hostUrl.equals(ExtensionsUrl.toHostUrl(commit.url));
+                    }
                     if (hostIndex != NavigationMirror.NONE && hostMatches) {
                         session.mirror.map(hostIndex, runtimeEntryId);
                     }

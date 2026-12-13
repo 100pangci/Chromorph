@@ -278,8 +278,15 @@ final class ExtensionActionButtons {
                 // would show the previous document's state; ask again for the
                 // current one instead.
                 HostTabContext current = HostTabBridge.activeTabContext();
-                if (captured != null && current != null
-                        && !current.sameDocumentAs(captured)) {
+                if (captured == null || current == null) {
+                    // No document identity: the answer cannot be tied to the
+                    // tab it was requested for, so it is not painted.
+                    Log.w(TAG, "CEM toolbar actions dropped: no tab identity");
+                    scheduleNextRefresh();
+                    return;
+                }
+                if (captured.documentIdentity(current)
+                        == HostTabContext.Identity.DIFFERENT) {
                     refresh();
                     return;
                 }

@@ -26,12 +26,24 @@
       border-radius: 6px;
       background: #f8f9fa;
     }
+    input {
+      display: block;
+      width: 100%;
+      margin: 8px 0 0;
+      padding: 10px;
+      box-sizing: border-box;
+      font: inherit;
+      border: 1px solid #dadce0;
+      border-radius: 6px;
+    }
     #g7-click { background: #e8f0fe; border-color: #8ab4f8; }
     #g7-close { background: #fce8e6; border-color: #f28b82; }
   </style>
 </head>
 <body>
   <h1 id="g7-title">CEM Popup Ready</h1>
+  <input id="g7-input" type="text" placeholder="Popup input"
+         autocomplete="off" spellcheck="false">
   <button id="g7-click">COUNT CLICK</button>
   <button id="g7-grow">GROW</button>
   <button id="g7-close">CLOSE</button>

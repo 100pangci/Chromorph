@@ -94,6 +94,14 @@ final class ExtensionsMenuBridge {
     private List<HostAccessRequest> mHostAccessRequests = Collections.emptyList();
     private String mOrigin = "";
     private String mUrl = "";
+    /**
+     * The document the painted snapshot was computed for. Every
+     * document-scoped mutation re-checks it against the live tab; a reload,
+     * a session reconnect or an unknown generation refuses the mutation
+     * instead of applying it to a page that no longer owns the snapshot.
+     */
+    @Nullable
+    private HostTabContext mModelContext;
     private boolean mReady;
     private boolean mDestroyed;
     /** Incremented on destroy; stale asynchronous answers are dropped. */
@@ -199,6 +207,20 @@ final class ExtensionsMenuBridge {
         return false;
     }
 
+    /**
+     * True only while the painted snapshot's document still authorizes a
+     * document-scoped mutation. UNKNOWN and a changed session/document deny.
+     */
+    private boolean modelAuthorizedFor(@NonNull String operation) {
+        HostTabContext current = HostTabBridge.activeTabContext();
+        if (mModelContext != null && mModelContext.authorizesDocument(current)) {
+            return true;
+        }
+        Log.w(TAG, "CEM extensions menu " + operation
+                + " refused: the model's document is no longer authorized");
+        return false;
+    }
+
     /** Upstream executeAction(): runs the action's primary execution path. */
     void executeAction(@NonNull String extensionId) {
         mActionInvoker.executeUserAction(extensionId, null);
@@ -207,6 +229,9 @@ final class ExtensionsMenuBridge {
     /** Upstream onExtensionToggleSelected(). */
     void onExtensionToggleSelected(@NonNull String extensionId, @NonNull String origin,
                                    boolean isOn) {
+        if (!modelAuthorizedFor("toggle " + extensionId)) {
+            return;
+        }
         mDataSource.menuToggleSiteAccess(extensionId, mUrl, origin, isOn,
                 actionMutationCallback(extensionId, "toggle " + extensionId));
     }
@@ -214,12 +239,18 @@ final class ExtensionsMenuBridge {
     /** Upstream onExtensionSiteAccessSelected(). */
     void onExtensionSiteAccessSelected(@NonNull String extensionId, @NonNull String origin,
                                        int siteAccess) {
+        if (!modelAuthorizedFor("site access " + extensionId)) {
+            return;
+        }
         mDataSource.menuSiteAccess(extensionId, mUrl, origin, siteAccess,
                 actionMutationCallback(extensionId, "site access " + extensionId));
     }
 
     /** Upstream onSiteSettingsToggleChanged(). */
     void onSiteSettingsToggleChanged(boolean isChecked) {
+        if (!modelAuthorizedFor("site setting")) {
+            return;
+        }
         final int generation = mGeneration;
         final String origin = mOrigin;
         final String url = mUrl;
@@ -290,7 +321,7 @@ final class ExtensionsMenuBridge {
         String url = mUrl;
         String origin = mOrigin;
         mHostReload.run();
-        if (!origin.isEmpty()) {
+        if (!origin.isEmpty() && modelAuthorizedFor("reload marker")) {
             mDataSource.menuClearReload(url, origin,
                     new ExtensionsDataSource.ToggleCallback() {
                         @Override
@@ -379,8 +410,16 @@ final class ExtensionsMenuBridge {
                     return;
                 }
                 HostTabContext current = HostTabBridge.activeTabContext();
-                if (requestedContext != null && current != null
-                        && !current.sameDocumentAs(requestedContext)) {
+                if (requestedContext == null || current == null) {
+                    // The request or the answer has no live tab identity. The
+                    // snapshot cannot be proven to belong to the open menu, so
+                    // it is not painted; a later refresh will try again.
+                    Log.w(TAG, "CEM extensions menu state dropped: no tab identity");
+                    return;
+                }
+                HostTabContext.Identity identity =
+                        requestedContext.documentIdentity(current);
+                if (identity == HostTabContext.Identity.DIFFERENT) {
                     refresh(mGeneration, kind, extensionId);
                     return;
                 }
@@ -388,6 +427,11 @@ final class ExtensionsMenuBridge {
                     Log.w(TAG, "CEM extensions menu state unavailable: " + error);
                     return;
                 }
+                // UNKNOWN is not document-level authority: the snapshot may be
+                // painted (it is display only), but every document-scoped
+                // mutation re-checks and refuses it.
+                mModelContext = identity == HostTabContext.Identity.SAME
+                        ? requestedContext : null;
                 mUrl = state.url;
                 mOrigin = state.origin;
                 mEntries = state.entries;

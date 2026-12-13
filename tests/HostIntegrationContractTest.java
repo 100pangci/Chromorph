@@ -220,8 +220,33 @@ public final class HostIntegrationContractTest {
         HostTabContext newNavigation = context(4, 5, "s1", 1);
         expect("same document", true, a.sameDocumentAs(same));
         expect("same URL, new document", false, a.sameDocumentAs(newDocument));
-        expect("same document, new navigation", false, a.sameDocumentAs(newNavigation));
+        // pushState/replaceState keep the document generation: a new
+        // navigation inside the same document must stay SAME at document level
+        // while its navigation identity is DIFFERENT.
+        expect("same document, new navigation", true,
+                a.sameDocumentAs(newNavigation));
+        expect("same document, new navigation identity", HostTabContext.Identity.DIFFERENT,
+                a.navigationIdentity(newNavigation));
+        expect("same document, same navigation identity", HostTabContext.Identity.SAME,
+                a.navigationIdentity(same));
         expect("null is not the same document", false, a.sameDocumentAs(null));
+        expect("null identity is unknown", HostTabContext.Identity.UNKNOWN,
+                a.documentIdentity(null));
+
+        // Unknown generation counters (including 0/0) are not evidence of
+        // sameness and never authorize a document-scoped operation.
+        HostTabContext unknown = context(0, 0, "s1", 1);
+        HostTabContext unknownToo = context(0, 0, "s1", 1);
+        expect("unknown generations are not the same document", false,
+                unknown.sameDocumentAs(unknownToo));
+        expect("unknown generations are UNKNOWN", HostTabContext.Identity.UNKNOWN,
+                unknown.documentIdentity(unknownToo));
+        expect("unknown navigation identity", HostTabContext.Identity.UNKNOWN,
+                unknown.navigationIdentity(unknownToo));
+        expect("unknown document is unidentified", false, unknown.hasIdentifiedDocument());
+        expect("known document is identified", true, a.hasIdentifiedDocument());
+        expect("unknown generations are stale", true,
+                unknown.isStaleAgainst(unknownToo));
 
         expect("fresh snapshot is not stale", false, a.isStaleAgainst(same));
         expect("null current makes snapshot stale", true, a.isStaleAgainst(null));
@@ -229,6 +254,24 @@ public final class HostIntegrationContractTest {
                 a.isStaleAgainst(context(4, 4, "s1", 2)));
         expect("other session is stale", true, a.isStaleAgainst(context(4, 4, "s2", 1)));
         expect("older document is stale", true, a.isStaleAgainst(newDocument));
+        // A request captured for the previous navigation of the same document
+        // must not be delivered against the new one.
+        expect("previous navigation is stale", true,
+                a.isStaleAgainst(newNavigation));
+        expect("same navigation is not stale", false, a.isStaleAgainst(same));
+        expect("runtime session is identified", true, a.hasRuntimeSession());
+        expect("empty runtime session is not identified", false,
+                context(4, 4, "", 0).hasRuntimeSession());
+        expect("same document is authorized", true, a.authorizesDocument(same));
+        expect("pushState keeps document authority", true,
+                a.authorizesDocument(newNavigation));
+        expect("new document revokes authority", false,
+                a.authorizesDocument(newDocument));
+        expect("unknown generation revokes authority", false,
+                unknown.authorizesDocument(unknownToo));
+        expect("sync transfer to another session is unauthorized", false,
+                a.authorizesDocument(context(4, 4, "s1", 2)));
+        expect("null current is unauthorized", false, a.authorizesDocument(null));
 
         // A closed and reopened tab may reuse Chrome's host tab id; the tab
         // generation (and logical id) is what keeps the two apart.

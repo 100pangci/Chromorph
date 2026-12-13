@@ -125,6 +125,7 @@ public class ExtensionRuntimeService extends EngineIpcService {
             Log.e(TAG, "Ignoring start request: content browser is not running");
             return START_STICKY;
         }
+        applyHostConfiguration(intent);
         if (mNativeStartRequested) {
             Log.i(TAG, "Ignoring duplicate start request: runtime is already running");
             return START_STICKY;
@@ -166,10 +167,65 @@ public class ExtensionRuntimeService extends EngineIpcService {
             Log.e(TAG, "Refusing bind: content browser did not start");
             return null;
         }
+        applyHostConfiguration(intent);
         // Production path: no bootstrap extension. Extension state comes from
         // the real registry and later IPC installs, not from a smoke fixture.
         startNativeRuntime("", "");
         return super.onBind(intent);
+    }
+
+    /**
+     * Applies official Chrome's UI language and light/dark choice to this
+     * process before the native runtime and its WebUI resources are first
+     * used.
+     *
+     * <p>The runtime is a separate APK, so Android's per-app locale and
+     * AppCompat night mode (applied to Chrome's package/Activities) do not
+     * reach it. This is the host-to-runtime configuration seam: the WebUI
+     * reads locale through Chromium's {@code Locale.getDefault()/
+     * LocaleList.getDefault()} and theme through the process
+     * {@code Configuration}; no string is retranslated here. A missing extra
+     * keeps the process's own system locale/theme.
+     */
+    private void applyHostConfiguration(Intent intent) {
+        if (intent == null) {
+            return;
+        }
+        try {
+            String tag = intent.getStringExtra(ExtensionRuntimeInfo.EXTRA_LOCALE);
+            boolean dark = intent.getBooleanExtra(
+                    ExtensionRuntimeInfo.EXTRA_NIGHT_MODE, false);
+            boolean hasLocale = tag != null && !tag.isEmpty();
+            if (!hasLocale && !intent.hasExtra(ExtensionRuntimeInfo.EXTRA_NIGHT_MODE)) {
+                return;
+            }
+            android.content.res.Configuration configuration =
+                    new android.content.res.Configuration(getResources().getConfiguration());
+            if (hasLocale) {
+                java.util.Locale locale = java.util.Locale.forLanguageTag(tag);
+                java.util.Locale.setDefault(locale);
+                configuration.setLocale(locale);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    android.os.LocaleList.setDefault(
+                            android.os.LocaleList.forLanguageTags(tag));
+                }
+            }
+            if (intent.hasExtra(ExtensionRuntimeInfo.EXTRA_NIGHT_MODE)) {
+                int night = dark
+                        ? android.content.res.Configuration.UI_MODE_NIGHT_YES
+                        : android.content.res.Configuration.UI_MODE_NIGHT_NO;
+                configuration.uiMode =
+                        (configuration.uiMode
+                                & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                        | night;
+            }
+            getResources().updateConfiguration(
+                    configuration, getResources().getDisplayMetrics());
+            Log.i(TAG, "Host configuration applied: locale="
+                    + (hasLocale ? tag : "system") + " dark=" + dark);
+        } catch (Throwable t) {
+            Log.w(TAG, "Could not apply host locale/theme", t);
+        }
     }
 
     /**
@@ -224,11 +280,13 @@ public class ExtensionRuntimeService extends EngineIpcService {
     }
 
     /**
-     * Native half of the management-page history seam. ChromorphPopup reports
-     * every committed main-frame navigation of the chrome://extensions
-     * WebContents: the stable NavigationEntry unique id, the controller
-     * position, and whether the commit was a same-document entry, an in-place
-     * replacement (replaceState) or a reload.
+     * Native half of the page history/identity seam. ChromorphPopup reports
+     * every committed main-frame navigation of a remotely presented page
+     * (the chrome://extensions management page and extension action popups):
+     * the stable NavigationEntry unique id, the controller position, and
+     * whether the commit was a same-document entry, an in-place replacement
+     * (replaceState) or a reload. The event also carries the page's new
+     * document generation so the host aligns IME/AX invalidation by value.
      *
      * <p>Official Chrome's tab aligns its own navigation entries to these ids;
      * URL equality is never used as entry identity. The event is dropped when
@@ -250,6 +308,21 @@ public class ExtensionRuntimeService extends EngineIpcService {
                 || url == null || url.isEmpty()) {
             return;
         }
+        // The runtime half of the identity contract: the page's document
+        // generation advances before any later interaction request is served,
+        // so a write produced against the previous document is rejected here
+        // instead of running against the new one. The same commit is published
+        // to the host, whose own generation advances to match.
+        long documentGeneration = -1;
+        try {
+            if (service.mExtensionRuntime != null) {
+                documentGeneration =
+                        service.mExtensionRuntime.onPageDocumentCommitted(
+                                popupId, sameDocument);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "page document generation update failed: " + t);
+        }
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("popup_id", popupId);
         data.put("url", url);
@@ -259,8 +332,29 @@ public class ExtensionRuntimeService extends EngineIpcService {
         data.put("same_document", sameDocument);
         data.put("replaced", replaced);
         data.put("reload", reload);
+        if (documentGeneration >= 0) {
+            data.put("document_generation", documentGeneration);
+        }
         service.publishEvent(
                 CapabilityIds.EVENT_EXTENSIONS_PAGE_NAVIGATION, data);
+    }
+
+    /**
+     * Publishes one structured interaction event for a remote page: IME
+     * show/hide/restart requests and text/selection/composition changes.
+     *
+     * <p>The data comes from the page's real ImeAdapter wrapper
+     * ({@link RemotePagePeer}); it is never synthesized from loader input.
+     * Events are dropped when no host is subscribed, and the page keeps
+     * working with its own adapter state.
+     */
+    static void publishPageInteraction(Map<String, Object> data) {
+        ExtensionRuntimeService service = sInstance;
+        if (service == null || data == null) {
+            return;
+        }
+        service.publishEvent(
+                CapabilityIds.EVENT_EXTENSIONS_PAGE_INTERACTION, data);
     }
 
     @Override

@@ -16,7 +16,6 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
-import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -24,6 +23,7 @@ import android.widget.PopupWindow;
 
 import org.cem.loader.annotations.NonNull;
 import org.cem.loader.annotations.Nullable;
+import org.cem.loader.capability.CapabilityIds;
 import org.cem.loader.engine.HostAttachment;
 import org.cem.loader.ipc.binder.BinderIpcTransport;
 
@@ -88,7 +88,8 @@ final class ExtensionPopupWindow implements PopupWindow.OnDismissListener,
 
     private @Nullable ExtensionsDataSource.Popup mPopup;
     private @Nullable PopupWindow mWindow;
-    private @Nullable SurfaceView mSurfaceView;
+    private @Nullable RemotePageSurfaceView mSurfaceView;
+    private @Nullable RemotePageBridge mRemoteBridge;
     private @Nullable FrameLayout mRoot;
 
     private int mWidthDip = MIN_DIP;
@@ -166,6 +167,12 @@ final class ExtensionPopupWindow implements PopupWindow.OnDismissListener,
                 mHeightDip = Math.max(MIN_DIP, popup.heightDip);
                 mOpenedAtMs = SystemClock.uptimeMillis();
                 buildWindow();
+                if (mSurfaceView != null) {
+                    mRemoteBridge = new RemotePageBridge(mSurfaceView, mActivity,
+                            mSource, popup.popupId,
+                            CapabilityIds.ENGINE_EXTENSION_POPUP);
+                    mSurfaceView.setRemotePageBridge(mRemoteBridge);
+                }
                 mHandler.post(mPollRunnable);
             }
         });
@@ -177,11 +184,18 @@ final class ExtensionPopupWindow implements PopupWindow.OnDismissListener,
         mRoot.setFocusableInTouchMode(true);
         mRoot.setOnKeyListener(this);
 
-        mSurfaceView = new SurfaceView(mUi);
+        mSurfaceView = new RemotePageSurfaceView(mUi);
+        mSurfaceView.setFocusable(true);
+        mSurfaceView.setFocusableInTouchMode(true);
         mSurfaceView.getHolder().addCallback(this);
         mSurfaceView.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent event) {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    // The IME is served by this view; it must own focus, not
+                    // the popup's root container.
+                    v.requestFocus();
+                }
                 forwardMotion(event);
                 return true;
             }
@@ -246,6 +260,16 @@ final class ExtensionPopupWindow implements PopupWindow.OnDismissListener,
         if (mRoot != null) {
             mRoot.requestFocus();
         }
+        if (mSurfaceView != null) {
+            mSurfaceView.requestFocus();
+        }
+        int[] popupLocation = new int[2];
+        if (mRoot != null) {
+            mRoot.getLocationOnScreen(popupLocation);
+        }
+        Log.i(TAG, "CEM extension popup shown: " + mPopup.popupId
+                + " size=" + mWidthPx + "x" + mHeightPx
+                + " at=" + popupLocation[0] + "," + popupLocation[1]);
     }
 
     private int horizontalOffset(int anchorScreenX) {
@@ -325,6 +349,13 @@ final class ExtensionPopupWindow implements PopupWindow.OnDismissListener,
         }
         mClosed = true;
         mHandler.removeCallbacksAndMessages(null);
+        if (mRemoteBridge != null) {
+            mRemoteBridge.dispose();
+            mRemoteBridge = null;
+        }
+        if (mSurfaceView != null) {
+            mSurfaceView.setRemotePageBridge(null);
+        }
         if (mWindow != null) {
             mWindow.setOnDismissListener(null);
             try {
@@ -399,6 +430,9 @@ final class ExtensionPopupWindow implements PopupWindow.OnDismissListener,
                 }
                 if (!transport.attachPopupSurface(popup.popupId, surface, width, height)) {
                     Log.w(TAG, "CEM popup surface attach rejected: " + popup.popupId);
+                } else {
+                    Log.i(TAG, "CEM popup surface attached " + width + "x" + height
+                            + ": " + popup.popupId);
                 }
             }
         });

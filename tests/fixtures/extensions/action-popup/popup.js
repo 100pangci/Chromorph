@@ -25,6 +25,28 @@ function bump(field, callback) {
 document.addEventListener('DOMContentLoaded', () => {
   bump('opens');
 
+  // Phase 8.2: the host IME edits this real DOM node through Chromium's own
+  // ImeAdapter/InputConnection. The record is written by the popup document
+  // itself, so a nonzero `inputs` value with `last_value` is renderer-side
+  // proof that the edit reached the document (not just the host mirror).
+  const input = document.getElementById('g7-input');
+  input.addEventListener('focus', () => {
+    bump('focus');
+  });
+  let inputTimer = 0;
+  input.addEventListener('input', () => {
+    clearTimeout(inputTimer);
+    inputTimer = setTimeout(() => {
+      chrome.storage.local.get({[RECORD_KEY]: {}}, (data) => {
+        const record = data[RECORD_KEY] || {};
+        record.inputs = (record.inputs || 0) + 1;
+        record.last_value = input.value;
+        record.last_url = location.href;
+        chrome.storage.local.set({[RECORD_KEY]: record});
+      });
+    }, 120);
+  });
+
   document.getElementById('g7-click').addEventListener('click', () => {
     bump('clicks');
   });

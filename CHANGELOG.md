@@ -7,6 +7,69 @@ software at present.
 
 ## [Unreleased]
 
+### Phase 8.2 — RemotePage 交互边界与宿主合同收口（2026-12-13/14）
+
+- 统一 RemotePage 交互边界：新增 loader 侧 `RemotePageBridge` /
+  `RemotePageChannel` / `RemoteInputConnection` / `RemoteTextMirror` /
+  `RemoteAccessibilityProvider` 与 `RemotePageTextureView` /
+  `RemotePageSurfaceView`；`chrome://extensions` 管理页与 action popup
+  共用同一条真实通道。每页只有一个 in-flight 请求，队列上限 24，队满先
+  丢弃最旧的 `set_composing_text`、仍满则明确拒绝；运行时 `seq` 快照是
+  权威状态，宿主镜像只回答 IME 在主线程上的同步查询。具体 IME 操作名
+  放在 `ime_op`，线协议统一为 `ime_command`；宿主 IME 连接关闭不发送
+  任何请求（运行时 `close` 仅表示销毁页面）；显式编辑器查询期间抑制
+  `created` 事件，消除“查询-建连事件-再查询”的无界回环。
+- 文档/会话身份：每个非 same-document 提交递增文档代次，请求提交与响应
+  交付两端校验 page/session/document；旧文档的迟到回调、事件与编辑命令
+  一律丢弃。导航事件携带运行时 `document_generation`，宿主按值对齐（先
+  从响应得知提交不会重复计数）；写请求携带代次，运行时在执行前拒绝陈旧
+  代次；每个响应携带权威代次，宿主丢弃旧文档的迟到状态。action popup
+  的提交导航同样上报，popup 内换文档不再留下陈旧 IME 镜像。
+  pushState/replaceState/reload/同 URL 条目由运行时真实的
+  `NavigationHandle` 与 `NavigationEntry` 唯一 id 表达，不以 URL 相等或
+  时间窗口充当身份。
+- 提交顺序屏障与自愈：`DidFinishNavigation` 在提交回调内同步上报，文档
+  代次先于任何后续页面请求推进；已提交导航全部按序上报，移除会丢弃真实
+  提交的 epoch 机制。宿主从任意响应看到更高代次时执行与导航事件相同的
+  失效路径（关闭连接、清镜像、取消 ActionMode、失效 AX、重查编辑器），
+  不会出现旧文档镜像配新代次的写请求；旧文档事件在失效后按代次丢弃。
+- IME 细节：批编辑在会话层镜像上游嵌套语义（批内抑制 selection 事件，
+  最外层关闭时经真实 `ImeAdapterImpl` 请求新状态）；`commitText("\n")`
+  按上游语义改走清空组合区 + 软键盘 Enter；通道关闭/队满时 IME 收到
+  `false`，宿主乐观镜像只在请求被接受后更新。
+- 真实 IME：运行时 `RemotePagePeer` 使用 `ImeAdapterImpl` /
+  `ThreadedInputConnection`；宿主 `InputConnection` 转发
+  commitText/setComposingText/finishComposingText/setComposingRegion/
+  deleteSurroundingText(InCodePoints)/setSelection/performEditorAction/
+  sendKeyEvent/批量编辑/光标更新，`performContextMenuAction` 的
+  selectAll/cut/copy/paste 走 `WebContentsImpl`；未实现的完成/纠正/内容
+  提交显式返回 false。没有隐藏 `EditText`、逐字符 JS 注入或模拟按键。
+- 文本选择：`SelectionPopupControllerImpl` 的真实选区/可编辑状态触发
+  平台 `TYPE_FLOATING` ActionMode，本地化菜单项由 `WebContentsImpl`
+  执行；管理页与 popup 使用同一实现与坐标（Surface/DIP/缩放/滚动/工具栏
+  偏移）。
+- 无障碍：运行时 `WebContentsAccessibilityImpl` 的真实 AX 树经 loader
+  `AccessibilityNodeProvider` 提供给 TalkBack；provider/root manager 未
+  连接时返回 pending，不编造节点；动作按真实 node id 转发。快照有界
+  （400 节点、1 s、单 in-flight），内容哈希覆盖文本/描述/角色/flags/
+  bounds/actions，编辑与动态 DOM 会发出 `TYPE_WINDOW_CONTENT_CHANGED`。
+- 国际化与主题：引擎 bind intent 传递宿主 `Locale` 与 night mode，运行时
+  在启动原生栈前应用；上游 WebUI 使用自身资源与译文渲染，loader 不自译。
+- 生命周期：popup 关闭释放真实连接与 Surface；管理页 Back 保留运行时
+  页面供标签恢复；Binder 断开/运行时死亡返回明确失败（`engine not
+  attached` 等），下一次启动重建会话，不重放旧请求。
+- 宿主合同：三态身份（SAME/DIFFERENT/UNKNOWN）与 `isStaleAgainst()`
+  全面用于运行时会话、连接代次、文档与页面身份；恢复内容库
+  `NavigationHandle.didStart/didFinish` 接缝与提交后 factory 判定，
+  宿主菜单 reload 路由到运行时页面；`NativePageSemantics` 同形状槽位
+  保持 fail-closed。
+- 工具与门禁：新增 `tests/ime-driver`（ScriptedIme /
+  MenuAccessibilityService / CommandReceiver）与
+  `run_g7_interaction.py`；重写 `run_g7_navigation.py`（通过/失败/
+  未覆盖三分类）；`HostIntegrationContractTest` 扩充三态身份、陈旧性
+  与镜像语义；AGENTS 新增永久门禁 16，`architecture_gates.py` 新增
+  `remote_page_interaction_stays_native`。
+
 ### Phase 8.1 — 宿主集成合同收敛（2026-12-13）
 
 - 统一宿主上下文合同：新增 `HostTabContext`，跨进程只交换逻辑 ID、代次、

@@ -37,6 +37,7 @@
 13. 宿主能力发现失败或候选不唯一时不得采用未经真实验证的候选；解析失败只禁用受影响能力，其余能力继续工作。
 14. 禁止以 URL 相等代替标签、文档或导航条目身份；迟到、过期、重复事件不得影响新文档或新运行时会话。
 15. 权限、`activeTab`、站点授权与标签级 action 状态必须 fail-closed；无法可靠判定时明确返回不可用，不得虚假成功或静默降级。
+16. IME、文本选择与无障碍必须走真实上游对象：页面的 `ImeAdapterImpl`／`ThreadedInputConnection`、`WebContentsImpl` 编辑命令、`SelectionPopupControllerImpl` 选择状态与 `WebContentsAccessibilityImpl`／AXTree。禁止隐藏 `EditText`、`WebView` 模拟、逐字符 JS 注入、截图或 OCR 重建、手工 DOM/语义模型；跨进程只传结构化文本、选区、节点角色与动作。
 
 ## 验收纪律
 

@@ -837,6 +837,30 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
         return true;
     }
 
+    /**
+     * Committed main-frame navigation of a page, from the native host.
+     * Returns the page's new document generation, or -1 when it could not be
+     * read synchronously (the event then carries no generation and the host
+     * falls back to its own commit counting).
+     */
+    long onPageDocumentCommitted(final String popupId, final boolean sameDocument) {
+        if (popupId == null || popupId.isEmpty() || sameDocument) {
+            return -1;
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            // Native reports on the UI thread; bumping here keeps the order
+            // with the page's queued requests.
+            return mPopupController.onDocumentCommitted(popupId, false);
+        }
+        mainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                mPopupController.onDocumentCommitted(popupId, false);
+            }
+        });
+        return -1;
+    }
+
     @Override
     public void shutdown() {
         // The owning service stops the native runtime; this adapter owns no

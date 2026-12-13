@@ -1,0 +1,58 @@
+{
+  "role": "NATIVE_SMOKE_HOST",
+  "scope": "g4_extension_runtime_apk",
+  "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+  "elf_build_id": "3e67683ea2060549",
+  "gn_args_sha256": "194f6c8e6a7274aa6cb277aac00d63b5c081d283a53870a7fb0d60aa4f09dbc9",
+  "apk_package": "org.chromorph.extension_runtime",
+  "acceptance_acl": true,
+  "debuggable": true,
+  "apk_static": {
+    "package": "org.chromorph.extension_runtime",
+    "launchable_activity": false,
+    "debuggable": true,
+    "native_library": true,
+    "assets": {
+      "assets/chromorph_extension_runtime.pak": true,
+      "assets/icudtl.dat": true,
+      "assets/snapshot_blob_64.bin": true
+    },
+    "acl_asset": true,
+    "acl_packages": [
+      "com.android.chrome",
+      "dev.cem.ipcdriver"
+    ],
+    "acl_signer_count": 2,
+    "test_caller_acl": true,
+    "ipc_action": true,
+    "exported_components": [
+      {
+        "tag": "service",
+        "name": "org.chromorph.extension_runtime.ExtensionRuntimeService",
+        "exported": true
+      }
+    ],
+    "lib_entries": [
+      "lib/arm64-v8a/libchromorph_extension_runtime_apk.so"
+    ]
+  },
+  "host_pin": {
+    "name": "host.properties",
+    "sha256": "bd8e6c0554634af27fcf5b02bfcc7172b4a7dd6c6d4064ea1ecfa9f364990e71",
+    "engine_build_id": "chromorph-extension-runtime-g5-159"
+  },
+  "artifacts": {
+    "libchromorph_extension_runtime_apk.so": {
+      "size": 176622152,
+      "sha256": "ecd26f6ce8493b05552bb916b8a78e79995f4f610d094222befc36dc12e0c644"
+    },
+    "lib.unstripped/libchromorph_extension_runtime_apk.so.map.gz": {
+      "size": 42135722,
+      "sha256": "149e474efa238bc4208f748bd4f7aa5ee25b29d850bccbe4c1a494b0ea342456"
+    },
+    "ChromorphExtensionRuntime.apk": {
+      "size": 211744291,
+      "sha256": "75c0fbcb81bb549c5ffdfdfb71fbff2e5a739c01762fa7a20513237df73214f3"
+    }
+  }
+}

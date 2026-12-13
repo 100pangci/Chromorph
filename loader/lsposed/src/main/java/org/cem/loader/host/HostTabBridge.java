@@ -18,6 +18,7 @@ import org.cem.loader.ipc.Json;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -298,7 +299,16 @@ public final class HostTabBridge {
             sGurlAccessors = stringAccessors(gurl);
             sLoader = loader;
             resolveHostNavigation(tabImpl, loader);
-            hookCommit(tabImpl, gurl);
+            // Chrome 158's post-commit Java surface is the content library's
+            // NavigationHandle/WebContentsObserverProxy pair, both kept under
+            // their JNI names. That seam reports every committed primary
+            // main-frame navigation with the full commit flags (including
+            // same-document), which the old guessed TabImpl method never did.
+            // The TabImpl five-argument shape is retained only as a fallback
+            // for host builds that expose it and lack the content seam.
+            if (!hookNavigationObservation(loader, gurl, tabImpl)) {
+                hookCommit(tabImpl, gurl);
+            }
 
             XposedBridge.hookAllConstructors(tabImpl, new XC_MethodHook() {
                 @Override
@@ -404,10 +414,87 @@ public final class HostTabBridge {
     private static final Map<Object, CommitInfo> COMMITS =
             Collections.synchronizedMap(new WeakHashMap<Object, CommitInfo>());
     private static volatile Method sCommitMethod;
-    private static volatile Method sGetLastCommittedEntryIndex;
-    private static volatile Method sGetEntryCount;
     private static volatile Class<?> sNavigationControllerClass;
     private static volatile boolean sCommitUnavailable;
+    /**
+     * Per-NavigationHandle facts captured from Chrome's own content callback.
+     * The handle is a short-lived Java projection of the native navigation; a
+     * weak map keeps a cancelled navigation from being retained.
+     */
+    private static final Map<Object, NavInfo> NAVIGATIONS =
+            Collections.synchronizedMap(new WeakHashMap<Object, NavInfo>());
+
+    private static final class NavInfo {
+        boolean inPrimaryMainFrame;
+        boolean sameDocument;
+        boolean rendererInitiated;
+        boolean reload;
+        boolean history;
+        boolean back;
+        boolean forward;
+        long navigationId;
+        int transition;
+        Object webContents;
+        boolean sawStart;
+    }
+
+    private static volatile Class<?> sNavigationHandleClass;
+    private static volatile Method sDidStart;
+    private static volatile Method sDidFinish;
+    private static volatile Method sObserverDidFinish;
+    private static volatile boolean sNavigationSeamUnavailable;
+    /** True only after every content callback hook installed successfully. */
+    private static volatile boolean sNavigationSeamActive;
+
+    /**
+     * Structural view of Chrome's NavigationController. NavigationEntry keeps
+     * its public content name; the controller methods and the Java-only
+     * NavigationHistory class are renamed, so roles are matched by shape:
+     * {@code ()I} is the last committed index, {@code (I)NavigationEntry} is
+     * the entry accessor, a zero-argument getter whose return type has the
+     * entry-list/int-count/entry-accessor shape is the history, and the
+     * single {@code (I)V} is goToNavigationIndex on Chrome 158. Chrome 158's
+     * DEX shows that survivor invoked with an absolute NavigationEntry index
+     * (the caller subtracts an offset from the history's current index to
+     * compute the argument), so it is not goToOffset. If a future build
+     * exposes two {@code (I)V} slots the capability stays disabled.
+     */
+    private static volatile Method sControllerLastIndex;
+    private static volatile Method sControllerEntryAt;
+    private static volatile Method sControllerHistory;
+    private static volatile Method sControllerGoToIndex;
+    private static volatile Field sHistoryEntries;
+    private static volatile Class<?> sNavigationEntryClass;
+    private static volatile Field sEntryIndexField;
+    private static volatile Field sEntryUrlField;
+    private static volatile Field sEntryTransitionField;
+    private static volatile boolean sControllerSurfaceResolved;
+    private static volatile boolean sGoToIndexRejected;
+    /** Tab -> requested absolute index; validated against the next real commit. */
+    private static final Map<Object, Integer> PENDING_GO_TO =
+            Collections.synchronizedMap(new WeakHashMap<Object, Integer>());
+    /** Tab -> the URL that entry held when the traversal was requested. */
+    private static final Map<Object, String> PENDING_GO_TO_URL =
+            Collections.synchronizedMap(new WeakHashMap<Object, String>());
+    /** Tab -> request time; diagnostics and eviction only, never identity. */
+    private static final Map<Object, Long> PENDING_GO_TO_AT =
+            Collections.synchronizedMap(new WeakHashMap<Object, Long>());
+
+    /** One committed entry as read from Chrome's own NavigationController. */
+    private static final class EntrySnapshot {
+        final int index;
+        final int count;
+        final String url;
+        final int transition;
+
+        EntrySnapshot(int index, int count, String url, int transition) {
+            this.index = index;
+            this.count = count;
+            this.url = url;
+            this.transition = transition;
+        }
+    }
+
     /**
      * Nesting depth of Chrome's post-commit Java method on this thread. The
      * native-page factory is called synchronously on both the pre-commit
@@ -426,6 +513,697 @@ public final class HostTabBridge {
     /** True while this thread is inside Chrome's post-commit handler. */
     public static boolean insideCommit() {
         return COMMIT_DEPTH.get()[0] > 0;
+    }
+
+    /**
+     * Installs the content-library navigation seam.
+     *
+     * <p>The hook anchors are JNI surfaces whose names Chrome keeps:
+     * {@code NavigationHandle.didStart}/{@code didFinish} (the native commit
+     * projection, called before the observer fan-out) and
+     * {@link org.chromium.content.browser.webcontents.WebContentsObserverProxy}'s
+     * primary-main-frame finishing callback (the exact call boundary in which
+     * {@code TabImpl.handleDidFinishNavigation} asks the delegate factory for
+     * the native page). Neither the obfuscated {@code TabImpl} method nor a
+     * time window is involved.
+     *
+     * @return whether the full seam is active; a partial installation leaves
+     *     {@link #sNavigationSeamActive} false and is not used for identity
+     */
+    private static boolean hookNavigationObservation(@NonNull ClassLoader loader,
+                                                     @NonNull Class<?> gurl,
+                                                     @NonNull Class<?> tabImpl) {
+        if (sNavigationSeamActive) {
+            return true;
+        }
+        if (sNavigationSeamUnavailable) {
+            return false;
+        }
+        try {
+            Class<?> handle = HostProbe.hostClass(
+                    "org.chromium.content_public.browser.NavigationHandle", loader);
+            Class<?> observer = HostProbe.hostClass(
+                    "org.chromium.content.browser.webcontents.WebContentsObserverProxy", loader);
+            if (handle == null || observer == null) {
+                sNavigationSeamUnavailable = true;
+                Log.i(TAG, "CEM navigation seam unavailable: handle=" + handle
+                        + " observer=" + observer);
+                return false;
+            }
+            Method didStart = declaredMethod(handle, "didStart", 17);
+            Method didFinish = declaredMethod(handle, "didFinish", 17);
+            Method observerDidFinish = declaredMethod(
+                    observer, "didFinishNavigationInPrimaryMainFrame", 1);
+            if (didStart == null || didFinish == null || observerDidFinish == null) {
+                sNavigationSeamUnavailable = true;
+                Log.i(TAG, "CEM navigation seam unavailable: didStart=" + didStart
+                        + " didFinish=" + didFinish + " observer=" + observerDidFinish);
+                return false;
+            }
+            // isReload/isHistory/isBack/isForward live only in the constructor;
+            // the finish callback's transition also carries the back/forward
+            // bit, so this is corroborating state rather than the only source.
+            try {
+                for (Constructor<?> ctor : handle.getDeclaredConstructors()) {
+                    Class<?>[] p = ctor.getParameterTypes();
+                    if (p.length != 8 || p[0] != long.class || p[1] != gurl
+                            || p[2] != boolean.class || p[3] != boolean.class
+                            || p[4] != boolean.class || p[5] != boolean.class
+                            || p[6] != boolean.class || p[7] != boolean.class) {
+                        continue;
+                    }
+                    ctor.setAccessible(true);
+                    XposedBridge.hookMethod(ctor, new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam param) {
+                            if (!sNavigationSeamActive) {
+                                return;
+                            }
+                            NavInfo info = new NavInfo();
+                            info.rendererInitiated = Boolean.TRUE.equals(param.args[2]);
+                            info.reload = Boolean.TRUE.equals(param.args[3]);
+                            info.history = Boolean.TRUE.equals(param.args[4]);
+                            info.back = Boolean.TRUE.equals(param.args[5]);
+                            info.forward = Boolean.TRUE.equals(param.args[6]);
+                            NAVIGATIONS.put(param.thisObject, info);
+                        }
+                    });
+                    break;
+                }
+            } catch (Throwable t) {
+                Log.d(TAG, "CEM navigation constructor hook skipped: " + t);
+            }
+            XposedBridge.hookMethod(didStart, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!sNavigationSeamActive) {
+                        return;
+                    }
+                    try {
+                        onNavigationStarted(param.thisObject, param.args);
+                    } catch (Throwable t) {
+                        Log.w(TAG, "CEM navigation start observation failed", t);
+                    }
+                }
+            });
+            XposedBridge.hookMethod(didFinish, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!sNavigationSeamActive) {
+                        return;
+                    }
+                    try {
+                        onNavigationFinished(param.thisObject, param.args);
+                    } catch (Throwable t) {
+                        // Navigation identity must never break Chrome's commit.
+                        Log.w(TAG, "CEM navigation finish observation failed", t);
+                    }
+                }
+            });
+            XposedBridge.hookMethod(observerDidFinish, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!sNavigationSeamActive) {
+                        return;
+                    }
+                    COMMIT_DEPTH.get()[0]++;
+                }
+
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    if (!sNavigationSeamActive) {
+                        return;
+                    }
+                    int[] depth = COMMIT_DEPTH.get();
+                    if (depth[0] > 0) {
+                        depth[0]--;
+                    }
+                }
+            });
+            sNavigationHandleClass = handle;
+            sDidStart = didStart;
+            sDidFinish = didFinish;
+            sObserverDidFinish = observerDidFinish;
+            sNavigationSeamActive = true;
+            Log.i(TAG, "CEM navigation seam installed: " + handle.getName()
+                    + ".didStart/didFinish + " + observer.getName()
+                    + ".didFinishNavigationInPrimaryMainFrame (tab="
+                    + tabImpl.getSimpleName() + ")");
+            return true;
+        } catch (Throwable t) {
+            sNavigationSeamUnavailable = true;
+            Log.w(TAG, "CEM navigation seam hook failed: " + t);
+            return false;
+        }
+    }
+
+    private static void onNavigationStarted(@Nullable Object handle, @Nullable Object[] args) {
+        if (handle == null || args == null || args.length < 17) {
+            return;
+        }
+        NavInfo info = NAVIGATIONS.get(handle);
+        if (info == null) {
+            info = new NavInfo();
+            NAVIGATIONS.put(handle, info);
+        }
+        info.sawStart = true;
+        info.inPrimaryMainFrame = Boolean.TRUE.equals(args[3]);
+        info.sameDocument = Boolean.TRUE.equals(args[4]);
+        info.transition = args[6] instanceof Integer ? (Integer) args[6] : 0;
+        info.navigationId = args[11] instanceof Long ? (Long) args[11] : 0L;
+        // The last argument is the WebContents the navigation belongs to; it
+        // is the object identity that maps the commit back to a live TabImpl.
+        if (args[16] != null) {
+            info.webContents = args[16];
+        }
+    }
+
+    /**
+     * Records one committed primary-main-frame navigation from the arguments
+     * of {@code NavigationHandle.didFinish}, whose upstream order is:
+     * url, isErrorPage, hasCommitted, isPrimaryMainFrameFragmentNavigation,
+     * isDownload, isValidSearchFormUrl, transition, errorCode,
+     * errorDescription, httpStatusCode, isExternalProtocol, isPdf, mimeType,
+     * currentPage, isSameOrigin, responseHeaders, ignoredDuplicateCount.
+     *
+     * <p>Only a real commit updates the tab identity. An aborted, failed,
+     * error-page or download navigation leaves the previous committed identity
+     * untouched. The committed NavigationEntry is read back and its URL must
+     * equal the finish URL; otherwise the entry index is reported unknown
+     * instead of being attached to the wrong document.
+     */
+    private static void onNavigationFinished(@Nullable Object handle, @Nullable Object[] args) {
+        if (handle == null || args == null || args.length < 17) {
+            return;
+        }
+        NavInfo info = NAVIGATIONS.get(handle);
+        if (info == null || !info.inPrimaryMainFrame || info.webContents == null) {
+            return;
+        }
+        boolean errorPage = Boolean.TRUE.equals(args[1]);
+        boolean committed = Boolean.TRUE.equals(args[2]);
+        boolean download = Boolean.TRUE.equals(args[4]);
+        if (!committed || errorPage || download) {
+            return;
+        }
+        String url = gurlSpec(args[0]);
+        if (url.isEmpty()) {
+            return;
+        }
+        int transition = args[6] instanceof Integer ? (Integer) args[6] : info.transition;
+        TabState state = stateForWebContents(info.webContents);
+        if (state == null) {
+            return;
+        }
+        Object tab = state.tab.get();
+        if (tab == null) {
+            return;
+        }
+        EntrySnapshot entry = readCommittedEntry(tab, url);
+        CommitInfo commit;
+        synchronized (LOCK) {
+            if (state.removed || state.tab.get() != tab) {
+                return;
+            }
+            CommitInfo previous = COMMITS.get(tab);
+            long navGen = previous == null ? 1L : previous.navigationGeneration + 1L;
+            // A same-document pushState/replaceState is a new navigation entry
+            // but the same document; only a cross-document commit advances the
+            // document generation. If didStart was not observed the answer is
+            // unknown, and the safe interpretation is a new document.
+            boolean sameDocument = info.sawStart && info.sameDocument;
+            long docGen = previous == null ? 1L
+                    : previous.documentGeneration + (sameDocument ? 0L : 1L);
+            int entryIndex = entry == null ? HostTabContext.UNKNOWN_INDEX : entry.index;
+            int entryCount = entry == null ? 0 : entry.count;
+            commit = new CommitInfo(navGen, docGen, entryIndex, entryCount, transition, url);
+            COMMITS.put(tab, commit);
+            state.navigationGeneration = navGen;
+            state.documentGeneration = docGen;
+            state.navigationEntryIndex = entryIndex;
+            state.navigationEntryCount = entryCount;
+            state.lastTransition = transition;
+            state.lastCommit = commit;
+            state.webContents = info.webContents;
+        }
+        validateGoToResult(tab, commit, entry);
+        Log.d(TAG, "CEM host commit " + commit + " sameDocument="
+                + (info.sawStart && info.sameDocument)
+                + (entry == null ? " entry=unavailable" : ""));
+    }
+
+    /** Finds the tracked tab state whose current WebContents is {@code webContents}. */
+    @Nullable
+    private static TabState stateForWebContents(@Nullable Object webContents) {
+        if (webContents == null) {
+            return null;
+        }
+        synchronized (LOCK) {
+            for (TabState state : STATES.values()) {
+                if (state.removed) {
+                    continue;
+                }
+                if (state.webContents == webContents) {
+                    return state;
+                }
+                Object tab = state.tab.get();
+                if (tab == null) {
+                    continue;
+                }
+                try {
+                    Object current = invoke(sGetWebContents, tab);
+                    if (current == webContents) {
+                        state.webContents = webContents;
+                        return state;
+                    }
+                } catch (Throwable ignored) {
+                    // The tab is being torn down; its state is not a match.
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Finds one declared method by name and arity. A subclass override is the
+     * single answer even though the base class declares the same method; two
+     * same-named same-arity declarations on one class level are ambiguous.
+     */
+    @Nullable
+    private static Method declaredMethod(@NonNull Class<?> cls, @NonNull String name,
+                                         int parameterCount) {
+        for (Class<?> current = cls; current != null && current != Object.class;
+             current = current.getSuperclass()) {
+            Method match = null;
+            for (Method method : current.getDeclaredMethods()) {
+                if (!name.equals(method.getName())
+                        || method.getParameterCount() != parameterCount) {
+                    continue;
+                }
+                if (match != null) {
+                    Log.w(TAG, "CEM navigation seam: several " + name
+                            + " methods on " + current.getName()
+                            + "; refusing to choose");
+                    return null;
+                }
+                method.setAccessible(true);
+                match = method;
+            }
+            if (match != null) {
+                return match;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Reads the committed entry through Chrome's real controller, by shape.
+     * Returns null when the surface is unavailable or the entry disagrees with
+     * the committed URL — both cases leave the entry index unknown instead of
+     * attaching a wrong identity.
+     */
+    @Nullable
+    private static EntrySnapshot readCommittedEntry(@NonNull Object tab,
+                                                    @NonNull String committedUrl) {
+        Object webContents = invoke(sGetWebContents, tab);
+        if (webContents == null) {
+            return null;
+        }
+        try {
+            Method getter = navigationControllerGetter(webContents.getClass());
+            if (getter == null) {
+                return null;
+            }
+            Object controller = getter.invoke(webContents);
+            if (controller == null) {
+                return null;
+            }
+            resolveControllerSurface(controller.getClass());
+            if (sControllerLastIndex == null || sControllerEntryAt == null) {
+                return null;
+            }
+            Object rawIndex = sControllerLastIndex.invoke(controller);
+            if (!(rawIndex instanceof Integer)) {
+                return null;
+            }
+            int index = (Integer) rawIndex;
+            if (index < 0) {
+                return null;
+            }
+            Object entry = sControllerEntryAt.invoke(controller, index);
+            if (entry == null) {
+                return null;
+            }
+            int count = navigationHistoryCount(controller);
+            String entryUrl = entryUrl(entry);
+            int transition = entryTransition(entry);
+            int entryIndex = entryIndex(entry);
+            if (entryUrl == null || !entryUrl.equals(committedUrl)) {
+                Log.w(TAG, "CEM committed entry URL mismatch: handle=" + committedUrl
+                        + " entry=" + entryUrl + "; entry identity disabled for this commit");
+                return null;
+            }
+            if (entryIndex != HostTabContext.UNKNOWN_INDEX && entryIndex != index) {
+                Log.w(TAG, "CEM committed entry index mismatch: controller=" + index
+                        + " entry=" + entryIndex + "; entry identity disabled for this commit");
+                return null;
+            }
+            return new EntrySnapshot(index, count, entryUrl, transition);
+        } catch (Throwable t) {
+            Log.d(TAG, "CEM committed entry unavailable: " + t);
+            return null;
+        }
+    }
+
+    /**
+     * Resolves the obfuscated NavigationController methods by shape. The
+     * public content class names (NavigationEntry/NavigationHistory) are kept;
+     * the interface method names are not, so each role is matched by its
+     * signature and uniqueness is enforced.
+     */
+    private static void resolveControllerSurface(@NonNull Class<?> controllerClass) {
+        if (sControllerSurfaceResolved
+                && sControllerLastIndex != null
+                && sControllerLastIndex.getDeclaringClass().isAssignableFrom(controllerClass)) {
+            return;
+        }
+        synchronized (LOCK) {
+            if (sControllerSurfaceResolved
+                    && sControllerLastIndex != null
+                    && sControllerLastIndex.getDeclaringClass()
+                            .isAssignableFrom(controllerClass)) {
+                return;
+            }
+            sNavigationControllerClass = controllerClass;
+            Method lastIndex = uniqueMethod(controllerClass, 0, int.class, null);
+            Method entryAt = uniqueMethod(controllerClass, 1, null, "NavigationEntry");
+            Class<?> entryClass = entryAt == null ? null : entryAt.getReturnType();
+            // NavigationHistory is a Java-only type and is obfuscated in this
+            // build (its name is not "NavigationHistory"), so the history
+            // getter is matched by the shape of the returned type: one
+            // ArrayList of entries, one int count, and an (int) -> Entry
+            // accessor.
+            Method history = findHistoryGetter(controllerClass, entryClass);
+            Method goTo = uniqueVoidInt(controllerClass);
+            Class<?> historyClass = history == null ? null : history.getReturnType();
+            Field historyEntries = singleFieldOfType(historyClass,
+                    java.util.ArrayList.class);
+            Field[] entryFields = declaredInstanceFields(entryClass);
+            boolean entryShape = entryFields.length == 7
+                    && entryFields[0].getType() == int.class
+                    && entryFields[1].getType() == sGurlClass
+                    && entryFields[2].getType() == sGurlClass
+                    && entryFields[3].getType() == String.class
+                    && entryFields[4].getType() == android.graphics.Bitmap.class
+                    && entryFields[5].getType() == int.class
+                    && entryFields[6].getType() == boolean.class;
+            if (lastIndex == null || entryAt == null || history == null
+                    || historyEntries == null || !entryShape) {
+                Log.w(TAG, "CEM NavigationController surface incomplete: index=" + lastIndex
+                        + " entryAt=" + entryAt + " history=" + history
+                        + " historyEntries=" + historyEntries
+                        + " entryShape=" + entryShape);
+                sControllerLastIndex = null;
+                sControllerEntryAt = null;
+                sControllerHistory = null;
+                sControllerGoToIndex = null;
+                sHistoryEntries = null;
+                sEntryIndexField = null;
+                sEntryUrlField = null;
+                sEntryTransitionField = null;
+                sNavigationEntryClass = null;
+                sControllerSurfaceResolved = true;
+                return;
+            }
+            try {
+                for (Field field : entryFields) {
+                    field.setAccessible(true);
+                }
+                historyEntries.setAccessible(true);
+            } catch (Throwable t) {
+                Log.w(TAG, "CEM NavigationController fields inaccessible: " + t);
+            }
+            sControllerLastIndex = lastIndex;
+            sControllerEntryAt = entryAt;
+            sControllerHistory = history;
+            sControllerGoToIndex = goTo;
+            sHistoryEntries = historyEntries;
+            sNavigationEntryClass = entryClass;
+            sEntryIndexField = entryFields[0];
+            sEntryUrlField = entryFields[1];
+            sEntryTransitionField = entryFields[5];
+            sControllerSurfaceResolved = true;
+            Log.i(TAG, "CEM NavigationController surface resolved: "
+                    + controllerClass.getName() + "." + lastIndex.getName() + "()I, "
+                    + entryAt.getName() + "(I)NavigationEntry, history "
+                    + history.getName() + "(), goTo="
+                    + (goTo == null ? "unavailable" : goTo.getName() + "(I)V")
+                    + " (absolute index evidence; runtime-validated)");
+        }
+    }
+
+    /**
+     * Finds the controller's history getter by the shape of its return type.
+     * This build obfuscates the NavigationHistory class name, so a name match
+     * would never succeed; the structural signature (entry list + int count +
+     * entry accessor) is the evidence, and an ambiguous match disables the
+     * entry count rather than picking one.
+     */
+    @Nullable
+    private static Method findHistoryGetter(@NonNull Class<?> controllerClass,
+                                            @Nullable Class<?> entryClass) {
+        if (entryClass == null) {
+            return null;
+        }
+        for (Class<?> current = controllerClass; current != null && current != Object.class;
+             current = current.getSuperclass()) {
+            Method match = null;
+            for (Method method : current.getDeclaredMethods()) {
+                if (Modifier.isStatic(method.getModifiers())
+                        || method.getParameterCount() != 0) {
+                    continue;
+                }
+                Class<?> type = method.getReturnType();
+                if (type.isPrimitive() || type == String.class || type == entryClass
+                        || !looksLikeNavigationHistory(type, entryClass)) {
+                    continue;
+                }
+                if (match != null && !match.getName().equals(method.getName())) {
+                    Log.w(TAG, "CEM NavigationController history getter ambiguous on "
+                            + current.getName() + " (" + match.getName() + " / "
+                            + method.getName() + "); entry count disabled");
+                    return null;
+                }
+                method.setAccessible(true);
+                match = method;
+            }
+            if (match != null) {
+                return match;
+            }
+        }
+        return null;
+    }
+
+    private static boolean looksLikeNavigationHistory(@NonNull Class<?> type,
+                                                      @NonNull Class<?> entryClass) {
+        boolean list = false;
+        boolean count = false;
+        for (Field field : declaredInstanceFields(type)) {
+            if (field.getType() == java.util.ArrayList.class) {
+                list = true;
+            } else if (field.getType() == int.class) {
+                count = true;
+            }
+        }
+        if (!list || !count) {
+            return false;
+        }
+        for (Method method : type.getDeclaredMethods()) {
+            if (!Modifier.isStatic(method.getModifiers())
+                    && method.getParameterCount() == 1
+                    && method.getParameterTypes()[0] == int.class
+                    && method.getReturnType() == entryClass) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The one declared method with the given arity/return/return-class rules, or null. */
+    @Nullable
+    private static Method uniqueMethod(@NonNull Class<?> cls, int parameterCount,
+                                       @Nullable Class<?> returnType,
+                                       @Nullable String returnClassSimpleName) {
+        Method match = null;
+        for (Class<?> current = cls; current != null && current != Object.class;
+             current = current.getSuperclass()) {
+            for (Method method : current.getDeclaredMethods()) {
+                if (Modifier.isStatic(method.getModifiers())
+                        || method.getParameterCount() != parameterCount) {
+                    continue;
+                }
+                if (returnType != null && method.getReturnType() != returnType) {
+                    continue;
+                }
+                if (returnClassSimpleName != null
+                        && !returnClassSimpleName.equals(
+                                method.getReturnType().getSimpleName())) {
+                    continue;
+                }
+                if (match != null) {
+                    if (match.getName().equals(method.getName())) {
+                        continue; // the same method redeclared by a subclass
+                    }
+                    Log.w(TAG, "CEM NavigationController role ambiguous on "
+                            + cls.getName() + ": " + match.getName() + " / "
+                            + method.getName());
+                    return null;
+                }
+                method.setAccessible(true);
+                match = method;
+            }
+        }
+        return match;
+    }
+
+    /** The single {@code void(int)} method, or null when zero or several exist. */
+    @Nullable
+    private static Method uniqueVoidInt(@NonNull Class<?> cls) {
+        Method match = null;
+        for (Class<?> current = cls; current != null && current != Object.class;
+             current = current.getSuperclass()) {
+            for (Method method : current.getDeclaredMethods()) {
+                Class<?>[] p = method.getParameterTypes();
+                if (Modifier.isStatic(method.getModifiers())
+                        || p.length != 1 || p[0] != int.class
+                        || method.getReturnType() != void.class) {
+                    continue;
+                }
+                if (match != null && !match.getName().equals(method.getName())) {
+                    Log.w(TAG, "CEM NavigationController has several void(int) slots on "
+                            + cls.getName() + " (" + match.getName() + " / "
+                            + method.getName() + "); goToNavigationIndex disabled");
+                    return null;
+                }
+                method.setAccessible(true);
+                match = method;
+            }
+        }
+        return match;
+    }
+
+    @NonNull
+    private static Field[] declaredInstanceFields(@Nullable Class<?> cls) {
+        if (cls == null) {
+            return new Field[0];
+        }
+        List<Field> fields = new ArrayList<>();
+        for (Field field : cls.getDeclaredFields()) {
+            if (!Modifier.isStatic(field.getModifiers())) {
+                fields.add(field);
+            }
+        }
+        return fields.toArray(new Field[0]);
+    }
+
+    @Nullable
+    private static Field singleFieldOfType(@Nullable Class<?> cls,
+                                           @NonNull Class<?> type) {
+        Field match = null;
+        for (Field field : declaredInstanceFields(cls)) {
+            if (field.getType() != type) {
+                continue;
+            }
+            if (match != null) {
+                Log.w(TAG, "CEM NavigationHistory has several " + type.getSimpleName()
+                        + " fields; entry count disabled");
+                return null;
+            }
+            match = field;
+        }
+        return match;
+    }
+
+    private static int navigationHistoryCount(@NonNull Object controller) {
+        try {
+            if (sControllerHistory == null || sHistoryEntries == null) {
+                return 0;
+            }
+            Object history = sControllerHistory.invoke(controller);
+            if (history == null) {
+                return 0;
+            }
+            Object entries = sHistoryEntries.get(history);
+            return entries instanceof java.util.List ? ((java.util.List<?>) entries).size() : 0;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    @Nullable
+    private static String entryUrl(@NonNull Object entry) {
+        try {
+            if (sEntryUrlField == null) {
+                return null;
+            }
+            String spec = gurlSpec(sEntryUrlField.get(entry));
+            return spec.isEmpty() ? null : spec;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static int entryIndex(@NonNull Object entry) {
+        try {
+            return sEntryIndexField == null ? HostTabContext.UNKNOWN_INDEX
+                    : ((Number) sEntryIndexField.get(entry)).intValue();
+        } catch (Throwable t) {
+            return HostTabContext.UNKNOWN_INDEX;
+        }
+    }
+
+    private static int entryTransition(@NonNull Object entry) {
+        try {
+            return sEntryTransitionField == null ? 0
+                    : ((Number) sEntryTransitionField.get(entry)).intValue();
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /**
+     * Checks the surviving {@code (I)V} controller method against the next
+     * real commit. The method's absolute-index semantics are already evidenced
+     * by the shipped call sites (the argument is a NavigationEntry index, not
+     * a relative offset); this runtime check makes a wrong mapping impossible
+     * to keep using instead of silently trusting the structural inference.
+     */
+    private static void validateGoToResult(@NonNull Object tab, @NonNull CommitInfo commit,
+                                           @Nullable EntrySnapshot entry) {
+        Integer expected = PENDING_GO_TO.remove(tab);
+        if (expected == null) {
+            return;
+        }
+        String expectedUrl = PENDING_GO_TO_URL.remove(tab);
+        Long at = PENDING_GO_TO_AT.remove(tab);
+        if (entry == null) {
+            sGoToIndexRejected = true;
+            Log.w(TAG, "CEM goToNavigationIndex could not be verified (entry unavailable);"
+                    + " traversal capability disabled");
+            return;
+        }
+        boolean indexMatches = entry.index == expected;
+        boolean urlMatches = expectedUrl == null || expectedUrl.equals(entry.url);
+        if (!indexMatches || !urlMatches) {
+            sGoToIndexRejected = true;
+            Log.w(TAG, "CEM goToNavigationIndex semantics rejected: requested=" + expected
+                    + " " + expectedUrl + " committed=" + entry.index + " " + entry.url
+                    + " atGen=" + at + " commit=" + commit
+                    + "; refusing further traversals");
+        } else {
+            Log.i(TAG, "CEM goToNavigationIndex verified: entry=" + expected
+                    + " url=" + entry.url);
+        }
     }
 
     /**
@@ -506,44 +1284,25 @@ public final class HostTabBridge {
         }
         String url = gurlSpec(args[0]);
         int transition = args[1] instanceof Integer ? (Integer) args[1] : 0;
-        int index = HostTabContext.UNKNOWN_INDEX;
-        int count = 0;
+        EntrySnapshot entry = readCommittedEntry(tab, url);
+        int index = entry == null ? HostTabContext.UNKNOWN_INDEX : entry.index;
+        int count = entry == null ? 0 : entry.count;
         Object webContents = invoke(sGetWebContents, tab);
-        if (webContents != null) {
-            try {
-                Method getter = navigationControllerGetter(webContents.getClass());
-                if (getter != null) {
-                    Object controller = getter.invoke(webContents);
-                    if (controller != null) {
-                        Method indexMethod = controllerIntMethod(controller.getClass(), false);
-                        Method countMethod = controllerIntMethod(controller.getClass(), true);
-                        if (indexMethod != null) {
-                            Object value = indexMethod.invoke(controller);
-                            if (value instanceof Integer) {
-                                index = (Integer) value;
-                            }
-                        }
-                        if (countMethod != null) {
-                            Object value = countMethod.invoke(controller);
-                            if (value instanceof Integer) {
-                                count = (Integer) value;
-                            }
-                        }
-                    }
-                }
-            } catch (Throwable t) {
-                Log.d(TAG, "CEM navigation position unavailable: " + t);
-            }
-        }
         PENDING_LOADS.remove(tab);
+        CommitInfo commit;
         synchronized (LOCK) {
             TabState state = TABS.get(tab);
-            long navGen;
-            long docGen;
+            if (state != null && (state.removed || state.tab.get() != tab)) {
+                return;
+            }
             CommitInfo previous = COMMITS.get(tab);
-            navGen = previous == null ? 1L : previous.navigationGeneration + 1;
-            docGen = previous == null ? 1L : previous.documentGeneration + 1;
-            CommitInfo commit = new CommitInfo(navGen, docGen, index, count, transition, url);
+            long navGen = previous == null ? 1L : previous.navigationGeneration + 1;
+            // The fallback seam has no same-document observation, so every
+            // reported commit advances the document generation. Treating an
+            // unknown commit as a new document is the fail-closed direction:
+            // it can only revoke authority, never preserve it across a commit.
+            long docGen = previous == null ? 1L : previous.documentGeneration + 1;
+            commit = new CommitInfo(navGen, docGen, index, count, transition, url);
             COMMITS.put(tab, commit);
             if (state != null) {
                 state.navigationGeneration = navGen;
@@ -552,8 +1311,10 @@ public final class HostTabBridge {
                 state.navigationEntryCount = count;
                 state.lastTransition = transition;
                 state.lastCommit = commit;
+                state.webContents = webContents;
             }
         }
+        validateGoToResult(tab, commit, entry);
     }
 
     /** The latest commit Chrome reported for {@code tab}, or null. */
@@ -579,35 +1340,6 @@ public final class HostTabBridge {
         }
         String pending = PENDING_LOADS.get(tab);
         return pending != null && pending.equals(url);
-    }
-
-    /** Reads {@code getLastCommittedEntryIndex} / {@code getEntryCount} by name. */
-    @Nullable
-    private static Method controllerIntMethod(@NonNull Class<?> controllerClass, boolean count) {
-        Method cached = count ? sGetEntryCount : sGetLastCommittedEntryIndex;
-        if (cached != null && cached.getDeclaringClass().isAssignableFrom(controllerClass)) {
-            return cached;
-        }
-        String name = count ? "getEntryCount" : "getLastCommittedEntryIndex";
-        for (Class<?> current = controllerClass; current != null;
-             current = current.getSuperclass()) {
-            try {
-                Method method = current.getDeclaredMethod(name);
-                if (method.getParameterCount() == 0 && method.getReturnType() == int.class) {
-                    method.setAccessible(true);
-                    if (count) {
-                        sGetEntryCount = method;
-                    } else {
-                        sGetLastCommittedEntryIndex = method;
-                    }
-                    sNavigationControllerClass = controllerClass;
-                    return method;
-                }
-            } catch (Throwable ignored) {
-                // Try the superclass.
-            }
-        }
-        return null;
     }
 
     /** Identity snapshot for one live tab object, or null when untracked. */
@@ -1101,11 +1833,15 @@ public final class HostTabBridge {
      *
      * <p>This is the host half of a runtime-internal history traversal (the
      * upstream page router occasionally calls {@code history.back()} to skip a
-     * duplicate entry). The index came from this bridge's own
-     * entry-identity mapping, so it is a logical entry identity, not a URL
-     * guess. {@code goToNavigationIndex} is a JNI-locked Java method and keeps
-     * its name across R8; it is still matched reflectively rather than
-     * hardcoded into any call site.
+     * duplicate entry). The index came from this bridge's own entry-identity
+     * mapping, so it is a logical entry identity, not a URL guess.
+     *
+     * <p>Chrome 158 obfuscates the controller method names, so the traversal
+     * slot is the unique {@code void(int)} method of the real controller, and
+     * its absolute-index semantics are evidence-based (158 call sites pass a
+     * NavigationEntry index). The first real commit after a traversal is
+     * checked against the requested entry index and URL; a mismatch disables
+     * the capability instead of silently navigating to a wrong history entry.
      */
     public static boolean goToIndexInTab(@Nullable Object tab, int index) {
         if (!sInstalled || tab == null || index < 0) {
@@ -1115,6 +1851,11 @@ public final class HostTabBridge {
             final Object target = tab;
             MAIN.post(() -> goToIndexInTab(target, index));
             return true;
+        }
+        if (sGoToIndexRejected) {
+            Log.w(TAG, "CEM host traversal refused: goToNavigationIndex was rejected by"
+                    + " runtime validation");
+            return false;
         }
         Object webContents = invoke(sGetWebContents, tab);
         if (webContents == null) {
@@ -1129,43 +1870,42 @@ public final class HostTabBridge {
             if (controller == null) {
                 return false;
             }
-            Method lastIndex = controllerIntMethod(controller.getClass(), false);
-            if (lastIndex != null) {
-                Object current = lastIndex.invoke(controller);
-                if (current instanceof Integer && (Integer) current == index) {
-                    return true;
-                }
-            }
-            Method goTo = controllerIndexMethod(controller.getClass());
-            if (goTo == null) {
+            resolveControllerSurface(controller.getClass());
+            if (sControllerLastIndex == null || sControllerGoToIndex == null) {
                 return false;
             }
-            goTo.invoke(controller, index);
-            Log.i(TAG, "CEM host navigation to entry " + index + " requested");
+            Object current = sControllerLastIndex.invoke(controller);
+            if (current instanceof Integer && (Integer) current == index) {
+                return true;
+            }
+            String targetUrl = "";
+            if (sControllerEntryAt != null) {
+                try {
+                    Object entry = sControllerEntryAt.invoke(controller, index);
+                    if (entry != null) {
+                        String spec = entryUrl(entry);
+                        if (spec != null) {
+                            targetUrl = spec;
+                        }
+                    }
+                } catch (Throwable ignored) {
+                    // The index/URL verification still runs on the commit.
+                }
+            }
+            PENDING_GO_TO.put(tab, index);
+            PENDING_GO_TO_URL.put(tab, targetUrl);
+            PENDING_GO_TO_AT.put(tab, System.currentTimeMillis());
+            sControllerGoToIndex.invoke(controller, index);
+            Log.i(TAG, "CEM host navigation to entry " + index + " (" + targetUrl
+                    + ") requested via " + sControllerGoToIndex.getName() + "(int)");
             return true;
         } catch (Throwable t) {
+            PENDING_GO_TO.remove(tab);
+            PENDING_GO_TO_URL.remove(tab);
+            PENDING_GO_TO_AT.remove(tab);
             Log.w(TAG, "CEM host navigation to entry " + index + " failed", t);
             return false;
         }
-    }
-
-    /** {@code goToNavigationIndex(int)} on the JNI-locked NavigationController. */
-    @Nullable
-    private static Method controllerIndexMethod(@NonNull Class<?> controllerClass) {
-        for (Class<?> current = controllerClass; current != null;
-             current = current.getSuperclass()) {
-            try {
-                Method method = current.getDeclaredMethod(
-                        "goToNavigationIndex", int.class);
-                if (method.getReturnType() == void.class) {
-                    method.setAccessible(true);
-                    return method;
-                }
-            } catch (Throwable ignored) {
-                // Try the superclass.
-            }
-        }
-        return null;
     }
 
     // ------------------------------------------------------------------

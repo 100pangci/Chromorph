@@ -221,6 +221,20 @@ public final class EngineBridge {
             }
         }, timeoutMs);
         Intent intent = new Intent(config.action).setPackage(config.packageName);
+        // The runtime is a separate package, so the system does not apply
+        // Chrome's per-app locale/theme to it. Hand the host UI configuration
+        // to the service before it starts its native runtime; the page then
+        // renders with the same language and light/dark choice as Chrome.
+        try {
+            intent.putExtra("chromorph_locale",
+                    java.util.Locale.getDefault().toLanguageTag());
+            int nightMode = context.getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+            intent.putExtra("chromorph_night_mode",
+                    nightMode == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        } catch (Throwable t) {
+            Log.w(TAG, "Could not pass host locale/theme to the engine: " + t);
+        }
         boolean ok;
         try {
             ok = context.bindService(intent, connection, Context.BIND_AUTO_CREATE);

@@ -4,7 +4,7 @@
 
 Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩展框架，而是把上游 Chromium、Thorium 的扩展组件接进宿主进程。上游扩展源码保持完整，本仓库只维护嫁接层。
 
-> **状态：研究原型，Phase 7 M1–M9 与 Phase 8 G3–G8 / Phase 8.1 已在真机闭环。** 官方 Chrome 本身不含扩展系统；Phase 8 的独立扩展运行时 `org.chromorph.extension_runtime`（Chromium 159 扩展栈）提供真实运行时，LSPosed 模块把官方 Chrome 的标签、网络、页面以及扩展工具栏入口、菜单与 action 按钮接进去。已经真机验证：扩展管理、storage/action/event/DNR、宿主能力、tabs 事件、进程内 CDP、官方 Chrome 流量的 DNR block/allow/redirect、页面 ↔ MV3 service worker 双向消息、Chrome 工具栏内的扩展入口、上游扩展菜单与真实 action badge/icon/click、按 `extensions.pinned_extensions` 自动固定与按 pref 顺序绘制，以及签名 CRX3 安装、运行与重启恢复。G7 的 action Popup 与 `chrome://extensions` 已在 Chrome 标签内容区域承载真实上游页面；Phase 8.1 统一了宿主上下文、标签/文档身份与导航条目身份合同，并在官方 158 上对无法可靠发现的 commit 身份与同形状 NativePage 槽位保持 fail-closed。**仍是研究原型**：安装确认 UI 与真实第三方扩展未验收，运行时页面内部 IME/无障碍/文本选择尚未建立 RemotePage 交互边界。详见 [`docs/STATUS.md`](docs/STATUS.md)。
+> **状态：研究原型，Phase 7 M1–M9 与 Phase 8 G3–G8 / Phase 8.1 已在真机闭环。** 官方 Chrome 本身不含扩展系统；Phase 8 的独立扩展运行时 `org.chromorph.extension_runtime`（Chromium 159 扩展栈）提供真实运行时，LSPosed 模块把官方 Chrome 的标签、网络、页面以及扩展工具栏入口、菜单与 action 按钮接进去。已经真机验证：扩展管理、storage/action/event/DNR、宿主能力、tabs 事件、进程内 CDP、官方 Chrome 流量的 DNR block/allow/redirect、页面 ↔ MV3 service worker 双向消息、Chrome 工具栏内的扩展入口、上游扩展菜单与真实 action badge/icon/click、按 `extensions.pinned_extensions` 自动固定与按 pref 顺序绘制，以及签名 CRX3 安装、运行与重启恢复。G7 的 action Popup 与 `chrome://extensions` 已在 Chrome 标签内容区域承载真实上游页面；Phase 8.1 统一了宿主上下文、标签/文档身份与导航条目身份合同，并在官方 158 上对无法可靠发现的 commit 身份与同形状 NativePage 槽位保持 fail-closed。**仍是研究原型**：安装确认 UI 与真实第三方扩展未验收；Phase 8.2 已建立统一的 RemotePage 交互边界（真实 `ImeAdapterImpl`/`ThreadedInputConnection`、`SelectionPopupControllerImpl` 文本选择、`WebContentsAccessibilityImpl` 无障碍树、文档代次双端校验，生产与验收 APK 均构建及静态通过），但该边界的真机验收因设备离线尚未执行。详见 [`docs/STATUS.md`](docs/STATUS.md)。
 
 ## 这个项目证明了什么
 

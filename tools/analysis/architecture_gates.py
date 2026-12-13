@@ -78,6 +78,22 @@ PERMISSION_DOWNGRADE_MARKERS = (
     "fakePermission",
 )
 
+# IME/selection/accessibility must stay on the real Chromium pipeline. A
+# hidden editor, WebView replica or screenshot-based AX tree would silently
+# replace the extension runtime's own content objects.
+SIMULATED_INTERACTION_MARKERS = (
+    "android.webkit.WebView",
+    "new WebView(",
+    "new EditText(",
+    "extends EditText",
+    "hiddenEditText",
+)
+JS_TEXT_INJECTION_MARKERS = (
+    "evaluateJavascript",
+    "javascript:",
+    "insertTextAtCursor",
+)
+
 
 class Gates:
     def __init__(self, strict: bool) -> None:
@@ -326,6 +342,58 @@ def permissions_stay_fail_closed(g: Gates) -> None:
     g.check("permission decisions stay fail-closed", problems)
 
 
+def remote_page_interaction_stays_native(g: Gates) -> None:
+    """IME, editing and accessibility use Chromium's real content objects."""
+    problems = []
+    for path in _loader_java_files():
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for marker in SIMULATED_INTERACTION_MARKERS:
+            if marker in text:
+                problems.append(f"{cc.rel(path)} simulates page interaction "
+                                f"with {marker!r}")
+    for path in sorted(LOADER_JAVA.glob("ui/RemotePage*.java")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for marker in JS_TEXT_INJECTION_MARKERS:
+            if marker in text:
+                problems.append(f"{cc.rel(path)} injects text through JS "
+                                f"({marker!r})")
+
+    runtime = ENGINE_APK / "java/src/org/chromorph/extension_runtime"
+    peer = runtime / "RemotePagePeer.java"
+    if not peer.is_file():
+        problems.append("runtime has no RemotePagePeer interaction bridge")
+    else:
+        text = peer.read_text(encoding="utf-8", errors="replace")
+        for marker in ("ImeAdapterImpl", "WebContentsImpl",
+                       "WebContentsAccessibilityImpl",
+                       "SelectionPopupControllerImpl"):
+            if marker not in text:
+                problems.append(f"RemotePagePeer no longer uses real {marker}")
+
+    flows = {
+        "ui/RemotePageTextureView.java": ("onCreateInputConnection",
+                                          "RemotePageBridge"),
+        "ui/RemotePageSurfaceView.java": ("onCreateInputConnection",
+                                          "RemotePageBridge"),
+        "ui/RemotePageBridge.java": ("InputConnection",
+                                     "AccessibilityNodeProvider",
+                                     "ActionMode"),
+        "ui/ExtensionsTabPage.java": ("new RemotePageBridge(",
+                                      "new RemotePageTextureView("),
+        "ui/ExtensionPopupWindow.java": ("new RemotePageBridge(",
+                                         "new RemotePageSurfaceView("),
+    }
+    for rel, markers in flows.items():
+        path = LOADER_JAVA / rel
+        text = path.read_text(encoding="utf-8", errors="replace") \
+            if path.is_file() else ""
+        for marker in markers:
+            if marker not in text:
+                problems.append(f"{rel} lost the native interaction marker "
+                                f"{marker!r}")
+    g.check("remote page interaction stays on the native pipeline", problems)
+
+
 def provenance_is_current(g: Gates) -> None:
     if not (SRC / ".git").exists():
         g.skip("provenance manifest is current", "no Chromium checkout")
@@ -374,6 +442,7 @@ def main(argv=None) -> int:
         discovery_never_uses_unverified_candidate,
         identity_is_not_url,
         permissions_stay_fail_closed,
+        remote_page_interaction_stays_native,
         provenance_is_current,
     )
     for check in checks:

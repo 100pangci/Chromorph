@@ -103,10 +103,26 @@ public final class NativePageSemantics {
     public static Resolution resolve(@NonNull List<HostDex> dexes,
                                      @NonNull Class<?> nativePageClass,
                                      @NonNull Class<?> tabImplClass) {
+        // A slot whose upstream name survived R8 carries its role in the name
+        // itself; it is not part of the obfuscation ambiguity. destroy() is
+        // conserved on Chrome 158 (the proxy handler and Chrome's own
+        // lifecycle call it by name), while reload() is renamed. Excluding the
+        // conserved slot leaves the single TabImpl-invoked same-shape slot as
+        // the refresh slot. If the conserved names ever disappear, the
+        // remaining candidates stay ambiguous and refresh fails closed.
+        Method namedReload = declaredNoArgVoid(nativePageClass, "reload");
+        if (namedReload != null) {
+            return new Resolution("reload", true, false, true,
+                    "the host NativePage interface conserves reload() as a no-arg void slot");
+        }
         Set<String> sameShape = sameShapeSlots(nativePageClass);
+        boolean excludedDestroy = sameShape.remove("destroy");
+        boolean excludedNamedReload = sameShape.remove("reload");
         if (sameShape.isEmpty()) {
             return new Resolution(null, false, false, false,
-                    "the host NativePage interface declares no no-arg void slots");
+                    "the host NativePage interface declares no unresolved no-arg void slots"
+                            + " (destroy=" + excludedDestroy
+                            + ", reload=" + excludedNamedReload + ")");
         }
         String caller = descriptor(tabImplClass);
         String callee = descriptor(nativePageClass);
@@ -139,8 +155,9 @@ public final class NativePageSemantics {
                 detail.append(slot);
             }
             return new Resolution(null, false, true, false,
-                    "multiple same-shape NativePage slots are invoked from " + caller
-                            + " (" + detail + "); refusing to choose");
+                    "multiple unresolved same-shape NativePage slots are invoked from " + caller
+                            + " (" + detail + "); refusing to choose"
+                            + " (destroy/reload name-conserved slots excluded)");
         }
         return new Resolution(null, false, false, true,
                 "no same-shape NativePage slot is invoked from " + caller
@@ -172,6 +189,18 @@ public final class NativePageSemantics {
             return RELOAD;
         }
         return IGNORE;
+    }
+
+    /** The interface's own {@code name()} slot when it has the no-arg void shape. */
+    @Nullable
+    private static Method declaredNoArgVoid(@NonNull Class<?> type, @NonNull String name) {
+        try {
+            Method method = type.getDeclaredMethod(name);
+            return method.getParameterCount() == 0 && method.getReturnType() == void.class
+                    ? method : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     /** JVM type descriptor of a loaded class, e.g. {@code Lorg/chromium/.../TabImpl;}. */

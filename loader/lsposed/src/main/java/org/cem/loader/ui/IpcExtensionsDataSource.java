@@ -42,6 +42,13 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
 
     private static final String TAG = "CEM";
     private static final long REQUEST_TIMEOUT_MS = 5_000;
+    /**
+     * IME/editing/accessibility requests are interactive: they answer a UI
+     * gesture or an InputConnection callback, so a slow runtime must fail the
+     * one request instead of freezing input. A queued interaction is bounded by
+     * {@link RemotePageChannel}, not by this timeout.
+     */
+    private static final long INTERACTION_TIMEOUT_MS = 1_500;
     /** Upstream reload re-adds the extension asynchronously; the menu waits this long. */
     private static final long RELOAD_SETTLE_TIMEOUT_MS = 5_000;
     private static final long RELOAD_POLL_INTERVAL_MS = 100;
@@ -102,6 +109,22 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                 }
             });
 
+    /**
+     * Remote-page IME, editing and accessibility requests. Kept off the
+     * popup-state poll and the URL-navigation path: an IME commit must not
+     * queue behind a 120 ms state poll, and a page navigation must not wait
+     * for text input.
+     */
+    private static final ExecutorService INTERACTION_EXECUTOR =
+            Executors.newSingleThreadExecutor(new ThreadFactory() {
+                @Override
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "cem-page-interaction");
+                    t.setDaemon(true);
+                    return t;
+                }
+            });
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     /** The engine session whose page-navigation event is subscribed. */
@@ -138,14 +161,28 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                                 // only a positional cross-check, never the
                                 // identity. An old runtime that reports no id
                                 // degrades to -1 and is handled as unmapped.
+                                boolean sameDocument =
+                                        Boolean.TRUE.equals(data.get("same_document"));
                                 ExtensionsTabGraft.onRuntimePageNavigation(
                                         (String) pageId, (String) url,
                                         intValue(data.get("entry_id"), -1),
                                         intValue(data.get("entry_index"), -1),
                                         intValue(data.get("entry_count"), 0),
-                                        Boolean.TRUE.equals(data.get("same_document")),
+                                        sameDocument,
                                         Boolean.TRUE.equals(data.get("replaced")),
                                         Boolean.TRUE.equals(data.get("reload")));
+                                // A new document invalidates the host IME
+                                // mirror, selection ActionMode and AX cache;
+                                // the runtime's own generation number is
+                                // carried so the host aligns by value and
+                                // never double-counts a commit it already
+                                // learned from an interaction response.
+                                Object generation = data.get("document_generation");
+                                RemotePageBridge.onRuntimeNavigation(
+                                        (String) pageId, sameDocument,
+                                        generation instanceof Number
+                                                ? ((Number) generation).longValue()
+                                                : -1L);
                             }
                         }
                     });
@@ -158,6 +195,23 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                 }
             }
             Log.w(TAG, "CEM extensions page navigation subscription failed: " + t);
+        }
+        // IME show/hide and text/selection/composition changes come from the
+        // page's real ImeAdapter wrapper. The subscription is independent of
+        // the navigation one: losing one event stream must not disable the
+        // other capability.
+        try {
+            peer.subscribe(CapabilityIds.EVENT_EXTENSIONS_PAGE_INTERACTION,
+                    new IpcPeer.EventListener() {
+                        @Override
+                        public void onEvent(String event, Map<String, Object> data) {
+                            RemotePageBridge.onRuntimeInteraction(data);
+                        }
+                    });
+            Log.i(TAG, "CEM page interaction subscribed: session="
+                    + peer.sessionId());
+        } catch (Throwable t) {
+            Log.w(TAG, "CEM page interaction subscription failed: " + t);
         }
     }
 
@@ -862,6 +916,52 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                         if (delivered.compareAndSet(false, true)) {
                             callback.onResult(loadedResult, closedResult,
                                     widthResult, heightResult, failure);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    @Override
+    public void remotePageRequest(@NonNull final String capability,
+                                  @NonNull final String pageId,
+                                  @NonNull final Map<String, Object> op,
+                                  @NonNull final RemotePageCallback callback) {
+        final AtomicBoolean delivered = new AtomicBoolean(false);
+        final Map<String, Object> request = new LinkedHashMap<>(op);
+        request.put("popup_id", pageId);
+        INTERACTION_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                Map<String, Object> result = null;
+                String error = null;
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        error = "engine not attached";
+                    } else {
+                        Map<String, Object> response = peer.requestBlocking(
+                                capability, request, INTERACTION_TIMEOUT_MS);
+                        if (Boolean.FALSE.equals(response.get("ok"))) {
+                            Object value = response.get("detail");
+                            error = value instanceof String ? (String) value
+                                    : "page interaction failed";
+                        } else {
+                            result = response;
+                        }
+                    }
+                } catch (Throwable t) {
+                    error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    Log.w(TAG, "CEM page interaction failed: " + t);
+                }
+                final Map<String, Object> success = result;
+                final String failure = error;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (delivered.compareAndSet(false, true)) {
+                            callback.onResult(success, failure);
                         }
                     }
                 });

@@ -82,6 +82,14 @@ public final class CapabilityIds {
     // the same route the upstream ExtensionsUI is showing.
     public static final String EVENT_EXTENSIONS_PAGE_NAVIGATION =
             "engine.extensions.page.navigation";
+    // Interaction state of a runtime page (management page or action popup):
+    // IME focus/surrounding text/selection/composition events produced by the
+    // real ImeAdapter, and accessibility invalidations produced when the
+    // renderer AX tree changes. The host mirrors this state into its own View
+    // InputConnection and AccessibilityNodeProvider; it never re-implements
+    // editing or AX semantics.
+    public static final String EVENT_EXTENSIONS_PAGE_INTERACTION =
+            "engine.extensions.page.interaction";
     public static final String ENGINE_EVENT_DISPATCH = "engine.event.dispatch";
     public static final String ENGINE_EVENT_BROADCAST = "engine.event.broadcast";
     public static final String ENGINE_RUNTIME_MESSAGE = "engine.runtime.message";

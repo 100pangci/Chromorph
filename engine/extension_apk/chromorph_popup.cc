@@ -7,8 +7,6 @@
 #include <utility>
 
 #include "base/check.h"
-#include "base/functional/bind.h"
-#include "base/task/single_thread_task_runner.h"
 #include "cc/slim/layer.h"
 #include "cc/slim/solid_color_layer.h"
 #include "content/public/browser/navigation_controller.h"
@@ -279,34 +277,55 @@ void ChromorphPopup::DidFinishLoad(content::RenderFrameHost* render_frame_host,
 
 void ChromorphPopup::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
-  // Only the management page host reports route changes; an action popup's
-  // document belongs to the extension and has no host-side tab URL.
-  if (!navigation_handle || !web_contents_ || !extension_id_.empty() ||
+  // Every remotely presented page reports its committed primary-main-frame
+  // navigations: the management page host mirrors the entry into the Chrome
+  // tab, and both page kinds use a non-same-document commit to invalidate the
+  // host's IME/AX mirror and advance the shared document generation. An
+  // action popup has no host-side tab URL, so the host only consumes the
+  // document generation change.
+  if (!navigation_handle || !web_contents_ || web_contents_gone_ ||
       popup_id_.empty()) {
     return;
   }
+  if (navigation_handle->GetWebContents() != web_contents_.get()) {
+    return;
+  }
+  // A finish callback without a commit, a cancelled/failed navigation, an
+  // error page or a download must not be reported as a successful route.
   if (!navigation_handle->IsInPrimaryMainFrame() ||
-      navigation_handle->IsErrorPage()) {
+      !navigation_handle->HasCommitted() ||
+      navigation_handle->IsErrorPage() || navigation_handle->IsDownload()) {
+    return;
+  }
+  // The committed entry is the identity the host maps to. Read it back and
+  // require it to describe the URL this handle actually committed; if the
+  // controller already points at a different entry, report nothing rather
+  // than attach the wrong entry id to this navigation.
+  content::NavigationController& controller = web_contents_->GetController();
+  content::NavigationEntry* entry = controller.GetLastCommittedEntry();
+  const int32_t entry_index = controller.GetLastCommittedEntryIndex();
+  if (!entry || entry_index < 0 || entry->GetURL() != navigation_handle->GetURL()) {
     return;
   }
   // This fires for full document commits and for the page router's
-  // history.pushState/replaceState/reload entries. Snapshot the entry
-  // identity now: the NavigationHandle is destroyed after the commit
-  // callback, so only plain values are handed to the posted task.
-  content::NavigationController& controller = web_contents_->GetController();
-  content::NavigationEntry* entry = controller.GetLastCommittedEntry();
-  const int64_t entry_id = entry ? entry->GetUniqueID() : -1;
-  const int32_t entry_index = controller.GetLastCommittedEntryIndex();
+  // history.pushState/replaceState/reload entries. Snapshot plain values; the
+  // NavigationHandle itself is destroyed after this callback.
+  std::string url = navigation_handle->GetURL().spec();
+  const int64_t entry_id = entry->GetUniqueID();
   const int32_t entry_count = controller.GetEntryCount();
   const bool same_document = navigation_handle->IsSameDocument();
   const bool replaced = navigation_handle->DidReplaceEntry();
   const bool reload =
       navigation_handle->GetReloadType() != content::ReloadType::NONE;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(&NotifyPageNavigation, popup_id_,
-                     navigation_handle->GetURL().spec(), entry_id, entry_index,
-                     entry_count, same_document, replaced, reload));
+  // Deliver now, not as a posted task. This runs on the UI thread that also
+  // serves every page interaction request, so the Java half advances the
+  // page's document generation between two requests: a write produced
+  // against the previous document is rejected by the generation check
+  // instead of landing in the new one. A committed navigation is a real
+  // event and is reported in commit order; it is never dropped because
+  // another navigation has started.
+  NotifyPageNavigation(popup_id_, std::move(url), entry_id, entry_index,
+                       entry_count, same_document, replaced, reload);
 }
 
 void ChromorphPopup::RenderFrameCreated(

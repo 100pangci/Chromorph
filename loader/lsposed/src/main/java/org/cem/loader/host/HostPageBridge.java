@@ -75,6 +75,28 @@ public final class HostPageBridge {
      * fails closed even when the origin and the URL stay the same.
      */
     public static final class PageInterface {
+        /**
+         * One completed engine round trip together with the identity it was
+         * produced for. Delivery re-checks that identity, so an answer that
+         * arrives after a reload, a session reconnect, a navigation away or an
+         * extension disable is refused instead of being handed to a document
+         * that never asked for it.
+         */
+        private static final class Stored {
+            final String response;
+            final HostTabContext document;
+            final String origin;
+            final String extensionId;
+
+            Stored(String response, HostTabContext document, String origin,
+                   String extensionId) {
+                this.response = response;
+                this.document = document;
+                this.origin = origin;
+                this.extensionId = extensionId;
+            }
+        }
+
         private final HostTabContext document;
         private final long profileId;
         private final int hostTabId;
@@ -82,8 +104,8 @@ public final class HostPageBridge {
         private final long tabGeneration;
         private final String origin;
         private final String extensionId;
-        private final Map<String, String> results =
-                Collections.synchronizedMap(new LinkedHashMap<String, String>());
+        private final Map<String, Stored> results =
+                Collections.synchronizedMap(new LinkedHashMap<String, Stored>());
         private final AtomicLong ids = new AtomicLong();
 
         PageInterface(HostTabContext document, long profileId, int hostTabId,
@@ -138,10 +160,11 @@ public final class HostPageBridge {
                 return error("origin", "the tab is no longer live");
             }
             HostTabContext currentContext = current.context();
-            if (!currentContext.sameDocumentAs(document)) {
+            if (!document.authorizesDocument(currentContext)) {
                 // The interface object itself does not carry which document is
                 // asking; the tab's committed document generation does. A call
-                // from a replaced document is refused until the poll injects
+                // from a replaced document, a reconnected engine session or an
+                // unidentified generation is refused until the poll injects
                 // the interface again for the new one.
                 return error("document",
                         "the document that owns this interface is no longer current");
@@ -150,17 +173,27 @@ public final class HostPageBridge {
             if (!origin.equals(currentOrigin)) {
                 return error("origin", "the document origin is no longer authorized");
             }
+            if (!extensionId.equals(extensionForOrigin(origin))) {
+                return error("extension",
+                        "no enabled extension authorizes this origin any more");
+            }
             String requestId = Long.toString(ids.incrementAndGet());
-            results.put(requestId, pending());
+            results.put(requestId, new Stored(pending(), document, origin, extensionId));
             trimResults();
             final String id = requestId;
             HostPageBridge.SENDER.execute(() -> {
+                String response;
                 try {
-                    String response = HostPageBridge.forward(extensionId, payloadJson);
-                    results.put(id, response);
+                    response = HostPageBridge.forward(extensionId, payloadJson);
                 } catch (Throwable t) {
-                    results.put(id, error("engine", String.valueOf(t)));
+                    response = error("engine", String.valueOf(t));
                 }
+                Stored previous = results.get(id);
+                if (previous == null) {
+                    return; // revoked while the engine round trip ran
+                }
+                results.put(id, new Stored(response, previous.document,
+                        previous.origin, previous.extensionId));
             });
             Map<String, Object> reply = new LinkedHashMap<>();
             reply.put("ok", true);
@@ -168,14 +201,32 @@ public final class HostPageBridge {
             return Json.write(reply);
         }
 
-        /** Returns the state of one request started by {@link #send(String)}. */
+        /**
+         * Returns the state of one request started by {@link #send(String)}.
+         *
+         * <p>Delivery repeats the submission checks: the request is returned
+         * only while the same document and runtime session are current, the
+         * origin still matches, and the same enabled extension still owns the
+         * origin. Otherwise the stored answer is dropped.
+         */
         @JavascriptInterface
         public String poll(String requestId) {
-            String value = requestId == null ? null : results.get(requestId);
-            if (value == null) {
+            Stored stored = requestId == null ? null : results.get(requestId);
+            if (stored == null) {
                 return error("unknown request", "no such request id");
             }
-            return value;
+            HostTabBridge.TabView current = currentTab();
+            HostTabContext currentContext = current == null ? null : current.context();
+            if (stored.document.authorizesDocument(currentContext)) {
+                String currentOrigin = currentContext.origin();
+                if (stored.origin.equals(currentOrigin)
+                        && stored.extensionId.equals(extensionForOrigin(stored.origin))) {
+                    return stored.response;
+                }
+            }
+            results.remove(requestId);
+            return error("document",
+                    "the request's document, session or extension authorization is gone");
         }
 
         /** The page reports what it observed; recorded for acceptance evidence. */
@@ -204,6 +255,7 @@ public final class HostPageBridge {
             }
             String first = results.keySet().iterator().next();
             results.remove(first);
+
         }
     }
 
@@ -477,6 +529,16 @@ public final class HostPageBridge {
                 if (existing != null && existing.origin.equals(origin)
                         && existing.extensionId.equals(extension)
                         && existing.document.sameDocumentAs(tab.context())) {
+                    continue;
+                }
+                if (existing != null && existing.origin.equals(origin)
+                        && existing.extensionId.equals(extension)
+                        && !tab.context().hasIdentifiedDocument()) {
+                    // The host cannot tell whether this is a new document. A
+                    // second interface for the same WebContents would abort
+                    // the browser (JavascriptInjectorImpl is per-WebContents),
+                    // and the existing interface already fails closed on
+                    // every call. Keep it instead of re-injecting forever.
                     continue;
                 }
                 try {

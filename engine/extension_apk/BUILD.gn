@@ -58,6 +58,7 @@ android_library("extension_runtime_java") {
     "java/src/org/chromorph/extension_runtime/ExtensionRuntimeInfo.java",
     "java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
     "java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
+    "java/src/org/chromorph/extension_runtime/RemotePagePeer.java",
 
     # Phase 7 transport, authentication and request routing. They are shared
     # source files, not copies: the same wire implementation runs in the old

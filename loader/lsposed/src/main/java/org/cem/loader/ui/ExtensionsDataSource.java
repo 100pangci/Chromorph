@@ -8,6 +8,7 @@ import android.graphics.Bitmap;
 import org.cem.loader.annotations.NonNull;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Data source for the grafted extensions menu.
@@ -274,6 +275,31 @@ public interface ExtensionsDataSource {
 
     /** Closes and destroys one runtime popup. Never blocks the calling thread. */
     void closePopup(@NonNull String popupId);
+
+    // ------------------------------------------------------------------
+    // Remote page interaction (IME, editing, accessibility)
+    // ------------------------------------------------------------------
+
+    /** Result of one remote-page interaction request, delivered on the main thread. */
+    interface RemotePageCallback {
+        /**
+         * @param result the runtime's JSON object as a Map, or null on failure
+         * @param error null on success, otherwise the fail-closed reason
+         */
+        void onResult(Map<String, Object> result, String error);
+    }
+
+    /**
+     * Sends one interaction request to the runtime page identified by
+     * {@code pageId} through the given engine capability. {@code op} is the
+     * request body without the page identity; the data source adds
+     * {@code popup_id}. These ops execute against the page's real
+     * {@code ImeAdapterImpl}, {@code WebContentsImpl} editing commands and
+     * {@code WebContentsAccessibilityImpl} tree — never a simulated editor.
+     */
+    void remotePageRequest(@NonNull String capability, @NonNull String pageId,
+                           @NonNull Map<String, Object> op,
+                           @NonNull RemotePageCallback callback);
 
     // ------------------------------------------------------------------
     // Extensions menu (upstream ExtensionsMenuViewModel::Delegate data)

@@ -63,6 +63,9 @@ final class ExtensionPopupController {
         final WindowAndroid windowAndroid;
         final FrameLayout containerView;
         WebContents webContents;
+        RemotePagePeer.Session peer;
+        int viewportWidth;
+        int viewportHeight;
 
         Popup(String id, WindowAndroid windowAndroid, FrameLayout containerView) {
             this.id = id;
@@ -138,7 +141,65 @@ final class ExtensionPopupController {
             result.put("popup_id", popupId);
             return Json.write(result);
         }
+        if (isRemotePageOp(op)) {
+            return handleRemotePage(op, request);
+        }
         return error("unknown popup op: " + op);
+    }
+
+    /**
+     * True for the interaction operations shared by popups and the
+     * chrome://extensions page. They run against the real ImeAdapter,
+     * WebContents editing commands and accessibility tree of the page, never
+     * against a simulated text field or a copied DOM.
+     */
+    private static boolean isRemotePageOp(String op) {
+        switch (op) {
+            case "ime_editor":
+            case "ime_command":
+            case "editing_command":
+            case "selection_state":
+            case "a11y_snapshot":
+            case "a11y_action":
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private String handleRemotePage(String op, Map<String, Object> request) {
+        String popupId = stringField(request, "popup_id");
+        if (popupId.isEmpty()) {
+            return error(op + " needs popup_id");
+        }
+        Popup popup = mPopups.get(popupId);
+        if (popup == null) {
+            return error(op + " names no live page: " + popupId);
+        }
+        if (popup.webContents == null || popup.webContents.isDestroyed()) {
+            return error(op + " page is gone: " + popupId);
+        }
+        RemotePagePeer.Session session = popup.peer;
+        if (session == null) {
+            return error(op + " page has no interaction session: " + popupId);
+        }
+        switch (op) {
+            case "ime_editor":
+                return RemotePagePeer.editorJson(session);
+            case "ime_command":
+                return RemotePagePeer.imeCommand(session, request);
+            case "editing_command":
+                return RemotePagePeer.editingCommand(session, request);
+            case "selection_state":
+                return RemotePagePeer.selectionState(session);
+            case "a11y_snapshot":
+                return RemotePagePeer.accessibilitySnapshot(
+                        session, intField(request, "max_nodes", 0));
+            case "a11y_action":
+                return RemotePagePeer.accessibilityAction(session, request);
+            default:
+                return error("unknown page interaction op: " + op);
+        }
     }
 
     /**
@@ -238,6 +299,7 @@ final class ExtensionPopupController {
                     WebContents.createDefaultInternalsHolder());
             Popup page = new Popup(pageId, windowAndroid, containerView);
             page.webContents = webContents;
+            page.peer = RemotePagePeer.install(pageId, webContents);
             mPopups.put(pageId, page);
             if (!ExtensionRuntimeServiceJni.get().nativePopupLoad(pageId)) {
                 throw new IllegalStateException("native page did not start loading");
@@ -295,6 +357,7 @@ final class ExtensionPopupController {
                     WebContents.createDefaultInternalsHolder());
             Popup popup = new Popup(popupId, windowAndroid, containerView);
             popup.webContents = webContents;
+            popup.peer = RemotePagePeer.install(popupId, webContents);
             mPopups.put(popupId, popup);
             if (!ExtensionRuntimeServiceJni.get().nativePopupLoad(popupId)) {
                 throw new IllegalStateException("native popup did not start loading");
@@ -316,7 +379,8 @@ final class ExtensionPopupController {
         mMainHandler.post(new Runnable() {
             @Override
             public void run() {
-                if (!mPopups.containsKey(popupId)) {
+                Popup popup = mPopups.get(popupId);
+                if (popup == null) {
                     return;
                 }
                 if (surface == null) {
@@ -324,9 +388,49 @@ final class ExtensionPopupController {
                 } else {
                     ExtensionRuntimeServiceJni.get()
                             .nativePopupAttachSurface(popupId, surface, width, height);
+                    // The host surface size is the page's visible viewport;
+                    // AX bounds are expressed in that space.
+                    popup.viewportWidth = width;
+                    popup.viewportHeight = height;
+                    if (popup.peer != null) {
+                        popup.peer.viewportWidth = width;
+                        popup.peer.viewportHeight = height;
+                    }
                 }
             }
         });
+    }
+
+    /**
+     * A committed non-same-document navigation of one page. The session's
+     * document generation advances here, before any later request can be
+     * served, so a write produced against the previous document is rejected
+     * instead of running against the new one. Returns the new generation so
+     * the published event carries it (the host aligns by value, so a commit
+     * it already learned from a response is not counted twice), or -1 when
+     * no live session exists. Called on the UI thread.
+     */
+    long onDocumentCommitted(String popupId, boolean sameDocument) {
+        if (sameDocument) {
+            return -1;
+        }
+        Popup popup = mPopups.get(popupId);
+        if (popup == null || popup.peer == null) {
+            return -1;
+        }
+        popup.peer.documentGeneration++;
+        popup.peer.editable = false;
+        popup.peer.selectionStart = -1;
+        popup.peer.selectionEnd = -1;
+        popup.peer.composingStart = -1;
+        popup.peer.composingEnd = -1;
+        // An IME batch edit cannot span a document; the host abandons its
+        // connection on the same commit.
+        popup.peer.batchEditDepth = 0;
+        popup.peer.batchStatePending = false;
+        Log.i(TAG, "remote page document committed: page=" + popupId
+                + " generation=" + popup.peer.documentGeneration);
+        return popup.peer.documentGeneration;
     }
 
     /** The loader's surface was destroyed; runs on a Binder thread. */
@@ -396,6 +500,8 @@ final class ExtensionPopupController {
             ExtensionRuntimeServiceJni.get().nativePopupDestroy(popupId);
             return;
         }
+        RemotePagePeer.dispose(popup.peer);
+        popup.peer = null;
         ExtensionRuntimeServiceJni.get().nativePopupDestroy(popupId);
         if (popup.windowAndroid != null) {
             popup.windowAndroid.destroy();
@@ -413,6 +519,11 @@ final class ExtensionPopupController {
     private static String stringField(Map<String, Object> request, String key) {
         Object value = request.get(key);
         return value instanceof String ? (String) value : "";
+    }
+
+    private static int intField(Map<String, Object> request, String key, int fallback) {
+        Object value = request.get(key);
+        return value instanceof Number ? ((Number) value).intValue() : fallback;
     }
 
     private static String error(String detail) {

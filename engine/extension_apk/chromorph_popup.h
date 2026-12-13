@@ -4,6 +4,7 @@
 #ifndef ENGINE_EXTENSION_APK_CHROMORPH_POPUP_H_
 #define ENGINE_EXTENSION_APK_CHROMORPH_POPUP_H_
 
+#include <cstdint>
 #include <memory>
 #include <string>
 
@@ -133,10 +134,20 @@ class ChromorphPopup : public content::WebContentsObserver,
   // WebContentsObserver:
   void DidFinishLoad(content::RenderFrameHost* render_frame_host,
                      const GURL& validated_url) override;
-  // Reports each committed main-frame navigation to Java: URL, stable
-  // NavigationEntry unique id, controller position, and the commit kind
-  // (same-document / entry replacement / reload). The id is what the host
-  // maps its own entries to; the URL alone is not an identity.
+  // Reports each committed main-frame navigation to Java synchronously:
+  // URL, stable NavigationEntry unique id, controller position, the commit
+  // kind (same-document / entry replacement / reload), and the page's new
+  // document generation. Only a real commit whose committed entry URL agrees
+  // with the finish URL is reported; an aborted, failed, download or
+  // error-page navigation reports nothing. The id is what the host maps its
+  // own entries to; the URL alone is not an identity.
+  //
+  // The report is delivered inside the commit callback (not posted) so the
+  // runtime's document generation advances before any later page interaction
+  // request is served: every request runs on this same UI thread, so a write
+  // stamped with the previous generation can never execute against the new
+  // document. A committed navigation is a real event and is never dropped in
+  // favor of a newer one; reports are delivered in commit order.
   void DidFinishNavigation(content::NavigationHandle* navigation_handle) override;
   void RenderFrameCreated(content::RenderFrameHost* render_frame_host) override;
   void RenderFrameHostChanged(content::RenderFrameHost* old_host,

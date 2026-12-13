@@ -1,6 +1,6 @@
 # CEM 2.0 状态报告
 
-**日期**：2026-12-13
+**日期**：2026-12-14
 **目标宿主**：`com.android.chrome` 159.0.8154.58（锁定）
 **实测宿主**：**`com.android.chrome` 158.0.8127.107**（实测设备，Android 17/SDK 37）
 **Chromium**：`159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`
@@ -32,6 +32,16 @@
 - **真机证据（最终制品）**：G6 action/badge 18/18（默认固定后工具栏出现按钮，badge `G6→G6+` 实时刷新，点击闭环 `clicks=1`）；G6 上游扩展菜单 9/9（入口注入、宿主内菜单、行数与真实 registry 一致、无第二 Activity）；G7 导航 11/11（菜单“管理扩展程序”经宿主 `TabCreator` 打开真实 `chrome-native://extensions` 标签内容区、运行时条目身份 `entry=2/8`、两个管理标签独立运行时页面、Back 销毁代理并保留运行时页面、commit 身份与 NativePage 槽位 fail-closed）。 [G6 action](../artifacts/official-chrome-g6-action-badge.json) · [G6 菜单](../artifacts/official-chrome-g6-extensions-ui.json) · [G7 导航](../artifacts/official-chrome-g7-navigation.json)
 - **静态与离线**：`architecture_gates.py` 全部通过（含新增五项永久门禁）；`tests/run_tests.py` 0 失败、3 个因缺失可选分析输入跳过；provenance 覆盖 49 个上游文件/8 个组件且为当前。
 - **已知限制（真机实测）**：运行时页面由独立 renderer 绘制到宿主 `TextureView`，宿主无障碍树只暴露页面容器与工具栏，无法从宿主 a11y 触发页面内卡片/路由点击；官方 158 没有 navigation-commit 身份面，Back/Forward/Reload 的条目级镜像保持 fail-closed；`TabImpl.reload` 被混淆且 NativePage 同形状槽位歧义，管理标签刷新不可用；`replaceState` 按上游语义不产生宿主新条目，恢复路由依赖已提交 URL。下一阶段的 IME/无障碍/文本选择需先建立统一的 RemotePage 交互边界。
+
+**Phase 8.2 RemotePage 交互边界与宿主合同收口（2026-12-14，构建/静态通过；真机待设备恢复）**：本轮在 Phase 8.1 的宿主身份合同之上建立统一的 RemotePage 交互边界，`chrome://extensions` 管理页与 action popup 共用同一条真实通道。
+
+- **交互边界**：loader 新增 `RemotePageBridge`/`RemotePageChannel`（每页单 in-flight、队列上限 24、队满先合并 `set_composing_text`、仍满则向 IME 返回失败）/`RemoteInputConnection`（平台 `InputConnection` 全量实现，编辑转发到运行时真实 `ThreadedInputConnection`，同步查询由 `RemoteTextMirror` 的有界窗口回答）/`RemoteAccessibilityProvider`（把运行时 `WebContentsAccessibilityImpl` 的真实 AX 树映射为宿主 `AccessibilityNodeProvider`）；Surface 承载走 `RemotePageTextureView`/`RemotePageSurfaceView`。没有隐藏 `EditText`、逐字符 JS 注入、截图/OCR 或自绘语义。
+- **IME 与选择**：运行时 `RemotePagePeer` 使用真实 `ImeAdapterImpl`/`ThreadedInputConnection`；`SelectionPopupControllerImpl` 的真实选区触发平台 `TYPE_FLOATING` ActionMode，selectAll/cut/copy/paste 走 `WebContentsImpl`。批编辑按上游语义在会话层镜像（上游 `beginBatchEdit/endBatchEdit` 断言专用 IME 线程），批内抑制 selection 事件、最外层关闭时请求新状态；`commitText("\n")` 按上游序列清空组合区并发软键盘 Enter。未实现的完成/纠正/内容提交显式返回 false。
+- **文档代次**：每个非 same-document 提交同时递增运行时 `Session.documentGeneration` 与宿主；`DidFinishNavigation` 在提交回调内同步上报，代次先于任何后续页面请求推进；已提交导航按序全部上报（不再用 epoch 丢弃真实提交）。写请求携带宿主代次，运行时执行前拒绝陈旧代次；任意响应携带更高代次时宿主执行与导航事件相同的完整失效（关闭连接、清镜像、取消 ActionMode、失效 AX、重查编辑器），旧文档镜像不会留在新代次之下。
+- **生产制品（最终源码）**：`ChromorphExtensionRuntime.apk` 211,744,291 B，sha256 `1f3e2a0c799856dc43a50b323134a71a1911a26111ecacc478816fe358812b35`；`libchromorph_extension_runtime_apk.so` 176,622,152 B，sha256 `ecd26f6ce8493b05552bb916b8a78e79995f4f610d094222befc36dc12e0c644`，ELF Build ID `3e67683ea2060549`；非 debuggable，ACL 仅 `com.android.chrome`。静态证据 15/15；GN 闭包 17,831 条依赖边、16,025 个唯一目标，浏览器产品目标 0。loader release 703,648 B（687.2 KiB），sha256 `ef7acd72e43b9e1c6be4e1c86f9b73f5c4d037dc45d8fc9acb40c4dabf8fbfbb`，内嵌 `assets/engine/host.properties`（sha256 `bd8e6c05…0e71`）与运行时 host pin 一致。 [生产清单](../artifacts/phase8-extension-g82-build.json) · [静态证据](../artifacts/phase8-extension-g82-static.json)
+- **离线验证**：`architecture_gates.py` 全部通过（含 RemotePage 原生管线门禁）；`tests/run_tests.py` 0 失败、3 个因缺失可选分析输入跳过；provenance 覆盖 49 个上游文件/8 个组件且为当前；两个 G7 验收脚本 `py_compile` 通过，交互脚本新增批编辑检查（真实 AX 树验证插入与删除）。
+- **验收制品**：`ChromorphExtensionRuntime-acceptance-g82.apk` 211,744,291 B，sha256 `75c0fbcb81bb549c5ffdfdfb71fbff2e5a739c01762fa7a20513237df73214f3`，二进制清单 `debuggable=true`、ACL 为验收版本（官方 Chrome + `dev.cem.ipcdriver`），与生产 APK 分开命名、不发布；路径 `builds/engine/extension-apk-arm64/apks/acceptance/`。 [验收清单](../artifacts/phase8-extension-g82-acceptance-build.json)
+- **真机状态（如实记录）**：设备在本轮结束时物理离线（`adb devices` 为空、`lsusb` 无 Google 设备），`run_g7_interaction.py`/`run_g7_navigation.py` **尚未执行**，本节不含真机结论。设备恢复后的步骤：安装验收版 APK（`--acceptance`，debuggable + 测试 ACL）与 release loader，运行两个脚本；结束后恢复原 IME（fcitx5）与已启用的无障碍服务、force-stop 运行时并锁屏。
 
 **Phase 8.0 基础阶段（2026-12-11）**：独立 `chromorph_extension_runtime` 已在 Android ARM64 完成真实编译与链接。`.so` 为 4,895,960 B，Build ID `4156909961f36555`。真机 8/8 检查验证了 Chromium manifest、扩展 ID、权限解析及拒绝路径。GN 闭包包含 7,461 个传递目标，完整浏览器产品目标命中数为 0。下一阶段为独立 Content embedder、真实 BrowserContext 和 ExtensionSystem。Phase 7 M1–M9 的验证仍属于完整 EngineHost 基线。 [Phase 8 架构与复现](architecture/phase8-extension-runtime.md) · [制品清单](../artifacts/phase8-extension-runtime-build.json) · [真机记录](../artifacts/phase8-extension-runtime-smoke.json)
 

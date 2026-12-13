@@ -218,14 +218,17 @@ public class EngineIpcService extends Service {
         // Default deny for events. Host-facing events are the uninstall
         // confirmation request (the runtime cannot draw a dialog itself, so
         // the decision is made by official Chrome and returned through
-        // ENGINE_EXTENSIONS_CONFIRM on the authenticated session) and the
+        // ENGINE_EXTENSIONS_CONFIRM on the authenticated session), the
         // management page's committed navigation URLs (the host tab mirrors
-        // them into its own navigation history).
+        // them into its own navigation history), and the page interaction
+        // state produced by the real ImeAdapter/accessibility tree that the
+        // host mirrors into its InputConnection and AX provider.
         peer.setSubscriptionPolicy(new IpcPeer.SubscriptionPolicy() {
             @Override
             public boolean canSubscribe(String event) {
                 return CapabilityIds.EVENT_EXTENSION_UNINSTALL_CONFIRM.equals(event)
-                        || CapabilityIds.EVENT_EXTENSIONS_PAGE_NAVIGATION.equals(event);
+                        || CapabilityIds.EVENT_EXTENSIONS_PAGE_NAVIGATION.equals(event)
+                        || CapabilityIds.EVENT_EXTENSIONS_PAGE_INTERACTION.equals(event);
             }
         });
         binder.bind(peer);

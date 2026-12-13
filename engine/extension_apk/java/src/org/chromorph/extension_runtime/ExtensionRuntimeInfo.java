@@ -29,4 +29,10 @@ public final class ExtensionRuntimeInfo {
 
     /** Caller allowlist asset consumed by {@code AuthPolicy}. */
     public static final String ACL_ASSET = "engine-host/acl.properties";
+
+    /** Bind extra: official Chrome's UI language tag (BCP 47). */
+    public static final String EXTRA_LOCALE = "chromorph_locale";
+
+    /** Bind extra: whether official Chrome is currently in dark theme. */
+    public static final String EXTRA_NIGHT_MODE = "chromorph_night_mode";
 }

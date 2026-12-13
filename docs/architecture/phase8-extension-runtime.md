@@ -252,6 +252,53 @@ G8 把安装路径从 unpacked 目录扩展到真实 CRX3：运行时经上游 `
 
 `tools/analysis/architecture_gates.py` 新增并永久执行五项检查（AGENTS.md 11–15）：管理页必须保持宿主 `NativePage`；导航不得使用固定时间窗口猜测；发现失败不得采用未验证候选；身份不得是 URL；权限与授权保持 fail-closed。`tests/run_tests.py` 同时运行宿主集成合同测试（重复 URL 多条目、pushState/replaceState、乱序/迟到提交、标签 ID 复用、文档隔离）。
 
+## Phase 8.2 RemotePage 交互边界（2026-12-13）
+
+管理页与 action popup 是两类宿主 Surface，但交互语义必须完全一致。Phase 8.2 建立单一的 `RemotePageBridge`：每个存活页面会话在宿主视图（管理页 `TextureView`、popup `SurfaceView`）上绑定一个 bridge，输入法、文本选择、无障碍与焦点只走这一条边界。
+
+### 有界通道与状态镜像
+
+- `RemotePageChannel` 每页只有一个 in-flight 请求：运行时按真实 `InputConnection` 的顺序执行编辑命令，宿主不能并发灌入组合更新。队列上限 24；队满时优先丢弃最旧的 `set_composing_text`，仍满则明确拒绝该操作，不无界增长。被合并或丢弃的请求都以空结果回调，调用方不会失联；被拒绝的请求同时向 IME 返回 `false`（通道关闭或队满绝不伪装成功），宿主镜像的乐观更新也只在请求被接受后应用，失败不会留下页面从未收到的文本。
+- 线协议：具体 `InputConnection` 操作名放在 `ime_op`，线上 `op` 统一为 `ime_command`（`editing_command`/`selection_state`/`a11y_snapshot`/`a11y_action`/`ime_editor` 各自独立）。宿主的 IME 连接关闭（失焦、视图替换）不产生任何运行时请求——运行时的 `"close"` 只表示“销毁该 popup/页面”。
+- `RemoteTextMirror` 只保存有界窗口（每侧 4096 字符）的文本、选区与组合区间，负责回答 IME 在主线程上的同步查询（`getTextBeforeCursor`、`getSelectedText`、`getExtractedText`、`getSurroundingText`、caps mode）。编辑先乐观更新以保证输入反馈不阻塞；运行时返回的 `seq` 快照是权威状态，旧 `seq` 或没有 `seq` 的响应被拒绝。
+- 文档代次双端校验：每次非 same-document 提交同时递增运行时 `Session.documentGeneration` 与宿主 `mDocumentGeneration`；导航事件携带运行时代次数值，宿主按值对齐（不会因为先从响应中得知提交而重复计数）。写请求（`ime_command`/`editing_command`/`a11y_action`）携带宿主代次，运行时在**执行前**拒绝陈旧代次；每个响应携带运行时权威代次，宿主丢弃旧文档的迟到状态并从更高代次对齐。旧文档的操作不会污染新文档，错过导航事件也能自愈。
+- 提交与代次的顺序屏障：`ChromorphPopup::DidFinishNavigation` 在提交回调内**同步**调用 Java，而不是投递任务；代次在同一 UI 线程、所有页面交互请求之前推进，因此提交之后到达的旧代次写请求必然被拒绝。已提交的导航是真实事件，按提交顺序全部上报，不再用“新导航已开始”的 epoch 丢弃先前提交的报告（丢弃会让运行时已推进代次而宿主从未失效旧镜像）。宿主从任意响应中看到更高代次时执行与导航事件相同的失效路径：关闭宿主 `InputConnection`、清空镜像与宿主代次、取消 ActionMode、失效 AX 并重新查询编辑器，绝不让旧文档的镜像留在新代次之下。
+- 运行时的 `onInputConnectionCreated` 在显式编辑器查询期间被抑制：查询本身已经返回新状态，不再向宿主发布 `created` 事件，避免“宿主查询 → 运行时建连 → created → 宿主再查询”的无界 IPC 回环。
+
+### IME：真实 `ImeAdapterImpl`／`InputConnection`
+
+- 运行时 `RemotePagePeer.install` 用 `ImeAdapter.fromWebContents` 取得真实 `ImeAdapterImpl`，把它的 `InputMethodManagerWrapper` 换成结构化事件出口；`ime_editor` 通过 `focusedNodeEditable()` 与 `onCreateInputConnection(EditorInfo)` 创建/复用真实 `ThreadedInputConnection`，返回 IME 需要的 inputType/imeOptions/hint/初始选区。
+- 宿主 `RemoteInputConnection` 实现平台 `InputConnection` 契约：`commitText`、`setComposingText`、`finishComposingText`、`setComposingRegion`、`deleteSurroundingText(InCodePoints)`、`setSelection`、`performEditorAction`、`sendKeyEvent`、批量编辑与光标更新全部转发到运行时真实连接；`performContextMenuAction` 的 selectAll/cut/copy/paste 走 `WebContentsImpl` 的 `selectAll/copy/cut/paste`。运行时暂不暴露的完成/纠正/内容提交显式返回 false（fail-closed）。
+- 批编辑在会话层按上游语义镜像：上游 `ThreadedInputConnection.beginBatchEdit()/endBatchEdit()` 断言专用 IME 线程，不能从 UI 线程分发器调用；运行时维护相同的嵌套层数，批内抑制 `updateSelection` 事件，最外层关闭时通过真实 `ImeAdapterImpl` 请求新的文本输入状态（与上游 `endBatchEdit` 相同）。上游 `commitText("\n")` 内部的 batch 断言路径同样被替换为上游语义的等价序列：清空组合区后发送软键盘 Enter 键事件。
+- 焦点链：页面的 `ImeAdapterImpl` 需要输入法时发布 `show/restart/hide` 事件；宿主先查询编辑器快照，再 `requestFocus()`，`restartInput()` 让框架用已就绪的镜像创建宿主 `InputConnection`，最后 `showSoftInput()`。软键盘绑定的是宿主视图的真实连接，编辑仍由页面自己的 `ThreadedInputConnection` 执行。
+- `updateSelection` 事件携带的文本、选区与组合区间经 `seq` 快照回填镜像并调用 `InputMethodManager.updateSelection`；宿主不维护第二套编辑器，也没有隐藏 `EditText`、逐字符 JS 注入或模拟按键。编辑命令的响应只确认执行与代次，不携带 UI 线程上可能滞后的 `ThreadedInputConnection` 缓存快照；权威状态只来自适配器的真实 `updateSelection` 事件，避免陈旧快照覆盖宿主乐观镜像。
+
+### 文本选择与原生编辑命令
+
+- 宿主视图的手势检测器在长按后查询运行时 `SelectionPopupControllerImpl.hasSelection()/isFocusedNodeEditable()/getSelectedText()`；只有真实存在选区或焦点可编辑节点时才显示平台 `TYPE_FLOATING` ActionMode。
+- ActionMode 菜单项使用 `android.R.string.selectAll/cut/copy/paste` 的本地化文本；点击后由 `WebContentsImpl` 执行真实编辑命令，和 Chrome 自身的选择菜单走同一语义。平台的浮动工具栏可能把放不下的菜单项折叠进 overflow，菜单本身始终包含完整动作。管理页与 popup 共用同一实现。
+
+### 无障碍：`WebContentsAccessibilityImpl` 真实 AX 树
+
+- 运行时从 `WebContentsAccessibilityImpl.getAccessibilityNodeProvider()`、`getCurrentRootIdForExperiment()`、`getChildIdsForTesting()`、`buildFreshAccessibilityNodeInfo()`、`getParentIdForTesting()` 序列化真实 AX 树；provider 或 root manager 尚未连接时返回 `pending`，绝不编造节点。快照上限 400 节点，文本截断到 4096。
+- 宿主 `AccessibilityNodeProvider` 把运行时节点 id、父子关系、角色 class、文本/描述、动作 id、状态 flags 与 bounds 映射到宿主视图；viewport 取自宿主 Surface 的物理尺寸（运行时 `ApplySize` 同样以该尺寸驱动 WebContents `OnSizeChanged`），因此 bounds 以宿主视图尺寸缩放并加屏幕偏移。绝对滚动动作的 `ACTION_ARGUMENT_SCROLL_AMOUNT_FLOAT` 经 `scroll_amount` 转发给真实 provider。`performAction` 对 click/focus/accessibility-focus/set-text/set-selection/scroll 先让宿主视图取得输入焦点，再把动作转发给真实运行时 provider；无障碍焦点事件按节点 id 发送。
+- 已发布的节点集合只做原子换入：失效或禁用时替换为新集合，绝不原地 `clear()` 正在被系统无障碍交互线程遍历的 map。
+- 刷新有界：仅在存在真实无障碍服务或触摸探索时运行，同一时刻最多一个快照在途，间隔 1 s；动作后 120 ms 触发一次。内容哈希覆盖节点集合、文本、描述、角色、flags、bounds 与动作，文本编辑和动态 DOM 变化会发出 `TYPE_WINDOW_CONTENT_CHANGED`。没有截图/OCR、硬编码语义或手工 DOM 重建。
+
+### 国际化与主题
+
+- 宿主绑定运行时服务时传入当前 `Locale` 与 `Configuration.UI_MODE_NIGHT_*`；运行时在启动原生栈前应用 `Locale.setDefault`/`LocaleList.setDefault` 与 `Configuration`，上游 WebUI 用它自己的资源与字符串渲染，不自译译文。未传 extra 时保持运行时自身系统区域与主题。
+
+### 生命周期
+
+- popup 关闭先 `RemotePagePeer.dispose`（关闭真实连接）、销毁 Surface 与宿主 bridge；管理页代理销毁时保留运行时页面供标签恢复复用，但 bridge、IME 连接、ActionMode 与 AX 缓存随视图释放。
+- 管理页与 action popup 的每次提交主框架导航都由 `ChromorphPopup::DidFinishNavigation` 上报（真实 `NavigationEntry` 唯一 id 与 same-document/reload/replaceState 标志）；宿主用同一事件失效 IME/AX 状态，popup 只消费代次变化，管理页同时镜像宿主标签条目。
+- Binder 断开或运行时死亡时，交互请求返回 `engine not attached`/明确错误；宿主不重放旧操作。文档变化、连接代次与页面 id 在提交和交付两端校验。
+
+### 门禁
+
+AGENTS.md 新增永久门禁 16：IME、文本选择与无障碍必须走真实 `ImeAdapterImpl`/`ThreadedInputConnection`、`WebContentsImpl` 编辑命令、`SelectionPopupControllerImpl` 与 `WebContentsAccessibilityImpl`，禁止隐藏 `EditText`、`WebView` 模拟、逐字符 JS 注入、截图/OCR 或手工 DOM 语义模型。`architecture_gates.py` 的 `remote_page_interaction_stays_native` 检查运行时来源必须使用上述真实类、loader 视图必须实现 `onCreateInputConnection` 并绑定 `RemotePageBridge`，并拒绝 WebView/EditText/JS 注入形态。
+
 ## 架构固化与上游自动同步（2026-12-13）
 
 ### 源码所有权划分

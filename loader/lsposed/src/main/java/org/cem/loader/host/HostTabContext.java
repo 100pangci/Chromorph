@@ -38,6 +38,21 @@ public final class HostTabContext {
     public static final int UNKNOWN_INDEX = -1;
     public static final long UNKNOWN_GENERATION = 0L;
 
+    /**
+     * The result of comparing two snapshots. Identity is deliberately
+     * three-valued: "the generation counters are both 0" is not evidence that
+     * two documents are the same, and a missing/unknown generation must never
+     * authorize a document-scoped operation.
+     */
+    public enum Identity {
+        /** Both snapshots prove they describe the same object. */
+        SAME,
+        /** The snapshots prove they describe different objects. */
+        DIFFERENT,
+        /** At least one snapshot lacks the generation needed to decide. */
+        UNKNOWN
+    }
+
     /** The profile model: regular or incognito, kept disjoint by the registry. */
     public final long profileId;
     /** Chrome's window id, or -1 when this build does not expose one. */
@@ -96,25 +111,108 @@ public final class HostTabContext {
     }
 
     /**
+     * Document identity of two snapshots.
+     *
+     * <p>A same-document {@code pushState}/{@code replaceState} keeps the
+     * document generation and is therefore still {@link Identity#SAME} even
+     * though the navigation generation and entry index moved. A reload or a
+     * cross-document commit advances the document generation and is
+     * {@link Identity#DIFFERENT}. A zero generation on either side is
+     * {@link Identity#UNKNOWN}; it is not treated as equal to another zero.
+     */
+    @NonNull
+    public Identity documentIdentity(@Nullable HostTabContext other) {
+        if (other == null) {
+            return Identity.UNKNOWN;
+        }
+        if (profileId != other.profileId
+                || hostTabId != other.hostTabId
+                || logicalId != other.logicalId
+                || tabGeneration != other.tabGeneration) {
+            return Identity.DIFFERENT;
+        }
+        if (documentGeneration == UNKNOWN_GENERATION
+                || other.documentGeneration == UNKNOWN_GENERATION) {
+            return Identity.UNKNOWN;
+        }
+        return documentGeneration == other.documentGeneration
+                ? Identity.SAME : Identity.DIFFERENT;
+    }
+
+    /**
+     * Navigation identity of two snapshots: the same document and the same
+     * committed navigation within that document.
+     */
+    @NonNull
+    public Identity navigationIdentity(@Nullable HostTabContext other) {
+        Identity document = documentIdentity(other);
+        if (document != Identity.SAME) {
+            return document;
+        }
+        if (navigationGeneration == UNKNOWN_GENERATION
+                || other.navigationGeneration == UNKNOWN_GENERATION) {
+            return Identity.UNKNOWN;
+        }
+        return navigationGeneration == other.navigationGeneration
+                ? Identity.SAME : Identity.DIFFERENT;
+    }
+
+    /** True when the document generation is a real observed value. */
+    public boolean hasIdentifiedDocument() {
+        return documentGeneration != UNKNOWN_GENERATION;
+    }
+
+    /** True when a runtime session identity was captured for this snapshot. */
+    public boolean hasRuntimeSession() {
+        return !runtimeSessionId.isEmpty() && runtimeSessionGeneration != 0L;
+    }
+
+    /**
      * True when both snapshots describe the same live document.
      *
      * <p>Tab ids and URL equality are deliberately not enough: the tab
      * generation rules out a reused host id, and the document generation rules
-     * out a new document at the same URL.
+     * out a new document at the same URL. Unknown generations are not the same
+     * document.
      */
     public boolean sameDocumentAs(@Nullable HostTabContext other) {
-        if (other == null) {
-            return false;
-        }
-        return profileId == other.profileId
-                && hostTabId == other.hostTabId
-                && logicalId == other.logicalId
-                && tabGeneration == other.tabGeneration
-                && documentGeneration == other.documentGeneration
-                && navigationGeneration == other.navigationGeneration;
+        return documentIdentity(other) == Identity.SAME;
     }
 
-    /** True when this snapshot predates the engine session in {@code current}. */
+    /** True when both snapshots describe the same committed navigation. */
+    public boolean sameNavigationAs(@Nullable HostTabContext other) {
+        return navigationIdentity(other) == Identity.SAME;
+    }
+
+    /**
+     * True when this snapshot still authorizes a document-scoped operation
+     * against {@code current}.
+     *
+     * <p>This is the strict form used for request submission and response
+     * delivery: the snapshot must carry an observed document generation and an
+     * authenticated runtime session, both must still match, and the document
+     * must be the same. A same-document pushState keeps the authorization (it
+     * is the same document); a reload, a new session or an unknown generation
+     * revokes it.
+     */
+    public boolean authorizesDocument(@Nullable HostTabContext current) {
+        if (!hasIdentifiedDocument() || !hasRuntimeSession() || current == null) {
+            return false;
+        }
+        if (!runtimeSessionId.equals(current.runtimeSessionId)
+                || runtimeSessionGeneration != current.runtimeSessionGeneration) {
+            return false;
+        }
+        return documentIdentity(current) == Identity.SAME;
+    }
+
+    /**
+     * True when this snapshot predates the engine session in {@code current}.
+     *
+     * <p>Staleness is fail-closed: a session mismatch, an unknown generation,
+     * or a different document/navigation all count as stale. Callers use this
+     * for a request that was captured earlier and is delivered now.
+     */
     public boolean isStaleAgainst(@Nullable HostTabContext current) {
         if (current == null) {
             return true;
@@ -125,7 +223,7 @@ public final class HostTabContext {
         if (runtimeSessionGeneration != current.runtimeSessionGeneration) {
             return true;
         }
-        return !sameDocumentAs(current);
+        return navigationIdentity(current) != Identity.SAME;
     }
 
     /** Wire form for menu/page requests. Logical ids, never object identities. */

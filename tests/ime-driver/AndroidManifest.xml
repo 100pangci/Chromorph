@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 The Chromorph Authors
+  SPDX-License-Identifier: GPL-3.0-or-later
+
+  Test-only IME driver. It exists so the acceptance run can drive the host's
+  real InputConnection through the platform IME framework (commitText,
+  setComposingText, deleteSurroundingText, setSelection, editor actions)
+  instead of injecting characters into the page. It is never part of a
+  production artifact.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.cem.ime">
+
+    <application
+        android:label="CEM Scripted IME"
+        android:debuggable="true">
+
+        <service
+            android:name=".ScriptedIme"
+            android:label="CEM Scripted IME"
+            android:exported="true"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/input_method" />
+        </service>
+
+        <service
+            android:name=".MenuAccessibilityService"
+            android:label="CEM Menu Driver"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service" />
+        </service>
+
+        <receiver
+            android:name=".CommandReceiver"
+            android:exported="true" />
+    </application>
+
+</manifest>
