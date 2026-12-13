@@ -350,19 +350,19 @@
       "id": "extension_action_popup",
       "local": [
         {
-          "bytes": 9276,
+          "bytes": 12320,
           "path": "engine/extension_apk/chromorph_popup.cc",
-          "sha256": "adce72beb2b1dfbe597fd0e7b9d4d8d5772c6ef5983ed9fea9a37c3cf5a41f65"
+          "sha256": "0355a976084b06574f197627c30be806a9fd61aac31c7a9260e4905e11ec6ffa"
         },
         {
-          "bytes": 6480,
+          "bytes": 7503,
           "path": "engine/extension_apk/chromorph_popup.h",
-          "sha256": "c26c6cabbfbc89c82662dcc1c3b7f0bd4ca6f24ddaf6b753cf4cb5e7600db91c"
+          "sha256": "f17ec04155a8ed137294c61b837ba10e73f6577cefc9eb9f283fed9afe6cd92e"
         },
         {
-          "bytes": 15311,
+          "bytes": 17058,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionPopupController.java",
-          "sha256": "54ad368e92a74bf45a2165477f95c88f95cb320c52f49ea811d6b23a09013126"
+          "sha256": "4127b82b6ad9c57979d2f4d2b9f140bbb6140d65a11849088523aa6704626472"
         },
         {
           "bytes": 18605,
@@ -429,9 +429,14 @@
       "id": "extensions_menu_toolbar",
       "local": [
         {
-          "bytes": 10643,
+          "bytes": 407,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/Callback.java",
+          "sha256": "7f4433c9f85d3a5ac089b276b86d722ff2b93e264ffb6f68dea221e4d3367ad4"
+        },
+        {
+          "bytes": 3639,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ChromeExtensionsEntry.java",
-          "sha256": "05d53c00dc5f70429e1ff7f338d454c0297375dafc9f54ae9f857856d24b3015"
+          "sha256": "6b8ee99c112c67d882993377713db3d7e1d91e895576749f0bc05ad8a9202016"
         },
         {
           "bytes": 20280,
@@ -439,19 +444,89 @@
           "sha256": "95aa47bce20e44ad0ecd3518201f428699c2e6fc89535e04b3e975d7fcafa54f"
         },
         {
-          "bytes": 13947,
+          "bytes": 15748,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionToolbarInjector.java",
-          "sha256": "28ca13667f58b7ff8ab892a2244b3b17667a1e7849b53a0ee36342f5bd031d35"
+          "sha256": "a08e977d97e299e3f2f806ed858a2d0443368b191a215be309e539cadb5ab49e"
         },
         {
-          "bytes": 14127,
-          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuPopup.java",
-          "sha256": "8c5a1fb3b4c1159ddb27b5f6e1863233a2989ad547b8c69ffb56404070171db0"
+          "bytes": 15861,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuBridge.java",
+          "sha256": "958fbd699507482ba09ed7f9d7f825968fc5752d8e32fe64e2dc94f563d91ac8"
         },
         {
-          "bytes": 8119,
+          "bytes": 3723,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuContextMenu.java",
+          "sha256": "6ec264c254474f79547db7ff4728216c1c730e67358ece61e1a6e757ebbca388"
+        },
+        {
+          "bytes": 24262,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuCoordinator.java",
+          "sha256": "1619490cd91019db37d6169d5af9b6e066ee1519b6f4e00a8acab694384bc8fb"
+        },
+        {
+          "bytes": 4221,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuItemProperties.java",
+          "sha256": "d76972da4319ca8ebf50e103978eb021b8ad8e5bccee0bcd0b63e3a2b6da27ef"
+        },
+        {
+          "bytes": 9418,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuItemViewBinder.java",
+          "sha256": "e3415e89fffbafb369561130a1e2d60de9144500eb4e9fbf2372ef2074b6a2dc"
+        },
+        {
+          "bytes": 3932,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuListAdapter.java",
+          "sha256": "f36e3f2fa6b42af604bc404979620652f813a8a6ba6301a9749284c5d50e3ccc"
+        },
+        {
+          "bytes": 26891,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuMediator.java",
+          "sha256": "f626cde29e9e9dc03ba39eb9987028596c45a9050ad4653a901eb75793b1ced7"
+        },
+        {
+          "bytes": 5951,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuProperties.java",
+          "sha256": "29b4af229b9d64e15898d8676dc33a0b27605f34dae50cb49f7e1e33c6663ee1"
+        },
+        {
+          "bytes": 5655,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuTypes.java",
+          "sha256": "7f1464d8346d7402a0733013e1bf75a90a0e1f78c46d5f3be297bb8d2621a817"
+        },
+        {
+          "bytes": 14783,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuViewBinder.java",
+          "sha256": "d1f560b22ad240737b3624e48ab7a909357bfe1de6fda4555d6beb326d6f3dc7"
+        },
+        {
+          "bytes": 8874,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/HostToolbarAnchor.java",
-          "sha256": "040c94f65349b433496c67201022cf9ce9c591fc1cb89d05d7fa787065498bd3"
+          "sha256": "e7e1d137693ed85c710a881f0a73f81d8bfc3e703adf3861e57d927f2c00afdd"
+        },
+        {
+          "bytes": 9995,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/MaterialSwitch.java",
+          "sha256": "d3288121ff28558a131b1acc02ea0fa95d423f36ece0b3a222b97200d2136386"
+        },
+        {
+          "bytes": 7117,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/RadioButtonWithDescription.java",
+          "sha256": "3c15e9a0ab6b258b704efffc1fcadfa9c8c57e0507087c0231bc38dc39e8f8c0"
+        },
+        {
+          "bytes": 3684,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/RadioButtonWithDescriptionLayout.java",
+          "sha256": "d42672d28a241e756452b2e6e8596bd3c7ed5b729d1df98b193d2ca134cd579a"
+        },
+        {
+          "bytes": 3929,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/SitePermissionsPageProperties.java",
+          "sha256": "eab933f014a1b3e3bc12c9e856babc97cbabb5382ad3578774b42109a27eda7e"
+        },
+        {
+          "bytes": 6066,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/SitePermissionsPageViewBinder.java",
+          "sha256": "88759bdabd294e335439ca876f0dd8d84e52ea23b890d209c67c58e71627d335"
         }
       ],
       "notes": [

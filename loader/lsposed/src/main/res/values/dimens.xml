@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Dimensions ported from Chromium M159
+  chrome/browser/ui/android/extensions/java/res/values/dimens.xml and the
+  shared widget dimens the menu layouts reference. Values are unchanged.
+-->
+<resources>
+    <dimen name="extension_menu_max_width">480dp</dimen>
+    <dimen name="extensions_menu_containment_bottom_padding">8dp</dimen>
+    <dimen name="extensions_menu_containment_corner_radius">12dp</dimen>
+    <dimen name="extensions_menu_containment_top_padding">26dp</dimen>
+    <dimen name="extensions_menu_containment_vertical_margin">8dp</dimen>
+    <dimen name="extensions_menu_divider_vertical_margin">0dp</dimen>
+    <dimen name="extensions_menu_extension_icon_size">20dp</dimen>
+    <dimen name="extensions_menu_footer_icon_size">20dp</dimen>
+    <dimen name="extensions_menu_footer_min_height">40dp</dimen>
+    <dimen name="extensions_menu_header_button_size">48dp</dimen>
+    <dimen name="extensions_menu_header_icon_size">24dp</dimen>
+    <dimen name="extensions_menu_header_spacing">12dp</dimen>
+    <dimen name="extensions_menu_header_vertical_padding">10dp</dimen>
+    <dimen name="extensions_menu_horizontal_padding">24dp</dimen>
+    <dimen name="extensions_menu_request_access_padding">12dp</dimen>
+    <dimen name="extensions_menu_site_permissions_icon_size">20dp</dimen>
+    <dimen name="extensions_menu_toggle_vertical_padding">8dp</dimen>
+    <dimen name="extensions_menu_vertical_padding">14dp</dimen>
+    <dimen name="extensions_request_access_button_margin_end">2dp</dimen>
+    <dimen name="extensions_request_access_button_padding_end">8dp</dimen>
+    <dimen name="extensions_request_access_button_padding_start">16dp</dimen>
+    <dimen name="extensions_toolbar_icon_size">24dp</dimen>
+
+    <dimen name="radio_button_with_description_icon_size">24dp</dimen>
+
+    <!-- Shared widget dimens referenced by the ported drawables/layouts,
+         with Chromium M159's values:
+         components/browser_ui/widget/android/java/res/values/dimens.xml and
+         ui/android/java/res/values/dimens.xml. -->
+    <dimen name="app_menu_shadow_length">6dp</dimen>
+    <dimen name="app_menu_padding">10dp</dimen>
+    <dimen name="app_menu_elevation">3dp</dimen>
+    <dimen name="popup_bg_corner_radius">24dp</dimen>
+    <dimen name="focused_outline_stroke_width">2dp</dimen>
+    <dimen name="divider_height">1dp</dimen>
+    <dimen name="min_touch_target_size">48dp</dimen>
+    <dimen name="extension_action_button_list_menu_width">320dp</dimen>
+    <item name="default_disabled_alpha" format="float" type="dimen">0.38</item>
+</resources>

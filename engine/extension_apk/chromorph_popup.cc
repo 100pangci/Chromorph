@@ -6,11 +6,16 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/task/single_thread_task_runner.h"
 #include "cc/slim/layer.h"
 #include "cc/slim/solid_color_layer.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "engine/extension_apk/extension_runtime_jni_headers/ExtensionRuntimeService_jni.h"
 #include "extensions/common/extension.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/view_android.h"
@@ -25,14 +30,25 @@ namespace {
 constexpr gfx::Size kMinSize = gfx::Size(25, 25);
 constexpr gfx::Size kMaxSize = gfx::Size(800, 600);
 
+// Hands one committed management-page URL to the Java service, which
+// publishes it to the attached host over the authenticated IPC session. The
+// page id is the logical popup id the host addresses this page with.
+void NotifyPageNavigation(std::string popup_id, std::string url) {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  ::org::chromorph::extension_runtime::ExtensionRuntimeServiceJni::
+      onPageNavigation(env, popup_id, url);
+}
+
 }  // namespace
 
 ChromorphPopup::ChromorphPopup(content::BrowserContext* context,
+                               std::string popup_id,
                                const extensions::Extension* extension,
                                const GURL& url,
                                ui::WindowAndroid* window_android,
                                bool auto_resize)
     : context_(context),
+      popup_id_(std::move(popup_id)),
       extension_id_(extension ? extension->id() : std::string()),
       url_(url),
       window_android_(window_android),
@@ -102,9 +118,47 @@ void ChromorphPopup::Navigate(const GURL& url) {
   }
   url_ = url;
   loaded_ = false;
+  content::NavigationController& controller = web_contents_->GetController();
+  // The page router moves through its own history with pushState, so every
+  // route the host tab can travel back to already exists as a session-history
+  // entry here. Move to the nearest matching entry instead of appending a new
+  // document (which would grow this controller out of step with the tab).
+  const int current = controller.GetCurrentEntryIndex();
+  const int count = controller.GetEntryCount();
+  int best = -1;
+  int best_distance = count + 1;
+  for (int i = 0; i < count; ++i) {
+    content::NavigationEntry* entry = controller.GetEntryAtIndex(i);
+    if (!entry || entry->GetURL() != url) {
+      continue;
+    }
+    const int distance = i > current ? i - current : current - i;
+    if (distance < best_distance) {
+      best = i;
+      best_distance = distance;
+    }
+  }
+  if (best >= 0) {
+    if (best != current) {
+      controller.GoToIndex(best);
+    }
+    return;
+  }
+  // A route the page never visited (host deep link): a normal load, exactly
+  // like Chrome loading the native page URL.
   content::NavigationController::LoadURLParams params(url);
   params.transition_type = ui::PAGE_TRANSITION_AUTO_TOPLEVEL;
-  web_contents_->GetController().LoadURLWithParams(params);
+  controller.LoadURLWithParams(params);
+}
+
+bool ChromorphPopup::Reload() {
+  if (!web_contents_ || !extension_id_.empty()) {
+    return false;
+  }
+  loaded_ = false;
+  web_contents_->GetController().Reload(content::ReloadType::NORMAL,
+                                        /*check_for_repost=*/false);
+  return true;
 }
 
 bool ChromorphPopup::AttachSurface(
@@ -210,6 +264,25 @@ void ChromorphPopup::DidFinishLoad(content::RenderFrameHost* render_frame_host,
   if (render_frame_host && !render_frame_host->GetParent()) {
     loaded_ = true;
   }
+}
+
+void ChromorphPopup::DidFinishNavigation(
+    content::NavigationHandle* navigation_handle) {
+  // Only the management page host reports route changes; an action popup's
+  // document belongs to the extension and has no host-side tab URL.
+  if (!navigation_handle || !extension_id_.empty() || popup_id_.empty()) {
+    return;
+  }
+  if (!navigation_handle->IsInPrimaryMainFrame() ||
+      navigation_handle->IsErrorPage()) {
+    return;
+  }
+  // This fires for both full document commits and the page router's
+  // history.pushState/replaceState same-document entries. Delivering from a
+  // posted task keeps the observer dispatch free of cross-process work.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&NotifyPageNavigation, popup_id_,
+                                navigation_handle->GetURL().spec()));
 }
 
 void ChromorphPopup::RenderFrameCreated(

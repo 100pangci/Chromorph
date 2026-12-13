@@ -181,6 +181,26 @@ public interface ExtensionsDataSource {
     /** Closes and destroys the management page. Never blocks the calling thread. */
     void closePage(@NonNull String pageId);
 
+    /**
+     * Reloads the management page's current navigation through
+     * {@code engine.extensions.page op=reload}. This is the host tab's refresh
+     * button: with a NativePage installed, {@code TabImpl.reload()} never
+     * touches the WebContents, so the loader must forward it here.
+     */
+    void reloadPage(@NonNull String pageId, @NonNull PageCallback callback);
+
+    /** One management-page state poll, delivered on the main thread. */
+    interface PageStateCallback {
+        void onResult(boolean loaded, boolean closed, String title, String error);
+    }
+
+    /**
+     * Reads the live management page's load/close state and real document
+     * title. The title drives the host tab's navigation entry so the tab
+     * overview shows the page's own title, not a loader constant.
+     */
+    void pageState(@NonNull String pageId, @NonNull PageStateCallback callback);
+
     /** Result callback for toolbar actions, always delivered on the main thread. */
     interface ActionCallback {
         void onResult(@NonNull List<Action> actions, String error);
@@ -236,4 +256,128 @@ public interface ExtensionsDataSource {
 
     /** Closes and destroys one runtime popup. Never blocks the calling thread. */
     void closePopup(@NonNull String popupId);
+
+    // ------------------------------------------------------------------
+    // Extensions menu (upstream ExtensionsMenuViewModel::Delegate data)
+    // ------------------------------------------------------------------
+
+    /**
+     * One menu row. {@link #state} is the upstream
+     * {@code ExtensionsMenuViewModel::MenuEntryState}; the extra fields carry
+     * the action/popup facts the loader needs to execute the primary action
+     * because the runtime has no ToolbarActionsModel/ExtensionActionListCoordinator.
+     */
+    final class MenuEntry {
+        public final String id;
+        public final boolean hasAction;
+        public final boolean hasPopup;
+        public final ExtensionsMenuTypes.MenuEntryState state;
+        /**
+         * The upstream {@code ExtensionSitePermissionsState} for this entry, or
+         * null when the user cannot customize this extension's site access.
+         */
+        public final ExtensionsMenuTypes.ExtensionSitePermissionsState sitePermissions;
+
+        public MenuEntry(String id, boolean hasAction, boolean hasPopup,
+                         ExtensionsMenuTypes.MenuEntryState state,
+                         ExtensionsMenuTypes.ExtensionSitePermissionsState sitePermissions) {
+            this.id = id;
+            this.hasAction = hasAction;
+            this.hasPopup = hasPopup;
+            this.state = state;
+            this.sitePermissions = sitePermissions;
+        }
+    }
+
+    /**
+     * One complete main-page snapshot: the menu rows plus the site settings
+     * section, optional section and host access requests that upstream's
+     * {@code ExtensionsMenuViewModel} exposes.
+     */
+    final class MenuState {
+        public final String url;
+        public final String origin;
+        public final List<MenuEntry> entries;
+        public final ExtensionsMenuTypes.SiteSettingsState siteSettings;
+        public final int optionalSection;
+        public final List<ExtensionsMenuTypes.HostAccessRequest> hostAccessRequests;
+
+        public MenuState(String url, String origin, List<MenuEntry> entries,
+                         ExtensionsMenuTypes.SiteSettingsState siteSettings,
+                         int optionalSection,
+                         List<ExtensionsMenuTypes.HostAccessRequest> hostAccessRequests) {
+            this.url = url;
+            this.origin = origin;
+            this.entries = entries;
+            this.siteSettings = siteSettings;
+            this.optionalSection = optionalSection;
+            this.hostAccessRequests = hostAccessRequests;
+        }
+    }
+
+    /** Result callback for a menu snapshot, delivered on the main thread. */
+    interface MenuCallback {
+        void onResult(MenuState state, String error);
+    }
+
+    /**
+     * Reads the upstream extensions menu state for {@code url} through
+     * {@code engine.extensions.menu op=state}. The runtime computes it from the
+     * real ExtensionRegistry, PermissionsManager, ManagementPolicy and
+     * ExtensionActionManager. Never blocks the calling thread.
+     */
+    void menuState(@NonNull String url, @NonNull MenuCallback callback);
+
+    /**
+     * Applies {@code engine.extensions.menu op=site_access}: the same
+     * {@code SitePermissionsHelper::UpdateSiteAccess} effects (withhold/grant
+     * host permission) computed by the runtime's ScriptingPermissionsModifier.
+     */
+    void menuSiteAccess(@NonNull String id, @NonNull String url, @NonNull String origin,
+                        int siteAccess, @NonNull ToggleCallback callback);
+
+    /**
+     * Applies {@code engine.extensions.menu op=toggle}: upstream
+     * {@code GrantSiteAccess} when {@code isOn}, {@code RevokeSiteAccess}
+     * otherwise (including the previous-broad-access restoration path). The
+     * runtime uses {@code url} for the same page-access checks upstream runs
+     * against WebContents.
+     */
+    void menuToggleSiteAccess(@NonNull String id, @NonNull String url, @NonNull String origin,
+                              boolean isOn, @NonNull ToggleCallback callback);
+
+    /**
+     * Applies {@code engine.extensions.menu op=site_setting}: upstream
+     * {@code PermissionsManager::UpdateUserSiteSetting(origin, setting)}.
+     * {@code allow} true maps to kCustomizeByExtension, false to
+     * kBlockAllExtensions, matching the upstream site settings toggle.
+     */
+    void menuSiteSetting(@NonNull String url, @NonNull String origin, boolean allow,
+                         @NonNull ToggleCallback callback);
+
+    /**
+     * Applies {@code engine.extensions.menu op=show_requests}: upstream
+     * {@code SitePermissionsHelper::SetShowAccessRequestsInToolbar}.
+     */
+    void menuShowRequests(@NonNull String id, boolean show,
+                          @NonNull ToggleCallback callback);
+
+    /**
+     * Clears the runtime's reload-required marker for {@code origin} through
+     * {@code engine.extensions.menu op=reload}. The loader also reloads the
+     * host tab; the runtime has no TabHelper, so it records the requirement per
+     * origin instead.
+     */
+    void menuClearReload(@NonNull String url, @NonNull String origin,
+                         @NonNull ToggleCallback callback);
+
+    /**
+     * Applies {@code engine.extensions.menu op=pin}: the runtime's real
+     * {@code ExtensionPrefs::GetPinnedExtensions/SetPinnedExtensions} list,
+     * which is the same pref {@code ToolbarActionsModel} uses. This backs the
+     * ported menu's per-extension context menu "Pin to toolbar / Unpin from
+     * toolbar" items.
+     */
+    void menuPin(@NonNull String id, boolean pinned,
+                 @NonNull ToggleCallback callback);
 }

@@ -1,12 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Chinese (Simplified) copy of the grafted extension toolbar strings.
+  Chinese (Simplified) copy of the grafted extension toolbar and ported
+  extensions menu strings.
 -->
 <resources>
     <string name="cem_extensions_button_description">扩展程序</string>
+
+    <string name="close">关闭</string>
+    <string name="back">返回</string>
+    <string name="extensions_menu_title">扩展程序</string>
+    <string name="extensions_menu_context_menu_tooltip">更多选项</string>
+    <string name="extensions_menu_zero_state_header">开始使用扩展程序</string>
+    <string name="extensions_menu_zero_state_desc">扩展程序是让您自定义 Chrome 的附加组件。无论是保持井然有序，还是简化日常工作，扩展程序都能帮您打造个性化的 Chrome。</string>
+    <string name="open_web_store_button_text">打开 Chrome 网上应用店</string>
+    <string name="extensions_pin_to_toolbar_setting">固定到工具栏</string>
+    <string name="extensions_menu_main_page_discover_extensions">发现更多扩展程序</string>
+    <string name="manage_extensions">管理扩展程序</string>
+    <string name="extensions_menu_message_section_enterprise_tooltip_icon_text">由您的管理员安装的扩展程序仍可以读取和更改此网站</string>
+    <string name="extensions_menu_message_section_reload_container_description_text">要将更新后的设置应用到此网站，请重新加载此页面</string>
+    <string name="extensions_menu_message_section_reload_container_button_text">重新加载</string>
+    <string name="extensions_menu_message_section_reload_container_button_tooltip">重新加载页面</string>
+    <string name="extensions_menu_requests_access_section_title">请求访问权限</string>
+    <string name="extensions_menu_requests_access_section_allow_button_text">允许</string>
+    <string name="extensions_menu_requests_access_section_allow_button_tooltip">允许扩展程序读取和更改此网站</string>
+    <string name="extensions_menu_requests_access_section_allow_button_accessible_name">允许 %1$s 读取和更改此网站</string>
+    <string name="extensions_menu_requests_access_section_dismiss_button_text">忽略</string>
+    <string name="extensions_menu_requests_access_section_dismiss_button_tooltip">忽略请求</string>
+    <string name="extensions_menu_requests_access_section_dismiss_button_accessible_name">忽略 %1$s 的请求</string>
+
+    <string name="extensions_context_menu_pin_to_toolbar">固定到工具栏</string>
+    <string name="extensions_context_menu_unpin_from_toolbar">从工具栏取消固定</string>
+    <string name="manage_extension">管理扩展程序</string>
+
     <string name="cem_extensions_menu_title">扩展程序</string>
     <string name="cem_extensions_menu_manage">管理扩展程序</string>
     <string name="cem_extensions_page_failed">无法打开扩展程序页面：%1$s</string>
+    <string name="cem_extensions_page_starting">正在启动扩展运行时</string>
     <string name="cem_extensions_menu_loading">正在加载…</string>
     <string name="cem_extensions_menu_empty">没有已安装的扩展程序</string>
     <string name="cem_extensions_menu_enabled">已启用</string>

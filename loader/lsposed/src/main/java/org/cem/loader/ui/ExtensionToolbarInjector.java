@@ -64,6 +64,10 @@ public final class ExtensionToolbarInjector {
     /** Module package context; created once, used for every module resource. */
     private static volatile android.content.Context sModuleContext;
 
+    /** Latest host activity; used by the tab-page graft when a tab reports no context. */
+    private static volatile java.lang.ref.WeakReference<Activity> sActivity =
+            new java.lang.ref.WeakReference<>(null);
+
     private ExtensionToolbarInjector() {}
 
     /**
@@ -73,6 +77,7 @@ public final class ExtensionToolbarInjector {
      */
     public static void onActivityReady(@NonNull Activity activity) {
         final Activity target = activity;
+        sActivity = new java.lang.ref.WeakReference<>(activity);
         try {
             ChromeExtensionsEntry.onActivityReady(activity);
         } catch (Throwable t) {
@@ -126,7 +131,10 @@ public final class ExtensionToolbarInjector {
         try {
             inject(activity, anchor);
         } catch (Throwable t) {
-            Log.w(TAG, "CEM toolbar entry injection failed: " + t);
+            // Log the full chain: toString() alone drops the Caused by frames
+            // and leaves an InflateException impossible to diagnose.
+            Log.w(TAG, "CEM toolbar entry injection failed: " + t
+                    + "\n" + Log.getStackTraceString(t));
         }
         sHandled.put(activity, Boolean.TRUE);
     }
@@ -190,12 +198,11 @@ public final class ExtensionToolbarInjector {
         }
         anchor.container.addView(button, Math.max(0, Math.min(index,
                 anchor.container.getChildCount())), params);
-        button.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                ExtensionsMenuPopup.show(activity, ui, v, DATA_SOURCE);
-            }
-        });
+        // The upstream (Thorium) ExtensionsMenuCoordinator owns the button's
+        // click listener: it creates the mediator lazily, shows the ported
+        // menu when the runtime model is ready, and applies the upstream
+        // click-to-dismiss threshold.
+        new ExtensionsMenuCoordinator(activity, ui, button, DATA_SOURCE);
         ExtensionActionButtons.attach(activity, ui, anchor.container, button,
                 DATA_SOURCE);
         Log.i(TAG, "CEM toolbar entry injected: container=" + anchor.evidence
@@ -230,16 +237,45 @@ public final class ExtensionToolbarInjector {
         if (cached != null) {
             return cached;
         }
+        return moduleContextFrom(activity);
+    }
+
+    /**
+     * Module resource context created from any host context (Activity or
+     * application). Cached for the process lifetime.
+     */
+    @Nullable
+    static android.content.Context moduleContextFrom(@NonNull android.content.Context base) {
+        android.content.Context cached = sModuleContext;
+        if (cached != null) {
+            return cached;
+        }
         try {
-            android.content.Context created = activity.createPackageContext(
+            android.content.Context created = base.createPackageContext(
                     "org.cem.loader",
                     android.content.Context.CONTEXT_IGNORE_SECURITY);
-            sModuleContext = created;
-            return created;
+            // createPackageContext() does not apply the package's
+            // android:theme, so the raw context resolves textColorPrimary et
+            // al. against the platform default theme. Apply the module's own
+            // Theme.Chromorph overlay so the ported menu views get the same
+            // day/night palette Chrome's Theme.BrowserUI supplies upstream.
+            sModuleContext = new android.view.ContextThemeWrapper(
+                    created, R.style.Theme_Chromorph);
+            return sModuleContext;
         } catch (Throwable t) {
             Log.w(TAG, "CEM cannot create module context: " + t);
             return null;
         }
+    }
+
+    /** The latest live host activity, or null. */
+    @Nullable
+    static Activity currentActivity() {
+        Activity activity = sActivity.get();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            return null;
+        }
+        return activity;
     }
 
     @Nullable

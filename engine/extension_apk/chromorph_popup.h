@@ -56,8 +56,11 @@ class ChromorphPopup : public content::WebContentsObserver,
   // `extension` may be null: the same WebContents+Compositor host also carries
   // the chrome://extensions management page, which is not an extension popup.
   // `auto_resize` is disabled for that page, whose size follows the host
-  // window instead of the document's preferred size.
+  // window instead of the document's preferred size. `popup_id` is the
+  // logical id the Java side addresses this host with; the management page
+  // reports its committed navigation URLs under that id.
   ChromorphPopup(content::BrowserContext* context,
+                 std::string popup_id,
                  const extensions::Extension* extension,
                  const GURL& url,
                  ui::WindowAndroid* window_android,
@@ -73,8 +76,17 @@ class ChromorphPopup : public content::WebContentsObserver,
   // Navigates the management page to another chrome://extensions URL (the
   // page's own ?id= / ?activity= / ?options= router). Only the page host
   // (extension_id() empty) accepts this; an action popup URL comes from the
-  // extension manifest and is never caller-supplied.
+  // extension manifest and is never caller-supplied. The page navigates its
+  // own route with history.pushState, so a URL the page already visited is
+  // reached through this WebContents' session history (GoToIndex) exactly
+  // like Chrome's Back/Forward would, instead of appending a duplicate
+  // document load; an unseen deep link is loaded normally.
   void Navigate(const GURL& url);
+
+  // Reloads the management page's current navigation (the host tab's refresh
+  // button). Refused for action popups: their lifecycle belongs to the
+  // extension action, not to a browser tab.
+  bool Reload();
 
   // Attaches the Android surface owned by the official Chrome popup window.
   // `width`/`height` are physical pixels of the surface.
@@ -91,6 +103,7 @@ class ChromorphPopup : public content::WebContentsObserver,
   void DetachSurface();
 
   content::WebContents* web_contents() { return web_contents_.get(); }
+  const std::string& popup_id() const { return popup_id_; }
   const std::string& extension_id() const { return extension_id_; }
   const GURL& url() const { return url_; }
   bool loaded() const { return loaded_; }
@@ -117,6 +130,9 @@ class ChromorphPopup : public content::WebContentsObserver,
   // WebContentsObserver:
   void DidFinishLoad(content::RenderFrameHost* render_frame_host,
                      const GURL& validated_url) override;
+  // Reports the management page's committed main-frame URLs (including
+  // same-document history entries) to Java, under this host's popup id.
+  void DidFinishNavigation(content::NavigationHandle* navigation_handle) override;
   void RenderFrameCreated(content::RenderFrameHost* render_frame_host) override;
   void RenderFrameHostChanged(content::RenderFrameHost* old_host,
                               content::RenderFrameHost* new_host) override;
@@ -131,6 +147,7 @@ class ChromorphPopup : public content::WebContentsObserver,
   void ApplySize(const gfx::Size& size_px);
 
   raw_ptr<content::BrowserContext> context_;
+  std::string popup_id_;
   std::string extension_id_;
   GURL url_;
   raw_ptr<ui::WindowAndroid> window_android_;

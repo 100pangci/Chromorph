@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ported from Chromium M159
+     chrome/browser/ui/android/extensions/java/res/layout/extensions_menu_site_permissions_page.xml.
+     RadioButtonWithDescription(Layout) are the module's ported widgets;
+     MaterialSwitch became a framework Switch. Text and structure are upstream's. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/extensions_menu_site_permissions_page"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingVertical="2dp"
+    android:visibility="gone">
+
+    <include
+        android:id="@+id/extensions_menu_site_permissions_page_header"
+        layout="@layout/extensions_menu_site_permissions_page_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <!-- Site permissions section -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <View
+                style="@style/ExtensionsMenuDivider" />
+            <TextView
+                android:id="@+id/extensions_menu_site_permissions_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Site Permissions"
+                android:textAppearance="@style/TextAppearance.TextMedium.Primary"
+                android:paddingHorizontal="@dimen/extensions_menu_horizontal_padding"
+                android:paddingVertical="@dimen/extensions_menu_toggle_vertical_padding" />
+
+            <org.cem.loader.ui.RadioButtonWithDescriptionLayout
+                android:id="@+id/extensions_menu_site_permissions_radio_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingBottom="10dp">
+
+                <org.cem.loader.ui.RadioButtonWithDescription
+                    android:id="@+id/extensions_menu_site_permissions_on_click"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/extensions_menu_background_selector"
+                    app:primaryText="Ask on every visit"
+                    app:descriptionText="Runs only after you click the extension"
+                    app:primaryTextAppearance="@style/TextAppearance.TextMedium.Primary.Baseline"
+                    app:descriptionTextAppearance="@style/TextAppearance.TextSmall.Secondary.Baseline" />
+
+                <org.cem.loader.ui.RadioButtonWithDescription
+                    android:id="@+id/extensions_menu_site_permissions_on_site"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/extensions_menu_background_selector"
+                    app:primaryText="Always on"
+                    app:descriptionText="Runs automatically every time you visit this site"
+                    app:primaryTextAppearance="@style/TextAppearance.TextMedium.Primary.Baseline"
+                    app:descriptionTextAppearance="@style/TextAppearance.TextSmall.Secondary.Baseline" />
+
+                <org.cem.loader.ui.RadioButtonWithDescription
+                    android:id="@+id/extensions_menu_site_permissions_on_all_sites"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/extensions_menu_background_selector"
+                    app:primaryText="Always on all sites"
+                    app:descriptionText="Runs automatically on all sites you visit"
+                    app:primaryTextAppearance="@style/TextAppearance.TextMedium.Primary.Baseline"
+                    app:descriptionTextAppearance="@style/TextAppearance.TextSmall.Secondary.Baseline" />
+
+            </org.cem.loader.ui.RadioButtonWithDescriptionLayout>
+
+            <!-- Show access requests toggle -->
+            <View
+                style="@style/ExtensionsMenuDivider" />
+            <LinearLayout
+                android:id="@+id/extensions_menu_show_requests_toggle_container"
+                style="@style/ExtensionsMenuControlRow"
+                android:paddingVertical="@dimen/extensions_menu_vertical_padding">
+
+                <TextView
+                    android:id="@+id/extensions_menu_show_requests_toggle_text"
+                    style="@style/ExtensionsMenuControlText"
+                    android:text="Allowed to show requests in the toolbar"
+                    android:layout_marginStart="8dp" />
+
+                <org.cem.loader.ui.MaterialSwitch
+                    android:id="@+id/extensions_menu_show_requests_toggle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="0dp"
+                    android:minWidth="0dp"
+                    android:focusable="false"
+                    android:clickable="false" />
+            </LinearLayout>
+
+            <!-- Manage this extension button -->
+            <View
+                style="@style/ExtensionsMenuDivider" />
+            <LinearLayout
+                android:id="@+id/extensions_menu_manage_this_extension"
+                style="@style/ExtensionsMenuControlRow"
+                android:paddingVertical="@dimen/extensions_menu_vertical_padding">
+
+                <TextView
+                    android:id="@+id/extensions_menu_manage_this_extension_text"
+                    style="@style/ExtensionsMenuControlText"
+                    android:text="Manage this extension"
+                    android:layout_marginStart="8dp" />
+
+                <ImageView
+                    android:id="@+id/extensions_menu_manage_this_extension_chevron"
+                    style="@style/ExtensionsMenuControlIcon"
+                    android:src="@drawable/outline_chevron_right_24dp"
+                    android:importantForAccessibility="no" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+</LinearLayout>

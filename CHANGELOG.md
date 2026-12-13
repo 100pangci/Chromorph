@@ -41,18 +41,47 @@ software at present.
   `build_extension_runtime`, `build_enginehost_apk`) no longer edit upstream
   files or apply patches. They verify the declared stack before building; the
   only mutating entry is `tools/sync/apply_patches.py`.
-- `chrome://extensions` hosting moved from a focus-losing `PopupWindow`
-  overlay to a same-window `SurfaceView` under `android.R.id.content`, inset to
-  the toolbar bottom. The real upstream page, Chrome toolbar and address bar
-  remain; Back/Escape stay with Chrome. Device-verified 10/10 on official
-  Chrome 158: focus retention with the address bar and soft keyboard, Chrome
-  menu overlay, both entry paths, host Back, deep links, rotation, process
-  restart and menu toggles.
+- `chrome://extensions` hosting was reworked from a same-window `SurfaceView`
+  overlay to the host's real tab lifecycle: the tab navigates to the
+  registered `chrome-native://extensions` URL and the runtime's upstream
+  `ExtensionsUI` is installed as that tab's `NativePage` through
+  `TabDelegateFactory.createNativePage`, with its `WebContents` rendered into
+  the page's `TextureView`. Content, address bar, title, navigation entries,
+  thumbnails, freeze/revive and destroy are Chrome's own; there is no Activity
+  root overlay, no PopupWindow, no z-order override and no second browser.
+  Routes the page commits with `history.pushState` are mirrored into the tab's
+  real history via `TabImpl.loadUrl` so Back/Forward, session restore and the
+  tab switcher follow the page. Device-verified on official Chrome 158:
+  cold-start restore of the detail route, detail Back to list, menu Forward,
+  Chrome refresh keeping the route, rotation, thumbnails and the restored-tab
+  factory seam.
 - `native-engine-build.yml` is archived as a reference-only path; production
   artifacts come from `runtime-build.yml` and never bundle EngineHost.
 
 ### Fixed
 
+- Native-page Back on the management page: `reload()`, `download()` and
+  `notifyHidingWithBack()` share one obfuscated no-arg void shape, and the
+  proxy treated all three as refresh. A host Back therefore reloaded the
+  runtime page and overwrote the tab history Chrome had just committed, so
+  system Back from an extension's detail view exited Chrome instead of
+  returning to the list. The refresh is now deferred 200 ms, cancelled by any
+  host route change (real Back/Forward), and a recreated proxy keeps the live
+  runtime page and steers it to the URL the host committed.
+- Tab-switcher thumbnails for the management page are no longer black: the
+  page's root view paints the texture's last frame into Chrome's software
+  thumbnail canvas (`View.draw`), and the host's thumbnail-provider interface
+  is discovered structurally from live host native pages so later proxies
+  implement it as well.
+- Session-restore tab events no longer starve control requests: the
+  `engine.event.broadcast` request class has its own bounded rate window in
+  `IpcPeer` instead of sharing the 200 req/s control budget. A 22-tab cold
+  start produced zero `request rate exceeded` failures and delivered every
+  tab event.
+- Restored tabs hook the delegate-factory implementation class read from the
+  tab's own factory field and match the create method by signature, covering
+  processes where the factory class differs (`vbc`/`pbs`); this removes the
+  blank management page after a cold restore.
 - Production extension-runtime APK is no longer debuggable: `debuggable_apks`
   is pinned false and the manifest only emits `android:debuggable` for the
   explicit acceptance GN arg. The production ACL contains only

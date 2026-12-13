@@ -134,12 +134,15 @@ public final class DexJavaProvider implements CapabilityProvider {
                 .coverage("bridge construction only; menu rendering not exercised")
                 .build());
         out.add(CapabilityDescriptor.builder(CapabilityIds.EXTENSION_WEBUI,
-                        "host chrome://extensions WebUI classes exist")
+                        "the runtime chrome://extensions page is carried by a real host Tab "
+                                + "navigated to Chrome's registered chrome-native://extensions "
+                                + "NativePage URL")
                 .provider(ProviderType.DEX_JAVA)
-                .source("host class loader")
+                .source("LoadUrlParams boundary + TabDelegateFactory.createNativePage seam")
                 .thread("browser UI thread")
                 .lifecycle("browser window exists")
-                .coverage("type presence only")
+                .coverage("host tab lifecycle owns the page view/navigation/URL bar/thumbnail; "
+                        + "the page is not a host WebUI")
                 .build());
         return out;
     }
@@ -169,8 +172,20 @@ public final class DexJavaProvider implements CapabilityProvider {
                 "live TabImpl enumeration surface resolved by the tab bridge", null);
         registry.recordDiscovered(CapabilityIds.TAB_MODEL_ACTIVE, id,
                 "live TabImpl enumeration surface resolved by the tab bridge", null);
-        discover(registry, CapabilityIds.EXTENSION_WEBUI,
-                "extension_ui", "extension_ui_backend_impl");
+        // Official Chrome 158 does not compile the extension WebUI classes, so
+        // their absence is expected and no longer the gate. The graft records
+        // the NativePage seam instead; a missing marker keeps the honest
+        // "host WebUI classes absent" report.
+        if (report.has(CapabilityIds.EXTENSION_WEBUI)) {
+            Map<String, String> facts = new LinkedHashMap<>();
+            facts.put("seam", "TabDelegateFactory.createNativePage");
+            facts.put("host", "TabImpl native-page lifecycle");
+            registry.recordDiscovered(CapabilityIds.EXTENSION_WEBUI, id,
+                    "runtime page installed through the host NativePage seam", facts);
+        } else {
+            discover(registry, CapabilityIds.EXTENSION_WEBUI,
+                    "extension_ui", "extension_ui_backend_impl");
+        }
         if (report.has("factory/browser_window_helper")) {
             Map<String, String> facts = new LinkedHashMap<>();
             facts.put("bridge", "factory returned an implementation");
@@ -206,6 +221,14 @@ public final class DexJavaProvider implements CapabilityProvider {
             registry.recordDegraded(CapabilityIds.EXTENSION_MENU, id,
                     "bridge construction only; menu UI rendering not exercised",
                     "UI rendering not exercised", null);
+        }
+        CapabilityRegistry.Snapshot webui =
+                registry.snapshot(CapabilityIds.EXTENSION_WEBUI);
+        if (webui != null && webui.status == CapabilityStatus.RESOLVED) {
+            registry.recordDegraded(CapabilityIds.EXTENSION_WEBUI, id,
+                    "host tab lifecycle + NativePage view; the page is not a host WebUI "
+                            + "configuration (official Chrome has no extensions WebUI)",
+                    "host page hosting verified by device acceptance only", null);
         }
         if (probe == null) {
             return;

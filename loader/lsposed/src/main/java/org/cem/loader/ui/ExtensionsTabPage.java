@@ -1,0 +1,1076 @@
+// Copyright 2026 The Chromorph Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.cem.loader.ui;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.SurfaceTexture;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.Surface;
+import android.view.TextureView;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import org.cem.loader.R;
+import org.cem.loader.annotations.NonNull;
+import org.cem.loader.annotations.Nullable;
+import org.cem.loader.engine.HostAttachment;
+import org.cem.loader.host.ExtensionsUrl;
+import org.cem.loader.ipc.binder.BinderIpcTransport;
+
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
+
+/**
+ * The management page installed as the tab's real {@code NativePage}.
+ *
+ * <p>Official Chrome 158 has no compiled extension WebUI, so the first-choice
+ * route (host WebUIConfig serving chrome://extensions) is impossible. This
+ * class takes the documented fallback: it implements the host's own
+ * {@code NativePage} interface (discovered reflectively as the type of
+ * {@code TabImpl}'s native-page field) and is returned from the host's
+ * {@code TabDelegateFactory.createNativePage} seam for the tab's navigation
+ * to the host-registered {@code chrome-native://extensions} URL (Chrome's own
+ * Java-page scheme; the URL is translated back to chrome://extensions only
+ * for the runtime). Chrome's own native-page
+ * lifecycle then owns the page: it installs the view through
+ * {@link org.chromium.chrome.browser.tab.TabImpl#getView()} into the
+ * compositor, pushes the page URL/title into the active navigation entry,
+ * notifies observers, captures the tab thumbnail from {@code View.draw}, and
+ * calls {@code destroy()} when the page is replaced or the tab closes.
+ *
+ * <p>The view is a {@link TextureView}: the runtime renders the real upstream
+ * chrome://extensions WebContents into a {@link SurfaceTexture} owned by this
+ * view, so the page participates in the normal view hierarchy (unlike a
+ * SurfaceView, it also renders into the thumbnail readback). Touch and key
+ * events cross the authenticated Binder session into the runtime's real
+ * {@code EventForwarder}. There is no Activity-root overlay, no PopupWindow,
+ * no z-order override and no second browser.
+ */
+final class ExtensionsTabPage {
+
+    private static final String TAG = "CEM";
+
+    private static final int INPUT_TOUCH = 1;
+    private static final int INPUT_KEY = 2;
+    private static final int INPUT_GENERIC_MOTION = 3;
+
+    /** The runtime page opens after the engine session usually attaches. */
+    private static final long ENGINE_WAIT_MS = 700;
+    private static final int ENGINE_WAIT_ATTEMPTS = 12;
+    /** Poll interval for the real page title and load state. */
+    private static final long STATE_POLL_MS = 500;
+    /** A page whose state reads keep failing is gone; stop polling it. */
+    private static final int MAX_STATE_ERRORS = 5;
+    /** How long a destroyed proxy's runtime page is kept for tab freeze/restore. */
+    private static final long ORPHAN_KEEP_MS = 60_000;
+    /**
+     * How long a NativePage default-void call waits before it is treated as a
+     * refresh. The interface's no-arg void slots ({@code reload},
+     * {@code download}, {@code notifyHidingWithBack}) are all separate
+     * obfuscated methods of the same shape, so the semantic is inferred from
+     * what the host does next: a refresh is followed by nothing, while the
+     * back-hide notification is immediately followed by the tab's own Back
+     * navigation (which reaches {@link #updateUrl} or the factory hook). A
+     * host route change cancels the pending reload.
+     */
+    private static final long RELOAD_DEFER_MS = 200;
+
+    private static final ExecutorService TRANSFER =
+            Executors.newSingleThreadExecutor(new ThreadFactory() {
+                @Override
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "cem-tab-page-transfer");
+                    t.setDaemon(true);
+                    return t;
+                }
+            });
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    /** One live runtime page shared by successive proxy instances of one tab. */
+    static final class Session {
+        final ExtensionsDataSource source;
+        final Object tab;
+        @Nullable String pageId;
+        String url;
+        /**
+         * Host URL this session is currently pushing into the tab's own
+         * history for a route the runtime page navigated to itself. The
+         * factory hook consumes it to tell the mirror apart from a host
+         * Back/Forward navigation.
+         */
+        @Nullable String pendingMirrorUrl;
+        String title = "";
+        boolean loaded;
+        boolean closed;
+        boolean opening;
+        int attempts;
+        /** Consecutive failed state polls; a dead page stops polling. */
+        int stateErrors;
+        boolean destroyRequested;
+        long orphanedAtMs;
+        @Nullable Surface pendingSurface;
+        int pendingWidth;
+        int pendingHeight;
+        @Nullable Surface attachedSurface;
+        int attachedWidth;
+        int attachedHeight;
+        /** The proxy currently installed for this tab, if any. */
+        @Nullable ExtensionsTabPage page;
+
+        Session(@NonNull ExtensionsDataSource source, @NonNull Object tab) {
+            this.source = source;
+            this.tab = tab;
+        }
+
+        boolean hasPage() {
+            return pageId != null && !closed;
+        }
+    }
+
+    private final Session mSession;
+    private final Class<?> mNativePageClass;
+    @Nullable private final Class<?> mThumbnailProviderClass;
+    private final Context mViewContext;
+    private final Context mResourceContext;
+    private final Object mProxy;
+
+    private TextureView mView;
+    private TextView mFailure;
+    private FrameLayout mRoot;
+    private boolean mProxyDestroyed;
+    private boolean mViewAttached;
+    private int mWidth;
+    private int mHeight;
+
+    // Top browser-controls offset (see startToolbarInsetTracking).
+    @Nullable private Activity mHostActivity;
+    @Nullable private View mHostToolbar;
+    @Nullable private ViewTreeObserver mToolbarObserver;
+    @Nullable private ViewTreeObserver.OnPreDrawListener mToolbarInsetListener;
+    private boolean mToolbarInsetApplied;
+    private int mToolbarRefBottom;
+    private int mToolbarRefRootTop;
+    private int mToolbarRefHeight;
+    private final int[] mTmpLocation = new int[2];
+
+    private final Runnable mPollRunnable = new Runnable() {
+        @Override
+        public void run() {
+            pollState();
+        }
+    };
+
+    /** Deferred refresh, cancelled when the host moves the tab itself. */
+    private final Runnable mDeferredReload = new Runnable() {
+        @Override
+        public void run() {
+            if (mProxyDestroyed) {
+                return;
+            }
+            reloadRuntime();
+        }
+    };
+
+    private ExtensionsTabPage(@NonNull Session session, @NonNull Class<?> nativePageClass,
+                              @Nullable Class<?> thumbnailProviderClass,
+                              @NonNull Context viewContext, @NonNull Context resourceContext) {
+        mSession = session;
+        mNativePageClass = nativePageClass;
+        mThumbnailProviderClass = thumbnailProviderClass;
+        mViewContext = viewContext;
+        mResourceContext = resourceContext;
+        final Class<?>[] interfaces = thumbnailProviderClass == null
+                ? new Class<?>[] {nativePageClass}
+                : new Class<?>[] {nativePageClass, thumbnailProviderClass};
+        mProxy = Proxy.newProxyInstance(nativePageClass.getClassLoader(),
+                interfaces, new NativePageHandler());
+        buildView();
+        openWhenReady();
+    }
+
+    /** Creates one proxy page for {@code tab} and installs it as the native page. */
+    @NonNull
+    static ExtensionsTabPage create(@NonNull Session session, @NonNull Class<?> nativePageClass,
+                                    @Nullable Class<?> thumbnailProviderClass,
+                                    @NonNull Context viewContext,
+                                    @NonNull Context resourceContext) {
+        return new ExtensionsTabPage(session, nativePageClass, thumbnailProviderClass,
+                viewContext, resourceContext);
+    }
+
+    /** The object returned from {@code TabDelegateFactory.createNativePage}. */
+    @NonNull
+    Object proxy() {
+        return mProxy;
+    }
+
+    @NonNull
+    Session session() {
+        return mSession;
+    }
+
+    boolean isOurProxy(@Nullable Object candidate) {
+        return candidate == mProxy;
+    }
+
+    boolean isProxyDestroyed() {
+        return mProxyDestroyed;
+    }
+
+    // ------------------------------------------------------------------
+    // View
+    // ------------------------------------------------------------------
+
+    private void buildView() {
+        // A TextureView draws nothing into a software canvas, so Chrome's
+        // thumbnail fallback (TabContentManager#readbackNativeView ->
+        // View.draw) would capture only the background. Paint the texture's
+        // last frame instead whenever the host draws this view in software
+        // (tab switcher thumbnails); hardware rendering is untouched.
+        mRoot = new FrameLayout(mViewContext) {
+            @Override
+            public void draw(@NonNull Canvas canvas) {
+                if (!canvas.isHardwareAccelerated()) {
+                    if (drawFrame(canvas)) {
+                        return;
+                    }
+                }
+                super.draw(canvas);
+            }
+        };
+        mRoot.setBackgroundColor(Color.WHITE);
+        mRoot.setContentDescription("Chromorph extensions page");
+
+        mView = new TextureView(mViewContext);
+        mView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            @Override
+            public void onSurfaceTextureAvailable(SurfaceTexture texture, int width, int height) {
+                onTextureAvailable(texture, width, height);
+            }
+
+            @Override
+            public void onSurfaceTextureSizeChanged(SurfaceTexture texture, int width, int height) {
+                onTextureSizeChanged(texture, width, height);
+            }
+
+            @Override
+            public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) {
+                onTextureDestroyed();
+                // The runtime must detach the Surface before the texture is
+                // released; the transfer is queued on the ordered executor and
+                // the Surface object is already invalid, which the runtime's
+                // surface listener handles.
+                return true;
+            }
+
+            @Override
+            public void onSurfaceTextureUpdated(SurfaceTexture texture) {
+                // First real frame arrived; the white fallback is no longer
+                // visible underneath the texture.
+            }
+        });
+        mView.setFocusable(true);
+        mView.setFocusableInTouchMode(true);
+        mView.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    v.requestFocus();
+                }
+                forwardMotion(event);
+                return true;
+            }
+        });
+        mView.setOnKeyListener(new View.OnKeyListener() {
+            @Override
+            public boolean onKey(View v, int keyCode, KeyEvent event) {
+                return forwardKey(keyCode, event);
+            }
+        });
+        mRoot.addView(mView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        mFailure = new TextView(mViewContext);
+        mFailure.setTextColor(Color.DKGRAY);
+        mFailure.setText(mResourceContext.getString(R.string.cem_extensions_page_failed,
+                mResourceContext.getString(R.string.cem_extensions_page_starting)));
+        mView.setVisibility(View.VISIBLE);
+        mFailure.setVisibility(View.GONE);
+        mRoot.addView(mFailure, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER));
+
+        mRoot.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+                startToolbarInsetTracking();
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                stopToolbarInsetTracking();
+            }
+        });
+    }
+
+    /**
+     * Offsets the page below Chrome's top browser controls while the tab is
+     * attached.
+     *
+     * <p>A NativePage's view lives in the compositor view holder, which spans
+     * the window from below the status bar; Chrome's address bar and toolbar
+     * are drawn over the top of it. Upstream native pages therefore offset
+     * themselves by the browser controls (RecentTabsPage observes
+     * {@code BrowserControlsStateProvider#getTopControlsHeight/getContentOffset}).
+     * This view has no compiled browser-product wiring, so it measures the
+     * host's own toolbar view instead: at rest the page is padded below the
+     * toolbar, and when Chrome slides the top controls away (scrolling), the
+     * page translates with them exactly as upstream does, using the same
+     * view-level mechanism rather than a second window. Without this the
+     * upstream extensions page's own toolbar (☰ Extensions / search /
+     * Developer mode) would sit behind Chrome's address bar.
+     */
+    private void startToolbarInsetTracking() {
+        if (mToolbarInsetListener != null || mProxyDestroyed) {
+            return;
+        }
+        Activity activity = activityFrom(mViewContext);
+        if (activity == null) {
+            activity = ExtensionToolbarInjector.currentActivity();
+        }
+        if (activity == null) {
+            return;
+        }
+        mHostActivity = activity;
+        mHostToolbar = HostToolbarAnchor.toolbarView(activity);
+        if (mHostToolbar == null) {
+            return;
+        }
+        mToolbarObserver = mRoot.getViewTreeObserver();
+        mToolbarInsetListener = new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                updateToolbarInset();
+                return true;
+            }
+        };
+        mToolbarObserver.addOnPreDrawListener(mToolbarInsetListener);
+        updateToolbarInset();
+    }
+
+    private void stopToolbarInsetTracking() {
+        if (mToolbarObserver != null && mToolbarInsetListener != null
+                && mToolbarObserver.isAlive()) {
+            mToolbarObserver.removeOnPreDrawListener(mToolbarInsetListener);
+        }
+        mToolbarObserver = null;
+        mToolbarInsetListener = null;
+        mHostToolbar = null;
+        mToolbarInsetApplied = false;
+        mToolbarRefBottom = 0;
+        mToolbarRefRootTop = 0;
+        mToolbarRefHeight = 0;
+    }
+
+    /** Applies the resting inset once, then translates with the moving toolbar. */
+    private void updateToolbarInset() {
+        if (mProxyDestroyed || !mRoot.isAttachedToWindow()) {
+            return;
+        }
+        Activity activity = mHostActivity;
+        View toolbar = mHostToolbar;
+        if (activity == null) {
+            return;
+        }
+        if (toolbar == null || !toolbar.isAttachedToWindow() || toolbar.getHeight() == 0) {
+            // The activity rebuilt its window (rotation); re-anchor.
+            toolbar = HostToolbarAnchor.toolbarView(activity);
+            if (toolbar == null || toolbar.getHeight() == 0) {
+                return;
+            }
+            mHostToolbar = toolbar;
+            mToolbarInsetApplied = false;
+            mView.setTranslationY(0f);
+        }
+        toolbar.getLocationOnScreen(mTmpLocation);
+        int toolbarBottom = mTmpLocation[1] + toolbar.getHeight();
+        mRoot.getLocationOnScreen(mTmpLocation);
+        int rootTop = mTmpLocation[1];
+        int inset = Math.max(0, toolbarBottom - rootTop);
+        int toolbarHeight = toolbar.getHeight();
+        if (!mToolbarInsetApplied
+                || (rootTop == mToolbarRefRootTop && toolbarHeight != mToolbarRefHeight)) {
+            // Resting layout: place the page directly below the toolbar. The
+            // TextureView's size change reaches the runtime page as a normal
+            // surface resize.
+            mRoot.setPadding(0, inset, 0, 0);
+            mToolbarInsetApplied = true;
+            mToolbarRefBottom = toolbarBottom;
+            mToolbarRefRootTop = rootTop;
+            mToolbarRefHeight = toolbarHeight;
+            mView.setTranslationY(0f);
+            return;
+        }
+        // The address bar has not moved and the root has not been re-laid:
+        // the delta is Chrome sliding the top controls (dynamic toolbar).
+        // Upstream native pages move their view with the controls instead of
+        // resizing it.
+        int delta = toolbarBottom - mToolbarRefBottom;
+        if (delta != (int) mView.getTranslationY()) {
+            mView.setTranslationY(delta);
+        }
+    }
+
+    /** Unwraps a context chain to the hosting activity, or null. */
+    @Nullable
+    private static Activity activityFrom(@Nullable Context context) {
+        Context current = context;
+        while (current instanceof ContextWrapper) {
+            if (current instanceof Activity) {
+                return (Activity) current;
+            }
+            current = ((ContextWrapper) current).getBaseContext();
+        }
+        return current instanceof Activity ? (Activity) current : null;
+    }
+
+    private void onTextureAvailable(@NonNull SurfaceTexture texture, int width, int height) {
+        if (mProxyDestroyed) {
+            return;
+        }
+        mWidth = width;
+        mHeight = height;
+        texture.setDefaultBufferSize(width, height);
+        Surface surface = new Surface(texture);
+        attachSurface(surface, width, height);
+    }
+
+    private void onTextureSizeChanged(@NonNull SurfaceTexture texture, int width, int height) {
+        if (mProxyDestroyed) {
+            return;
+        }
+        mWidth = width;
+        mHeight = height;
+        texture.setDefaultBufferSize(width, height);
+        if (mSession.attachedSurface != null) {
+            // Re-attach the same producer with the new buffer size; the
+            // runtime resizes the compositor surface from the dimensions.
+            attachSurface(mSession.attachedSurface, width, height);
+        }
+    }
+
+    private void onTextureDestroyed() {
+        detachSurface();
+    }
+
+    private void attachSurface(@NonNull Surface surface, int width, int height) {
+        mSession.pendingSurface = surface;
+        mSession.pendingWidth = width;
+        mSession.pendingHeight = height;
+        if (!mSession.hasPage()) {
+            return;
+        }
+        final String pageId = mSession.pageId;
+        if (pageId == null) {
+            return;
+        }
+        final Surface target = surface;
+        final int w = width;
+        final int h = height;
+        TRANSFER.execute(new Runnable() {
+            @Override
+            public void run() {
+                BinderIpcTransport transport = HostAttachment.binderTransport();
+                if (transport == null) {
+                    return;
+                }
+                if (transport.attachPopupSurface(pageId, target, w, h)) {
+                    mSession.attachedSurface = target;
+                    mSession.attachedWidth = w;
+                    mSession.attachedHeight = h;
+                    mSession.pendingSurface = null;
+                    Log.i(TAG, "CEM extensions page surface attached " + w + "x" + h);
+                } else {
+                    Log.w(TAG, "CEM extensions page surface attach rejected");
+                }
+            }
+        });
+    }
+
+    private void detachSurface() {
+        // A replaced proxy (force reload / freeze revive) must not detach the
+        // Surface that the new proxy already attached for the same runtime page.
+        if (mSession.page != this && mSession.page != null) {
+            return;
+        }
+        final String pageId = mSession.pageId;
+        mSession.attachedSurface = null;
+        mSession.pendingSurface = null;
+        if (pageId == null) {
+            return;
+        }
+        TRANSFER.execute(new Runnable() {
+            @Override
+            public void run() {
+                BinderIpcTransport transport = HostAttachment.binderTransport();
+                if (transport != null) {
+                    transport.attachPopupSurface(pageId, null, 0, 0);
+                }
+            }
+        });
+        Log.i(TAG, "CEM extensions page surface detached");
+    }
+
+    // ------------------------------------------------------------------
+    // Runtime page lifecycle
+    // ------------------------------------------------------------------
+
+    private void openWhenReady() {
+        if (mProxyDestroyed || mSession.hasPage() || mSession.opening) {
+            return;
+        }
+        if (HostAttachment.peer() == null) {
+            final long delay;
+            if (mSession.attempts++ < ENGINE_WAIT_ATTEMPTS) {
+                delay = ENGINE_WAIT_MS;
+            } else {
+                showFailure("extension runtime unavailable");
+                delay = 5000;
+            }
+            MAIN.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    openWhenReady();
+                }
+            }, delay);
+            return;
+        }
+        mSession.opening = true;
+        // The host tab's entry URL stays chrome-native://extensions (that is
+        // what Chrome's navigation stack and the NativePage contract see);
+        // the upstream ExtensionsUI only ever receives chrome://extensions.
+        final String url = ExtensionsUrl.toRuntimeUrl(mSession.url);
+        mSession.source.openExtensionsPage(url, new ExtensionsDataSource.PageCallback() {
+            @Override
+            public void onResult(ExtensionsDataSource.Page page, String error) {
+                mSession.opening = false;
+                if (mSession.closed) {
+                    if (page != null) {
+                        mSession.source.closePage(page.pageId);
+                    }
+                    return;
+                }
+                if (error != null || page == null) {
+                    final long delay;
+                    if (mSession.attempts++ < ENGINE_WAIT_ATTEMPTS) {
+                        delay = ENGINE_WAIT_MS;
+                    } else {
+                        Log.w(TAG, "CEM extensions page unavailable: " + error);
+                        showFailure(String.valueOf(error));
+                        delay = 5000;
+                    }
+                    MAIN.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            openWhenReady();
+                        }
+                    }, delay);
+                    return;
+                }
+                mSession.pageId = page.pageId;
+                // Keep the host-form URL: NativePage.getUrl() must match the
+                // tab's committed chrome-native navigation entry exactly, or
+                // Chrome drops the native-page title push.
+                mSession.attempts = 0;
+                mFailure.setVisibility(View.GONE);
+                mView.setVisibility(View.VISIBLE);
+                Surface pending = mSession.pendingSurface;
+                if (pending != null) {
+                    attachSurface(pending, mSession.pendingWidth, mSession.pendingHeight);
+                }
+                Log.i(TAG, "CEM extensions page opened: " + page.pageId
+                        + " url=" + page.url + " tab=" + mSession.tab.getClass().getName());
+                MAIN.postDelayed(mPollRunnable, STATE_POLL_MS);
+            }
+        });
+    }
+
+    private void showFailure(@NonNull String detail) {
+        if (mProxyDestroyed) {
+            return;
+        }
+        mView.setVisibility(View.GONE);
+        mFailure.setText(mResourceContext.getString(
+                R.string.cem_extensions_page_failed, detail));
+        mFailure.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * Routes the live page to a URL chosen by the host (a deep link, or a Back/
+     * Forward move in the tab's own navigation history). The runtime moves
+     * through its matching session-history entry when the page has already
+     * visited the route, so Back/Forward replays the page router's popstate
+     * instead of loading a fresh document.
+     */
+    void updateUrl(@NonNull String url) {
+        cancelPendingReload();
+        if (mProxyDestroyed || url.equals(mSession.url)) {
+            return;
+        }
+        mSession.url = url;
+        if (!mSession.hasPage()) {
+            return;
+        }
+        final String pageId = mSession.pageId;
+        if (pageId == null) {
+            return;
+        }
+        mSession.source.navigatePage(pageId, ExtensionsUrl.toRuntimeUrl(url),
+                new ExtensionsDataSource.PageCallback() {
+            @Override
+            public void onResult(ExtensionsDataSource.Page page, String error) {
+                if (error != null || page == null) {
+                    Log.w(TAG, "CEM extensions page navigate rejected: " + error);
+                    return;
+                }
+                Log.i(TAG, "CEM extensions page navigated to " + page.url);
+            }
+        });
+    }
+
+    /**
+     * Adopts a URL the runtime page navigated to itself. The host tab already
+     * committed the mirrored navigation, so the runtime must not be navigated
+     * again (that would append a duplicate entry and fight the mirror).
+     */
+    void adoptMirroredUrl(@NonNull String url) {
+        cancelPendingReload();
+        if (mProxyDestroyed) {
+            return;
+        }
+        mSession.url = url;
+    }
+
+    /**
+     * Schedules a refresh for a host NativePage default-void call, then lets
+     * the host run. {@code reload()}, {@code download()} and
+     * {@code notifyHidingWithBack()} share one obfuscated no-arg void shape, so
+     * the call is classified by what follows: Back navigates the tab within
+     * {@link #RELOAD_DEFER_MS} and cancels this reload, while the refresh
+     * button leaves the tab alone and the reload runs.
+     */
+    void requestReload() {
+        if (mProxyDestroyed) {
+            return;
+        }
+        MAIN.removeCallbacks(mDeferredReload);
+        MAIN.postDelayed(mDeferredReload, RELOAD_DEFER_MS);
+    }
+
+    private void cancelPendingReload() {
+        MAIN.removeCallbacks(mDeferredReload);
+    }
+
+    private void pollState() {
+        if (mProxyDestroyed || !mSession.hasPage()) {
+            return;
+        }
+        final String pageId = mSession.pageId;
+        if (pageId == null) {
+            return;
+        }
+        mSession.source.pageState(pageId, new ExtensionsDataSource.PageStateCallback() {
+            @Override
+            public void onResult(boolean loaded, boolean closed, String title, String error) {
+                boolean giveUp = false;
+                if (error != null) {
+                    giveUp = ++mSession.stateErrors >= MAX_STATE_ERRORS;
+                    if (giveUp) {
+                        Log.w(TAG, "CEM extensions page state unavailable after "
+                                + mSession.stateErrors + " polls: " + error);
+                    }
+                } else {
+                    mSession.stateErrors = 0;
+                    if (mSession.hasPage()) {
+                        mSession.loaded = loaded;
+                        mSession.closed = closed;
+                        if (title != null && !title.isEmpty()
+                                && !title.equals(mSession.title)) {
+                            mSession.title = title;
+                            Log.i(TAG, "CEM extensions page title=" + title);
+                        }
+                    }
+                }
+                if (!mProxyDestroyed && !closed && !giveUp) {
+                    MAIN.postDelayed(mPollRunnable, STATE_POLL_MS);
+                }
+            }
+        });
+    }
+
+    /**
+     * Draws the management page into the host's thumbnail canvas.
+     *
+     * <p>Chrome's {@code TabContentManager} captures a native page by asking
+     * it for a thumbnail when it implements the host's thumbnail-provider
+     * interface; otherwise it software-draws the view, which cannot read the
+     * hardware-rendered texture and yields a black card. The current texture
+     * frame is the real runtime page content, so it is the native page's
+     * thumbnail exactly like the upstream pages' own {@code captureThumbnail}
+     * implementations draw their view.
+     */
+    private void captureThumbnail(@NonNull Canvas canvas) {
+        drawFrame(canvas);
+    }
+
+    /** Paints the texture's current frame into {@code canvas}; false if unavailable. */
+    private boolean drawFrame(@NonNull Canvas canvas) {
+        if (mProxyDestroyed || mView == null || !mView.isAvailable()
+                || Looper.myLooper() != Looper.getMainLooper()) {
+            return false;
+        }
+        Bitmap frame = null;
+        try {
+            frame = mView.getBitmap();
+        } catch (Throwable t) {
+            Log.d(TAG, "CEM extensions page thumbnail frame unavailable: " + t);
+            return false;
+        }
+        if (frame == null) {
+            return false;
+        }
+        try {
+            canvas.drawBitmap(frame, 0f, 0f, null);
+            return true;
+        } finally {
+            frame.recycle();
+        }
+    }
+
+    /** The runtime page's real document title, or the upstream fallback. */
+    @NonNull
+    String title() {
+        return mSession.title.isEmpty() ? "Extensions" : mSession.title;
+    }
+
+    @NonNull
+    String url() {
+        return mSession.url;
+    }
+
+    /**
+     * Called by Chrome when the NativePage is destroyed (tab close, navigation
+     * away, or freeze for tab switch). A freeze must not tear the runtime page
+     * down: the same tab may revive it seconds later. The session stays alive
+     * while the tab still shows chrome://extensions and is closed by the graft
+     * once the tab is gone or its URL changed.
+     */
+    private void onProxyDestroyed() {
+        if (mProxyDestroyed) {
+            return;
+        }
+        mProxyDestroyed = true;
+        MAIN.removeCallbacks(mPollRunnable);
+        cancelPendingReload();
+        detachSurface();
+        mSession.orphanedAtMs = android.os.SystemClock.uptimeMillis();
+        Log.i(TAG, "CEM extensions page proxy destroyed; runtime page kept for tab "
+                + mSession.tab.getClass().getName() + " page=" + mSession.pageId);
+    }
+
+    /**
+     * Forwards the host tab's refresh ({@code TabImpl.reload()} with a native
+     * page installed) to the runtime page's current navigation.
+     */
+    void reloadRuntime() {
+        if (mProxyDestroyed) {
+            return;
+        }
+        final String pageId = mSession.pageId;
+        if (pageId == null || mSession.closed) {
+            return;
+        }
+        mSession.loaded = false;
+        mSession.source.reloadPage(pageId, new ExtensionsDataSource.PageCallback() {
+            @Override
+            public void onResult(ExtensionsDataSource.Page page, String error) {
+                if (error != null || page == null) {
+                    Log.w(TAG, "CEM extensions page reload rejected: " + error);
+                }
+            }
+        });
+        Log.i(TAG, "CEM extensions page reload requested: " + pageId);
+    }
+
+    /** Closes the runtime page. Called by the graft when the tab is gone. */
+    void close() {
+        if (mSession.closed) {
+            return;
+        }
+        mSession.closed = true;
+        MAIN.removeCallbacks(mPollRunnable);
+        cancelPendingReload();
+        final String pageId = mSession.pageId;
+        if (pageId != null) {
+            mSession.source.closePage(pageId);
+        }
+        Log.i(TAG, "CEM extensions page closed: " + pageId);
+    }
+
+    // ------------------------------------------------------------------
+    // Input
+    // ------------------------------------------------------------------
+
+    private void forwardMotion(@NonNull MotionEvent event) {
+        final String pageId = mSession.pageId;
+        if (pageId == null || mSession.closed) {
+            return;
+        }
+        final int kind = isGenericMotion(event) ? INPUT_GENERIC_MOTION : INPUT_TOUCH;
+        final MotionEvent copy = MotionEvent.obtain(event);
+        if (copy == null) {
+            return;
+        }
+        TRANSFER.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    BinderIpcTransport transport = HostAttachment.binderTransport();
+                    if (transport != null) {
+                        transport.sendPopupInput(pageId, kind, copy);
+                    }
+                } finally {
+                    copy.recycle();
+                }
+            }
+        });
+    }
+
+    private static boolean isGenericMotion(@NonNull MotionEvent event) {
+        int action = event.getActionMasked();
+        return action == MotionEvent.ACTION_SCROLL
+                || action == MotionEvent.ACTION_HOVER_MOVE
+                || action == MotionEvent.ACTION_HOVER_ENTER
+                || action == MotionEvent.ACTION_HOVER_EXIT;
+    }
+
+    private boolean forwardKey(int keyCode, @NonNull KeyEvent event) {
+        // Back and Escape stay Chrome's: the tab history is authoritative and
+        // there is no ephemeral window to dismiss.
+        if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            return false;
+        }
+        final String pageId = mSession.pageId;
+        if (pageId == null || mSession.closed) {
+            return false;
+        }
+        final KeyEvent copy = new KeyEvent(event);
+        TRANSFER.execute(new Runnable() {
+            @Override
+            public void run() {
+                BinderIpcTransport transport = HostAttachment.binderTransport();
+                if (transport != null) {
+                    transport.sendPopupInput(pageId, INPUT_KEY, copy);
+                }
+            }
+        });
+        return true;
+    }
+
+    // ------------------------------------------------------------------
+    // NativePage proxy
+    // ------------------------------------------------------------------
+
+    /**
+     * Implements the host interface by role. The JNI-locked names
+     * ({@code getView}, {@code getTitle}, {@code getUrl}, {@code destroy},
+     * {@code isFrozen}) are addressed directly; every other slot is matched by
+     * its signature (String host, abstract int background, String update,
+     * default methods). Interface default methods are delegated to their real
+     * upstream body via {@link java.lang.reflect.InvocationHandler#invokeDefault}
+     * so host defaults such as {@code needsToolbarShadow=true} and the
+     * toolbar-color identity functions are reproduced exactly on every Chrome
+     * version, without naming an obfuscated method.
+     */
+    private final class NativePageHandler implements InvocationHandler {
+        @Override
+        public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+            String name = method.getName();
+            Class<?> returnType = method.getReturnType();
+            Class<?>[] params = method.getParameterTypes();
+            if ("getView".equals(name)) {
+                return mRoot;
+            }
+            if ("getTitle".equals(name)) {
+                return title();
+            }
+            if ("getUrl".equals(name)) {
+                return url();
+            }
+            if ("destroy".equals(name)) {
+                onProxyDestroyed();
+                return null;
+            }
+            if ("isFrozen".equals(name)) {
+                return false;
+            }
+            if ("toString".equals(name)) {
+                return "ExtensionsNativePage(" + url() + ")";
+            }
+            if ("hashCode".equals(name)) {
+                return System.identityHashCode(proxy);
+            }
+            if ("equals".equals(name)) {
+                return args != null && args.length == 1 && proxy == args[0];
+            }
+            if (mThumbnailProviderClass != null
+                    && method.getDeclaringClass().isAssignableFrom(mThumbnailProviderClass)) {
+                if (params.length == 1 && params[0] == Canvas.class
+                        && returnType == void.class) {
+                    if (args != null && args.length == 1 && args[0] instanceof Canvas) {
+                        captureThumbnail((Canvas) args[0]);
+                    }
+                    return null;
+                }
+                if (params.length == 0 && returnType == boolean.class) {
+                    return !mProxyDestroyed && mSession.loaded
+                            && mView != null && mView.isAvailable();
+                }
+            }
+            if (params.length == 0 && returnType == View.class) {
+                return mRoot;
+            }
+            if (params.length == 0 && returnType == String.class) {
+                // The only String-returning slot left is getHost(); Chrome's
+                // nativePageType() matches it against "extensions".
+                return "extensions";
+            }
+            if (params.length == 1 && params[0] == String.class
+                    && returnType == void.class) {
+                // updateForUrl(String): route the live runtime page.
+                if (args != null && args[0] instanceof String) {
+                    updateUrl((String) args[0]);
+                }
+                return null;
+            }
+            if (params.length == 1 && params[0] == int.class && returnType == int.class) {
+                // Toolbar color identity functions: upstream returns the given
+                // default color. Preserve that even if invokeDefault is not
+                // available on this ART.
+                return args[0];
+            }
+            if (method.isDefault() && params.length == 0 && returnType == void.class) {
+                // NativePage.reload()/download()/notifyHidingWithBack(): the host
+                // forwards its refresh button here (Chrome gives a NativePage
+                // priority over the WebContents). The three slots are separate
+                // obfuscated methods of this same shape, so defer the refresh
+                // briefly: a Back that reaches the tab's history cancels it,
+                // and an ordinary refresh (nothing follows) runs it.
+                requestReload();
+                return null;
+            }
+            if (!method.isDefault()) {
+                if (params.length == 0 && returnType == int.class) {
+                    // getBackgroundColor() is the only abstract no-arg int.
+                    return Color.WHITE;
+                }
+                return defaultValue(returnType);
+            }
+            Object result = invokeDefault(proxy, method, args);
+            if (result != NO_DEFAULT) {
+                return result;
+            }
+            return defaultValue(returnType);
+        }
+    }
+
+    /** Marker for "invokeDefault is unavailable"; distinct from a null result. */
+    private static final Object NO_DEFAULT = new Object();
+
+    @Nullable
+    private static Method sInvokeDefault;
+    /** The runtime permanently lacks InvocationHandler.invokeDefault; stop retrying. */
+    private static boolean sInvokeDefaultUnavailable;
+
+    /**
+     * Runs the interface's own default implementation for {@code method} on
+     * {@code proxy}. Returns {@link #NO_DEFAULT} when the runtime cannot do so
+     * (the method is not a default or the ART API is missing).
+     */
+    private static Object invokeDefault(@NonNull Object proxy, @NonNull Method method,
+                                        @Nullable Object[] args) {
+        if (!method.isDefault()) {
+            return NO_DEFAULT;
+        }
+        if (sInvokeDefault == null) {
+            if (sInvokeDefaultUnavailable) {
+                return NO_DEFAULT;
+            }
+            try {
+                sInvokeDefault = InvocationHandler.class.getMethod(
+                        "invokeDefault", Object.class, Method.class, Object[].class);
+            } catch (Throwable t) {
+                sInvokeDefaultUnavailable = true;
+                Log.d(TAG, "CEM NativePage: invokeDefault unavailable: " + t);
+                return NO_DEFAULT;
+            }
+        }
+        try {
+            return sInvokeDefault.invoke(null, proxy, method, args == null ? new Object[0] : args);
+        } catch (Throwable t) {
+            Throwable cause = t.getCause() != null ? t.getCause() : t;
+            Log.w(TAG, "CEM NativePage default " + method.getName() + " failed: " + cause);
+            return NO_DEFAULT;
+        }
+    }
+
+    @Nullable
+    private static Object defaultValue(@NonNull Class<?> type) {
+        if (!type.isPrimitive()) {
+            return null;
+        }
+        if (type == boolean.class) {
+            return Boolean.FALSE;
+        }
+        if (type == int.class) {
+            return 0;
+        }
+        if (type == long.class) {
+            return 0L;
+        }
+        if (type == float.class) {
+            return 0f;
+        }
+        if (type == double.class) {
+            return 0d;
+        }
+        if (type == short.class) {
+            return (short) 0;
+        }
+        if (type == byte.class) {
+            return (byte) 0;
+        }
+        if (type == char.class) {
+            return (char) 0;
+        }
+        return null;
+    }
+}

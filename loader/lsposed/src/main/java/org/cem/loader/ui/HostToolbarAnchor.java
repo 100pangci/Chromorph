@@ -85,25 +85,42 @@ public final class HostToolbarAnchor {
      * stays Chrome's and the page is not a separate window that loses focus.
      */
     public static int toolbarBottomOnScreen(@NonNull Activity activity) {
+        View toolbar = toolbarView(activity);
+        if (toolbar == null) {
+            return 0;
+        }
+        int[] location = new int[2];
+        toolbar.getLocationOnScreen(location);
+        int bottom = location[1] + toolbar.getHeight();
+        return bottom > 0 ? bottom : 0;
+    }
+
+    /**
+     * The host's top browser-controls container (the view holding the address
+     * bar and Chrome's own toolbar buttons), or null when it cannot be found.
+     *
+     * <p>Chrome's native pages live in the compositor view holder, which spans
+     * the window from below the status bar; the top browser controls are
+     * drawn over it. Upstream native pages therefore offset their own view by
+     * the controls' height (RecentTabsPage observes {@code
+     * BrowserControlsStateProvider}). The measured view is the equivalent
+     * structural anchor for the same offset.
+     */
+    @Nullable
+    public static View toolbarView(@NonNull Activity activity) {
         View decor = activity.getWindow() == null
                 ? null : activity.getWindow().peekDecorView();
         if (decor == null) {
-            return 0;
+            return null;
         }
         String[] names = {"control_container", "toolbar_container", "toolbar"};
         for (String name : names) {
             View toolbar = findByEntryName(decor, name);
-            if (toolbar == null) {
-                continue;
-            }
-            int[] location = new int[2];
-            toolbar.getLocationOnScreen(location);
-            int bottom = location[1] + toolbar.getHeight();
-            if (bottom > 0) {
-                return bottom;
+            if (toolbar != null) {
+                return toolbar;
             }
         }
-        return 0;
+        return null;
     }
 
     @Nullable

@@ -22,7 +22,8 @@
         android:extractNativeLibs="true"
         android:hasCode="true"
         android:label="Chromorph"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Chromorph">
 
         <!-- LSPosed module metadata -->
         <meta-data

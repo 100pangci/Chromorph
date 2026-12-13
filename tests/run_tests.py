@@ -685,8 +685,19 @@ def test_reference_acceptance_contracts() -> tuple[bool, str]:
 
 
 def test_host_adapters_present() -> tuple[bool, str]:
-    adapters = list((REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java"
-                     ).rglob("*Adapter.java"))
+    # Host adapters are the classes that declare the compatibility contract.
+    # Upstream UI ports can also be named "...Adapter" (for example the
+    # RecyclerView-based ExtensionsMenuListAdapter) and are not host
+    # compatibility adapters, so match the contract instead of the suffix.
+    adapter_files = list((REPO_ROOT / "loader" / "lsposed" / "src" / "main"
+                          / "java").rglob("*Adapter.java"))
+    adapters = []
+    for path in adapter_files:
+        if path.stem in ("HostAdapter", "HostAdapterRegistry"):
+            continue
+        text = path.read_text(encoding="utf-8")
+        if re.search(r"\bimplements\s+HostAdapter\b|\bextends\s+HostAdapter\b", text):
+            adapters.append(path)
     if not adapters:
         return False, "no host adapters found"
     registry = REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java" / "org" / "cem" / "loader" / "compatibility" / "HostAdapterRegistry.java"

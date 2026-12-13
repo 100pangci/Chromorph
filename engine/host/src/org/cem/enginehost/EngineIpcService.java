@@ -215,14 +215,17 @@ public class EngineIpcService extends Service {
                 .setMaxRequestsPerSecond(100)
                 .setResumeStore(resumeStore)
                 .setHandshakeTimeoutMs(10000);
-        // Default deny for events. The only host-facing event is the uninstall
-        // confirmation request: the runtime cannot draw a dialog itself, so
+        // Default deny for events. Host-facing events are the uninstall
+        // confirmation request (the runtime cannot draw a dialog itself, so
         // the decision is made by official Chrome and returned through
-        // ENGINE_EXTENSIONS_CONFIRM on the authenticated session.
+        // ENGINE_EXTENSIONS_CONFIRM on the authenticated session) and the
+        // management page's committed navigation URLs (the host tab mirrors
+        // them into its own navigation history).
         peer.setSubscriptionPolicy(new IpcPeer.SubscriptionPolicy() {
             @Override
             public boolean canSubscribe(String event) {
-                return CapabilityIds.EVENT_EXTENSION_UNINSTALL_CONFIRM.equals(event);
+                return CapabilityIds.EVENT_EXTENSION_UNINSTALL_CONFIRM.equals(event)
+                        || CapabilityIds.EVENT_EXTENSIONS_PAGE_NAVIGATION.equals(event);
             }
         });
         binder.bind(peer);

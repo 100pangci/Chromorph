@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Custom attributes of the ported RadioButtonWithDescription widget, with
+     the same names and meanings as the upstream declare-styleable. -->
+<resources>
+    <declare-styleable name="RadioButtonWithDescription">
+        <attr name="primaryText" format="string" />
+        <attr name="descriptionText" format="string" />
+        <attr name="primaryTextAppearance" format="reference" />
+        <attr name="descriptionTextAppearance" format="reference" />
+    </declare-styleable>
+</resources>

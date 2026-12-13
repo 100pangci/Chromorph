@@ -16,6 +16,7 @@ import org.cem.loader.annotations.Nullable;
 
 import org.cem.loader.capability.CapabilityIds;
 import org.cem.loader.engine.HostAttachment;
+import org.cem.loader.host.ExtensionsUrl;
 import org.cem.loader.ipc.IpcPeer;
 
 import java.util.ArrayList;
@@ -86,7 +87,369 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                 }
             });
 
+    /**
+     * Extensions menu snapshots and mutations. A separate serial executor keeps
+     * the menu's state reads from queueing behind toolbar action polls; the
+     * shared {@link IpcPeer} still sees only one request at a time per executor.
+     */
+    private static final ExecutorService MENU_EXECUTOR =
+            Executors.newSingleThreadExecutor(new ThreadFactory() {
+                @Override
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "cem-extensions-menu-state");
+                    t.setDaemon(true);
+                    return t;
+                }
+            });
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    /** The engine session whose page-navigation event is subscribed. */
+    private static volatile IpcPeer sPageEventPeer;
+
+    /**
+     * Subscribes the attached host session to the management page's committed
+     * route events.
+     *
+     * <p>The page is a runtime WebContents whose router moves with
+     * {@code history.pushState}; those same-document entries never reach the
+     * official Chrome tab on their own. The runtime publishes each committed
+     * main-frame URL under the live page id, and {@link ExtensionsTabGraft}
+     * mirrors it into the tab's own navigation history. Subscription is
+     * per-session; a reconnect installs it again on the new peer.
+     */
+    public static void onEngineAttached(@NonNull final IpcPeer peer) {
+        synchronized (IpcExtensionsDataSource.class) {
+            if (sPageEventPeer == peer) {
+                return;
+            }
+            sPageEventPeer = peer;
+        }
+        try {
+            peer.subscribe(CapabilityIds.EVENT_EXTENSIONS_PAGE_NAVIGATION,
+                    new IpcPeer.EventListener() {
+                        @Override
+                        public void onEvent(String event, Map<String, Object> data) {
+                            Object pageId = data.get("popup_id");
+                            Object url = data.get("url");
+                            if (pageId instanceof String && url instanceof String) {
+                                ExtensionsTabGraft.onRuntimePageNavigation(
+                                        (String) pageId, (String) url);
+                            }
+                        }
+                    });
+            Log.i(TAG, "CEM extensions page navigation subscribed: session="
+                    + peer.sessionId());
+        } catch (Throwable t) {
+            synchronized (IpcExtensionsDataSource.class) {
+                if (sPageEventPeer == peer) {
+                    sPageEventPeer = null;
+                }
+            }
+            Log.w(TAG, "CEM extensions page navigation subscription failed: " + t);
+        }
+    }
+
+    @Override
+    public void menuState(@NonNull final String url, @NonNull final MenuCallback callback) {
+        final AtomicBoolean delivered = new AtomicBoolean(false);
+        MENU_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                MenuState state = null;
+                String error = null;
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        error = "engine not attached";
+                    } else {
+                        Map<String, Object> params = new LinkedHashMap<>();
+                        params.put("op", "state");
+                        params.put("url", url);
+                        Map<String, Object> response = peer.requestBlocking(
+                                CapabilityIds.ENGINE_EXTENSIONS_MENU,
+                                params, REQUEST_TIMEOUT_MS);
+                        if (Boolean.FALSE.equals(response.get("ok"))) {
+                            error = errorString(response, "engine.extensions.menu state failed");
+                        } else {
+                            state = parseMenuState(response);
+                        }
+                    }
+                } catch (Throwable t) {
+                    error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    Log.w(TAG, "CEM extensions menu state failed: " + t);
+                }
+                final MenuState result = state;
+                final String failure = error;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (delivered.compareAndSet(false, true)) {
+                            callback.onResult(result, failure);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    @Override
+    public void menuSiteAccess(@NonNull final String id, @NonNull final String url,
+                               @NonNull final String origin, final int siteAccess,
+                               @NonNull ToggleCallback callback) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("op", "site_access");
+        params.put("id", id);
+        params.put("url", url);
+        params.put("origin", origin);
+        params.put("site_access", Integer.valueOf(siteAccess));
+        menuCommand(params, callback);
+    }
+
+    @Override
+    public void menuToggleSiteAccess(@NonNull final String id, @NonNull final String url,
+                                     @NonNull final String origin, final boolean isOn,
+                                     @NonNull ToggleCallback callback) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("op", "toggle");
+        params.put("id", id);
+        params.put("url", url);
+        params.put("origin", origin);
+        params.put("is_on", Boolean.valueOf(isOn));
+        menuCommand(params, callback);
+    }
+
+    @Override
+    public void menuSiteSetting(@NonNull final String url, @NonNull final String origin,
+                                final boolean allow, @NonNull ToggleCallback callback) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("op", "site_setting");
+        params.put("url", url);
+        params.put("origin", origin);
+        params.put("allow", Boolean.valueOf(allow));
+        menuCommand(params, callback);
+    }
+
+    @Override
+    public void menuShowRequests(@NonNull final String id, final boolean show,
+                                 @NonNull ToggleCallback callback) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("op", "show_requests");
+        params.put("id", id);
+        params.put("show", Boolean.valueOf(show));
+        menuCommand(params, callback);
+    }
+
+    @Override
+    public void menuClearReload(@NonNull final String url, @NonNull final String origin,
+                                @NonNull ToggleCallback callback) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("op", "reload");
+        params.put("url", url);
+        params.put("origin", origin);
+        menuCommand(params, callback);
+    }
+
+    @Override
+    public void menuPin(@NonNull final String id, final boolean pinned,
+                        @NonNull ToggleCallback callback) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("op", "pin");
+        params.put("id", id);
+        params.put("pinned", Boolean.valueOf(pinned));
+        menuCommand(params, callback);
+    }
+
+    /** Dispatches one menu mutation on the menu executor. */
+    private void menuCommand(@NonNull final Map<String, Object> params,
+                             @NonNull final ToggleCallback callback) {
+        final AtomicBoolean delivered = new AtomicBoolean(false);
+        MENU_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                String error = null;
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        error = "engine not attached";
+                    } else {
+                        Map<String, Object> response = peer.requestBlocking(
+                                CapabilityIds.ENGINE_EXTENSIONS_MENU,
+                                params, REQUEST_TIMEOUT_MS);
+                        ok = !Boolean.FALSE.equals(response.get("ok"));
+                        if (!ok) {
+                            error = errorString(response, "engine.extensions.menu failed");
+                        }
+                    }
+                } catch (Throwable t) {
+                    error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    Log.w(TAG, "CEM extensions menu command failed: " + t);
+                }
+                final boolean result = ok;
+                final String failure = error;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (delivered.compareAndSet(false, true)) {
+                            callback.onResult(result, failure);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    @NonNull
+    private static String errorString(@NonNull Map<String, Object> response,
+                                      @NonNull String fallback) {
+        Object detail = response.get("detail");
+        if (detail instanceof String && !((String) detail).isEmpty()) {
+            return (String) detail;
+        }
+        Object error = response.get("error");
+        return error instanceof String && !((String) error).isEmpty()
+                ? (String) error : fallback;
+    }
+
+    @NonNull
+    private static MenuState parseMenuState(@NonNull Map<String, Object> response) {
+        List<MenuEntry> entries = new ArrayList<>();
+        Object rawEntries = response.get("entries");
+        if (rawEntries instanceof List) {
+            for (Object row : (List<?>) rawEntries) {
+                if (!(row instanceof Map)) {
+                    continue;
+                }
+                MenuEntry entry = parseMenuEntry((Map<?, ?>) row);
+                if (entry != null) {
+                    entries.add(entry);
+                }
+            }
+        }
+
+        ExtensionsMenuTypes.SiteSettingsState siteSettings = null;
+        Object rawSiteSettings = response.get("site_settings");
+        if (rawSiteSettings instanceof Map) {
+            Map<?, ?> map = (Map<?, ?>) rawSiteSettings;
+            Object rawToggle = map.get("toggle");
+            ExtensionsMenuTypes.ControlState toggle = rawToggle instanceof Map
+                    ? parseControlState((Map<?, ?>) rawToggle)
+                    : new ExtensionsMenuTypes.ControlState(
+                            ExtensionsMenuTypes.ControlState.Status.HIDDEN,
+                            "", "", "", false, null);
+            siteSettings = new ExtensionsMenuTypes.SiteSettingsState(
+                    stringValue(map.get("label"), ""),
+                    Boolean.TRUE.equals(map.get("has_tooltip")),
+                    toggle);
+        }
+
+        List<ExtensionsMenuTypes.HostAccessRequest> requests = new ArrayList<>();
+        Object rawRequests = response.get("host_access_requests");
+        if (rawRequests instanceof List) {
+            for (Object row : (List<?>) rawRequests) {
+                if (!(row instanceof Map)) {
+                    continue;
+                }
+                Map<?, ?> map = (Map<?, ?>) row;
+                Object id = map.get("extension_id");
+                if (!(id instanceof String)) {
+                    continue;
+                }
+                requests.add(new ExtensionsMenuTypes.HostAccessRequest(
+                        (String) id,
+                        stringValue(map.get("extension_name"), (String) id),
+                        decodeBitmap(map.get("icon_png_base64"))));
+            }
+        }
+
+        return new MenuState(
+                stringValue(response.get("url"), ""),
+                stringValue(response.get("origin"), ""),
+                entries,
+                siteSettings,
+                intValue(response.get("optional_section"),
+                        ExtensionsMenuTypes.OptionalSectionType.NONE),
+                requests);
+    }
+
+    @Nullable
+    private static MenuEntry parseMenuEntry(@NonNull Map<?, ?> map) {
+        Object rawId = map.get("id");
+        if (!(rawId instanceof String) || ((String) rawId).isEmpty()) {
+            return null;
+        }
+        String id = (String) rawId;
+        String origin = stringValue(map.get("origin"), "");
+        ExtensionsMenuTypes.ControlState actionButton =
+                parseControlStateFor(map.get("action_button"));
+        ExtensionsMenuTypes.ControlState contextMenuButton =
+                parseControlStateFor(map.get("context_menu_button"));
+        ExtensionsMenuTypes.ControlState siteAccessToggle =
+                parseControlStateFor(map.get("site_access_toggle"));
+        ExtensionsMenuTypes.ControlState sitePermissionsButton =
+                parseControlStateFor(map.get("site_permissions_button"));
+        ExtensionsMenuTypes.MenuEntryState state =
+                new ExtensionsMenuTypes.MenuEntryState(
+                        id, actionButton, contextMenuButton, siteAccessToggle,
+                        sitePermissionsButton,
+                        Boolean.TRUE.equals(map.get("is_enterprise")), origin);
+
+        ExtensionsMenuTypes.ExtensionSitePermissionsState sitePermissions = null;
+        Object rawSitePermissions = map.get("site_permissions");
+        if (rawSitePermissions instanceof Map) {
+            Map<?, ?> permissions = (Map<?, ?>) rawSitePermissions;
+            sitePermissions = new ExtensionsMenuTypes.ExtensionSitePermissionsState(
+                    stringValue(permissions.get("extension_name"), ""),
+                    decodeBitmap(permissions.get("icon_png_base64")),
+                    parseControlStateFor(permissions.get("on_click")),
+                    parseControlStateFor(permissions.get("on_site")),
+                    parseControlStateFor(permissions.get("on_all_sites")),
+                    parseControlStateFor(permissions.get("show_requests_toggle")),
+                    stringValue(permissions.get("origin"), origin));
+        }
+
+        return new MenuEntry(
+                id,
+                Boolean.TRUE.equals(map.get("has_action")),
+                Boolean.TRUE.equals(map.get("has_popup")),
+                state,
+                sitePermissions);
+    }
+
+    @NonNull
+    private static ExtensionsMenuTypes.ControlState parseControlStateFor(Object value) {
+        if (value instanceof Map) {
+            return parseControlState((Map<?, ?>) value);
+        }
+        return new ExtensionsMenuTypes.ControlState(
+                ExtensionsMenuTypes.ControlState.Status.HIDDEN, "", "", "", false, null);
+    }
+
+    @NonNull
+    private static ExtensionsMenuTypes.ControlState parseControlState(@NonNull Map<?, ?> map) {
+        return new ExtensionsMenuTypes.ControlState(
+                intValue(map.get("status"), ExtensionsMenuTypes.ControlState.Status.HIDDEN),
+                stringValue(map.get("text"), ""),
+                stringValue(map.get("accessible_name"), ""),
+                stringValue(map.get("tooltip_text"), ""),
+                Boolean.TRUE.equals(map.get("is_on")),
+                decodeBitmap(map.get("icon_png_base64")));
+    }
+
+    @Nullable
+    private static Bitmap decodeBitmap(Object encoded) {
+        if (!(encoded instanceof String) || ((String) encoded).isEmpty()) {
+            return null;
+        }
+        try {
+            byte[] png = Base64.decode((String) encoded, Base64.DEFAULT);
+            return BitmapFactory.decodeByteArray(png, 0, png.length);
+        } catch (Throwable t) {
+            Log.w(TAG, "CEM extensions menu icon decode failed: " + t);
+            return null;
+        }
+    }
 
     @Override
     public void list(@NonNull Callback callback) {
@@ -577,8 +940,10 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
     @Override
     public void openExtensionsPage(@NonNull final String pageUrl,
                                    @NonNull final PageCallback callback) {
-        final String requestedUrl = pageUrl.startsWith("chrome://extensions")
-                ? pageUrl : "chrome://extensions/";
+        // Runtime boundary: the host tab navigates the registered
+        // chrome-native://extensions URL, while the upstream ExtensionsUI
+        // inside the engine only understands chrome://extensions.
+        final String requestedUrl = ExtensionsUrl.toRuntimeUrl(pageUrl);
         final AtomicBoolean delivered = new AtomicBoolean(false);
         POPUP_EXECUTOR.execute(new Runnable() {
             @Override
@@ -634,8 +999,7 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
     public void navigatePage(@NonNull final String pageId,
                              @NonNull final String pageUrl,
                              @NonNull final PageCallback callback) {
-        final String requestedUrl = pageUrl.startsWith("chrome://extensions")
-                ? pageUrl : "chrome://extensions/";
+        final String requestedUrl = ExtensionsUrl.toRuntimeUrl(pageUrl);
         final AtomicBoolean delivered = new AtomicBoolean(false);
         POPUP_EXECUTOR.execute(new Runnable() {
             @Override
@@ -700,6 +1064,105 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                 } catch (Throwable t) {
                     Log.w(TAG, "CEM extensions page close failed: " + t);
                 }
+            }
+        });
+    }
+
+    @Override
+    public void reloadPage(@NonNull final String pageId,
+                           @NonNull final PageCallback callback) {
+        final AtomicBoolean delivered = new AtomicBoolean(false);
+        POPUP_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                Page page = null;
+                String error = null;
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        error = "engine not attached";
+                    } else {
+                        Map<String, Object> params = new LinkedHashMap<>();
+                        params.put("op", "reload");
+                        params.put("popup_id", pageId);
+                        Map<String, Object> response = peer.requestBlocking(
+                                CapabilityIds.ENGINE_EXTENSIONS_PAGE,
+                                params, REQUEST_TIMEOUT_MS);
+                        if (Boolean.FALSE.equals(response.get("ok"))) {
+                            Object value = response.get("detail");
+                            error = value instanceof String ? (String) value
+                                    : "engine.extensions.page reload failed";
+                        } else {
+                            page = new Page(pageId, "");
+                        }
+                    }
+                } catch (Throwable t) {
+                    error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    Log.w(TAG, "CEM extensions page reload failed: " + t);
+                }
+                final Page result = page;
+                final String failure = error;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (delivered.compareAndSet(false, true)) {
+                            callback.onResult(result, failure);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    @Override
+    public void pageState(@NonNull final String pageId,
+                          @NonNull final PageStateCallback callback) {
+        final AtomicBoolean delivered = new AtomicBoolean(false);
+        POPUP_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                boolean loaded = false;
+                boolean closed = false;
+                String title = "";
+                String error = null;
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        error = "engine not attached";
+                    } else {
+                        Map<String, Object> params = new LinkedHashMap<>();
+                        params.put("op", "state");
+                        params.put("popup_id", pageId);
+                        Map<String, Object> response = peer.requestBlocking(
+                                CapabilityIds.ENGINE_EXTENSIONS_PAGE,
+                                params, REQUEST_TIMEOUT_MS);
+                        if (Boolean.FALSE.equals(response.get("ok"))) {
+                            Object value = response.get("detail");
+                            error = value instanceof String ? (String) value
+                                    : "engine.extensions.page state failed";
+                        } else {
+                            loaded = Boolean.TRUE.equals(response.get("loaded"));
+                            closed = Boolean.TRUE.equals(response.get("closed"));
+                            title = stringValue(response.get("title"), "");
+                        }
+                    }
+                } catch (Throwable t) {
+                    error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    Log.w(TAG, "CEM extensions page state failed: " + t);
+                }
+                final boolean loadedResult = loaded;
+                final boolean closedResult = closed;
+                final String titleResult = title;
+                final String failure = error;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (delivered.compareAndSet(false, true)) {
+                            callback.onResult(loadedResult, closedResult,
+                                    titleResult, failure);
+                        }
+                    }
+                });
             }
         });
     }

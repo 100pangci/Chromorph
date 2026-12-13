@@ -51,6 +51,8 @@ public final class BrowserProcessHook {
     private static boolean sLatePassScheduled;
     /** Latest native object-probe result; retried until it reports ok=1 (a live handle was read). */
     private static String sObjectProbe;
+    /** Last probe result echoed to logcat; identical repeats in the retry loop stay quiet. */
+    private static String sObjectProbeLogged;
     /**
      * Best probe result seen so far carrying an agreeing regular tab (java=0,ok=1). Kept
      * separately from {@link #sProbeIncognito} because a probe that only sees an incognito tab
@@ -116,6 +118,20 @@ public final class BrowserProcessHook {
             sBrowserProcessReady = true;
         }
         Log.i(TAG, "CEM browser process ready (" + evidence + ")");
+
+        // This callback runs inside the activity's onCreate, before the toolbar
+        // inflates. The toolbar computes its first UrlBarData during that
+        // inflation, so the page classification must be in place before this
+        // method returns; the posted late pass runs too late for that first
+        // computation. Installing the split-hosted bridges here is idempotent
+        // and the late pass still retries when the split APK is not attached.
+        try {
+            if (HostTabBridge.install(lpparam.classLoader, report)) {
+                org.cem.loader.ui.ExtensionsTabGraft.install(lpparam.classLoader, report);
+            }
+        } catch (Throwable t) {
+            Log.d(TAG, "CEM early split pass not resolvable yet: " + t);
+        }
 
         // Split APKs may not be attached yet at this instant (measured on Chrome
         // 158: browserStartupComplete fires ~7 ms before ChromeTabbedActivity
@@ -202,6 +218,12 @@ public final class BrowserProcessHook {
                 // and the next attempt retries.
                 HostTabBridge.install(lpparam.classLoader, report);
                 HostPageBridge.install(lpparam.classLoader, report);
+                // chrome://extensions is carried inside real Chrome tabs: hook the
+                // TabDelegateFactory.createNativePage seam so the host's own
+                // TabImpl.showNativePage()/title/navigation/thumbnail lifecycle
+                // owns the runtime's page view. Runs after HostTabBridge so the
+                // TabImpl probe results are cached.
+                org.cem.loader.ui.ExtensionsTabGraft.install(lpparam.classLoader, report);
                 if (attempt == 0) {
                     Log.i(TAG, "CEM post-split capability report: " + report.summary());
                     Log.i(TAG, report.describe());
@@ -222,8 +244,11 @@ public final class BrowserProcessHook {
                     String fresh = HostNativeProbe.runObjectProbe(app, fingerprint, report);
                     if (fresh != null) {
                         recordProbeEvidence(fresh);
-                        Log.i(TAG, "CEM native object probe (attempt " + attempt + "): "
-                                + fresh);
+                        if (!fresh.equals(sObjectProbeLogged)) {
+                            sObjectProbeLogged = fresh;
+                            Log.i(TAG, "CEM native object probe (attempt " + attempt + "): "
+                                    + fresh);
+                        }
                         // A tab now exists: let the JNI/DEX providers validate
                         // their real contracts instead of stopping at RESOLVED.
                         org.cem.loader.engine.HostAttachment.refreshCapabilities();

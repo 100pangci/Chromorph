@@ -71,6 +71,35 @@ final class ExtensionPopupController {
         }
     }
 
+    /**
+     * The ViewAndroidDelegate container. It anchors renderer-side views and is
+     * never attached to a window in this process.
+     *
+     * <p>{@code GestureListenerManagerImpl#offerLongPressToEmbedder} calls
+     * {@link android.view.View#performLongClick()} on this container when the
+     * renderer reports a long press. The default implementation forwards to
+     * {@code getParent().showContextMenuForChild(this)}; with no window there
+     * is no parent and that path crashes the runtime process. This host shows
+     * no embedder context menu, so report the press as unconsumed — the same
+     * answer Chrome's container gives when no menu target is hit — and let the
+     * renderer's own long-press handling (text selection) proceed.
+     */
+    private static final class DetachedContainerView extends FrameLayout {
+        DetachedContainerView(Context context) {
+            super(context);
+        }
+
+        @Override
+        public boolean showContextMenu() {
+            return false;
+        }
+
+        @Override
+        public boolean showContextMenu(float x, float y) {
+            return false;
+        }
+    }
+
     ExtensionPopupController(Context context) {
         mContext = context.getApplicationContext();
     }
@@ -135,6 +164,19 @@ final class ExtensionPopupController {
                     : "chrome://extensions/";
             return openPage(url);
         }
+        if ("reload".equals(op)) {
+            String popupId = stringField(request, "popup_id");
+            if (popupId.isEmpty()) {
+                return error("page reload needs popup_id");
+            }
+            if (!ExtensionRuntimeServiceJni.get().nativePopupReload(popupId)) {
+                return error("page reload failed for " + popupId);
+            }
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("ok", Boolean.TRUE);
+            result.put("popup_id", popupId);
+            return Json.write(result);
+        }
         if ("navigate".equals(op)) {
             String popupId = stringField(request, "popup_id");
             String url = stringField(request, "url");
@@ -179,7 +221,7 @@ final class ExtensionPopupController {
             if (webContents == null) {
                 throw new IllegalStateException("native page has no WebContents");
             }
-            FrameLayout containerView = new FrameLayout(mContext);
+            FrameLayout containerView = new DetachedContainerView(mContext);
             webContents.setDelegates(
                     VersionInfo.getProductVersion(),
                     ViewAndroidDelegate.createBasicDelegate(containerView),
@@ -236,7 +278,7 @@ final class ExtensionPopupController {
             // side views (e.g. select popups); it is never attached to a
             // window, so ContentView's event/IME pipeline is not needed and
             // its embedder-support dependency stays out of this APK.
-            FrameLayout containerView = new FrameLayout(mContext);
+            FrameLayout containerView = new DetachedContainerView(mContext);
             webContents.setDelegates(
                     VersionInfo.getProductVersion(),
                     ViewAndroidDelegate.createBasicDelegate(containerView),

@@ -256,6 +256,15 @@ public final class IpcPeer {
     private final AtomicLong inboundActive = new AtomicLong();
     private long rateWindowStartMs;
     private int rateWindowCount;
+    /**
+     * Extension tab events travel as requests through
+     * {@code engine.event.broadcast}. They get their own window so a burst of
+     * tab lifecycle events (session restore with many tabs) can never starve
+     * control requests such as opening the management page. Both budgets stay
+     * bounded.
+     */
+    private int eventWindowCount;
+    private int maxEventRequestsPerSecond = 400;
     private IpcScheduler.Cancelable handshakeTimeout;
 
     /**
@@ -757,16 +766,6 @@ public final class IpcPeer {
                         "server has no handler");
             }
         }
-        if (!rateAllowed()) {
-            sendError(frame.requestId, new IpcException(IpcException.Code.RATE_LIMITED,
-                    "request rate exceeded"));
-            return;
-        }
-        if (inboundActive.get() >= maxConcurrentInbound) {
-            sendError(frame.requestId, new IpcException(IpcException.Code.BACKPRESSURE,
-                    "too many concurrent requests"));
-            return;
-        }
         Map<String, Object> body = Json.parseObject(frame.payloadText());
         String method = body.get("method") instanceof String
                 ? (String) body.get("method") : "";
@@ -775,6 +774,16 @@ public final class IpcPeer {
         if (method.isEmpty()) {
             sendError(frame.requestId, new IpcException(IpcException.Code.INVALID_ARGUMENT,
                     "request has no method"));
+            return;
+        }
+        if (!rateAllowed(method)) {
+            sendError(frame.requestId, new IpcException(IpcException.Code.RATE_LIMITED,
+                    "request rate exceeded"));
+            return;
+        }
+        if (inboundActive.get() >= maxConcurrentInbound) {
+            sendError(frame.requestId, new IpcException(IpcException.Code.BACKPRESSURE,
+                    "too many concurrent requests"));
             return;
         }
         final long requestId = frame.requestId;
@@ -1274,17 +1283,25 @@ public final class IpcPeer {
         }
     }
 
-    private boolean rateAllowed() {
+    private boolean rateAllowed(String method) {
         synchronized (lock) {
             long now = System.currentTimeMillis();
             if (now - rateWindowStartMs >= 1000) {
                 rateWindowStartMs = now;
                 rateWindowCount = 0;
+                eventWindowCount = 0;
+            }
+            if (EVENT_BROADCAST_METHOD.equals(method)) {
+                eventWindowCount++;
+                return eventWindowCount <= maxEventRequestsPerSecond;
             }
             rateWindowCount++;
             return rateWindowCount <= maxRequestsPerSecond;
         }
     }
+
+    /** The loader-to-engine request that carries one extension tab event. */
+    private static final String EVENT_BROADCAST_METHOD = "engine.event.broadcast";
 
     private void failHandshake(IpcException error) {
         synchronized (lock) {

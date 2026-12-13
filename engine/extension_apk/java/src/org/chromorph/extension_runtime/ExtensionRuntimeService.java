@@ -223,6 +223,31 @@ public class ExtensionRuntimeService extends EngineIpcService {
                 CapabilityIds.EVENT_EXTENSION_UNINSTALL_CONFIRM, data);
     }
 
+    /**
+     * Native half of the management-page history seam. ChromorphPopup reports
+     * every committed main-frame URL of the chrome://extensions WebContents
+     * (including the page router's history.pushState/replaceState entries).
+     * Official Chrome's tab mirrors each URL into a real navigation entry so
+     * Back/Forward, tab restore and the tab switcher follow the same route as
+     * the upstream page. The event is dropped when no host is subscribed; the
+     * page itself keeps working (the host simply has no entry to mirror).
+     */
+    @CalledByNative
+    private static void onPageNavigation(
+            @JniType("std::string") String popupId,
+            @JniType("std::string") String url) {
+        ExtensionRuntimeService service = sInstance;
+        if (service == null || popupId == null || popupId.isEmpty()
+                || url == null || url.isEmpty()) {
+            return;
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("popup_id", popupId);
+        data.put("url", url);
+        service.publishEvent(
+                CapabilityIds.EVENT_EXTENSIONS_PAGE_NAVIGATION, data);
+    }
+
     @Override
     protected void dump(FileDescriptor fd, PrintWriter writer, String[] args) {
         writer.println(ExtensionRuntimeServiceJni.get().nativeStatus());
@@ -389,6 +414,12 @@ public class ExtensionRuntimeService extends EngineIpcService {
         @JniType("std::string")
         String nativeAction(@JniType("std::string") String request);
 
+        // The upstream extensions menu view model (ExtensionsMenuViewModel)
+        // computed over the runtime's registry, permissions manager and action
+        // manager. See engine.extensions.menu in NativeExtensionEngineRuntime.
+        @JniType("std::string")
+        String nativeExtensionMenu(@JniType("std::string") String request);
+
         @JniType("std::string")
         String nativeDispatchEvent(@JniType("std::string") String request);
 
@@ -427,6 +458,10 @@ public class ExtensionRuntimeService extends EngineIpcService {
         boolean nativePopupNavigatePage(
                 @JniType("std::string") String popupId,
                 @JniType("std::string") String url);
+
+        // Reloads the management page's current navigation (the host tab's
+        // refresh). Refused for action popups.
+        boolean nativePopupReload(@JniType("std::string") String popupId);
 
         boolean nativePopupAttachSurface(
                 @JniType("std::string") String popupId,

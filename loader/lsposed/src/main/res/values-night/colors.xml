@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Night counterparts of the ported extensions menu colors, from Chromium
+     M159's Theme.BrowserUI.Dark palette (ui/android/java/res/values/
+     color_palette.xml and components/browser_ui/theme/android/templates/
+     res/values/themes.xml). -->
+<resources>
+    <!-- ?attr/colorOnSurface (#E3E3E3) at 12% / 8%. -->
+    <color name="color_on_surface_with_alpha_12">#1FE3E3E3</color>
+    <color name="color_on_surface_with_alpha_8">#14E3E3E3</color>
+    <!-- ?attr/colorSurfaceContainer -->
+    <color name="default_card_bg_color">#FF1E1F20</color>
+    <!-- ?attr/colorPrimary -->
+    <color name="default_control_color_active">#FFA8C7FA</color>
+    <!-- M3 color roles used by the ported MaterialSwitch. -->
+    <color name="extensions_menu_color_primary">#FFA8C7FA</color>
+    <color name="extensions_menu_color_on_primary">#FF062E6F</color>
+    <color name="extensions_menu_color_primary_container">#FF0842A0</color>
+    <color name="extensions_menu_color_surface">#FF131314</color>
+    <color name="extensions_menu_color_surface_container_highest">#FF333537</color>
+    <color name="extensions_menu_color_on_surface">#FFE3E3E3</color>
+    <color name="extensions_menu_color_on_surface_variant">#FFC4C7C5</color>
+    <color name="extensions_menu_color_outline">#FF8E918F</color>
+    <!-- ?attr/colorSurfaceBright -->
+    <color name="menu_bg_color">#FF37393B</color>
+    <!-- ?attr/colorOnSurface -->
+    <color name="extensions_menu_text_primary_color">#FFE3E3E3</color>
+    <!-- ?attr/colorOnSurfaceVariant -->
+    <color name="extensions_menu_text_secondary_color">#FFC4C7C5</color>
+    <color name="extensions_menu_control_normal_color">#FFC4C7C5</color>
+    <color name="extensions_menu_control_activated_color">#FFA8C7FA</color>
+    <!-- ?attr/colorOutlineVariant -->
+    <color name="extensions_menu_divider_color">#FF444746</color>
+
+    <color name="empty_state_extensions_gradient_start">#FF3C4043</color>
+    <color name="empty_state_extensions_gradient_end">#FF292A2D</color>
+    <color name="empty_state_extensions_primary">#FFA8C7FA</color>
+    <color name="empty_state_extensions_bg">#FF1E1F20</color>
+    <color name="empty_state_extensions_stroke">#FF8E918F</color>
+</resources>

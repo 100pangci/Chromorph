@@ -3,6 +3,8 @@
 
 package org.cem.loader.host;
 
+import android.app.Activity;
+import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -96,6 +98,12 @@ public final class HostTabBridge {
             this.webContents = webContents;
             this.tab = tab;
         }
+
+        /** The live host TabImpl object this snapshot row describes. */
+        @NonNull
+        public Object tabObject() {
+            return tab;
+        }
     }
 
     /**
@@ -124,6 +132,8 @@ public final class HostTabBridge {
     private static Constructor<?> sLoadUrlParamsCtor;
     private static int sLoadUrlParamsKind = -1;
     private static Constructor<?> sGurlStringCtor;
+    private static Class<?> sGurlClass;
+    private static boolean sLoadUrlParamsHooked;
 
     private static final Object LOCK = new Object();
     private static final HostObjectRegistry REGISTRY = new HostObjectRegistry();
@@ -560,17 +570,15 @@ public final class HostTabBridge {
                         + paramsClass.getName() + " shapes=" + shapes);
                 return;
             }
-            if (gurlClass == null && (kind == PARAMS_GURL || kind == PARAMS_GURL_INT
-                    || kind == PARAMS_INT_GURL)) {
+            // Resolve GURL unconditionally: Chrome's internal navigations may
+            // use a GURL-shaped LoadUrlParams constructor even when the shape
+            // this TabImpl exposes is different, and the page-classification
+            // seam needs the GURL type as well.
+            if (gurlClass == null) {
                 gurlClass = HostProbe.hostClass("org.chromium.url.GURL", loader);
             }
-            if (kind == PARAMS_GURL || kind == PARAMS_GURL_INT
-                    || kind == PARAMS_INT_GURL) {
-                if (gurlClass == null) {
-                    Log.i(TAG, "CEM host navigation unavailable: no GURL class");
-                    return;
-                }
-                Constructor<?> gurlCtor = null;
+            Constructor<?> gurlCtor = null;
+            if (gurlClass != null) {
                 for (Constructor<?> candidate : gurlClass.getDeclaredConstructors()) {
                     Class<?>[] p = candidate.getParameterTypes();
                     if (p.length == 1 && p[0] == String.class) {
@@ -578,18 +586,27 @@ public final class HostTabBridge {
                         break;
                     }
                 }
-                if (gurlCtor == null) {
-                    Log.i(TAG, "CEM host navigation unavailable: GURL has no String ctor");
-                    return;
+                if (gurlCtor != null) {
+                    gurlCtor.setAccessible(true);
                 }
-                gurlCtor.setAccessible(true);
+            }
+            if ((kind == PARAMS_GURL || kind == PARAMS_GURL_INT
+                    || kind == PARAMS_INT_GURL) && gurlCtor == null) {
+                Log.i(TAG, "CEM host navigation unavailable: GURL class/ctor missing");
+                return;
+            }
+            if (gurlCtor != null) {
                 sGurlStringCtor = gurlCtor;
+            }
+            if (gurlClass != null) {
+                sGurlClass = gurlClass;
             }
             ctor.setAccessible(true);
             load.setAccessible(true);
             sLoadUrlParamsCtor = ctor;
             sLoadUrlParamsKind = kind;
             sLoadUrl = load;
+            hookLoadUrlParamsConstructors(paramsClass, gurlClass);
             XposedBridge.hookMethod(load, new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
@@ -612,6 +629,67 @@ public final class HostTabBridge {
         }
     }
 
+    /**
+     * Rewrites the management navigation at the host's own {@code
+     * LoadUrlParams} boundary.
+     *
+     * <p>Chrome's Java native pages are addressed by the registered
+     * {@code chrome-native://} scheme, not by chrome:// WebUIs: a
+     * chrome-native navigation commits a real empty document and lets the
+     * tab's {@code NativePage} own the content, while an unregistered
+     * {@code chrome://extensions} navigation fails with
+     * {@code net::ERR_INVALID_URL}. Every host navigation — our entry points,
+     * omnibox entries, links and Chrome's own creators — constructs a
+     * {@code LoadUrlParams} (the class name is kept; its methods are renamed),
+     * so rewriting the constructor's URL argument is the single structural
+     * seam that covers all of them. A failed rewrite never throws into the
+     * host and leaves that navigation untouched.
+     */
+    private static void hookLoadUrlParamsConstructors(@NonNull Class<?> paramsClass,
+                                                      @Nullable Class<?> gurlClass) {
+        if (sLoadUrlParamsHooked) {
+            return;
+        }
+        try {
+            XposedBridge.hookAllConstructors(paramsClass, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.args == null || param.args.length == 0) {
+                        return;
+                    }
+                    for (int i = 0; i < param.args.length; i++) {
+                        try {
+                            Object arg = param.args[i];
+                            if (arg instanceof String) {
+                                String value = (String) arg;
+                                if (ExtensionsUrl.isExtensionsUrl(value)) {
+                                    param.args[i] = ExtensionsUrl.toHostUrl(value);
+                                }
+                            } else if (arg != null && gurlClass != null
+                                    && gurlClass.isInstance(arg)) {
+                                String value = gurlSpec(arg);
+                                if (ExtensionsUrl.isExtensionsUrl(value)) {
+                                    Constructor<?> gurlCtor = sGurlStringCtor;
+                                    if (gurlCtor != null) {
+                                        param.args[i] = gurlCtor.newInstance(
+                                                ExtensionsUrl.toHostUrl(value));
+                                    }
+                                }
+                            }
+                        } catch (Throwable ignored) {
+                            // Leave this argument exactly as Chrome built it.
+                        }
+                    }
+                }
+            });
+            sLoadUrlParamsHooked = true;
+            Log.i(TAG, "CEM host navigation rewrite hooked on "
+                    + paramsClass.getName() + " constructors");
+        } catch (Throwable t) {
+            Log.i(TAG, "CEM host navigation rewrite unavailable: " + t);
+        }
+    }
+
     /** Adds a main-thread active-tab URL listener and delivers the current URL. */
     public static void addTabUrlListener(@NonNull TabUrlListener listener) {
         if (!URL_LISTENERS.contains(listener)) {
@@ -631,31 +709,34 @@ public final class HostTabBridge {
      * not resolvable; the caller then opens its own page host directly.
      */
     public static boolean loadUrl(@NonNull String url) {
-        Method load = sLoadUrl;
-        Constructor<?> ctor = sLoadUrlParamsCtor;
-        if (!sInstalled || load == null || ctor == null) {
+        if (!sInstalled || sLoadUrl == null || sLoadUrlParamsCtor == null) {
             return false;
         }
-        Object tab = null;
-        synchronized (LOCK) {
-            for (TabState state : STATES.values()) {
-                if (state.removed || !state.active
-                        || state.profileId == HostObjectRegistry.INCOGNITO_PROFILE) {
-                    continue;
-                }
-                Object candidate = state.tab.get();
-                if (candidate != null) {
-                    tab = candidate;
-                    break;
-                }
-            }
-        }
+        Object tab = activeRegularTab();
         if (tab == null) {
             return false;
         }
+        return loadUrlInTab(tab, url);
+    }
+
+    /**
+     * Loads {@code url} in one specific host tab through the same
+     * {@code TabImpl.loadUrl} path. The management page's router entries are
+     * mirrored this way while the user is on another tab, so the mirror is
+     * not limited to whichever tab happens to be active.
+     */
+    public static boolean loadUrlInTab(@Nullable Object tab, @NonNull String url) {
+        if (!sInstalled || sLoadUrl == null || sLoadUrlParamsCtor == null || tab == null) {
+            return false;
+        }
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            final Object target = tab;
+            MAIN.post(() -> loadUrlInTab(target, url));
+            return true;
+        }
         try {
             Object params = newLoadUrlParams(url);
-            load.invoke(tab, params);
+            sLoadUrl.invoke(tab, params);
             MAIN.postDelayed(() -> {
                 try {
                     poll();
@@ -672,30 +753,502 @@ public final class HostTabBridge {
         }
     }
 
+    // ------------------------------------------------------------------
+    // Host tab reload (extensions menu Reload section)
+    // ------------------------------------------------------------------
+
+    private static volatile Method sGetNavigationController;
+    private static volatile Method sNavigationControllerReload;
+
+    /**
+     * Reloads the active regular host tab through {@code WebContents.
+     * getNavigationController().reload(false)}, the same call TabImpl.reload()
+     * makes on upstream. Both members can be R8-renamed, so the getter is
+     * matched structurally (zero arguments, returns a type named
+     * {@code NavigationController}) and the reload is matched by name first.
+     *
+     * <p>If either shape is unavailable, this falls back to
+     * {@code TabImpl.loadUrl(currentUrl)} — a real host navigation that reruns
+     * the content-script injection pipeline — and logs the degradation. Callers
+     * must not claim a reload when false is returned.
+     */
+    public static boolean reloadActiveTab() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            MAIN.post(HostTabBridge::reloadActiveTab);
+            return true;
+        }
+        Object tab = activeRegularTab();
+        if (tab == null) {
+            return false;
+        }
+        Object webContents = invoke(sGetWebContents, tab);
+        if (webContents != null) {
+            try {
+                Method getter = navigationControllerGetter(webContents.getClass());
+                if (getter != null) {
+                    Object navigationController = getter.invoke(webContents);
+                    if (navigationController != null) {
+                        Method reload = navigationControllerReload(
+                                navigationController.getClass());
+                        if (reload != null) {
+                            if (reload.getParameterCount() == 1) {
+                                reload.invoke(navigationController, Boolean.FALSE);
+                            } else {
+                                reload.invoke(navigationController);
+                            }
+                            Log.i(TAG, "CEM host reload: "
+                                    + navigationController.getClass().getName() + "."
+                                    + reload.getName());
+                            MAIN.postDelayed(() -> {
+                                try {
+                                    poll();
+                                } catch (Throwable ignored) {
+                                    // The regular poll retries.
+                                }
+                                notifyActiveUrls();
+                            }, 120);
+                            return true;
+                        }
+                    }
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "CEM host reload via NavigationController failed: " + t);
+            }
+        }
+        String url = activeRegularUrl();
+        if (!url.isEmpty()) {
+            Log.i(TAG, "CEM host reload degraded to loadUrl(" + url + ")");
+            return loadUrl(url);
+        }
+        return false;
+    }
+
+    /** Finds the zero-argument NavigationController getter on a WebContents class. */
+    @Nullable
+    private static Method navigationControllerGetter(@NonNull Class<?> webContentsClass) {
+        Method cached = sGetNavigationController;
+        if (cached != null && cached.getDeclaringClass().isAssignableFrom(webContentsClass)) {
+            return cached;
+        }
+        for (Class<?> current = webContentsClass; current != null;
+             current = current.getSuperclass()) {
+            for (Method method : current.getDeclaredMethods()) {
+                if (method.getParameterCount() != 0) {
+                    continue;
+                }
+                Class<?> returnType = method.getReturnType();
+                if (!"NavigationController".equals(returnType.getSimpleName())) {
+                    continue;
+                }
+                method.setAccessible(true);
+                sGetNavigationController = method;
+                return method;
+            }
+        }
+        return null;
+    }
+
+    /** Finds reload/reload(boolean) on the navigation controller without guessing. */
+    @Nullable
+    private static Method navigationControllerReload(@NonNull Class<?> controllerClass) {
+        Method cached = sNavigationControllerReload;
+        if (cached != null && cached.getDeclaringClass().isAssignableFrom(controllerClass)) {
+            return cached;
+        }
+        Method noArg = null;
+        Method withBoolean = null;
+        for (Class<?> current = controllerClass; current != null;
+             current = current.getSuperclass()) {
+            Method method = findDeclaredReload(current, new Class<?>[0]);
+            if (method != null) {
+                noArg = method;
+                break;
+            }
+            method = findDeclaredReload(current, new Class<?>[] {boolean.class});
+            if (method != null) {
+                withBoolean = method;
+                break;
+            }
+        }
+        Method chosen = withBoolean != null ? withBoolean : noArg;
+        if (chosen != null) {
+            chosen.setAccessible(true);
+            sNavigationControllerReload = chosen;
+        }
+        return chosen;
+    }
+
+    @Nullable
+    private static Method findDeclaredReload(@NonNull Class<?> type,
+                                             @NonNull Class<?>[] parameters) {
+        try {
+            Method method = type.getDeclaredMethod("reload", parameters);
+            method.setAccessible(true);
+            return method;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Reloads {@code tab} through its own navigation controller, or loads its
+     * current URL through {@code TabImpl} when the controller surface is not
+     * resolvable.
+     *
+     * <p>The native-page graft uses this to re-run a session-restored tab's
+     * already committed {@code chrome-native://extensions} navigation, so
+     * Chrome's own {@code didFinishNavigation} → {@code createNativePage}
+     * pipeline (and the URL-based toolbar update that follows it) runs for the
+     * restored tab instead of the graft synthesizing the page in place.
+     *
+     * @return whether a host navigation was started
+     */
+    public static boolean reloadTab(@NonNull Object tab) {
+        if (!sInstalled) {
+            return false;
+        }
+        Object webContents = invoke(sGetWebContents, tab);
+        if (webContents != null) {
+            try {
+                Method getter = navigationControllerGetter(webContents.getClass());
+                if (getter != null) {
+                    Object controller = getter.invoke(webContents);
+                    if (controller != null) {
+                        Method reload = navigationControllerReload(controller.getClass());
+                        if (reload != null) {
+                            if (reload.getParameterCount() == 1) {
+                                reload.invoke(controller, Boolean.FALSE);
+                            } else {
+                                reload.invoke(controller);
+                            }
+                            return true;
+                        }
+                    }
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "CEM tab reload failed: " + t);
+            }
+        }
+        try {
+            Object url = sGetUrl == null ? null : sGetUrl.invoke(tab);
+            String spec = gurlSpec(url);
+            if (!spec.isEmpty() && sLoadUrl != null && sLoadUrlParamsCtor != null) {
+                sLoadUrl.invoke(tab, newLoadUrlParams(spec));
+                return true;
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "CEM tab reload via loadUrl failed: " + t);
+        }
+        return false;
+    }
+
+    /** The live active regular TabImpl, or null. */
+    @Nullable
+    private static Object activeRegularTab() {
+        synchronized (LOCK) {
+            for (TabState state : STATES.values()) {
+                if (state.removed || !state.active
+                        || state.profileId == HostObjectRegistry.INCOGNITO_PROFILE) {
+                    continue;
+                }
+                Object candidate = state.tab.get();
+                if (candidate != null) {
+                    return candidate;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The last observed URL of the active regular tab, or "". */
+    @NonNull
+    private static String activeRegularUrl() {
+        synchronized (LOCK) {
+            for (TabState state : STATES.values()) {
+                if (state.removed || !state.active
+                        || state.profileId == HostObjectRegistry.INCOGNITO_PROFILE) {
+                    continue;
+                }
+                return state.url == null ? "" : state.url;
+            }
+        }
+        return "";
+    }
+
+    // ------------------------------------------------------------------
+    // Real tab creation (TabCreator / LoadUrlParams / TabLaunchType)
+    // ------------------------------------------------------------------
+
+    /** Upstream PageTransition.AUTO_TOPLEVEL. */
+    private static final int PAGE_TRANSITION_AUTO_TOPLEVEL = 6;
+    /** Upstream TabLaunchType.FROM_CHROME_UI. */
+    private static final int TAB_LAUNCH_TYPE_FROM_CHROME_UI = 2;
+    /** Upstream TabList.INVALID_TAB_INDEX. */
+    private static final int INVALID_TAB_INDEX = -1;
+
+    private static Method sCreatorGetter;
+    private static Object sCreator;
+    private static WeakReference<Activity> sCreatorActivity = new WeakReference<>(null);
+    private static Class<?> sCreatorActivityClass;
+    private static Method sCreateWithIntent;
+    private static Method sCreateWithPosition;
+    private static Method sCreateBasic;
+
+    /**
+     * Opens {@code url} in a new normal-mode tab through the host's own
+     * {@code TabCreator}, exactly like Chrome's "Manage extensions" menu item:
+     * {@code LoadUrlParams(url, PageTransition.AUTO_TOPLEVEL)} +
+     * {@code TabLaunchType.FROM_CHROME_UI} + the current tab as parent (null
+     * when the current model is incognito). The method is structural: the
+     * creator getter is a public method taking one boolean and returning an
+     * interface that declares the four-argument create method; the create
+     * method itself is matched on its {@code LoadUrlParams}/{@code Tab}
+     * signature. Must run on the main thread.
+     *
+     * @return whether the host creator path ran
+     */
+    public static boolean openNewTab(@NonNull Activity activity, @NonNull String url) {
+        return openNewTab(activity, url, /* useCurrentTabAsParent= */ true);
+    }
+
+    /**
+     * Opens {@code url} in a new tab through the host's own {@code TabCreator}.
+     *
+     * <p>{@code useCurrentTabAsParent} mirrors the two upstream call sites:
+     * the chrome://extensions entry passes the current tab as parent, while
+     * the extensions menu's Discover/Manage items pass {@code null}.
+     */
+    public static boolean openNewTab(@NonNull Activity activity, @NonNull String url,
+                                     boolean useCurrentTabAsParent) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            MAIN.post(() -> openNewTab(activity, url, useCurrentTabAsParent));
+            return true;
+        }
+        try {
+            resolveTabCreator(activity);
+            if (sCreator == null) {
+                Log.i(TAG, "CEM host tab creation unavailable: no TabCreator-shaped getter on "
+                        + activity.getClass().getName());
+                return false;
+            }
+            Object params = newLoadUrlParams(url, PAGE_TRANSITION_AUTO_TOPLEVEL);
+            Object parent = useCurrentTabAsParent ? parentTabForNewTab() : null;
+            Object created = null;
+            if (sCreateWithIntent != null) {
+                created = sCreateWithIntent.invoke(sCreator, params,
+                        TAB_LAUNCH_TYPE_FROM_CHROME_UI, parent, null);
+            } else if (sCreateWithPosition != null) {
+                created = sCreateWithPosition.invoke(sCreator, params,
+                        TAB_LAUNCH_TYPE_FROM_CHROME_UI, parent, INVALID_TAB_INDEX);
+            } else if (sCreateBasic != null) {
+                created = sCreateBasic.invoke(sCreator, params,
+                        TAB_LAUNCH_TYPE_FROM_CHROME_UI, parent);
+            } else {
+                Log.i(TAG, "CEM host tab creation unavailable: creator has no createNewTab shape");
+                return false;
+            }
+            Log.i(TAG, "CEM host tab created via TabCreator: url=" + url
+                    + " parent=" + (parent != null)
+                    + " returned=" + (created != null));
+            MAIN.postDelayed(() -> {
+                try {
+                    poll();
+                } catch (Throwable ignored) {
+                    // The regular poll retries.
+                }
+                notifyActiveUrls();
+            }, 120);
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "CEM host tab creation failed: " + url, t);
+            return false;
+        }
+    }
+
+    /** Resolves and caches the host TabCreator getter and create method shapes. */
+    private static void resolveTabCreator(@NonNull Activity activity) {
+        if (sCreator != null && sCreatorActivity.get() == activity) {
+            return;
+        }
+        sCreator = null;
+        sCreatorGetter = null;
+        sCreateWithIntent = null;
+        sCreateWithPosition = null;
+        sCreateBasic = null;
+        Method getter = null;
+        Class<?> creatorInterface = null;
+        for (Method method : activity.getClass().getMethods()) {
+            Class<?>[] p = method.getParameterTypes();
+            if (p.length != 1 || p[0] != boolean.class) {
+                continue;
+            }
+            Class<?> candidate = method.getReturnType();
+            if (!candidate.isInterface()) {
+                continue;
+            }
+            Method withIntent = createShape(candidate, Intent.class);
+            Method withPosition = createShape(candidate, int.class, 3);
+            Method basic = createShape(candidate, null);
+            if (withIntent != null || withPosition != null || basic != null) {
+                getter = method;
+                creatorInterface = candidate;
+                sCreateWithIntent = withIntent;
+                sCreateWithPosition = withPosition;
+                sCreateBasic = basic;
+                break;
+            }
+        }
+        if (getter == null) {
+            return;
+        }
+        try {
+            getter.setAccessible(true);
+            Object creator = getter.invoke(activity, Boolean.FALSE);
+            if (creator == null) {
+                return;
+            }
+            // The concrete creator class may declare the Intent overload even
+            // when the interface does not; prefer its shapes.
+            sCreateWithIntent = createShape(creator.getClass(), Intent.class);
+            if (sCreateWithIntent == null) {
+                sCreateWithIntent = createShape(creatorInterface, Intent.class);
+            }
+            sCreateWithPosition = createShape(creator.getClass(), int.class, 3);
+            sCreateBasic = createShape(creator.getClass(), null);
+            if (sCreateWithIntent == null && sCreateWithPosition == null
+                    && sCreateBasic == null) {
+                return;
+            }
+            sCreatorGetter = getter;
+            sCreator = creator;
+            sCreatorActivity = new WeakReference<>(activity);
+            sCreatorActivityClass = activity.getClass();
+            Log.i(TAG, "CEM host TabCreator resolved: getter=" + getter.getName()
+                    + " creator=" + creator.getClass().getName()
+                    + " create=" + (sCreateWithIntent != null ? "params,type,parent,intent"
+                    : sCreateWithPosition != null ? "params,type,parent,position"
+                    : "params,type,parent"));
+        } catch (Throwable t) {
+            Log.w(TAG, "CEM host TabCreator getter failed: " + t);
+        }
+    }
+
+    /**
+     * Finds {@code createNewTab(LoadUrlParams, int, Tab, X)}. With
+     * {@code extra == Intent.class}, X must be {@link Intent}; with
+     * {@code extra == int.class} and {@code position == 3}, X must be int;
+     * with {@code extra == null}, only the three-argument form matches. The
+     * third argument is the parent Tab; it must be a reference type.
+     */
+    @Nullable
+    private static Method createShape(@NonNull Class<?> type, @Nullable Class<?> extra,
+                                      int... ignored) {
+        Class<?> loadUrlParams = sLoadUrlParamsCtor != null
+                ? sLoadUrlParamsCtor.getDeclaringClass() : null;
+        if (loadUrlParams == null) {
+            return null;
+        }
+        for (Method method : type.getMethods()) {
+            Class<?>[] p = method.getParameterTypes();
+            if (extra == null) {
+                if (p.length == 3 && p[0] == loadUrlParams && p[1] == int.class
+                        && !p[2].isPrimitive()) {
+                    return method;
+                }
+            } else if (p.length == 4 && p[0] == loadUrlParams && p[1] == int.class
+                    && !p[2].isPrimitive() && p[3] == extra) {
+                return method;
+            }
+        }
+        return null;
+    }
+
+    /** The current tab as parent, or null when the current model is incognito. */
+    @Nullable
+    private static Object parentTabForNewTab() {
+        synchronized (LOCK) {
+            for (TabState state : STATES.values()) {
+                if (state.removed || !state.active) {
+                    continue;
+                }
+                if (state.profileId == HostObjectRegistry.INCOGNITO_PROFILE) {
+                    return null;
+                }
+                Object tab = state.tab.get();
+                if (tab != null) {
+                    return tab;
+                }
+            }
+        }
+        return null;
+    }
+
     /** Builds a LoadUrlParams for {@code url} in whichever shape resolved. */
     private static Object newLoadUrlParams(@NonNull String url) throws Exception {
+        return newLoadUrlParams(url, 1);
+    }
+
+    /**
+     * Builds a LoadUrlParams with an explicit page transition. The shapes are
+     * the same set the host navigation path accepts; GURL-based shapes receive
+     * the same transition value.
+     */
+    private static Object newLoadUrlParams(@NonNull String url, int transition) throws Exception {
+        // The host's navigation stack must see the registered chrome-native
+        // form of the management URL; the extension runtime keeps chrome://.
+        url = ExtensionsUrl.toHostUrl(url);
         Constructor<?> ctor = sLoadUrlParamsCtor;
         switch (sLoadUrlParamsKind) {
             case PARAMS_STRING:
                 return ctor.newInstance(url);
             case PARAMS_STRING_INT:
-                // PageTransition.TYPED == 1 (NavigationController default for
-                // user-entered URLs).
-                return ctor.newInstance(url, 1);
+                return ctor.newInstance(url, transition);
             case PARAMS_GURL: {
                 Object gurl = sGurlStringCtor.newInstance(url);
                 return ctor.newInstance(gurl);
             }
             case PARAMS_GURL_INT: {
                 Object gurl = sGurlStringCtor.newInstance(url);
-                return ctor.newInstance(gurl, 1);
+                return ctor.newInstance(gurl, transition);
             }
             case PARAMS_INT_GURL: {
                 Object gurl = sGurlStringCtor.newInstance(url);
-                return ctor.newInstance(1, gurl);
+                return ctor.newInstance(transition, gurl);
             }
             default:
                 throw new IllegalStateException("no LoadUrlParams shape");
+        }
+    }
+
+    /** The TabImpl.getUrl method, for structural page-owner discovery. */
+    @Nullable
+    public static Method getUrlMethod() {
+        return sGetUrl;
+    }
+
+    /**
+     * The host's GURL class, resolved from the navigation surface. Used by the
+     * native-page classification seam to match Chrome's own static method
+     * signature without naming an obfuscated method.
+     */
+    @Nullable
+    public static Class<?> gurlClass() {
+        return sGurlClass;
+    }
+
+    /** Reads a GURL's textual URL using the same structural accessor set. */
+    @NonNull
+    public static String urlSpec(@Nullable Object gurl) {
+        return gurlSpec(gurl);
+    }
+
+    /** Builds a LoadUrlParams without touching host navigation (diagnostics). */
+    @Nullable
+    public static Object loadUrlParamsFor(@NonNull String url, int transition) {
+        try {
+            return newLoadUrlParams(url, transition);
+        } catch (Throwable t) {
+            return null;
         }
     }
 

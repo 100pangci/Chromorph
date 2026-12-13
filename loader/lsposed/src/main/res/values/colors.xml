@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colors used by the ported extensions menu.
+
+     Values are Chromium M159's non-dynamic baseline palette, i.e. what the
+     Material 3 themes resolve to when dynamic color is not applied:
+       ui/android/java/res/values/color_palette.xml
+       components/browser_ui/styles/android/java/res/values/semantic_colors_dynamic.xml
+     Night counterparts live in values-night/colors.xml. The module cannot
+     reference Chrome's own theme attributes, so the role values Chrome's
+     theme would supply are materialized here and bound to the menu's theme
+     (Theme.Chromorph in styles.xml). -->
+<resources>
+    <!-- ?attr/colorOnSurface at 12% / 8%, used by pressed/hovered rows. -->
+    <color name="color_on_surface_with_alpha_12">#1F1F1F1F</color>
+    <color name="color_on_surface_with_alpha_8">#141F1F1F</color>
+    <!-- ?attr/colorSurfaceContainer -->
+    <color name="default_card_bg_color">#FFF0F4F9</color>
+    <!-- ?attr/colorPrimary -->
+    <color name="default_control_color_active">#FF0B57D0</color>
+    <!-- M3 color roles used by the ported MaterialSwitch
+         (Material Components 1.14.0 m3_comp_switch_* tokens). -->
+    <color name="extensions_menu_color_primary">#FF0B57D0</color>
+    <color name="extensions_menu_color_on_primary">#FFFFFFFF</color>
+    <color name="extensions_menu_color_primary_container">#FFD3E3FD</color>
+    <color name="extensions_menu_color_surface">#FFFFFFFF</color>
+    <color name="extensions_menu_color_surface_container_highest">#FFDDE3EA</color>
+    <color name="extensions_menu_color_on_surface">#FF1F1F1F</color>
+    <color name="extensions_menu_color_on_surface_variant">#FF444746</color>
+    <color name="extensions_menu_color_outline">#FF747775</color>
+    <!-- ?attr/colorSurfaceBright -->
+    <color name="menu_bg_color">#FFFFFFFF</color>
+    <!-- ?attr/colorOnSurface -->
+    <color name="extensions_menu_text_primary_color">#FF1F1F1F</color>
+    <!-- ?attr/colorOnSurfaceVariant -->
+    <color name="extensions_menu_text_secondary_color">#FF444746</color>
+    <color name="extensions_menu_control_normal_color">#FF444746</color>
+    <color name="extensions_menu_control_activated_color">#FF0B57D0</color>
+    <!-- ?attr/colorOutlineVariant (dark) / colorSurfaceContainerHighest (light),
+         matching components/browser_ui/styles/.../color/divider_color.xml
+         and color-night/divider_color.xml. -->
+    <color name="extensions_menu_divider_color">#FFDDE3EA</color>
+
+    <color name="empty_state_extensions_gradient_start">#FFD3E3FD</color>
+    <color name="empty_state_extensions_gradient_end">#FFF1F3F4</color>
+    <color name="empty_state_extensions_primary">#FF0B57D0</color>
+    <color name="empty_state_extensions_bg">#FFF0F4F9</color>
+    <color name="empty_state_extensions_stroke">#FF747775</color>
+</resources>

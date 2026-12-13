@@ -58,6 +58,7 @@
 #include "engine/extension_apk/chromorph_extension_loader.h"
 #include "engine/extension_apk/chromorph_extension_system.h"
 #include "engine/extension_apk/chromorph_extensions_browser_client.h"
+#include "engine/extension_apk/chromorph_extensions_menu.h"
 #include "engine/extension_apk/chromorph_extensions_ui.h"
 #include "engine/extension_apk/chromorph_popup.h"
 #include "extensions/browser/api/declarative_net_request/composite_matcher.h"
@@ -185,6 +186,11 @@ struct RuntimeState {
   std::unordered_map<std::string,
                      std::unique_ptr<::chromorph::ChromorphPopup>>
       popups;
+
+  // Extensions menu bookkeeping (reload-required origins). Upstream stores
+  // this on TabHelper; the runtime has no host tab, so the menu component keeps
+  // it per profile and clears it on stop. UI-thread only.
+  std::unique_ptr<::chromorph::ExtensionsMenuState> menu_state;
 };
 
 RuntimeState* GetRuntimeState() {
@@ -1268,6 +1274,7 @@ std::string StartExtensionRuntime(const std::string& extension_dir_utf8,
   // 2. BrowserContext + keyed service factories.
   state->context =
       std::make_unique<::chromorph::ChromorphBrowserContext>(profile_dir);
+  state->menu_state = std::make_unique<::chromorph::ExtensionsMenuState>();
   user_prefs::UserPrefs::Set(state->context.get(), state->prefs.get());
 
   // ExtensionPrefsFactory, ExtensionRegistryFactory, ExtensionRegistrarFactory
@@ -2180,6 +2187,21 @@ std::string JNI_ExtensionRuntimeService_NativeAction(
   return ErrorJson("unknown action op: " + *op);
 }
 
+// The upstream extensions menu view model, computed from the runtime's real
+// registry/permissions/action objects. See chromorph_extensions_menu.h for the
+// WebContents adaptations.
+std::string JNI_ExtensionRuntimeService_NativeExtensionMenu(
+    JNIEnv* env,
+    const std::string& request) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  RuntimeState* state = GetRuntimeState();
+  if (!state->context) {
+    return ErrorJson("extension runtime is not started");
+  }
+  return ::chromorph::HandleExtensionsMenuRequest(
+      state->context.get(), state->menu_state.get(), request);
+}
+
 std::string JNI_ExtensionRuntimeService_NativeDispatchEvent(
     JNIEnv* env,
     const std::string& request) {
@@ -2751,7 +2773,7 @@ std::string JNI_ExtensionRuntimeService_NativePopupCreate(
   // WebContents if a caller retried after a lost reply.
   state->popups.erase(popup_id);
   auto popup = std::make_unique<::chromorph::ChromorphPopup>(
-      state->context.get(), extension, popup_url, window_android);
+      state->context.get(), popup_id, extension, popup_url, window_android);
   const gfx::Size preferred = popup->preferred_size();
   state->popups.emplace(popup_id, std::move(popup));
 
@@ -2797,8 +2819,8 @@ std::string JNI_ExtensionRuntimeService_NativePopupCreatePage(
   }
   state->popups.erase(popup_id);
   auto page = std::make_unique<::chromorph::ChromorphPopup>(
-      state->context.get(), /*extension=*/nullptr, page_url, window_android,
-      /*auto_resize=*/false);
+      state->context.get(), popup_id, /*extension=*/nullptr, page_url,
+      window_android, /*auto_resize=*/false);
   state->popups.emplace(popup_id, std::move(page));
 
   base::DictValue dict;
@@ -2846,6 +2868,14 @@ bool JNI_ExtensionRuntimeService_NativePopupNavigatePage(
   }
   popup->Navigate(page_url);
   return true;
+}
+
+bool JNI_ExtensionRuntimeService_NativePopupReload(
+    JNIEnv* env,
+    const std::string& popup_id) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  ::chromorph::ChromorphPopup* popup = GetPopup(GetRuntimeState(), popup_id);
+  return popup && popup->Reload();
 }
 
 bool JNI_ExtensionRuntimeService_NativePopupAttachSurface(
@@ -2899,6 +2929,13 @@ std::string JNI_ExtensionRuntimeService_NativePopupState(
   dict.Set("url", popup->url().spec());
   dict.Set("loaded", popup->loaded());
   dict.Set("closed", popup->closed());
+  // The page's own document title is the source of truth for the host tab's
+  // title; the loader pushes it into the TabImpl native-page navigation entry.
+  std::string title;
+  if (content::WebContents* contents = popup->web_contents()) {
+    title = base::UTF16ToUTF8(contents->GetTitle());
+  }
+  dict.Set("title", title);
   dict.Set("width", preferred.width());
   dict.Set("height", preferred.height());
   return StatusJson(std::move(dict));
@@ -2942,6 +2979,7 @@ void JNI_ExtensionRuntimeService_NativeStop(JNIEnv* env) {
   state->status_base.clear();
   state->g4_status.clear();
   state->loader.reset();
+  state->menu_state.reset();
 
   // The process-level ExtensionsBrowserClient outlives the profile, and its
   // CrxInstaller support objects keep raw pointers and observations into it.

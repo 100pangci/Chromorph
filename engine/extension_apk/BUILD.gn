@@ -137,6 +137,10 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     "chromorph_extension_web_contents_observer.h",
     "chromorph_extensions_browser_client.cc",
     "chromorph_extensions_browser_client.h",
+    # Upstream extensions menu view model over the runtime's registry,
+    # permissions manager and action manager (no browser product layer).
+    "chromorph_extensions_menu.cc",
+    "chromorph_extensions_menu.h",
     "chromorph_extensions_renderer_client.cc",
     "chromorph_extensions_renderer_client.h",
     "chromorph_extensions_ui.cc",
@@ -199,6 +203,9 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     # ChromorphContentUtilityClient registers this same upstream implementation.
     "//components/services/unzip:lib",
     "//components/sync/model",
+    # The menu's site settings label uses the same host formatting as
+    # extensions::ui_util::GetFormattedHostForDisplay.
+    "//components/url_formatter",
     # content_java brings org.chromium.components.variations Java, whose JNI
     # implementation lives in this target rather than in //components/variations.
     "//components/variations:variations_associated_data",
@@ -227,6 +234,9 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     "//ui/gfx",
     "//ui/gfx/codec:codec",
     "//ui/resources",
+    # IDS_CONCAT_TWO_STRINGS_WITH_COMMA, used exactly as upstream's
+    # GetMenuEntryState composes the action button's accessible name.
+    "//ui/strings",
     # The management page is hosted through content's WebUI machinery:
     # WebUIDataSource, MojoWebUIController and webui::SetupWebUIDataSource.
     "//ui/webui",

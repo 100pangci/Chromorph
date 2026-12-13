@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ported from Chromium M159
+     components/browser_ui/widget/android/java/res/drawable/default_popup_menu_bg.xml.
+     ?attr/popupBgCornerRadius is @dimen/popup_bg_corner_radius_24dp (24dp) in
+     Theme.BrowserUI, and @macro/menu_bg_color is colorSurfaceBright; both are
+     materialized in the module's own resource table. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:top="@dimen/app_menu_shadow_length"
+        android:left="@dimen/app_menu_shadow_length"
+        android:bottom="@dimen/app_menu_shadow_length"
+        android:right="@dimen/app_menu_shadow_length">
+        <shape
+            android:shape="rectangle">
+            <corners android:radius="@dimen/popup_bg_corner_radius" />
+            <solid android:color="@color/menu_bg_color" />
+            <padding
+                android:top="@dimen/app_menu_padding"
+                android:left="@dimen/app_menu_shadow_length"
+                android:bottom="@dimen/app_menu_padding"
+                android:right="@dimen/app_menu_shadow_length" />
+        </shape>
+    </item>
+</layer-list>

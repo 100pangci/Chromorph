@@ -1,15 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  English defaults for the grafted extension toolbar. The button label follows
-  the upstream accessibility name for the extensions menu anchor
-  (acc_name_extensions_button in Chrome's GRD); the menu strings mirror the
-  upstream extensions_menu layouts. Translated copies live in values-zh-rCN.
+  English strings for the grafted extension toolbar and the ported extensions
+  menu. Menu strings are copied verbatim from the Chrome M159 resource files
+  that the upstream Android menu layouts reference (generated_resources.grd,
+  android_chrome_strings.grd, chromium_strings.grd). IDs match the upstream
+  resource-entry names so the ported code reads the same keys.
 -->
 <resources>
     <string name="cem_extensions_button_description">Extensions</string>
+
+    <!-- Upstream menu IDs (resource-entry names). -->
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="extensions_menu_title">Extensions</string>
+    <string name="extensions_menu_context_menu_tooltip">More options</string>
+    <string name="extensions_menu_zero_state_header">Get started with extensions</string>
+    <string name="extensions_menu_zero_state_desc">Extensions are add-ons that let you customize Chrome. From staying organized, to simplifying everyday tasks, extensions help you make Chrome your own.</string>
+    <string name="open_web_store_button_text">Open Chrome Web Store</string>
+    <string name="extensions_pin_to_toolbar_setting">Pin to toolbar</string>
+    <string name="extensions_menu_main_page_discover_extensions">Discover more extensions</string>
+    <string name="manage_extensions">Manage extensions</string>
+    <string name="extensions_menu_message_section_enterprise_tooltip_icon_text">Extensions installed by your administrator can still read and change this site</string>
+    <string name="extensions_menu_message_section_reload_container_description_text">To apply your updated settings to this site, reload this page</string>
+    <string name="extensions_menu_message_section_reload_container_button_text">Reload</string>
+    <string name="extensions_menu_message_section_reload_container_button_tooltip">Reload page</string>
+    <string name="extensions_menu_requests_access_section_title">Requests access</string>
+    <string name="extensions_menu_requests_access_section_allow_button_text">Allow</string>
+    <string name="extensions_menu_requests_access_section_allow_button_tooltip">Allow extension to read and change this site</string>
+    <string name="extensions_menu_requests_access_section_allow_button_accessible_name">Allow %1$s to read and change this site</string>
+    <string name="extensions_menu_requests_access_section_dismiss_button_text">Dismiss</string>
+    <string name="extensions_menu_requests_access_section_dismiss_button_tooltip">Dismiss request</string>
+    <string name="extensions_menu_requests_access_section_dismiss_button_accessible_name">Dismiss request for %1$s</string>
+
+    <!-- Context-menu labels used by the loader-level replacement for the
+         native ExtensionContextMenuModel (see COMPATIBILITY.md). -->
+    <string name="extensions_context_menu_pin_to_toolbar">Pin to toolbar</string>
+    <string name="extensions_context_menu_unpin_from_toolbar">Unpin from toolbar</string>
+    <string name="manage_extension">Manage extension</string>
+
+    <!-- Older self-drawn menu strings, kept only where the page entry still
+         references them. -->
     <string name="cem_extensions_menu_title">Extensions</string>
     <string name="cem_extensions_menu_manage">Manage extensions</string>
     <string name="cem_extensions_page_failed">Couldn\'t open the extensions page: %1$s</string>
+    <string name="cem_extensions_page_starting">starting the extension runtime</string>
     <string name="cem_extensions_menu_loading">Loading…</string>
     <string name="cem_extensions_menu_empty">No extensions installed</string>
     <string name="cem_extensions_menu_enabled">Enabled</string>

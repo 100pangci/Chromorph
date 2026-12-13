@@ -352,6 +352,14 @@ public final class HostAttachment {
                     peer.peerCapabilities().get(CapabilityIds.ENGINE_RUNTIME_MESSAGE))) {
                 org.cem.loader.host.HostPageBridge.onEngineAttached(peer);
             }
+            // The management page reports each committed route so the host
+            // tab can mirror it into a real navigation entry. Subscribing is
+            // a transport-level exchange on this session; the page keeps
+            // working unmirrored if the runtime does not offer the event.
+            if ("AVAILABLE".equals(
+                    peer.peerCapabilities().get(CapabilityIds.ENGINE_EXTENSIONS_PAGE))) {
+                org.cem.loader.ui.IpcExtensionsDataSource.onEngineAttached(peer);
+            }
             // DNR execution needs the engine's own matcher, so only start it
             // when the peer advertised the evaluate operation as AVAILABLE.
             if ("AVAILABLE".equals(

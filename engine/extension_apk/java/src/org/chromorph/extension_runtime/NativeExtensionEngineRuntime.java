@@ -204,6 +204,11 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
         rows.add(row(CapabilityIds.ENGINE_EXTENSION_ACTION, wiredStatus,
                 ready ? "real ExtensionActionManager from the installed manifest"
                         : unavailableReason));
+        rows.add(row(CapabilityIds.ENGINE_EXTENSIONS_MENU, wiredStatus,
+                ready ? "upstream ExtensionsMenuViewModel state computed from the"
+                        + " runtime's ExtensionRegistry, PermissionsManager and"
+                        + " ExtensionActionManager"
+                        : unavailableReason));
         rows.add(row(CapabilityIds.ENGINE_EXTENSION_POPUP, wiredStatus,
                 ready ? "real popup WebContents rendered by the runtime's"
                         + " extension renderer over a host Surface"
@@ -313,6 +318,20 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
                 @Override
                 public String call() {
                     return ExtensionRuntimeServiceJni.get().nativeAction(request);
+                }
+            }, method);
+        }
+        if (CapabilityIds.ENGINE_EXTENSIONS_MENU.equals(method)) {
+            requireReady(method);
+            // state names no extension; the mutation ops validate their own
+            // id/origin fields in native code. A generic id check here would
+            // reject every menu snapshot before it reached the view model.
+            checkCancelled(method, token);
+            final String request = Json.write(params);
+            return readNativeMap(new Callable<String>() {
+                @Override
+                public String call() {
+                    return ExtensionRuntimeServiceJni.get().nativeExtensionMenu(request);
                 }
             }, method);
         }
