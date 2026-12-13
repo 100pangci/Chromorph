@@ -26,6 +26,9 @@ software at present.
 - Evidence for the clean-tree reconstruction (333 files byte-identical after
   18 declared patches), upstream drift at Chromium 160, conflict/update
   drills, architecture gates and the compatibility matrix under `artifacts/`.
+- Device evidence for the tab-content hosting and deep-link routing under
+  `artifacts/phase8-chrome-extensions-tabhost/` (screenshots, filtered logcat,
+  README with build hashes).
 
 ### Changed
 
@@ -41,7 +44,10 @@ software at present.
 - `chrome://extensions` hosting moved from a focus-losing `PopupWindow`
   overlay to a same-window `SurfaceView` under `android.R.id.content`, inset to
   the toolbar bottom. The real upstream page, Chrome toolbar and address bar
-  remain; Back/Escape stay with Chrome. Device re-verification is pending.
+  remain; Back/Escape stay with Chrome. Device-verified 10/10 on official
+  Chrome 158: focus retention with the address bar and soft keyboard, Chrome
+  menu overlay, both entry paths, host Back, deep links, rotation, process
+  restart and menu toggles.
 - `native-engine-build.yml` is archived as a reference-only path; production
   artifacts come from `runtime-build.yml` and never bundle EngineHost.
 
@@ -55,6 +61,12 @@ software at present.
 - Loader packaging defaults to release and strips `assets/acceptance/**` and
   `AcceptanceHarness`; a static APK gate rejects debuggable or test-bearing
   release output.
+- With the management page now persisting while Chrome owns focus, the
+  extensions menu's "Manage extension" deep link was swallowed by the idempotent
+  `open()` early return. `engine.extensions.page` gained `op=navigate`, backed
+  by the real `ChromorphPopup::Navigate` on the same page WebContents (page
+  host only, `chrome://extensions` URLs only), so the page's `?id=` route opens
+  in place and host Back routes it to the list again.
 
 ### Added (earlier phases)
 

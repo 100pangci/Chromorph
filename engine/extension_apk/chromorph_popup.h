@@ -70,6 +70,12 @@ class ChromorphPopup : public content::WebContentsObserver,
   // the WebContents delegates (ContentView/WindowAndroid).
   void LoadInitialPage();
 
+  // Navigates the management page to another chrome://extensions URL (the
+  // page's own ?id= / ?activity= / ?options= router). Only the page host
+  // (extension_id() empty) accepts this; an action popup URL comes from the
+  // extension manifest and is never caller-supplied.
+  void Navigate(const GURL& url);
+
   // Attaches the Android surface owned by the official Chrome popup window.
   // `width`/`height` are physical pixels of the surface.
   bool AttachSurface(const base::android::JavaRef<jobject>& surface,

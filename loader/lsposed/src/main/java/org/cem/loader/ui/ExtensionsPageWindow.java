@@ -76,6 +76,9 @@ final class ExtensionsPageWindow implements SurfaceHolder.Callback,
 
     private final boolean mRequireHostUrl;
     private ExtensionsDataSource.Page mPage;
+    /** Route requested from the live WebContents, pending its reply. */
+    @Nullable
+    private String mPendingNavigateUrl;
     private FrameLayout mRoot;
     private SurfaceView mSurfaceView;
     private ViewGroup mHostContent;
@@ -137,6 +140,67 @@ final class ExtensionsPageWindow implements SurfaceHolder.Callback,
             return null;
         }
         return window.mPage.url;
+    }
+
+    /**
+     * True when both URLs address the same page route. chrome://extensions and
+     * chrome://extensions/ are the same route; any query (?id=, ?activity=,
+     * ?options=) belongs to the page's own router and is compared exactly.
+     */
+    static boolean samePageUrl(@Nullable String a, @Nullable String b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        if (a.equals(b)) {
+            return true;
+        }
+        if (a.indexOf('?') >= 0 || b.indexOf('?') >= 0) {
+            return false;
+        }
+        return trimTrailingSlash(a).equals(trimTrailingSlash(b));
+    }
+
+    @NonNull
+    private static String trimTrailingSlash(@NonNull String url) {
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+
+    /**
+     * Routes the live page to another chrome://extensions URL without tearing
+     * down its WebContents or Surface. Returns false when no page is showing.
+     * Main thread only.
+     */
+    static boolean navigateShown(@NonNull String pageUrl) {
+        final ExtensionsPageWindow window = sCurrent;
+        if (window == null || window.mClosed || window.mPage == null) {
+            return false;
+        }
+        if (samePageUrl(pageUrl, window.mPage.url)
+                || samePageUrl(pageUrl, window.mPendingNavigateUrl)) {
+            return true;
+        }
+        final String pageId = window.mPage.pageId;
+        final String target = pageUrl;
+        window.mPendingNavigateUrl = target;
+        window.mSource.navigatePage(pageId, target,
+                new ExtensionsDataSource.PageCallback() {
+                    @Override
+                    public void onResult(ExtensionsDataSource.Page page, String error) {
+                        if (samePageUrl(target, window.mPendingNavigateUrl)) {
+                            window.mPendingNavigateUrl = null;
+                        }
+                        if (window.mClosed) {
+                            return;
+                        }
+                        if (error != null || page == null) {
+                            Log.w(TAG, "CEM extensions page navigate rejected: " + error);
+                            return;
+                        }
+                        window.mPage = page;
+                        Log.i(TAG, "CEM extensions page navigated to " + page.url);
+                    }
+                });
+        return true;
     }
 
     /**

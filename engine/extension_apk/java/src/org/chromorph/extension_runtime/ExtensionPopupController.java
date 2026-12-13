@@ -135,6 +135,25 @@ final class ExtensionPopupController {
                     : "chrome://extensions/";
             return openPage(url);
         }
+        if ("navigate".equals(op)) {
+            String popupId = stringField(request, "popup_id");
+            String url = stringField(request, "url");
+            if (popupId.isEmpty()) {
+                return error("page navigate needs popup_id");
+            }
+            if (!url.startsWith("chrome://extensions")) {
+                return error("page navigate needs a chrome://extensions URL");
+            }
+            if (!ExtensionRuntimeServiceJni.get()
+                    .nativePopupNavigatePage(popupId, url)) {
+                return error("page navigate failed for " + popupId);
+            }
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("ok", Boolean.TRUE);
+            result.put("popup_id", popupId);
+            result.put("url", url);
+            return Json.write(result);
+        }
         return handle(requestJson);
     }
 

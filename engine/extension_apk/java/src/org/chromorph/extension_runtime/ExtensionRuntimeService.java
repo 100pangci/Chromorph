@@ -422,6 +422,12 @@ public class ExtensionRuntimeService extends EngineIpcService {
 
         boolean nativePopupLoad(@JniType("std::string") String popupId);
 
+        // Navigates the management page WebContents to another
+        // chrome://extensions URL (its ?id= router). Refused for action popups.
+        boolean nativePopupNavigatePage(
+                @JniType("std::string") String popupId,
+                @JniType("std::string") String url);
+
         boolean nativePopupAttachSurface(
                 @JniType("std::string") String popupId,
                 Surface surface,

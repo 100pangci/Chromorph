@@ -88,7 +88,19 @@ public final class ChromeExtensionsEntry {
         listen();
         final String url = pageUrl.startsWith(PAGE_PREFIX)
                 ? pageUrl : PAGE_PREFIX + "/";
-        if (ExtensionsPageWindow.isShowing() || ExtensionsPageWindow.isOpening()) {
+        if (ExtensionsPageWindow.isShowing()) {
+            // The page is already hosted in the tab. A second entry call is a
+            // deep link from the extensions menu ("Manage extension"): route
+            // the live WebContents through its own ?id= view and keep
+            // Chrome's address bar in sync. Never tear the page down.
+            if (!ExtensionsPageWindow.samePageUrl(url,
+                    ExtensionsPageWindow.shownUrl())) {
+                ExtensionsPageWindow.navigateShown(url);
+                HostTabBridge.loadUrl(url);
+            }
+            return;
+        }
+        if (ExtensionsPageWindow.isOpening()) {
             return;
         }
         // Navigate the active host tab through Chrome's own loadUrl path so the
@@ -124,9 +136,12 @@ public final class ChromeExtensionsEntry {
     }
 
     /**
-     * Active-tab URL transitions. Only the transition *into* the page opens
-     * the overlay; URL changes inside chrome://extensions are the page's own
-     * router (?id= / ?activity= / ?options=) and must not reload the host.
+     * Active-tab URL transitions. A transition *into* the page opens it. A
+     * host navigation to another chrome://extensions route (?id= /
+     * ?activity= / ?options=) while the page is live is a deep link from
+     * Chrome (menu, omnibox, history) and is routed through the page's own
+     * WebContents; the page's internal replaceState router never changes the
+     * host URL, so it cannot trigger this path.
      */
     private static void onTabUrl(@NonNull HostTabBridge.TabView tab) {
         if (tab.incognito) {
@@ -135,7 +150,14 @@ public final class ChromeExtensionsEntry {
         String url = tab.url;
         boolean onPage = url != null && url.startsWith(PAGE_PREFIX);
         if (onPage) {
-            if (ExtensionsPageWindow.isShowing() || ExtensionsPageWindow.isOpening()) {
+            if (ExtensionsPageWindow.isShowing()) {
+                if (!ExtensionsPageWindow.samePageUrl(url,
+                        ExtensionsPageWindow.shownUrl())) {
+                    ExtensionsPageWindow.navigateShown(url);
+                }
+                return;
+            }
+            if (ExtensionsPageWindow.isOpening()) {
                 return;
             }
             Activity activity = activity();

@@ -5,7 +5,7 @@
   "runtime": {
     "apk": "builds/engine/extension-apk-arm64/apks/ChromorphExtensionRuntime.apk",
     "size": 211711523,
-    "sha256": "2b49622cac95618fa8561be417a56ec717d71500ec97c8d14430bdda98b8c2c9",
+    "sha256": "f848ef8e91c37da72ef050d172e5b5a7a642301f2f5d91b637ee2060799ab12e",
     "debuggable": false,
     "acceptance_acl": false,
     "apk_static": {
@@ -36,12 +36,12 @@
         "lib/arm64-v8a/libchromorph_extension_runtime_apk.so"
       ]
     },
-    "elf_build_id": "248602fa1bbc457c"
+    "elf_build_id": "b5a5d1ff5f810ed4"
   },
   "loader": {
     "apk": "builds/cem-module/cem-loader-2.0.0-alpha1-release.apk",
     "size": 582884,
-    "sha256": "acae926bc6cec489d6f42e3388f8d258aaac1dbf54b5c8ad42e86b0b459fc495",
+    "sha256": "141adcac1c1558db822028eb80c4d3b0cbfb9d178110575b30874142bdeff6ba",
     "debuggable": false,
     "acceptance_assets": [],
     "host_pin_embedded": true,

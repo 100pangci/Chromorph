@@ -96,6 +96,17 @@ void ChromorphPopup::LoadInitialPage() {
   web_contents_->GetController().LoadURLWithParams(params);
 }
 
+void ChromorphPopup::Navigate(const GURL& url) {
+  if (!web_contents_ || !url.is_valid()) {
+    return;
+  }
+  url_ = url;
+  loaded_ = false;
+  content::NavigationController::LoadURLParams params(url);
+  params.transition_type = ui::PAGE_TRANSITION_AUTO_TOPLEVEL;
+  web_contents_->GetController().LoadURLWithParams(params);
+}
+
 bool ChromorphPopup::AttachSurface(
     const base::android::JavaRef<jobject>& surface,
     int width,

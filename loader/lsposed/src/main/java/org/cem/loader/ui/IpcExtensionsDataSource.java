@@ -631,6 +631,58 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
     }
 
     @Override
+    public void navigatePage(@NonNull final String pageId,
+                             @NonNull final String pageUrl,
+                             @NonNull final PageCallback callback) {
+        final String requestedUrl = pageUrl.startsWith("chrome://extensions")
+                ? pageUrl : "chrome://extensions/";
+        final AtomicBoolean delivered = new AtomicBoolean(false);
+        POPUP_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                Page page = null;
+                String error = null;
+                try {
+                    IpcPeer peer = HostAttachment.peer();
+                    if (peer == null) {
+                        error = "engine not attached";
+                    } else {
+                        Map<String, Object> params = new LinkedHashMap<>();
+                        params.put("op", "navigate");
+                        params.put("popup_id", pageId);
+                        params.put("url", requestedUrl);
+                        Map<String, Object> response = peer.requestBlocking(
+                                CapabilityIds.ENGINE_EXTENSIONS_PAGE,
+                                params, REQUEST_TIMEOUT_MS);
+                        if (Boolean.FALSE.equals(response.get("ok"))) {
+                            Object value = response.get("detail");
+                            error = value instanceof String ? (String) value
+                                    : "engine.extensions.page navigate failed";
+                        } else {
+                            page = new Page(pageId,
+                                    stringValue(response.get("url"),
+                                            requestedUrl));
+                        }
+                    }
+                } catch (Throwable t) {
+                    error = t.getClass().getSimpleName() + ": " + t.getMessage();
+                    Log.w(TAG, "CEM extensions page navigate failed: " + t);
+                }
+                final Page result = page;
+                final String failure = error;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (delivered.compareAndSet(false, true)) {
+                            callback.onResult(result, failure);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    @Override
     public void closePage(@NonNull final String pageId) {
         POPUP_EXECUTOR.execute(new Runnable() {
             @Override

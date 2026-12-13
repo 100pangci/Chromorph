@@ -167,6 +167,17 @@ public interface ExtensionsDataSource {
      */
     void openExtensionsPage(@NonNull String pageUrl, @NonNull PageCallback callback);
 
+    /**
+     * Navigates the live management page to another chrome://extensions URL
+     * through {@code engine.extensions.page op=navigate}. Used when the page
+     * is already showing and Chrome asks for a deep link (the extensions
+     * menu's "Manage extension"), so the page's own router renders the new
+     * view instead of tearing the WebContents down. Never blocks the calling
+     * thread.
+     */
+    void navigatePage(@NonNull String pageId, @NonNull String pageUrl,
+                      @NonNull PageCallback callback);
+
     /** Closes and destroys the management page. Never blocks the calling thread. */
     void closePage(@NonNull String pageId);
 

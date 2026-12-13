@@ -350,19 +350,19 @@
       "id": "extension_action_popup",
       "local": [
         {
-          "bytes": 8950,
+          "bytes": 9276,
           "path": "engine/extension_apk/chromorph_popup.cc",
-          "sha256": "d089a0232d453a7d9ae26924121495e5635efbb618a8607c4f2d7514da92ef65"
+          "sha256": "adce72beb2b1dfbe597fd0e7b9d4d8d5772c6ef5983ed9fea9a37c3cf5a41f65"
         },
         {
-          "bytes": 6165,
+          "bytes": 6480,
           "path": "engine/extension_apk/chromorph_popup.h",
-          "sha256": "e01fa2581559cbf42c2feceb70522bffa8361df903f68778fa952303490946ef"
+          "sha256": "c26c6cabbfbc89c82662dcc1c3b7f0bd4ca6f24ddaf6b753cf4cb5e7600db91c"
         },
         {
-          "bytes": 14460,
+          "bytes": 15311,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionPopupController.java",
-          "sha256": "f1bb19f5a5ff3b6bc628dd0363aa6ed8efdb85cf25866a5a2f5872a123cdc5f9"
+          "sha256": "54ad368e92a74bf45a2165477f95c88f95cb320c52f49ea811d6b23a09013126"
         },
         {
           "bytes": 18605,
@@ -429,9 +429,9 @@
       "id": "extensions_menu_toolbar",
       "local": [
         {
-          "bytes": 9634,
+          "bytes": 10643,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ChromeExtensionsEntry.java",
-          "sha256": "10e0d08829d4b3ea7f8fa937b7842d3642b9f0fb683e64cba0e54138523cb009"
+          "sha256": "05d53c00dc5f70429e1ff7f338d454c0297375dafc9f54ae9f857856d24b3015"
         },
         {
           "bytes": 20280,

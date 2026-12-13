@@ -74,6 +74,16 @@ artifacts/*
 !artifacts/phase8-chrome-extensions-entry/*.md
 !artifacts/phase8-chrome-extensions-entry/*.txt
 !artifacts/phase8-chrome-extensions-entry/*.png
+# Phase 8 G7: chrome://extensions hosted in the same activity's tab content
+# area (transparent FrameLayout + SurfaceView, not a PopupWindow), verified
+# with the production runtime and release loader: entry points, deep links,
+# focus, host back, rotation and process restart. The log is a direct
+# `adb logcat -d -s CEM` capture; screenshots are device frames from the
+# same runs.
+!artifacts/phase8-chrome-extensions-tabhost/
+!artifacts/phase8-chrome-extensions-tabhost/*.md
+!artifacts/phase8-chrome-extensions-tabhost/*.txt
+!artifacts/phase8-chrome-extensions-tabhost/*.png
 
 # Test-only engine host ACL variant. Selected by cem_enginehost_acceptance=true
 # and generated during the acceptance build; it must never enter a release

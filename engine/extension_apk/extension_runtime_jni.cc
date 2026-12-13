@@ -2828,6 +2828,26 @@ bool JNI_ExtensionRuntimeService_NativePopupLoad(
   return true;
 }
 
+bool JNI_ExtensionRuntimeService_NativePopupNavigatePage(
+    JNIEnv* env,
+    const std::string& popup_id,
+    const std::string& url) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  ::chromorph::ChromorphPopup* popup = GetPopup(GetRuntimeState(), popup_id);
+  // Only the chrome://extensions page host may be navigated by the host. An
+  // action popup keeps the manifest URL chosen by ChromorphPopup::Create.
+  if (!popup || !popup->extension_id().empty()) {
+    return false;
+  }
+  GURL page_url(url);
+  if (!page_url.is_valid() || !page_url.SchemeIs("chrome") ||
+      page_url.host() != "extensions") {
+    return false;
+  }
+  popup->Navigate(page_url);
+  return true;
+}
+
 bool JNI_ExtensionRuntimeService_NativePopupAttachSurface(
     JNIEnv* env,
     const std::string& popup_id,
