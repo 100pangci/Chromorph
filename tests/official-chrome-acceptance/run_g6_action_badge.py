@@ -13,6 +13,8 @@ both the data path and the live refresh.
 
 Sequence:
 
+  * the runtime profile is reset so the fresh-profile pin-by-default policy
+    applies to this run;
   * the acceptance driver installs the fixture and waits with the engine
     session open;
   * Chrome starts and the loader injects the action button;
@@ -185,6 +187,20 @@ def main() -> int:
         cd.force_stop(serial, cd.CHROME_PACKAGE)
         cd.force_stop(serial, cd.ENGINE_PACKAGE)
         cd.su(serial, f"am force-stop {DRIVER_PACKAGE}")
+        # The runtime profile persists the chrome://extensions "pin new
+        # extensions by default" switch. A switch turned off in an earlier
+        # session would keep this run's freshly installed fixture out of the
+        # toolbar even though install-time pinning itself is correct. Reset the
+        # profile so the run starts from the fresh-profile state where
+        # extensions.pinned_by_default takes its registered default of true.
+        reset = cd.su(serial, f"pm clear {cd.ENGINE_PACKAGE}")
+        reset_ok = reset.returncode == 0 and "Success" in reset.stdout
+        add("profile-reset", reset_ok,
+            (reset.stdout or reset.stderr).strip()[-200:])
+        if not reset_ok:
+            raise cd.ProbeError(
+                "cannot reset the extension runtime profile: "
+                + (reset.stdout or reset.stderr)[:400])
         clear_remote(serial, f"{DRIVER_FILES}/{REPORT_NAME}")
         clear_remote(serial, f"{DRIVER_FILES}/{CLEANUP_REPORT_NAME}")
         cd.logcat_clear(serial)

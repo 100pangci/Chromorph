@@ -297,6 +297,49 @@ def test_host_dex_parser() -> tuple[bool, str]:
     return run.returncode == 0, detail
 
 
+def test_host_integration_contract() -> tuple[bool, str]:
+    """Offline host-identity contract: entries, documents, refresh slots.
+
+    Compiles the pure-Java host-contract types (HostTabContext,
+    NavigationMirror, NativePageSemantics) and runs the invariant suite. These
+    rules decide whether two repeated URLs are distinct history entries,
+    whether replaceState may create a host entry, when a pending mirror may
+    claim a commit, and which obfuscated NativePage slot is refresh. A
+    regression here is visible without a device and without logcat.
+    """
+    try:
+        javac = cc.java_tool("javac")
+        java = cc.java_tool("java")
+    except cc.CemError as exc:
+        return False, str(exc)
+    src_root = REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java"
+    annotations = sorted((src_root / "org" / "cem" / "loader" / "annotations").glob("*.java"))
+    out = REPO_ROOT / "builds" / "tests" / "host-contract" / "classes"
+    out.mkdir(parents=True, exist_ok=True)
+    host_root = src_root / "org" / "cem" / "loader" / "host"
+    sources = [str(p) for p in annotations] + [
+        str(host_root / "HostDex.java"),
+        str(host_root / "HostTabContext.java"),
+        str(host_root / "NavigationMirror.java"),
+        str(host_root / "NativePageSemantics.java"),
+        str(REPO_ROOT / "tests" / "HostIntegrationContractTest.java"),
+    ]
+    proc = subprocess.run(
+        [str(javac), "-encoding", "UTF-8", "-d", str(out), *sources],
+        capture_output=True, text=True, timeout=300)
+    if proc.returncode != 0:
+        return False, "javac failed:\n" + proc.stdout + proc.stderr
+    try:
+        run = subprocess.run(
+            [str(java), "-cp", str(out),
+             "org.cem.loader.host.HostIntegrationContractTest"],
+            capture_output=True, text=True, timeout=120)
+    finally:
+        jrun.sweep_orphans(quiet=True)
+    detail = (run.stdout + run.stderr).strip()
+    return run.returncode == 0, detail
+
+
 def test_engine_manifest() -> tuple[bool, str]:
     """The engine manifest, exercised on the JVM against a real temp file.
 
@@ -741,6 +784,7 @@ def main(argv=None) -> int:
         ("vendor manifest", test_vendor_manifest),
         ("host adapters", test_host_adapters_present),
         ("host dex parser", test_host_dex_parser),
+        ("host integration contract", test_host_integration_contract),
         ("engine manifest", test_engine_manifest),
         ("capability framework + IPC", test_capability_ipc),
         ("engine host routing/honesty", test_engine_host),

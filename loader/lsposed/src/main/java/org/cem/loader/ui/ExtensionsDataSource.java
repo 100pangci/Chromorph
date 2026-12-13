@@ -31,20 +31,37 @@ public interface ExtensionsDataSource {
         public final boolean hasAction;
         /** Executing that action opens its manifest popup. */
         public final boolean hasPopup;
+        /**
+         * The extension id is in ExtensionPrefs' pinned list
+         * ({@code extensions.pinned_extensions}), the same pref upstream's
+         * {@code ToolbarActionsModel} consumes. The toolbar paints only pinned
+         * actions.
+         */
+        public final boolean pinned;
+        /**
+         * Position inside {@code extensions.pinned_extensions}, or -1 when the
+         * extension is not pinned. Upstream's toolbar paints pinned actions in
+         * this pref's order, so the toolbar sorts by this index instead of
+         * registry enumeration order.
+         */
+        public final int pinnedIndex;
         /** Active API permissions as reported by PermissionsData. */
         public final List<String> apiPermissions;
         /** Active explicit host permissions as reported by PermissionsData. */
         public final List<String> hostPermissions;
 
         public Entry(String id, String name, String version, boolean enabled,
-                     boolean hasAction, boolean hasPopup,
-                     List<String> apiPermissions, List<String> hostPermissions) {
+                     boolean hasAction, boolean hasPopup, boolean pinned,
+                     int pinnedIndex, List<String> apiPermissions,
+                     List<String> hostPermissions) {
             this.id = id;
             this.name = name;
             this.version = version;
             this.enabled = enabled;
             this.hasAction = hasAction;
             this.hasPopup = hasPopup;
+            this.pinned = pinned;
+            this.pinnedIndex = pinnedIndex;
             this.apiPermissions = apiPermissions;
             this.hostPermissions = hostPermissions;
         }
@@ -176,6 +193,7 @@ public interface ExtensionsDataSource {
      * thread.
      */
     void navigatePage(@NonNull String pageId, @NonNull String pageUrl,
+                      int runtimeEntryId, long navigationSeq,
                       @NonNull PageCallback callback);
 
     /** Closes and destroys the management page. Never blocks the calling thread. */

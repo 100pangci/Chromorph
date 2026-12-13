@@ -538,6 +538,9 @@ final class ExtensionsMenuCoordinator {
             public void onResult(boolean ok, String error) {
                 Log.i(TAG, "CEM extensions menu action click id=" + actionId
                         + " ok=" + ok + (error == null ? "" : " error=" + error));
+                // action.onClicked usually mutates badge/title state; refresh
+                // the toolbar button now rather than on the fallback poll.
+                ExtensionActionButtons.notifyStateChanged();
             }
         });
     }

@@ -16,8 +16,11 @@ import org.cem.loader.annotations.Nullable;
 import org.cem.loader.capability.CapabilityIds;
 import org.cem.loader.host.ExtensionsUrl;
 import org.cem.loader.host.HostCapabilityReport;
+import org.cem.loader.host.HostDexSource;
 import org.cem.loader.host.HostProbe;
 import org.cem.loader.host.HostTabBridge;
+import org.cem.loader.host.NativePageSemantics;
+import org.cem.loader.host.NavigationMirror;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -30,6 +33,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
 
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
@@ -122,6 +128,19 @@ public final class ExtensionsTabGraft {
     private static Field sFactoryField;
     private static boolean sFactoryCaptured;
 
+    /** One-shot host dex scan for the obfuscated NativePage refresh slot. */
+    private static final ExecutorService DEX_EXECUTOR =
+            Executors.newSingleThreadExecutor(new ThreadFactory() {
+                @Override
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "cem-host-dex");
+                    t.setDaemon(true);
+                    return t;
+                }
+            });
+    private static volatile NativePageSemantics.Resolution sSemantics;
+    private static boolean sSemanticsRequested;
+
     /** Per-tab retry gates for the restored-tab native-page recovery. */
     private static final Map<Object, Long> RESTORE_RETRY_AT = new WeakHashMap<>();
     private static final long RESTORE_RETRY_MS = 2000;
@@ -174,10 +193,12 @@ public final class ExtensionsTabGraft {
             Method isDestroyed = findMethod(tabImpl, "isDestroyed", boolean.class);
             Method getUrl = HostTabBridge.getUrlMethod();
             Method maybeShow = findMaybeShowNativePage(tabImpl);
-            if (getContext == null || isIncognito == null || isDestroyed == null
-                    || getUrl == null) {
-                Log.w(TAG, "CEM extensions tab graft: TabImpl accessors incomplete (context="
-                        + getContext + " incognito=" + isIncognito
+            // Context is the only accessor with a safe fallback (the live
+            // activity observed by the toolbar injector). Missing tab identity
+            // or state predicates would make the seam unsound.
+            if (isIncognito == null || isDestroyed == null || getUrl == null) {
+                Log.w(TAG, "CEM extensions tab graft: TabImpl identity incomplete ("
+                        + "incognito=" + isIncognito
                         + " destroyed=" + isDestroyed + " url=" + getUrl + ")");
                 return false;
             }
@@ -230,24 +251,41 @@ public final class ExtensionsTabGraft {
      * an interface that declares getView/getTitle/getUrl/destroy, and the
      * factory field with an interface that declares a method returning the
      * native-page type.
+     *
+     * <p>Ambiguity is detected, not resolved by position. Several fields of
+     * the same matched type are interchangeable for the seam (the page is read
+     * through the type, not the field identity); two different matching types
+     * mean the role itself is ambiguous, and the seam stays disabled instead
+     * of hooking whichever field the JVM happened to order first.
      */
     @Nullable
     private static Field findFieldByRole(@NonNull Class<?> tabImpl, boolean nativePage) {
-        Field best = null;
+        Field match = null;
+        boolean ambiguous = false;
         for (Field field : tabImpl.getFields()) {
             Class<?> type = field.getType();
             if (!type.isInterface()) {
                 continue;
             }
-            if (nativePage) {
-                if (isNativePageInterface(type)) {
-                    return field;
-                }
-            } else if (hasCreateNativePage(type)) {
-                best = field;
+            boolean matches = nativePage
+                    ? isNativePageInterface(type)
+                    : hasCreateNativePage(type);
+            if (!matches) {
+                continue;
+            }
+            if (match == null) {
+                match = field;
+            } else if (match.getType() != type) {
+                ambiguous = true;
             }
         }
-        return best;
+        if (ambiguous) {
+            Log.w(TAG, "CEM extensions tab graft: TabImpl has several "
+                    + (nativePage ? "native-page" : "factory")
+                    + "-shaped field types; refusing to choose");
+            return null;
+        }
+        return match;
     }
 
     private static boolean isNativePageInterface(@NonNull Class<?> type) {
@@ -298,14 +336,21 @@ public final class ExtensionsTabGraft {
     private static Method findFactoryCreate(@NonNull Class<?> factoryInterface,
                                             @NonNull Class<?> nativePageClass,
                                             @NonNull Class<?> tabImpl) {
+        Method match = null;
         for (Method method : factoryInterface.getDeclaredMethods()) {
             Class<?>[] p = method.getParameterTypes();
             if (p.length == 4 && p[0] == String.class && p[1] == nativePageClass
                     && p[2] == tabImpl && method.getReturnType() == nativePageClass) {
-                return method;
+                if (match != null) {
+                    Log.w(TAG, "CEM extensions tab graft: several createNativePage "
+                            + "shapes on " + factoryInterface.getName()
+                            + "; refusing to choose");
+                    return null;
+                }
+                match = method;
             }
         }
-        return null;
+        return match;
     }
 
     /**
@@ -481,13 +526,21 @@ public final class ExtensionsTabGraft {
 
     @Nullable
     private static Field findStaticMapField(@NonNull Class<?> cls) {
+        Field match = null;
         for (Field field : cls.getDeclaredFields()) {
             if (Modifier.isStatic(field.getModifiers())
                     && field.getType() == android.util.LongSparseArray.class) {
-                return field;
+                if (match != null) {
+                    // Two static tab maps are not interchangeable; picking the
+                    // first would probe an arbitrary registry.
+                    Log.w(TAG, "CEM extensions tab graft: several static tab maps on "
+                            + cls.getName() + "; refusing to choose");
+                    return null;
+                }
+                match = field;
             }
         }
-        return null;
+        return match;
     }
 
     /**
@@ -564,19 +617,27 @@ public final class ExtensionsTabGraft {
 
     @Nullable
     private static Class<?> findThumbnailProvider(@Nullable Class<?> cls) {
+        Class<?> match = null;
         for (Class<?> current = cls; current != null && current != Object.class;
              current = current.getSuperclass()) {
             for (Class<?> itf : current.getInterfaces()) {
-                if (isThumbnailProvider(itf)) {
-                    return itf;
+                Class<?> candidate = isThumbnailProvider(itf)
+                        ? itf : findThumbnailProvider(itf);
+                if (candidate == null) {
+                    continue;
                 }
-                Class<?> nested = findThumbnailProvider(itf);
-                if (nested != null) {
-                    return nested;
+                if (match == null || candidate.isAssignableFrom(match)) {
+                    match = candidate;
+                } else if (!match.isAssignableFrom(candidate)) {
+                    // Two unrelated provider interfaces: probing either would
+                    // be a guess. Keep the software-draw thumbnail fallback.
+                    Log.w(TAG, "CEM native page thumbnail provider ambiguous: "
+                            + match.getName() + " / " + candidate.getName());
+                    return null;
                 }
             }
         }
-        return null;
+        return match;
     }
 
     private static boolean isThumbnailProvider(@NonNull Class<?> itf) {
@@ -619,6 +680,12 @@ public final class ExtensionsTabGraft {
             Log.i(TAG, "CEM extensions tab graft: incognito navigation left to Chrome");
             return;
         }
+        // TabImpl.loadUrl asks for the page before the navigation commits;
+        // TabImpl's post-commit handler calls the factory from inside the
+        // method this bridge hooks. That call boundary — not a timer — is the
+        // discriminator between "commit not yet known" and "this commit is
+        // the one that installed the page".
+        final boolean postCommit = HostTabBridge.insideCommit();
         Object candidate = args[1];
         ExtensionsTabPage.Session session;
         synchronized (LOCK) {
@@ -633,22 +700,70 @@ public final class ExtensionsTabGraft {
         ExtensionsTabPage existing = session.page;
         if (existing != null && !existing.isProxyDestroyed()
                 && existing.isOurProxy(candidate)) {
-            // Two host navigations reach this seam for a live page. The first
-            // is the navigation this loader committed to mirror a route the
-            // runtime page chose itself (pendingMirrorUrl): Chrome needs the
-            // entry, but the runtime is already there. The second is a
-            // navigation the host chose (Back/Forward, or a deep link typed
-            // into the tab): the runtime must be steered to the same route
-            // through its own history.
-            final boolean mirrored = url.equals(session.pendingMirrorUrl);
-            session.pendingMirrorUrl = null;
-            if (mirrored) {
-                existing.adoptMirroredUrl(url);
-                Log.i(TAG, "CEM extensions tab graft adopted mirrored route " + url);
-            } else {
-                existing.updateUrl(url);
-                Log.i(TAG, "CEM extensions tab graft reuses page for " + url);
+            if (!postCommit) {
+                // Pre-commit re-show: our own mirrored load, or a host
+                // navigation whose commit has not happened yet. Either way the
+                // host entry identity arrives with the commit call below.
+                param.setResult(candidate);
+                return;
             }
+            HostTabBridge.CommitInfo commit = HostTabBridge.commitOf(tab);
+            if (commit == null) {
+                // This host build exposes no navigation identity. Keep the
+                // page on its current route instead of guessing an entry.
+                Log.d(TAG, "CEM extensions tab graft commit identity unavailable for " + url);
+                param.setResult(candidate);
+                return;
+            }
+            session.hostEntryIndex = commit.entryIndex;
+            session.hostEntryCount = commit.entryCount;
+            int mirroredEntry = session.mirror.completeMirror(
+                    commit.entryIndex, commit.entryCount, url);
+            if (mirroredEntry != NavigationMirror.NONE) {
+                existing.adoptMirroredEntry(url, commit.entryIndex,
+                        commit.entryCount, mirroredEntry);
+                Log.i(TAG, "CEM extensions tab graft completed mirror " + url
+                        + " hostEntry=" + commit.entryIndex
+                        + " runtimeEntry=" + mirroredEntry);
+                param.setResult(candidate);
+                return;
+            }
+            if ((commit.transitionType & 0xFF) == NavigationMirror.TRANSITION_RELOAD) {
+                // The host re-showed the same entry (restore). Refresh is
+                // routed by its own hook; no new route was chosen.
+                if (session.runtimeEntryId != NavigationMirror.NONE) {
+                    session.mirror.map(commit.entryIndex, session.runtimeEntryId);
+                }
+                param.setResult(candidate);
+                return;
+            }
+            if (session.runtimeEntryId == NavigationMirror.NONE) {
+                // The runtime page has not reported its first entry yet. The
+                // host entry this commit installed is the one the initial
+                // runtime commit will map to.
+                Log.i(TAG, "CEM extensions tab graft awaits initial runtime entry " + url);
+                param.setResult(candidate);
+                return;
+            }
+            // Host-chosen navigation: Back/Forward, a reload, a deep link or a
+            // new load. Only a history traversal or a reload keeps the entry's
+            // previous runtime identity; a new navigation at this index must
+            // start a new runtime document instead of inheriting an id that
+            // belonged to the replaced entry.
+            boolean traversal =
+                    (commit.transitionType & NavigationMirror.TRANSITION_FORWARD_BACK) != 0
+                            || (commit.transitionType & 0xFF)
+                                    == NavigationMirror.TRANSITION_RELOAD;
+            int runtimeEntryId = traversal
+                    ? session.mirror.runtimeEntryForHost(commit.entryIndex)
+                    : NavigationMirror.NONE;
+            session.mirror.onHostChosenCommit(commit.entryIndex, commit.entryCount,
+                    commit.transitionType);
+            session.mirror.beginHostLedNavigation(commit.entryIndex, url);
+            existing.navigate(url, runtimeEntryId);
+            Log.i(TAG, "CEM extensions tab graft host-led route " + url
+                    + " hostEntry=" + commit.entryIndex
+                    + " runtimeEntry=" + runtimeEntryId);
             param.setResult(candidate);
             return;
         }
@@ -663,23 +778,56 @@ public final class ExtensionsTabGraft {
         }
         // Chrome nulls the reuse candidate for a frozen page or a forced
         // reload, but the runtime page itself may still be alive on the same
-        // route. Keep it and steer it to the URL the host just committed
-        // (Back/Forward) instead of leaving it on a stale route and letting
-        // its next commit fight the host.
+        // route. Keep it and steer it to the URL the host committed.
         resolveThumbnailProvider();
+        final NativePageSemantics.Resolution semantics = semantics(context);
+        final String tabImplName = sTabImpl == null ? null : sTabImpl.getName();
         final boolean hasRuntimePage = session.hasPage();
         final String previousUrl = session.url;
-        session.pendingMirrorUrl = null;
         if (!hasRuntimePage) {
+            // A new runtime page starts a new NavigationEntry identity space;
+            // no mapping from a previous page may leak into it.
+            session.mirror.reset();
+            session.runtimeEntryId = NavigationMirror.NONE;
+            session.hostEntryIndex = NavigationMirror.NONE;
+            session.hostEntryCount = 0;
             session.url = url;
         }
         session.orphanedAtMs = 0;
         ExtensionsTabPage page = ExtensionsTabPage.create(
-                session, sNativePageClass, sThumbnailProviderClass, context, resources);
+                session, sNativePageClass, sThumbnailProviderClass,
+                semantics, tabImplName, context, resources);
         session.page = page;
         param.setResult(page.proxy());
-        if (hasRuntimePage) {
-            page.updateUrl(url);
+        HostTabBridge.CommitInfo commit = postCommit ? HostTabBridge.commitOf(tab) : null;
+        if (commit != null) {
+            session.hostEntryIndex = commit.entryIndex;
+            session.hostEntryCount = commit.entryCount;
+            int mirroredEntry = session.mirror.completeMirror(
+                    commit.entryIndex, commit.entryCount, url);
+            if (mirroredEntry != NavigationMirror.NONE) {
+                session.url = url;
+                session.runtimeEntryId = mirroredEntry;
+            } else if (hasRuntimePage) {
+                if ((commit.transitionType & 0xFF) == NavigationMirror.TRANSITION_RELOAD) {
+                    if (session.runtimeEntryId != NavigationMirror.NONE) {
+                        session.mirror.map(commit.entryIndex, session.runtimeEntryId);
+                    }
+                } else {
+                    boolean traversal =
+                            (commit.transitionType
+                                    & NavigationMirror.TRANSITION_FORWARD_BACK) != 0;
+                    int runtimeEntryId = traversal
+                            ? session.mirror.runtimeEntryForHost(commit.entryIndex)
+                            : NavigationMirror.NONE;
+                    if (runtimeEntryId != session.runtimeEntryId) {
+                        session.mirror.onHostChosenCommit(commit.entryIndex,
+                                commit.entryCount, commit.transitionType);
+                        session.mirror.beginHostLedNavigation(commit.entryIndex, url);
+                        page.navigate(url, runtimeEntryId);
+                    }
+                }
+            }
         }
         Log.i(TAG, "CEM extensions tab graft installs page for " + url
                 + " tab=" + tab.getClass().getName()
@@ -703,26 +851,79 @@ public final class ExtensionsTabGraft {
     }
 
     /**
-     * Mirrors one route the runtime management page committed into the owning
-     * tab's real navigation history.
+     * The NativePage refresh-slot resolution, started once on first use.
      *
-     * <p>Upstream ExtensionsUI moves between list, details, activity and the
-     * dialog routes with {@code history.pushState}; on desktop those entries
-     * belong to the tab's navigation controller. In this architecture the page
-     * document lives in the extension runtime's WebContents, so its
-     * same-document entries would never reach the official Chrome tab. The
-     * runtime reports each committed main-frame URL; the graft hands it to
-     * Chrome's own {@code TabImpl.loadUrl} for the host-registered
-     * {@code chrome-native://extensions} URL, which commits a real navigation
-     * entry for the tab. Back/Forward, session restore and the tab switcher
-     * then follow the same route the upstream page is showing.
+     * <p>Reading the host's dex is a few hundred milliseconds of file I/O; it
+     * runs on a daemon thread while refresh keeps working through the
+     * caller-identity fallback. Once the scan lands, new pages use the exact
+     * slot. An ambiguous scan disables the fallback instead of choosing a
+     * candidate (see {@link NativePageSemantics#resolve}).
+     */
+    @NonNull
+    private static NativePageSemantics.Resolution semantics(@NonNull Context hostContext) {
+        NativePageSemantics.Resolution resolved = sSemantics;
+        if (resolved != null) {
+            return resolved;
+        }
+        synchronized (LOCK) {
+            if (sSemantics == null && !sSemanticsRequested
+                    && sTabImpl != null && sNativePageClass != null) {
+                sSemanticsRequested = true;
+                final Context app = hostContext.getApplicationContext() != null
+                        ? hostContext.getApplicationContext() : hostContext;
+                final Class<?> nativePageClass = sNativePageClass;
+                final Class<?> tabImplClass = sTabImpl;
+                DEX_EXECUTOR.execute(new Runnable() {
+                    @Override
+                    public void run() {
+                        NativePageSemantics.Resolution result;
+                        try {
+                            result = HostDexSource.resolveNativePageSemantics(
+                                    app, nativePageClass, tabImplClass);
+                        } catch (Throwable t) {
+                            result = NativePageSemantics.unresolved(
+                                    "host dex scan failed: " + t);
+                        }
+                        sSemantics = result;
+                        Log.i(TAG, "CEM NativePage semantics: " + result.evidence);
+                    }
+                });
+            }
+        }
+        return NativePageSemantics.unresolved(
+                "host dex scan in progress; refresh uses the caller identity");
+    }
+
+    /**
+     * Applies one committed main-frame navigation of the runtime page.
      *
-     * <p>The host navigation is tagged with {@code pendingMirrorUrl} so the
-     * factory hook can distinguish it from a host-chosen Back/Forward and
-     * avoid navigating the runtime a second time.
+     * <p>The event carries the runtime's stable NavigationEntry unique id and
+     * its commit kind. The host tab's entries are aligned to those ids through
+     * {@link NavigationMirror}; a URL is never used as an entry identity:
+     *
+     * <ul>
+     *   <li>a {@code pushState} entry (same-document, not a replacement) is
+     *       mirrored into the tab with {@code TabImpl.loadUrl}, and the host
+     *       entry created by that commit is mapped to the runtime id;
+     *   <li>{@code replaceState} updates the entry in place and is not
+     *       mirrored as a new entry;
+     *   <li>a reload commit re-binds the current host entry to the reloaded
+     *       runtime entry;
+     *   <li>an event answering a host-chosen navigation completes that
+     *       pending mapping instead of appending another host entry;
+     *   <li>a traversal to an already-mapped runtime entry (the upstream
+     *       router's duplicate skip calls {@code history.back()}) selects the
+     *       mapped host entry through the host's own controller.
+     * </ul>
      */
     static void onRuntimePageNavigation(@NonNull final String pageId,
-                                        @NonNull final String runtimeUrl) {
+                                        @NonNull final String runtimeUrl,
+                                        final int runtimeEntryId,
+                                        final int runtimeEntryIndex,
+                                        final int runtimeEntryCount,
+                                        final boolean sameDocument,
+                                        final boolean replaced,
+                                        final boolean reload) {
         if (!ExtensionsUrl.isExtensionsUrl(runtimeUrl)) {
             return;
         }
@@ -747,16 +948,95 @@ public final class ExtensionsTabGraft {
                     // gone, or the session belongs to a closed page.
                     return;
                 }
-                // Already accounted for: the initial open, or a Back/Forward
-                // the host itself routed to the runtime.
-                if (hostUrl.equals(session.url)
-                        || hostUrl.equals(session.pendingMirrorUrl)) {
+                if (runtimeEntryId == NavigationMirror.NONE) {
+                    // The peer reported no entry identity. Without one there is
+                    // nothing to align; refuse to substitute URL equality.
+                    Log.w(TAG, "CEM runtime route without entry identity ignored: "
+                            + hostUrl + " index=" + runtimeEntryIndex);
                     return;
                 }
-                session.pendingMirrorUrl = hostUrl;
+                HostTabBridge.CommitInfo commit = HostTabBridge.commitOf(tab);
+                if (commit != null) {
+                    session.hostEntryIndex = commit.entryIndex;
+                    session.hostEntryCount = commit.entryCount;
+                }
+                final int hostIndex = session.hostEntryIndex;
+                if (reload) {
+                    session.runtimeEntryId = runtimeEntryId;
+                    session.url = hostUrl;
+                    if (hostIndex != NavigationMirror.NONE) {
+                        session.mirror.map(hostIndex, runtimeEntryId);
+                    }
+                    Log.i(TAG, "CEM runtime entry reloaded " + hostUrl
+                            + " entry=" + runtimeEntryId + " host=" + hostIndex);
+                    return;
+                }
+                if (sameDocument && replaced) {
+                    // replaceState reuses the same entry; the mapping is
+                    // already correct and the host gets no new entry.
+                    if (session.runtimeEntryId == NavigationMirror.NONE) {
+                        if (hostIndex != NavigationMirror.NONE) {
+                            session.mirror.map(hostIndex, runtimeEntryId);
+                        }
+                    }
+                    session.runtimeEntryId = runtimeEntryId;
+                    session.url = hostUrl;
+                    return;
+                }
+                if (session.mirror.completeHostLedNavigation(runtimeEntryId, hostUrl)) {
+                    session.runtimeEntryId = runtimeEntryId;
+                    session.url = hostUrl;
+                    Log.i(TAG, "CEM runtime answered host-led route " + hostUrl
+                            + " entry=" + runtimeEntryId + " host=" + hostIndex);
+                    return;
+                }
+                if (session.runtimeEntryId == runtimeEntryId) {
+                    // The same entry re-reported (a reload that did not mark
+                    // itself, or a repeated commit). Identity decides; a URL
+                    // change here is a same-document update of this entry.
+                    if (!hostUrl.equals(session.url)) {
+                        session.url = hostUrl;
+                    }
+                    return;
+                }
+                if (session.runtimeEntryId == NavigationMirror.NONE) {
+                    // First runtime commit: it is the document the host entry
+                    // installed. Only map when the host is on the same URL;
+                    // otherwise the histories disagree (a fast Back before the
+                    // page opened) and no identity is invented. Without a host
+                    // commit the URL cannot be confirmed, so nothing is mapped
+                    // and the log says "unknown" instead of claiming a match.
+                    boolean hostMatches = commit == null
+                            || hostUrl.equals(ExtensionsUrl.toHostUrl(commit.url));
+                    session.runtimeEntryId = runtimeEntryId;
+                    session.url = hostUrl;
+                    if (hostIndex != NavigationMirror.NONE && hostMatches) {
+                        session.mirror.map(hostIndex, runtimeEntryId);
+                    }
+                    Log.i(TAG, "CEM runtime initial entry " + hostUrl
+                            + " entry=" + runtimeEntryId + " host=" + hostIndex
+                            + " matched=" + (commit == null ? "unknown" : hostMatches));
+                    return;
+                }
+                int mappedHost = session.mirror.hostEntryForRuntime(runtimeEntryId);
+                if (mappedHost != NavigationMirror.NONE) {
+                    // The page traversed to an entry the host already owns.
+                    // Select that host entry; its commit re-synchronises the
+                    // runtime through the ordinary host-led path.
+                    if (!HostTabBridge.goToIndexInTab(tab, mappedHost)) {
+                        Log.w(TAG, "CEM runtime traversal to host entry "
+                                + mappedHost + " was rejected");
+                    }
+                    return;
+                }
+                // A new runtime entry chosen by the page itself (pushState or
+                // a full-document route). Mirror it into the tab's history.
+                session.mirror.beginMirror(runtimeEntryId, hostUrl);
                 if (!HostTabBridge.loadUrlInTab(tab, hostUrl)) {
-                    session.pendingMirrorUrl = null;
-                    Log.w(TAG, "CEM extensions page route mirror rejected: " + hostUrl);
+                    session.mirror.cancelMirror(runtimeEntryId);
+                    Log.w(TAG, "CEM extensions page route mirror rejected: " + hostUrl
+                            + " entry=" + runtimeEntryId + " sameDocument=" + sameDocument
+                            + " index=" + runtimeEntryIndex + "/" + runtimeEntryCount);
                 }
             }
         });
@@ -772,11 +1052,13 @@ public final class ExtensionsTabGraft {
         MAIN.postDelayed(new Runnable() {
             @Override
             public void run() {
+                boolean again = true;
                 try {
-                    pollSessions();
+                    again = pollSessions();
                 } catch (Throwable t) {
                     Log.w(TAG, "CEM extensions tab graft poll failed", t);
-                } finally {
+                }
+                if (again) {
                     MAIN.postDelayed(this, LIFECYCLE_POLL_MS);
                 }
             }
@@ -788,7 +1070,7 @@ public final class ExtensionsTabGraft {
      * management page. A page whose proxy was frozen stays alive for the same
      * tab and URL so a tab switch does not reload the management UI.
      */
-    private static void pollSessions() {
+    private static boolean pollSessions() {
         // A tab may not have existed at install time; keep trying until the
         // factory implementation class is hooked.
         captureFactoryFromLiveTabs();
@@ -834,6 +1116,17 @@ public final class ExtensionsTabGraft {
             }
         }
         restoreMissingPages();
+        // With no live session and the factory already known there is nothing
+        // left for this loop to do. New sessions restart it from
+        // onFactoryCreate; a restored tab is re-installed from its URL
+        // notification, which runs restoreMissingPages outside this poll.
+        synchronized (LOCK) {
+            if (SESSIONS.isEmpty() && sFactoryCaptured) {
+                sPolling = false;
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -934,6 +1227,7 @@ public final class ExtensionsTabGraft {
      */
     @Nullable
     private static Method findMaybeShowNativePage(@NonNull Class<?> tabImpl) {
+        Method match = null;
         for (Class<?> current = tabImpl; current != null; current = current.getSuperclass()) {
             for (Method method : current.getDeclaredMethods()) {
                 Class<?>[] p = method.getParameterTypes();
@@ -946,11 +1240,19 @@ public final class ExtensionsTabGraft {
                 if (pdf.isPrimitive() || pdf == String.class) {
                     continue;
                 }
+                if (match != null) {
+                    // Two display-shaped methods would make the restore
+                    // fallback arbitrary. Disable it; the primary route
+                    // (controller reload) is unaffected.
+                    Log.w(TAG, "CEM extensions tab graft: several "
+                            + "maybeShowNativePage shapes; restore fallback disabled");
+                    return null;
+                }
                 method.setAccessible(true);
-                return method;
+                match = method;
             }
         }
-        return null;
+        return match;
     }
 
     private static boolean isExtensionsUrl(@Nullable String url) {
@@ -1054,16 +1356,22 @@ public final class ExtensionsTabGraft {
 
     @Nullable
     private static Method findNoArg(@NonNull Class<?> cls, @NonNull Class<?> returnType) {
+        Method match = null;
         for (Class<?> current = cls; current != null; current = current.getSuperclass()) {
             for (Method method : current.getDeclaredMethods()) {
                 if (method.getParameterCount() == 0 && method.getReturnType() == returnType
                         && !Modifier.isStatic(method.getModifiers())) {
+                    if (match != null) {
+                        // Without a name to anchor the role, two candidates are
+                        // not interchangeable.
+                        return null;
+                    }
                     method.setAccessible(true);
-                    return method;
+                    match = method;
                 }
             }
         }
-        return null;
+        return match;
     }
 
     /**
@@ -1073,18 +1381,25 @@ public final class ExtensionsTabGraft {
      */
     @Nullable
     private static Method findFactoryCreateImpl(@NonNull Class<?> concrete) {
+        Method match = null;
         for (Class<?> current = concrete; current != null; current = current.getSuperclass()) {
             for (Method method : current.getDeclaredMethods()) {
                 Class<?>[] p = method.getParameterTypes();
                 if (p.length == 4 && p[0] == String.class
                         && p[1] == sNativePageClass && p[2] == sTabImpl
                         && method.getReturnType() == sNativePageClass) {
+                    if (match != null) {
+                        Log.w(TAG, "CEM extensions tab graft: several factory "
+                                + "implementations on " + concrete.getName()
+                                + "; refusing to choose");
+                        return null;
+                    }
                     method.setAccessible(true);
-                    return method;
+                    match = method;
                 }
             }
         }
-        return null;
+        return match;
     }
 
     @Nullable

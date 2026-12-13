@@ -1,71 +1,57 @@
 {
-  "schema": "cem.official-chrome-g6-extensions-ui/1",
+  "schema": "cem.official-chrome-g6-extensions-ui/2",
   "serial": "9acdf429",
-  "run_id": "20261212T093407Z",
+  "run_id": "20261213T124402Z",
   "checks": [
+    {
+      "check": "profile-reset",
+      "pass": true,
+      "detail": "Success"
+    },
+    {
+      "check": "fixture-installed",
+      "pass": true,
+      "detail": "ok=True id=pphkcciagenkdnmodlobhmehlokpppdl"
+    },
     {
       "check": "toolbar-entry-injected",
       "pass": true,
-      "detail": "12-12 17:34:06.722 10357 10357 I CEM     : CEM toolbar entry injected: container=id=toolbar_buttons children=4 button=162px"
+      "detail": "12-13 20:44:03.784 25312 25312 I CEM     : CEM toolbar entry injected: container=id=toolbar_buttons children=4 index=2 button=162px"
     },
     {
       "check": "engine-session-ready",
       "pass": true,
-      "detail": "12-12 17:34:07.229 10357 10511 I CEM     : CEM engine session 7e3f1160-3c69-4445-ab22-5dbdf46eb999 gen=0 caps=16"
+      "detail": "12-13 20:44:04.353 25312 25398 I CEM     : CEM engine session 5707b0b9-4b01-4429-8f3a-9c8a8eab74d8 gen=0 caps=19"
     },
     {
       "check": "engine-registry-probe",
       "pass": true,
-      "detail": "12-12 17:34:07.466 10357 10446 I CEM     : CEM engine registry probe: count=3 first=cchinagccheacnebkpnajdbcjecddcho"
+      "detail": "12-13 20:44:04.581 25312 25400 I CEM     : CEM engine registry probe: count=1 first=pphkcciagenkdnmodlobhmehlokpppdl"
     },
     {
-      "check": "toolbar-entry-visible",
+      "check": "menu-opened-in-host",
       "pass": true,
-      "detail": "accessibility node [1278,120][1440,309]"
-    },
-    {
-      "check": "menu-opened",
-      "pass": true,
-      "detail": "12-12 17:34:11.068 10357 10357 I CEM     : CEM extensions menu rows=3 enabled=3 first=cchinagccheacnebkpnajdbcjecddcho"
+      "detail": "manage row present; resumed=com.android.chrome"
     },
     {
       "check": "menu-rows-match-registry",
       "pass": true,
-      "detail": "menu rows=3 registry count=3"
+      "detail": "registry=1 row=[277,781][1150,844]"
     },
     {
-      "check": "menu-shown-in-host",
+      "check": "menu-stays-in-chrome",
       "pass": true,
-      "detail": "marker found"
+      "detail": "resumed=com.android.chrome"
     },
     {
       "check": "screenshot-captured",
       "pass": true,
       "detail": "/home/ywpc/Project/Code/自用工具/Chromorph/artifacts/official-chrome-g6-extensions-ui.png"
-    },
-    {
-      "check": "menu-toggle-visible",
-      "pass": true,
-      "detail": "[1201,601][1359,692]"
-    },
-    {
-      "check": "menu-toggle-applied",
-      "pass": true,
-      "detail": "12-12 17:34:14.413 10357 10357 I CEM     : CEM extensions menu toggled id=cchinagccheacnebkpnajdbcjecddcho enabled=false ok=true"
-    },
-    {
-      "check": "menu-toggle-refresh",
-      "pass": true,
-      "detail": "12-12 17:34:14.429 10357 10357 I CEM     : CEM extensions menu rows=3 enabled=2 first=cchinagccheacnebkpnajdbcjecddcho expected enabled=2"
-    },
-    {
-      "check": "menu-toggle-restored",
-      "pass": true,
-      "detail": "12-12 17:34:16.785 10357 10357 I CEM     : CEM extensions menu toggled id=cchinagccheacnebkpnajdbcjecddcho enabled=true ok=true"
     }
   ],
   "failed": 0,
+  "fixture_id": "pphkcciagenkdnmodlobhmehlokpppdl",
   "screenshot": "/home/ywpc/Project/Code/自用工具/Chromorph/artifacts/official-chrome-g6-extensions-ui.png",
   "logcat": "/home/ywpc/Project/Code/自用工具/Chromorph/artifacts/official-chrome-g6-extensions-ui-logcat.txt",
-  "passed": 12
+  "passed": 9
 }

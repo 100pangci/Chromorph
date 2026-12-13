@@ -32,6 +32,11 @@
 8. 宿主 hook 必须基于反射、方法签名或特征匹配；禁止硬编码混淆类名、方法序号、偏移或 Chrome 版本。
 9. 上游派生组件必须有机器可读的来源记录（`provenance/upstream-provenance.json`）：上游仓库／提交、原始路径、blob 与文件哈希、派生规则及适配补丁。
 10. 上游同步必须经 `upstream-watch.yml` → `upstream-sync.yml` → PR 流程；同步工具不得直接推送 `main`，冲突时保留原锁文件并输出冲突报告。
+11. `chrome://extensions` 必须是宿主真实标签的 `NativePage`／标签内容区；不得退回 Activity 根覆盖层、`PopupWindow` 或自绘 UI 替代上游页面。
+12. 导航同步不得用固定时间窗口猜测语义；`reload`／`download`／`notifyHidingWithBack` 等同形状槽位必须有签名或调用关系证据，候选歧义时 fail-closed。
+13. 宿主能力发现失败或候选不唯一时不得采用未经真实验证的候选；解析失败只禁用受影响能力，其余能力继续工作。
+14. 禁止以 URL 相等代替标签、文档或导航条目身份；迟到、过期、重复事件不得影响新文档或新运行时会话。
+15. 权限、`activeTab`、站点授权与标签级 action 状态必须 fail-closed；无法可靠判定时明确返回不可用，不得虚假成功或静默降级。
 
 ## 验收纪律
 

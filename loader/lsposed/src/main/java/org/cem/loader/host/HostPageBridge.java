@@ -19,11 +19,13 @@ import java.lang.reflect.Method;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -63,17 +65,35 @@ public final class HostPageBridge {
     private static final long POLL_INTERVAL_MS = 750;
     private static final long AUTH_REFRESH_MS = 15_000;
 
-    /** One authorized page: the tab whose document this object represents. */
+    /**
+     * One authorized page: the document this object represents.
+     *
+     * <p>The interface keeps only logical identity — the tab/document snapshot
+     * it was injected for, never a live TabImpl or WebContents. Every entry
+     * point re-reads the tab from {@link HostTabBridge} and compares document
+     * generations, so a call arriving from a document Chrome already replaced
+     * fails closed even when the origin and the URL stay the same.
+     */
     public static final class PageInterface {
-        private final HostTabBridge.TabView tab;
+        private final HostTabContext document;
+        private final long profileId;
+        private final int hostTabId;
+        private final long logicalId;
+        private final long tabGeneration;
         private final String origin;
         private final String extensionId;
         private final Map<String, String> results =
                 Collections.synchronizedMap(new LinkedHashMap<String, String>());
         private final AtomicLong ids = new AtomicLong();
 
-        PageInterface(HostTabBridge.TabView tab, String origin, String extensionId) {
-            this.tab = tab;
+        PageInterface(HostTabContext document, long profileId, int hostTabId,
+                      long logicalId, long tabGeneration, String origin,
+                      String extensionId) {
+            this.document = document;
+            this.profileId = profileId;
+            this.hostTabId = hostTabId;
+            this.logicalId = logicalId;
+            this.tabGeneration = tabGeneration;
             this.origin = origin;
             this.extensionId = extensionId;
         }
@@ -84,7 +104,7 @@ public final class HostPageBridge {
             Map<String, Object> reply = new LinkedHashMap<>();
             reply.put("ok", true);
             reply.put("origin", origin);
-            reply.put("tabId", tab.hostTabId);
+            reply.put("tabId", hostTabId);
             reply.put("extension", extensionId);
             reply.put("protocol", 1);
             return Json.write(reply);
@@ -117,7 +137,16 @@ public final class HostPageBridge {
             if (current == null) {
                 return error("origin", "the tab is no longer live");
             }
-            String currentOrigin = originOf(current.url);
+            HostTabContext currentContext = current.context();
+            if (!currentContext.sameDocumentAs(document)) {
+                // The interface object itself does not carry which document is
+                // asking; the tab's committed document generation does. A call
+                // from a replaced document is refused until the poll injects
+                // the interface again for the new one.
+                return error("document",
+                        "the document that owns this interface is no longer current");
+            }
+            String currentOrigin = currentContext.origin();
             if (!origin.equals(currentOrigin)) {
                 return error("origin", "the document origin is no longer authorized");
             }
@@ -152,7 +181,7 @@ public final class HostPageBridge {
         /** The page reports what it observed; recorded for acceptance evidence. */
         @JavascriptInterface
         public String report(String observation) {
-            Log.i(TAG, "CEM page observed: origin=" + origin + " tab=" + tab.hostTabId
+            Log.i(TAG, "CEM page observed: origin=" + origin + " tab=" + hostTabId
                     + " extension=" + extensionId + " " + observation);
             sLastReport = origin + " " + observation;
             return "{\"ok\":true}";
@@ -160,7 +189,9 @@ public final class HostPageBridge {
 
         private HostTabBridge.TabView currentTab() {
             for (HostTabBridge.TabView view : HostTabBridge.snapshot()) {
-                if (view.hostTabId == tab.hostTabId && view.profileId == tab.profileId) {
+                if (view.hostTabId == hostTabId && view.profileId == profileId
+                        && view.logicalId == logicalId
+                        && view.generation == tabGeneration) {
                     return view;
                 }
             }
@@ -177,8 +208,42 @@ public final class HostPageBridge {
     }
 
     private static final Object LOCK = new Object();
-    private static final Map<Object, Injection> INJECTIONS =
-            Collections.synchronizedMap(new WeakHashMap<Object, Injection>());
+
+    /**
+     * One injector per host tab (one WebContents), keyed by the registry's
+     * logical tab identity rather than by the WebContents object. The value
+     * holds the injector, which natively holds the WebContents, so a
+     * WeakHashMap keyed by WebContents would keep its own key strongly
+     * reachable. Entries are released explicitly when the tab closes
+     * ({@link #onTabRemoved}) and pruned on each poll as a safety net.
+     */
+    // Guarded by LOCK: every access (poll, inject, tab removal) holds it.
+    private static final Map<InjectionKey, Injection> INJECTIONS =
+            new HashMap<InjectionKey, Injection>();
+
+    private static final class InjectionKey {
+        final long logicalId;
+        final long tabGeneration;
+
+        InjectionKey(long logicalId, long tabGeneration) {
+            this.logicalId = logicalId;
+            this.tabGeneration = tabGeneration;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof InjectionKey)) {
+                return false;
+            }
+            InjectionKey key = (InjectionKey) other;
+            return logicalId == key.logicalId && tabGeneration == key.tabGeneration;
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Long.hashCode(logicalId) + Long.hashCode(tabGeneration);
+        }
+    }
     private static final ExecutorService SENDER = Executors.newSingleThreadExecutor(
             new ThreadFactory() {
                 @Override
@@ -209,13 +274,16 @@ public final class HostPageBridge {
     private static final class Injection {
         /** The one JavascriptInjectorImpl this process created for this WebContents. */
         final Object injector;
+        /** The document the current named object was created for. */
+        final HostTabContext document;
         final String origin;
         final String extensionId;
         final Object interfaceObject;
 
-        Injection(Object injector, String origin, String extensionId,
-                  Object interfaceObject) {
+        Injection(Object injector, HostTabContext document, String origin,
+                  String extensionId, Object interfaceObject) {
             this.injector = injector;
+            this.document = document;
             this.origin = origin;
             this.extensionId = extensionId;
             this.interfaceObject = interfaceObject;
@@ -323,6 +391,18 @@ public final class HostPageBridge {
         Log.i(TAG, "CEM page bridge detached from engine: " + reason);
     }
 
+    /**
+     * Releases the injector record for one closed tab. Chrome destroyed the
+     * TabImpl and its WebContents, so the injector is gone with them; called
+     * from {@link HostTabBridge} at the removal observation, independent of
+     * the engine session state.
+     */
+    static void onTabRemoved(long logicalId, long tabGeneration) {
+        synchronized (LOCK) {
+            INJECTIONS.remove(new InjectionKey(logicalId, tabGeneration));
+        }
+    }
+
     @NonNull
     public static String lastReport() {
         return sLastReport;
@@ -372,10 +452,17 @@ public final class HostPageBridge {
         if (System.currentTimeMillis() - sAuthRefreshedAt > AUTH_REFRESH_MS) {
             refreshAuthorization();
         }
-        for (HostTabBridge.TabView tab : HostTabBridge.snapshot()) {
+        List<HostTabBridge.TabView> tabs = HostTabBridge.snapshot();
+        Set<InjectionKey> live = new HashSet<>();
+        for (HostTabBridge.TabView tab : tabs) {
             if (tab.incognito || tab.webContents == null) {
                 continue;
             }
+            // Liveness is independent of the current origin: a tab that is
+            // open but on an unauthorized origin must keep its injector record,
+            // because constructing a second injector for the same WebContents
+            // aborts the browser process.
+            live.add(new InjectionKey(tab.logicalId, tab.generation));
             String origin = originOf(tab.url);
             if (origin == null) {
                 continue;
@@ -385,9 +472,11 @@ public final class HostPageBridge {
                 continue;
             }
             synchronized (LOCK) {
-                Injection existing = INJECTIONS.get(tab.webContents);
+                Injection existing = INJECTIONS.get(
+                        new InjectionKey(tab.logicalId, tab.generation));
                 if (existing != null && existing.origin.equals(origin)
-                        && existing.extensionId.equals(extension)) {
+                        && existing.extensionId.equals(extension)
+                        && existing.document.sameDocumentAs(tab.context())) {
                     continue;
                 }
                 try {
@@ -396,6 +485,12 @@ public final class HostPageBridge {
                     Log.w(TAG, "CEM page bridge injection failed for " + origin + ": " + t);
                 }
             }
+        }
+        // Safety net for tabs whose removal observation raced the poll: a
+        // record whose tab is no longer live cannot be re-injected against a
+        // destroyed WebContents anyway, so it is safe to drop.
+        synchronized (LOCK) {
+            INJECTIONS.keySet().retainAll(live);
         }
     }
 
@@ -411,10 +506,11 @@ public final class HostPageBridge {
                                @NonNull String extensionId) throws Exception {
         // One JavascriptInjectorImpl per WebContents, ever: the native Init
         // CHECKs that no injector exists yet. A second injection (new origin,
-        // new extension, or a restarted engine session) reuses the injector
-        // created the first time and replaces the named object through the
-        // same addInterface call.
-        Injection existing = INJECTIONS.get(tab.webContents);
+        // new extension, a new document, or a restarted engine session) reuses
+        // the injector created the first time and replaces the named object
+        // through the same addInterface call.
+        InjectionKey key = new InjectionKey(tab.logicalId, tab.generation);
+        Injection existing = INJECTIONS.get(key);
         Object injector = existing != null
                 ? existing.injector
                 : sInjectorCtor.newInstance(tab.webContents);
@@ -423,12 +519,15 @@ public final class HostPageBridge {
         if (bad instanceof List && !((List<?>) bad).isEmpty()) {
             throw new IllegalStateException("origin matcher rejected " + origin + ": " + bad);
         }
-        Object iface = new PageInterface(tab, origin, extensionId);
+        HostTabContext document = tab.context();
+        Object iface = new PageInterface(document, tab.profileId, tab.hostTabId,
+                tab.logicalId, tab.generation, origin, extensionId);
         sAddToOrigins.invoke(injector, iface, INTERFACE_NAME, matcher);
-        INJECTIONS.put(tab.webContents, new Injection(injector, origin, extensionId, iface));
+        INJECTIONS.put(key, new Injection(injector, document, origin, extensionId, iface));
         Log.i(TAG, "CEM page bridge injected as " + INTERFACE_NAME + " for " + origin
-                + " (extension " + extensionId + ", tab " + tab.hostTabId + ", "
-                + (existing != null ? "reused injector" : "new injector") + ")");
+                + " (extension " + extensionId + ", tab " + tab.hostTabId
+                + ", doc=" + document.documentGeneration
+                + (existing != null ? ", reused injector" : ", new injector") + ")");
     }
 
     /**

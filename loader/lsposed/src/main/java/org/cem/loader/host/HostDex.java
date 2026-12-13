@@ -846,6 +846,150 @@ public final class HostDex {
         return string(methodIdsNameIdx[methodIdx]);
     }
 
+    // ------------------------------------------------------------------
+    // Bytecode scan: interface call sites
+    // ------------------------------------------------------------------
+
+    /**
+     * One {@code invoke-interface} call site in the shipped host bytecode.
+     *
+     * <p>Used for semantics that cannot be recovered from a method signature
+     * alone. The host's {@code NativePage.reload()}, {@code download()} and
+     * {@code notifyHidingWithBack()} are all separate obfuscated no-argument
+     * void methods; the only sound way to tell which slot the refresh button
+     * reaches is to read which of them {@code TabImpl} itself invokes. The
+     * caller's declaring class and method are taken from the class's
+     * {@code class_data}, so the answer is tied to this exact installed build.
+     */
+    public static final class InterfaceCallSite {
+        public final String callerMethod;
+        public final String callerSignature;
+        public final String calleeClass;
+        public final String calleeName;
+        public final String calleeSignature;
+
+        InterfaceCallSite(String callerMethod, String callerSignature,
+                          String calleeClass, String calleeName,
+                          String calleeSignature) {
+            this.callerMethod = callerMethod;
+            this.callerSignature = callerSignature;
+            this.calleeClass = calleeClass;
+            this.calleeName = calleeName;
+            this.calleeSignature = calleeSignature;
+        }
+
+        @NonNull
+        @Override
+        public String toString() {
+            return callerMethod + callerSignature + " -> "
+                    + calleeClass + "." + calleeName + calleeSignature;
+        }
+    }
+
+    /**
+     * Every {@code invoke-interface} in the methods declared by
+     * {@code callerDescriptor} whose receiver is {@code calleeDescriptor}.
+     *
+     * <p>This is a call-site query, not a name guess: the dex declares exactly
+     * which interface method a caller reaches. If the class is absent, or a
+     * code item is malformed, the result is partial/empty and callers must
+     * treat the semantic as unresolved rather than falling back to "the first
+     * method that looks similar".
+     */
+    @NonNull
+    public List<InterfaceCallSite> interfaceCalls(@NonNull String callerDescriptor,
+                                                  @NonNull String calleeDescriptor) {
+        List<InterfaceCallSite> out = new ArrayList<>();
+        int callerTypeIdx = findTypeIdx(callerDescriptor);
+        int calleeTypeIdx = findTypeIdx(calleeDescriptor);
+        if (callerTypeIdx < 0 || calleeTypeIdx < 0) {
+            return out;
+        }
+        int classDataOff = -1;
+        for (int i = 0; i < classDefsClassIdx.length; i++) {
+            if (classDefsClassIdx[i] == callerTypeIdx) {
+                classDataOff = classDefsClassDataOff[i];
+                break;
+            }
+        }
+        if (classDataOff <= 0) {
+            return out;
+        }
+        int[] cursor = {classDataOff};
+        int staticFields = readUleb128(cursor);
+        int instanceFields = readUleb128(cursor);
+        int directMethods = readUleb128(cursor);
+        int virtualMethods = readUleb128(cursor);
+        for (int i = 0; i < staticFields + instanceFields; i++) {
+            readUleb128(cursor);
+            readUleb128(cursor);
+        }
+        for (int group = 0; group < 2; group++) {
+            int count = group == 0 ? directMethods : virtualMethods;
+            int methodIdx = 0;
+            for (int i = 0; i < count; i++) {
+                int diff = readUleb128(cursor);
+                methodIdx = i == 0 ? diff : methodIdx + diff;
+                int access = readUleb128(cursor);
+                int codeOff = readUleb128(cursor);
+                if (methodIdx < 0 || methodIdx >= methodIdsNameIdx.length || codeOff <= 0) {
+                    continue;
+                }
+                String callerName = string(methodIdsNameIdx[methodIdx]);
+                String callerSignature = methodSignature(methodIdx);
+                if (callerName == null || callerSignature == null) {
+                    continue;
+                }
+                scanInterfaceCalls(codeOff, calleeTypeIdx, callerName, callerSignature, out);
+            }
+        }
+        return out;
+    }
+
+    /** Decodes one code_item for {@code invoke-interface} (35c/3rc) call sites. */
+    private void scanInterfaceCalls(int codeOff, int calleeTypeIdx,
+                                    String callerMethod, String callerSignature,
+                                    List<InterfaceCallSite> out) {
+        if (codeOff < 0 || codeOff + 16 > data.capacity()) {
+            return;
+        }
+        int insnsSize = readInt(data, codeOff + 12);
+        if (insnsSize <= 0 || insnsSize > MAX_DEX_SIZE / 2) {
+            return;
+        }
+        int insnsOff = codeOff + 16;
+        if ((long) insnsOff + (long) insnsSize * 2 > data.capacity()) {
+            return;
+        }
+        int pc = 0;
+        while (pc < insnsSize) {
+            int unit = readUnsignedShort(data, insnsOff + pc * 2);
+            int opcode = unit & 0xFF;
+            int width = instructionWidth(opcode);
+            if (width < 0 || pc + width > insnsSize) {
+                break;
+            }
+            // invoke-interface is 0x72 (35c) / 0x78 (3rc). Other invoke forms
+            // are deliberately ignored: the NativePage slots are dispatched
+            // through the interface, and accepting invoke-virtual here would
+            // let a same-named method on an unrelated class stand in.
+            if (opcode == 0x72 || opcode == 0x78) {
+                int methodIdx = readUnsignedShort(data, insnsOff + (pc + 1) * 2);
+                int calleeClassIdx = (methodIdx >= 0 && methodIdx < methodIdsClassIdx.length)
+                        ? methodIdsClassIdx[methodIdx] : -1;
+                if (calleeClassIdx == calleeTypeIdx) {
+                    String calleeName = methodNameForIdx(methodIdx);
+                    String calleeSignature = methodSignature(methodIdx);
+                    if (calleeName != null && calleeSignature != null) {
+                        out.add(new InterfaceCallSite(callerMethod, callerSignature,
+                                typeName(calleeClassIdx), calleeName, calleeSignature));
+                    }
+                }
+            }
+            pc += width;
+        }
+    }
+
     /**
      * Instruction width in 16-bit units, from the Dalvik instruction format
      * table.

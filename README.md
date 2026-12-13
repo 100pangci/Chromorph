@@ -4,7 +4,7 @@
 
 Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩展框架，而是把上游 Chromium、Thorium 的扩展组件接进宿主进程。上游扩展源码保持完整，本仓库只维护嫁接层。
 
-> **状态：研究原型，Phase 7 M1–M9 与 Phase 8 G3–G8 已在真机闭环。** 官方 Chrome 本身不含扩展系统；Phase 8 的独立扩展运行时 `org.chromorph.extension_runtime`（Chromium 159 扩展栈）提供真实运行时，LSPosed 模块把官方 Chrome 的标签、网络、页面以及扩展工具栏入口、菜单与 action 按钮接进去。已经真机验证：扩展管理、storage/action/event/DNR、宿主能力、tabs 事件、进程内 CDP、官方 Chrome 流量的 DNR block/allow/redirect、页面 ↔ MV3 service worker 双向消息、Chrome 工具栏内的扩展入口、菜单与真实 action badge/icon/click，以及签名 CRX3 安装、运行与重启恢复。G7 的 action Popup 与 `chrome://extensions` 已在 Chrome 标签内容区域承载真实上游页面，焦点保持、Chrome 菜单覆盖、深链与横竖屏切换均已真机复验。**仍是研究原型**：安装确认 UI 与真实第三方扩展未验收。详见 [`docs/STATUS.md`](docs/STATUS.md)。
+> **状态：研究原型，Phase 7 M1–M9 与 Phase 8 G3–G8 / Phase 8.1 已在真机闭环。** 官方 Chrome 本身不含扩展系统；Phase 8 的独立扩展运行时 `org.chromorph.extension_runtime`（Chromium 159 扩展栈）提供真实运行时，LSPosed 模块把官方 Chrome 的标签、网络、页面以及扩展工具栏入口、菜单与 action 按钮接进去。已经真机验证：扩展管理、storage/action/event/DNR、宿主能力、tabs 事件、进程内 CDP、官方 Chrome 流量的 DNR block/allow/redirect、页面 ↔ MV3 service worker 双向消息、Chrome 工具栏内的扩展入口、上游扩展菜单与真实 action badge/icon/click、按 `extensions.pinned_extensions` 自动固定与按 pref 顺序绘制，以及签名 CRX3 安装、运行与重启恢复。G7 的 action Popup 与 `chrome://extensions` 已在 Chrome 标签内容区域承载真实上游页面；Phase 8.1 统一了宿主上下文、标签/文档身份与导航条目身份合同，并在官方 158 上对无法可靠发现的 commit 身份与同形状 NativePage 槽位保持 fail-closed。**仍是研究原型**：安装确认 UI 与真实第三方扩展未验收，运行时页面内部 IME/无障碍/文本选择尚未建立 RemotePage 交互边界。详见 [`docs/STATUS.md`](docs/STATUS.md)。
 
 ## 这个项目证明了什么
 
@@ -17,7 +17,8 @@ Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩�
 | 同版本号**不等于**同一二进制 | 官方 158 与 Titanium 158 版本相同，签名、build-id、J/N 表均不同；三者 C++ 动态导出都是 0 |
 | 官方 Chrome 的流量可以服从引擎的真实 DNR 决策 | M8 真机：`CompositeMatcher` 决策经 CDP Fetch 施加，block 页面出现 `ERR_BLOCKED_BY_CLIENT`，allow/redirect/no-match 各按规则落地 |
 | 官方 Chrome 的页面可以与引擎的真实 MV3 service worker 双向消息 | M9 真机：`runtime.onMessageExternal` 端到端 13–116 ms；SW 自己的 storage 记录同一 nonce 与 `hasTab=false` |
-| 官方 Chrome 内可以呈现上游扩展工具栏入口、菜单与 action 按钮 | G6 真机 12/12 + action 17/17：`toolbar_buttons` 特征匹配注入、菜单行数与真实 registry 一致、行内开关完成禁用→刷新→恢复、真实 icon/badge 点击闭环到 `action.onClicked` |
+| 官方 Chrome 内可以呈现上游扩展工具栏入口、菜单与 action 按钮 | G6 真机 9/9 菜单 + 18/18 action：`toolbar_buttons` 特征匹配注入、移植后的上游菜单行数与真实 registry 一致且无第二 Activity、只绘制 `extensions.pinned_extensions` 中的 action 并按 pref 顺序排列、真实 icon/badge 点击闭环到 `action.onClicked` |
+| 宿主导航与文档身份合同可以 fail-closed 地工作 | Phase 8.1 真机 11/11：管理页经宿主 `TabCreator` 成为真实标签 `NativePage`、两个管理标签独立运行时页面、运行时报告 `NavigationEntry` 身份；官方 158 无 navigation-commit Java 面时明确 `entry identity disabled`，同形状 NativePage 槽位 `refusing to choose`，不以 URL 或首个候选替代 |
 | 签名 CRX3 可以安装、运行并跨进程重启恢复 | G8 真机 19/19：上游 `CrxInstaller` 校验签名与 ID、SW 外部消息/storage、typed 签名拒绝、prefs 重建 |
 | 生产运行时可以从干净上游 + 声明补丁重建 | `artifacts/clean-reconstruction.json`：18 个 `chromorph-legacy` 补丁应用后 333 个文件 SHA-256 全部一致；生产栈只需 3 个 Thorium 补丁 + 4 个 Chromorph 补丁 |
 | 生产 GN 闭包不含浏览器产品目标 | `tools/analysis/architecture_gates.py` 实测 17831 个目标中 0 个 `//chrome/android`、`//chrome/browser`、`//chrome/test`、`//content/shell`、`//headless` |

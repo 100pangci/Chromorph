@@ -180,20 +180,28 @@ final class ExtensionPopupController {
         if ("navigate".equals(op)) {
             String popupId = stringField(request, "popup_id");
             String url = stringField(request, "url");
+            Object rawEntryId = request.get("entry_id");
+            long entryId = rawEntryId instanceof Number
+                    ? ((Number) rawEntryId).longValue() : -1L;
             if (popupId.isEmpty()) {
                 return error("page navigate needs popup_id");
             }
             if (!url.startsWith("chrome://extensions")) {
                 return error("page navigate needs a chrome://extensions URL");
             }
+            // entryId is the runtime NavigationEntry identity the host
+            // mapped; a negative value means "load this URL as a new
+            // document". A stale id fails in native instead of guessing.
             if (!ExtensionRuntimeServiceJni.get()
-                    .nativePopupNavigatePage(popupId, url)) {
-                return error("page navigate failed for " + popupId);
+                    .nativePopupNavigatePage(popupId, url, entryId)) {
+                return error("page navigate failed for " + popupId
+                        + " entry=" + entryId);
             }
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("ok", Boolean.TRUE);
             result.put("popup_id", popupId);
             result.put("url", url);
+            result.put("entry_id", entryId);
             return Json.write(result);
         }
         return handle(requestJson);

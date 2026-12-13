@@ -24,7 +24,10 @@ import android.widget.TextView;
 import org.cem.loader.R;
 import org.cem.loader.annotations.NonNull;
 import org.cem.loader.annotations.Nullable;
+import org.cem.loader.host.HostTabBridge;
+import org.cem.loader.host.HostTabContext;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -53,7 +56,16 @@ import java.util.WeakHashMap;
 final class ExtensionActionButtons {
 
     private static final String TAG = "CEM";
+    /**
+     * The poll is the compatibility fallback for the host's missing upstream
+     * action observers; every user-visible change (pin/unpin, click, menu
+     * mutation) refreshes immediately through {@link #notifyStateChanged()}.
+     * Failures back off exponentially up to {@link #MAX_REFRESH_DELAY_MS}, so a
+     * detached engine does not turn into an unbounded retry loop, and a
+     * successful answer resets the cadence.
+     */
     private static final long REFRESH_DELAY_MS = 3_000;
+    private static final long MAX_REFRESH_DELAY_MS = 60_000;
     /**
      * Upstream {@code ExtensionActionListMediator} only shows as many pinned
      * actions as fit in the width the toolbar grants it
@@ -67,8 +79,18 @@ final class ExtensionActionButtons {
     private static final int BADGE_HEIGHT_DP = 14;
     private static final int BADGE_TEXT_SIZE_SP = 11;
 
-    private static final Map<Activity, ExtensionActionButtons> CONTROLLERS =
-            Collections.synchronizedMap(new WeakHashMap<Activity, ExtensionActionButtons>());
+    /**
+     * Controllers by activity. The value is weak as well: the controller holds
+     * the activity, its toolbar container and its views, so a strong value
+     * would keep the weak key reachable and the activity would never be
+     * collected. Explicit release happens in {@link #detach(Activity)} and when
+     * the container leaves the window.
+     */
+    private static final Map<Activity, WeakReference<ExtensionActionButtons>> CONTROLLERS =
+            Collections.synchronizedMap(
+                    new WeakHashMap<Activity, WeakReference<ExtensionActionButtons>>());
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private final Activity activity;
     private final Context ui;
@@ -81,6 +103,12 @@ final class ExtensionActionButtons {
     private final Map<String, View> actionViews = new HashMap<>();
 
     private boolean requestInFlight;
+    /** Tab/document identity captured when the in-flight request started. */
+    private @Nullable HostTabContext requestContext;
+    /** Consecutive failed action reads; drives the bounded poll backoff. */
+    private int consecutiveFailures;
+    /** True while the toolbar container is detached from the window. */
+    private boolean paused;
     /** The action's popup currently open in this activity, or null. */
     private @Nullable ExtensionPopupWindow openPopup;
     /**
@@ -90,15 +118,36 @@ final class ExtensionActionButtons {
      */
     private String lastSignature;
 
+    /** Runs one scheduled refresh; rescheduling happens from its result. */
     private final Runnable refreshRunnable = new Runnable() {
         @Override
         public void run() {
             refresh();
-            if (!activity.isFinishing() && !activity.isDestroyed()) {
-                handler.postDelayed(this, REFRESH_DELAY_MS);
-            }
         }
     };
+
+    /**
+     * Stops the poll and closes the popup while the strip is out of the
+     * window, and resumes on reattach. Chrome's toolbar can leave the
+     * hierarchy (layout swaps, activity teardown) without any lifecycle method
+     * running, so the view tree itself is the reliable signal here.
+     */
+    private final View.OnAttachStateChangeListener attachListener =
+            new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(View v) {
+                    if (!paused) {
+                        return;
+                    }
+                    paused = false;
+                    refresh();
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(View v) {
+                    pause();
+                }
+            };
 
     private ExtensionActionButtons(@NonNull Activity activity, @NonNull Context ui,
                                    @NonNull ViewGroup container, @NonNull View menuButton,
@@ -120,39 +169,134 @@ final class ExtensionActionButtons {
                        @NonNull ViewGroup container, @NonNull View menuButton,
                        @NonNull ExtensionsDataSource source) {
         synchronized (CONTROLLERS) {
-            ExtensionActionButtons existing = CONTROLLERS.get(activity);
-            if (existing != null) {
+            WeakReference<ExtensionActionButtons> ref = CONTROLLERS.get(activity);
+            ExtensionActionButtons existing = ref == null ? null : ref.get();
+            if (existing != null && existing.container == container) {
                 existing.refresh();
                 return;
             }
             ExtensionActionButtons controller =
                     new ExtensionActionButtons(activity, ui, container, menuButton, source);
-            CONTROLLERS.put(activity, controller);
-            controller.refresh();
-            controller.handler.postDelayed(controller.refreshRunnable, REFRESH_DELAY_MS);
+            CONTROLLERS.put(activity, new WeakReference<>(controller));
+            container.addOnAttachStateChangeListener(controller.attachListener);
+            controller.paused = !container.isAttachedToWindow();
+            if (!controller.paused) {
+                controller.refresh();
+            }
+        }
+    }
+
+    /**
+     * Stops one activity's controller explicitly (activity destruction). The
+     * weak map would eventually release it, but the poll and an open popup are
+     * freed here without waiting for GC.
+     */
+    static void detach(@NonNull Activity activity) {
+        ExtensionActionButtons controller = null;
+        synchronized (CONTROLLERS) {
+            WeakReference<ExtensionActionButtons> ref = CONTROLLERS.remove(activity);
+            if (ref != null) {
+                controller = ref.get();
+            }
+        }
+        if (controller == null) {
+            return;
+        }
+        controller.paused = true;
+        controller.handler.removeCallbacksAndMessages(null);
+        controller.container.removeOnAttachStateChangeListener(controller.attachListener);
+        if (controller.openPopup != null) {
+            controller.openPopup.close();
+            controller.openPopup = null;
+        }
+    }
+
+    /**
+     * Refreshes every live toolbar immediately. Called after an observed
+     * extension-state change (pin/unpin, action click, menu mutation) so the
+     * strip does not wait for the compatibility poll.
+     */
+    static void notifyStateChanged() {
+        Runnable task = new Runnable() {
+            @Override
+            public void run() {
+                List<ExtensionActionButtons> live = new ArrayList<>();
+                synchronized (CONTROLLERS) {
+                    for (WeakReference<ExtensionActionButtons> ref
+                            : CONTROLLERS.values()) {
+                        ExtensionActionButtons controller = ref.get();
+                        if (controller != null) {
+                            live.add(controller);
+                        }
+                    }
+                }
+                for (ExtensionActionButtons controller : live) {
+                    controller.refresh();
+                }
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            task.run();
+        } else {
+            MAIN.post(task);
+        }
+    }
+
+    private void pause() {
+        paused = true;
+        handler.removeCallbacks(refreshRunnable);
+        if (openPopup != null) {
+            openPopup.close();
+            openPopup = null;
         }
     }
 
     private void refresh() {
-        if (requestInFlight || activity.isFinishing() || activity.isDestroyed()) {
+        if (paused || requestInFlight || activity.isFinishing() || activity.isDestroyed()) {
             return;
         }
         requestInFlight = true;
+        requestContext = HostTabBridge.activeTabContext();
         source.actions(new ExtensionsDataSource.ActionCallback() {
             @Override
             public void onResult(@NonNull List<ExtensionsDataSource.Action> actions,
                                  String error) {
                 requestInFlight = false;
-                if (activity.isFinishing() || activity.isDestroyed()) {
+                HostTabContext captured = requestContext;
+                requestContext = null;
+                if (paused || activity.isFinishing() || activity.isDestroyed()) {
                     return;
                 }
                 if (error != null) {
+                    consecutiveFailures++;
                     Log.w(TAG, "CEM toolbar actions unavailable: " + error);
+                    scheduleNextRefresh();
                     return;
                 }
+                // The answer was computed for one tab document. If Chrome
+                // committed a new document while it was in flight, painting it
+                // would show the previous document's state; ask again for the
+                // current one instead.
+                HostTabContext current = HostTabBridge.activeTabContext();
+                if (captured != null && current != null
+                        && !current.sameDocumentAs(captured)) {
+                    refresh();
+                    return;
+                }
+                consecutiveFailures = 0;
                 apply(actions);
+                scheduleNextRefresh();
             }
         });
+    }
+
+    private void scheduleNextRefresh() {
+        handler.removeCallbacks(refreshRunnable);
+        if (paused || activity.isFinishing() || activity.isDestroyed()) {
+            return;
+        }
+        long delay = REFRESH_DELAY_MS << Math.min(consecutiveFailures, 4);
+        handler.postDelayed(refreshRunnable, Math.min(delay, MAX_REFRESH_DELAY_MS));
     }
 
     private void apply(@NonNull List<ExtensionsDataSource.Action> actions) {
@@ -330,9 +474,12 @@ final class ExtensionActionButtons {
      */
     static void openActionPopup(@NonNull Activity activity, @NonNull View fallbackAnchor,
                                 @NonNull String actionId) {
-        ExtensionActionButtons controller;
+        ExtensionActionButtons controller = null;
         synchronized (CONTROLLERS) {
-            controller = CONTROLLERS.get(activity);
+            WeakReference<ExtensionActionButtons> ref = CONTROLLERS.get(activity);
+            if (ref != null) {
+                controller = ref.get();
+            }
         }
         if (controller == null) {
             Log.i(TAG, "CEM action popup: no toolbar controller for " + actionId);

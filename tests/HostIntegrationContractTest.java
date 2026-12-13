@@ -1,0 +1,312 @@
+// Copyright 2026 The Chromorph Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Same package as the classes under test; these are pure-Java host-contract
+// types with no Android dependencies, so the whole test runs on a plain JVM.
+package org.cem.loader.host;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Offline contract test for the host-integration identity model.
+ *
+ * <p>These are the invariants that Phase 8.1's navigation work depends on and
+ * that a device test cannot exhaust cheaply: repeated URLs as distinct
+ * entries, same-document push/replace semantics, forward-history pruning,
+ * pending mirror/host-led correlation, document-generation identity (never URL
+ * equality), and the deterministic NativePage refresh-slot classification.
+ *
+ * <p>Run by tests/run_tests.py; exit code 0 iff every assertion holds.
+ */
+public final class HostIntegrationContractTest {
+
+    private static int failures;
+
+    public static void main(String[] args) {
+        navigationMirrorIdentity();
+        navigationMirrorPendingCorrelation();
+        navigationMirrorPruning();
+        navigationMirrorIsolationAndLateCommits();
+        hostTabContextIdentity();
+        nativePageSemanticsClassification();
+        if (failures > 0) {
+            System.err.println(failures + " assertion(s) failed");
+            System.exit(1);
+        }
+        System.out.println("OK");
+    }
+
+    // ------------------------------------------------------------------
+    // NavigationMirror
+    // ------------------------------------------------------------------
+
+    /** Two entries with the same URL stay distinct because identity is the id. */
+    private static void navigationMirrorIdentity() {
+        NavigationMirror mirror = new NavigationMirror();
+        String url = "chrome-native://extensions/?id=abc";
+        mirror.beginMirror(10, url);
+        expect("first same-URL mirror", 10, mirror.completeMirror(0, 1, url));
+        mirror.beginMirror(20, url);
+        expect("second same-URL mirror", 20, mirror.completeMirror(1, 2, url));
+
+        expect("host 0 -> runtime 10", 10, mirror.runtimeEntryForHost(0));
+        expect("host 1 -> runtime 20", 20, mirror.runtimeEntryForHost(1));
+        expect("runtime 20 -> host 1", 1, mirror.hostEntryForRuntime(20));
+        expect("runtime 20 -> host 1 (by another id)", 1,
+                mirror.hostEntryForRuntime(20));
+        expect("unknown runtime id", NavigationMirror.NONE,
+                mirror.hostEntryForRuntime(999));
+        expect("unknown host index", NavigationMirror.NONE,
+                mirror.runtimeEntryForHost(9));
+
+        // A host-led entry with no runtime counterpart yet maps when the
+        // runtime reports its commit, not when the request is sent.
+        mirror.beginHostLedNavigation(2, "chrome-native://extensions/?id=zz");
+        expect("host-led accepted", true,
+                mirror.completeHostLedNavigation(
+                        30, "chrome-native://extensions/?id=zz"));
+        expect("host-led mapping", 30, mirror.runtimeEntryForHost(2));
+        expect("host-led mapping reverse", 2, mirror.hostEntryForRuntime(30));
+    }
+
+    /** Pending mirrors complete in order; cancellations leave no identity. */
+    private static void navigationMirrorPendingCorrelation() {
+        NavigationMirror mirror = new NavigationMirror();
+        mirror.beginMirror(10, "chrome-native://extensions/a");
+        mirror.beginMirror(20, "chrome-native://extensions/b");
+        expect("first pending completes", 10,
+                mirror.completeMirror(0, 2, "chrome-native://extensions/a"));
+        expect("second pending completes", 20,
+                mirror.completeMirror(1, 2, "chrome-native://extensions/b"));
+        expect("pending queue drained", false, mirror.hasPendingMirror());
+
+        // A cancelled mirror must not map anything later, even at the same URL.
+        mirror.beginMirror(30, "chrome-native://extensions/c");
+        mirror.cancelMirror(30);
+        expect("cancelled mirror does not complete", NavigationMirror.NONE,
+                mirror.completeMirror(2, 3, "chrome-native://extensions/c"));
+        expect("cancelled mirror drained", false, mirror.hasPendingMirror());
+
+        // A host-led request whose runtime answer never comes is dropped too.
+        mirror.beginHostLedNavigation(3, "chrome-native://extensions/d");
+        expect("host-led is pending", true, mirror.hasPendingHostLedNavigation());
+        mirror.cancelHostLedNavigation();
+        expect("host-led cancelled", false, mirror.hasPendingHostLedNavigation());
+        expect("cancelled host-led maps nothing", NavigationMirror.NONE,
+                mirror.runtimeEntryForHost(3));
+
+        // Completing a mirror clears a stale host-led request: the commit that
+        // arrived is the authority.
+        mirror.beginHostLedNavigation(4, "chrome-native://extensions/e");
+        mirror.beginMirror(40, "chrome-native://extensions/f");
+        expect("mirror completes while host-led pending", 40,
+                mirror.completeMirror(5, 6, "chrome-native://extensions/f"));
+        expect("mirror completion clears host-led", false,
+                mirror.hasPendingHostLedNavigation());
+
+        // Pending mirrors are bounded; the oldest is dropped, never the newest.
+        NavigationMirror bounded = new NavigationMirror();
+        for (int i = 0; i < 20; i++) {
+            bounded.beginMirror(100 + i, "chrome-native://extensions/p" + i);
+        }
+        expect("bounded queue drops oldest", NavigationMirror.NONE,
+                bounded.completeMirror(0, 1, "chrome-native://extensions/p0"));
+        expect("bounded queue keeps newest", 119,
+                bounded.completeMirror(1, 2, "chrome-native://extensions/p19"));
+    }
+
+    /** Forward mappings are dropped only for a new navigation, not history. */
+    private static void navigationMirrorPruning() {
+        NavigationMirror mirror = new NavigationMirror();
+        mirror.beginMirror(10, "chrome-native://extensions/0");
+        mirror.completeMirror(0, 4, "chrome-native://extensions/0");
+        mirror.beginMirror(20, "chrome-native://extensions/1");
+        mirror.completeMirror(1, 4, "chrome-native://extensions/1");
+        mirror.beginMirror(30, "chrome-native://extensions/3");
+        mirror.completeMirror(3, 4, "chrome-native://extensions/3");
+
+        // Back/Forward keeps every entry mapping.
+        mirror.onHostChosenCommit(0, 4, NavigationMirror.TRANSITION_FORWARD_BACK);
+        expect("forward-back keeps entry 1", 20, mirror.runtimeEntryForHost(1));
+        expect("forward-back keeps entry 3", 30, mirror.runtimeEntryForHost(3));
+
+        // Reload keeps every entry mapping too.
+        mirror.onHostChosenCommit(1, 4, NavigationMirror.TRANSITION_RELOAD);
+        expect("reload keeps entry 3", 30, mirror.runtimeEntryForHost(3));
+
+        // A new navigation at index 2 truncates everything after it.
+        mirror.onHostChosenCommit(2, 3, 0);
+        expect("new navigation keeps index 0", 10, mirror.runtimeEntryForHost(0));
+        expect("new navigation keeps index 1", 20, mirror.runtimeEntryForHost(1));
+        expect("new navigation drops index 3", NavigationMirror.NONE,
+                mirror.runtimeEntryForHost(3));
+
+        // Reset wipes the identity space (a new runtime page).
+        mirror.reset();
+        expect("reset drops index 0", NavigationMirror.NONE,
+                mirror.runtimeEntryForHost(0));
+        expectSnapshotEmpty(mirror);
+    }
+
+    /**
+     * Independent management tabs never share identity; late or superseded
+     * host commits map nothing; a replaced host entry loses its old identity.
+     */
+    private static void navigationMirrorIsolationAndLateCommits() {
+        NavigationMirror first = new NavigationMirror();
+        NavigationMirror second = new NavigationMirror();
+        String url = "chrome-native://extensions/?id=abc";
+        first.beginMirror(10, url);
+        second.beginMirror(10, url);
+        expect("tab 1 mirrors the same URL", 10, first.completeMirror(0, 1, url));
+        expect("tab 2 mirrors the same URL", 10, second.completeMirror(0, 1, url));
+        expect("tab 1 mapping", 10, first.runtimeEntryForHost(0));
+        expect("tab 2 mapping", 10, second.runtimeEntryForHost(0));
+        expect("tab 1 never sees tab 2's epoch", 2L, first.epoch());
+
+        // Two runtime commits raced; the host committed the second first.
+        NavigationMirror late = new NavigationMirror();
+        late.beginMirror(40, "chrome-native://extensions/a");
+        late.beginMirror(50, "chrome-native://extensions/b");
+        expect("later commit completes first", 50,
+                late.completeMirror(1, 2, "chrome-native://extensions/b"));
+        expect("superseded commit maps nothing", NavigationMirror.NONE,
+                late.completeMirror(0, 2, "chrome-native://extensions/a"));
+        expect("superseded commit leaves no mapping", NavigationMirror.NONE,
+                late.runtimeEntryForHost(0));
+
+        // A new navigation at a mapped host index replaces that entry.
+        NavigationMirror replace = new NavigationMirror();
+        replace.beginMirror(60, "chrome-native://extensions/x");
+        replace.completeMirror(3, 4, "chrome-native://extensions/x");
+        expect("entry mapped before replacement", 60, replace.runtimeEntryForHost(3));
+        replace.onHostChosenCommit(3, 4, 0);
+        expect("new navigation drops the replaced entry", NavigationMirror.NONE,
+                replace.runtimeEntryForHost(3));
+    }
+
+    private static void expectSnapshotEmpty(NavigationMirror mirror) {
+        Map<Integer, Integer> snapshot = mirror.snapshot();
+        if (!snapshot.isEmpty()) {
+            fail("reset", "snapshot not empty: " + snapshot);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // HostTabContext
+    // ------------------------------------------------------------------
+
+    private static HostTabContext context(long docGen, long navGen, String session,
+                                          long sessionGen) {
+        return new HostTabContext(1, -1, 7, 70, 3, 2, navGen, docGen,
+                "https://example.com/", "Example", true, true, false,
+                session, sessionGen);
+    }
+
+    /** One tab identity with explicit profile/tab/logical/tab-generation. */
+    private static HostTabContext tabContext(long profileId, int tabId, long logicalId,
+                                             long tabGeneration) {
+        return new HostTabContext(profileId, -1, tabId, logicalId, tabGeneration,
+                0, 1, 1, "https://example.com/", "Example", true, true,
+                profileId == 2, "s1", 1);
+    }
+
+    /** URL equality is not document identity; generations are. */
+    private static void hostTabContextIdentity() {
+        HostTabContext a = context(4, 4, "s1", 1);
+        HostTabContext same = context(4, 4, "s1", 1);
+        HostTabContext newDocument = context(5, 5, "s1", 1);
+        HostTabContext newNavigation = context(4, 5, "s1", 1);
+        expect("same document", true, a.sameDocumentAs(same));
+        expect("same URL, new document", false, a.sameDocumentAs(newDocument));
+        expect("same document, new navigation", false, a.sameDocumentAs(newNavigation));
+        expect("null is not the same document", false, a.sameDocumentAs(null));
+
+        expect("fresh snapshot is not stale", false, a.isStaleAgainst(same));
+        expect("null current makes snapshot stale", true, a.isStaleAgainst(null));
+        expect("older session generation is stale", true,
+                a.isStaleAgainst(context(4, 4, "s1", 2)));
+        expect("other session is stale", true, a.isStaleAgainst(context(4, 4, "s2", 1)));
+        expect("older document is stale", true, a.isStaleAgainst(newDocument));
+
+        // A closed and reopened tab may reuse Chrome's host tab id; the tab
+        // generation (and logical id) is what keeps the two apart.
+        HostTabContext original = tabContext(1, 7, 70, 3);
+        expect("reused host tab id, new generation", false,
+                original.sameDocumentAs(tabContext(1, 7, 71, 4)));
+        expect("same tab identity in a different profile", false,
+                original.sameDocumentAs(tabContext(2, 7, 70, 3)));
+        expect("identical identity", true,
+                original.sameDocumentAs(tabContext(1, 7, 70, 3)));
+
+        expect("origin is lower-case host", "https://example.com",
+                HostTabContext.originOf("HTTPS://Example.COM/path?q=1"));
+        expect("opaque scheme has no origin", null,
+                HostTabContext.originOf("chrome-native://extensions/"));
+        expect("missing URL has no origin", null, HostTabContext.originOf(""));
+    }
+
+    // ------------------------------------------------------------------
+    // NativePageSemantics
+    // ------------------------------------------------------------------
+
+    interface FakeNativePage {
+        void reload();
+        void download();
+        void notifyHidingWithBack();
+    }
+
+    private static void nativePageSemanticsClassification() {
+        List<String> names = new java.util.ArrayList<>(
+                NativePageSemantics.sameShapeSlots(FakeNativePage.class));
+        java.util.Collections.sort(names);
+        expect("same-shape slots", "[download, notifyHidingWithBack, reload]",
+                names.toString());
+
+        String tabImpl = "org.chromium.chrome.browser.tab.TabImpl";
+        // A resolved slot is decisive; no other same-shape slot is refresh.
+        expect("resolved reload", NativePageSemantics.RELOAD,
+                NativePageSemantics.classify("reload", true, "reload",
+                        tabImpl, tabImpl, true));
+        expect("resolved download ignored", NativePageSemantics.IGNORE,
+                NativePageSemantics.classify("download", true, "reload",
+                        tabImpl, tabImpl, true));
+
+        // Without bytecode evidence the immediate caller is the signal.
+        expect("caller fallback reload", NativePageSemantics.RELOAD,
+                NativePageSemantics.classify("reload", true, null,
+                        tabImpl, tabImpl, true));
+        expect("caller fallback other caller", NativePageSemantics.IGNORE,
+                NativePageSemantics.classify("reload", true, null,
+                        "org.chromium.chrome.browser.toolbar.X", tabImpl, true));
+        expect("ambiguous scan disables fallback", NativePageSemantics.IGNORE,
+                NativePageSemantics.classify("reload", true, null,
+                        tabImpl, tabImpl, false));
+        expect("wrong shape ignored", NativePageSemantics.IGNORE,
+                NativePageSemantics.classify("reload", false, "reload",
+                        tabImpl, tabImpl, true));
+
+        NativePageSemantics.Resolution pending =
+                NativePageSemantics.unresolved("scan pending");
+        expect("unresolved never guesses a slot", null, pending.reloadMethodName);
+        expect("unresolved allows caller identity", true,
+                pending.callerFallbackAllowed);
+        expect("unresolved is not resolved", false, pending.resolved);
+    }
+
+    // ------------------------------------------------------------------
+
+    private static void expect(String what, Object want, Object got) {
+        if (want == null ? got == null : want.equals(got)) {
+            System.out.println("[ok] " + what + " -> " + got);
+            return;
+        }
+        fail(what, "expected " + want + ", got " + got);
+    }
+
+    private static void fail(String what, String detail) {
+        failures++;
+        System.err.println("[FAIL] " + what + ": " + detail);
+    }
+}

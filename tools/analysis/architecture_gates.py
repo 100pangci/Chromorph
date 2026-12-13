@@ -7,7 +7,9 @@
 These are the invariants AGENTS.md states. They run in CI so a later change
 cannot quietly reintroduce a second browser, an upstream edit from a build
 script, a browser product target in the production closure, a debuggable
-production APK, or a stale provenance manifest.
+production APK, an overlay management page, time-window navigation guessing,
+an unverified host-discovery candidate, URL-as-identity routing, a downgraded
+permission check, or a stale provenance manifest.
 
     python tools/analysis/architecture_gates.py
     python tools/analysis/architecture_gates.py --strict  # missing input = fail
@@ -43,6 +45,37 @@ PATCH_APPLY_MARKERS = (
     '"git", "apply"',
     '"git",\n        "apply"',
     "apply_one(",
+)
+LOADER_JAVA = cc.REPO_ROOT / "loader/lsposed/src/main/java/org/cem/loader"
+ENGINE_APK = cc.REPO_ROOT / "engine/extension_apk"
+
+# Navigation guessing through elapsed-time windows, and URL-as-identity
+# shortcuts that Phase 8.1 replaced with navigation-entry identity.
+TIMING_WINDOW_MARKERS = (
+    "RELOAD_DEFER_MS",
+    "deferredReload",
+    "DEFER_RELOAD",
+    "pendingMirrorUrl",
+    "NAVIGATION_WINDOW_MS",
+    "MIRROR_WINDOW_MS",
+)
+URL_IDENTITY_MARKERS = (
+    "findEntryByUrl",
+    "matchByUrl",
+    "lastNavigatedUrl",
+    "recentUrlEntry",
+)
+FIRST_CANDIDATE = re.compile(
+    r"(?:candidates|matches|invoked|found|slots)\s*\.\s*"
+    r"(?:get\(\s*0\s*\)|iterator\(\)\s*\.\s*next\(\)|"
+    r"values\(\)\s*\.\s*iterator\(\)\s*\.\s*next\(\))"
+)
+AMBIGUITY_MARKERS = ("size() == 1", "size() != 1", "ambiguous", "Ambiguous")
+PERMISSION_DOWNGRADE_MARKERS = (
+    "syntheticGrant",
+    "grantAllPermissions",
+    "skipPermissionCheck",
+    "fakePermission",
 )
 
 
@@ -203,6 +236,96 @@ def production_closure_has_no_browser(g: Gates) -> None:
             f"{len(labels)} targets, 0 browser product targets")
 
 
+def _loader_java_files():
+    return sorted(LOADER_JAVA.rglob("*.java"))
+
+
+def management_page_stays_native(g: Gates) -> None:
+    """The management page is a host NativePage, never an overlay/Activity."""
+    problems = []
+    for path in _loader_java_files():
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if "TYPE_APPLICATION_OVERLAY" in text or \
+                "ACTION_MANAGE_OVERLAY_PERMISSION" in text:
+            problems.append(f"{cc.rel(path)} requests a system overlay window")
+        if "ExtensionsPageOverlay" in text:
+            problems.append(f"{cc.rel(path)} introduces an overlay management page")
+    graft = LOADER_JAVA / "ui/ExtensionsTabGraft.java"
+    if not graft.is_file() or "NativePage" not in graft.read_text(
+            encoding="utf-8", errors="replace"):
+        problems.append("ExtensionsTabGraft no longer routes chrome://extensions "
+                        "through the host NativePage seam")
+    g.check("management page stays a host NativePage", problems)
+
+
+def no_timing_window_navigation(g: Gates) -> None:
+    """Navigation routing never falls back to elapsed-time guesses."""
+    problems = []
+    for path in _loader_java_files():
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for marker in TIMING_WINDOW_MARKERS:
+            if marker in text:
+                problems.append(f"{cc.rel(path)} contains {marker!r}")
+    g.check("no fixed time-window navigation guessing", problems)
+
+
+def discovery_never_uses_unverified_candidate(g: Gates) -> None:
+    """Selecting a first candidate requires a proven-unique/ambiguity rule."""
+    problems = []
+    for path in _loader_java_files():
+        if path.name.endswith("Probe.java") or path.name.startswith("HostDex"):
+            # Diagnostic probes do not install host hooks or resolve APIs.
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if FIRST_CANDIDATE.search(text) and not any(
+                marker in text for marker in AMBIGUITY_MARKERS):
+            problems.append(f"{cc.rel(path)} picks a first candidate without an "
+                            "ambiguity check")
+    g.check("host discovery never uses an unverified candidate", problems)
+
+
+def identity_is_not_url(g: Gates) -> None:
+    """Navigation/document identity travels as entry ids and generations."""
+    problems = []
+    for marker in URL_IDENTITY_MARKERS:
+        for path in _loader_java_files():
+            if marker in path.read_text(encoding="utf-8", errors="replace"):
+                problems.append(f"{cc.rel(path)} contains URL-identity shortcut "
+                                f"{marker!r}")
+    required = {
+        "ui/ExtensionsTabPage.java": ("runtimeEntryId",),
+        "ui/IpcExtensionsDataSource.java": ('"entry_id"',),
+        "host/HostPageBridge.java": ("sameDocumentAs",),
+    }
+    for rel, markers in required.items():
+        path = LOADER_JAVA / rel
+        text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+        for marker in markers:
+            if marker not in text:
+                problems.append(f"{rel} lost the identity marker {marker!r}")
+    g.check("navigation and document identity are not URLs", problems)
+
+
+def permissions_stay_fail_closed(g: Gates) -> None:
+    """No fabricated grant and no permission check that silently degrades."""
+    problems = []
+    for marker in PERMISSION_DOWNGRADE_MARKERS:
+        for path in _loader_java_files():
+            if marker in path.read_text(encoding="utf-8", errors="replace"):
+                problems.append(f"{cc.rel(path)} contains {marker!r}")
+    runtime = ENGINE_APK / "extension_runtime_jni.cc"
+    runtime_text = runtime.read_text(encoding="utf-8", errors="replace") \
+        if runtime.is_file() else ""
+    if "active_permissions()" not in runtime_text:
+        problems.append("runtime no longer reports PermissionsData active permissions")
+    menu = LOADER_JAVA / "ui/ExtensionsMenuBridge.java"
+    menu_text = menu.read_text(encoding="utf-8", errors="replace") \
+        if menu.is_file() else ""
+    if "allow-request is unavailable" not in menu_text:
+        problems.append("menu allow-request no longer fails closed")
+    g.check("permission decisions stay fail-closed", problems)
+
+
 def provenance_is_current(g: Gates) -> None:
     if not (SRC / ".git").exists():
         g.skip("provenance manifest is current", "no Chromium checkout")
@@ -246,6 +369,11 @@ def main(argv=None) -> int:
         production_stack_is_minimal,
         production_safety_defaults,
         production_closure_has_no_browser,
+        management_page_stays_native,
+        no_timing_window_navigation,
+        discovery_never_uses_unverified_candidate,
+        identity_is_not_url,
+        permissions_stay_fail_closed,
         provenance_is_current,
     )
     for check in checks:

@@ -28,8 +28,12 @@ import org.cem.loader.annotations.NonNull;
 import org.cem.loader.annotations.Nullable;
 import org.cem.loader.engine.HostAttachment;
 import org.cem.loader.host.ExtensionsUrl;
+import org.cem.loader.host.HostTabBridge;
+import org.cem.loader.host.NativePageSemantics;
+import org.cem.loader.host.NavigationMirror;
 import org.cem.loader.ipc.binder.BinderIpcTransport;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -80,17 +84,6 @@ final class ExtensionsTabPage {
     private static final int MAX_STATE_ERRORS = 5;
     /** How long a destroyed proxy's runtime page is kept for tab freeze/restore. */
     private static final long ORPHAN_KEEP_MS = 60_000;
-    /**
-     * How long a NativePage default-void call waits before it is treated as a
-     * refresh. The interface's no-arg void slots ({@code reload},
-     * {@code download}, {@code notifyHidingWithBack}) are all separate
-     * obfuscated methods of the same shape, so the semantic is inferred from
-     * what the host does next: a refresh is followed by nothing, while the
-     * back-hide notification is immediately followed by the tab's own Back
-     * navigation (which reaches {@link #updateUrl} or the factory hook). A
-     * host route change cancels the pending reload.
-     */
-    private static final long RELOAD_DEFER_MS = 200;
 
     private static final ExecutorService TRANSFER =
             Executors.newSingleThreadExecutor(new ThreadFactory() {
@@ -107,16 +100,27 @@ final class ExtensionsTabPage {
     /** One live runtime page shared by successive proxy instances of one tab. */
     static final class Session {
         final ExtensionsDataSource source;
-        final Object tab;
+        /**
+         * The host tab is held weakly: the graft's session map is keyed by the
+         * tab, and a strong field here would make every value retain its own
+         * key, so a closed tab could never be collected.
+         */
+        private final WeakReference<Object> tabRef;
+        /**
+         * Explicit host-entry to runtime-entry identity mapping. Runtime
+         * routes are mirrored into the host history by entry identity, never
+         * by URL equality; see {@link NavigationMirror}.
+         */
+        final NavigationMirror mirror = new NavigationMirror();
         @Nullable String pageId;
         String url;
-        /**
-         * Host URL this session is currently pushing into the tab's own
-         * history for a route the runtime page navigated to itself. The
-         * factory hook consumes it to tell the mirror apart from a host
-         * Back/Forward navigation.
-         */
-        @Nullable String pendingMirrorUrl;
+        /** Runtime NavigationEntry unique id currently shown, or NONE. */
+        int runtimeEntryId = NavigationMirror.NONE;
+        /** Host NavigationController entry index this page is installed on. */
+        int hostEntryIndex = NavigationMirror.NONE;
+        int hostEntryCount;
+        /** Monotonic token for runtime navigation requests; late replies drop. */
+        long navigationSeq;
         String title = "";
         boolean loaded;
         boolean closed;
@@ -137,7 +141,12 @@ final class ExtensionsTabPage {
 
         Session(@NonNull ExtensionsDataSource source, @NonNull Object tab) {
             this.source = source;
-            this.tab = tab;
+            this.tabRef = new WeakReference<>(tab);
+        }
+
+        @Nullable
+        Object tab() {
+            return tabRef.get();
         }
 
         boolean hasPage() {
@@ -148,6 +157,8 @@ final class ExtensionsTabPage {
     private final Session mSession;
     private final Class<?> mNativePageClass;
     @Nullable private final Class<?> mThumbnailProviderClass;
+    @NonNull private final NativePageSemantics.Resolution mSemantics;
+    @Nullable private final String mTabImplClassName;
     private final Context mViewContext;
     private final Context mResourceContext;
     private final Object mProxy;
@@ -178,23 +189,16 @@ final class ExtensionsTabPage {
         }
     };
 
-    /** Deferred refresh, cancelled when the host moves the tab itself. */
-    private final Runnable mDeferredReload = new Runnable() {
-        @Override
-        public void run() {
-            if (mProxyDestroyed) {
-                return;
-            }
-            reloadRuntime();
-        }
-    };
-
     private ExtensionsTabPage(@NonNull Session session, @NonNull Class<?> nativePageClass,
                               @Nullable Class<?> thumbnailProviderClass,
+                              @NonNull NativePageSemantics.Resolution semantics,
+                              @Nullable String tabImplClassName,
                               @NonNull Context viewContext, @NonNull Context resourceContext) {
         mSession = session;
         mNativePageClass = nativePageClass;
         mThumbnailProviderClass = thumbnailProviderClass;
+        mSemantics = semantics;
+        mTabImplClassName = tabImplClassName;
         mViewContext = viewContext;
         mResourceContext = resourceContext;
         final Class<?>[] interfaces = thumbnailProviderClass == null
@@ -210,10 +214,12 @@ final class ExtensionsTabPage {
     @NonNull
     static ExtensionsTabPage create(@NonNull Session session, @NonNull Class<?> nativePageClass,
                                     @Nullable Class<?> thumbnailProviderClass,
+                                    @NonNull NativePageSemantics.Resolution semantics,
+                                    @Nullable String tabImplClassName,
                                     @NonNull Context viewContext,
                                     @NonNull Context resourceContext) {
         return new ExtensionsTabPage(session, nativePageClass, thumbnailProviderClass,
-                viewContext, resourceContext);
+                semantics, tabImplClassName, viewContext, resourceContext);
     }
 
     /** The object returned from {@code TabDelegateFactory.createNativePage}. */
@@ -606,8 +612,10 @@ final class ExtensionsTabPage {
                 if (pending != null) {
                     attachSurface(pending, mSession.pendingWidth, mSession.pendingHeight);
                 }
+                Object tab = mSession.tab();
                 Log.i(TAG, "CEM extensions page opened: " + page.pageId
-                        + " url=" + page.url + " tab=" + mSession.tab.getClass().getName());
+                        + " url=" + page.url + " tab="
+                        + (tab == null ? "gone" : tab.getClass().getName()));
                 MAIN.postDelayed(mPollRunnable, STATE_POLL_MS);
             }
         });
@@ -624,69 +632,90 @@ final class ExtensionsTabPage {
     }
 
     /**
-     * Routes the live page to a URL chosen by the host (a deep link, or a Back/
-     * Forward move in the tab's own navigation history). The runtime moves
-     * through its matching session-history entry when the page has already
-     * visited the route, so Back/Forward replays the page router's popstate
-     * instead of loading a fresh document.
+     * Routes the live page to a host-chosen navigation.
+     *
+     * <p>{@code runtimeEntryId} is the exact runtime NavigationEntry identity
+     * mapped to the host entry the tab committed. The runtime performs
+     * {@code GoToIndex} on that entry and never searches its history by URL;
+     * {@link NavigationMirror#NONE} means the host entry has no runtime
+     * counterpart yet (deep link or restored tab), so the runtime loads the
+     * URL as a new document and the resulting entry is mapped when it reports
+     * its commit.
+     *
+     * <p>Every request carries a monotonic token. A reply from an older token
+     * is logged and dropped instead of overwriting the newer route.
      */
-    void updateUrl(@NonNull String url) {
-        cancelPendingReload();
-        if (mProxyDestroyed || url.equals(mSession.url)) {
+    void navigate(@NonNull String url, int runtimeEntryId) {
+        if (mProxyDestroyed) {
             return;
         }
-        mSession.url = url;
-        if (!mSession.hasPage()) {
-            return;
-        }
+        final long seq = ++mSession.navigationSeq;
         final String pageId = mSession.pageId;
-        if (pageId == null) {
+        if (pageId == null || mSession.closed) {
             return;
         }
         mSession.source.navigatePage(pageId, ExtensionsUrl.toRuntimeUrl(url),
-                new ExtensionsDataSource.PageCallback() {
-            @Override
-            public void onResult(ExtensionsDataSource.Page page, String error) {
-                if (error != null || page == null) {
-                    Log.w(TAG, "CEM extensions page navigate rejected: " + error);
-                    return;
-                }
-                Log.i(TAG, "CEM extensions page navigated to " + page.url);
-            }
-        });
+                runtimeEntryId, seq, new ExtensionsDataSource.PageCallback() {
+                    @Override
+                    public void onResult(ExtensionsDataSource.Page page, String error) {
+                        if (mProxyDestroyed || seq != mSession.navigationSeq) {
+                            Log.i(TAG, "CEM extensions page navigate reply dropped: seq="
+                                    + seq + " current=" + mSession.navigationSeq);
+                            return;
+                        }
+                        if (error != null || page == null) {
+                            // The runtime did not move to the entry the host
+                            // selected. Drop the pending host-led identity
+                            // instead of letting a later commit inherit it.
+                            mSession.mirror.cancelHostLedNavigation();
+                            Log.w(TAG, "CEM extensions page navigate rejected: " + error
+                                    + " entry=" + runtimeEntryId);
+                            return;
+                        }
+                        Log.i(TAG, "CEM extensions page navigated to " + page.url
+                                + " entry=" + runtimeEntryId);
+                    }
+                });
     }
 
     /**
-     * Adopts a URL the runtime page navigated to itself. The host tab already
-     * committed the mirrored navigation, so the runtime must not be navigated
-     * again (that would append a duplicate entry and fight the mirror).
+     * Adopts a host commit that mirrored a runtime entry. The mapping itself
+     * is owned by {@link Session#mirror}; this only records the page state.
      */
-    void adoptMirroredUrl(@NonNull String url) {
-        cancelPendingReload();
+    void adoptMirroredEntry(@NonNull String url, int hostEntryIndex,
+                            int hostEntryCount, int runtimeEntryId) {
+        if (mProxyDestroyed) {
+            return;
+        }
+        mSession.mirror.completeMirror(hostEntryIndex, hostEntryCount, url);
+        mSession.url = url;
+        mSession.runtimeEntryId = runtimeEntryId;
+    }
+
+    /** Records a runtime entry that answered a host-led navigation. */
+    void adoptRuntimeEntry(@NonNull String url, int runtimeEntryId) {
+        if (mProxyDestroyed) {
+            return;
+        }
+        mSession.url = url;
+        mSession.runtimeEntryId = runtimeEntryId;
+    }
+
+    /** Records a same-document URL update (replaceState) without an entry. */
+    void updateSameDocumentUrl(@NonNull String url) {
         if (mProxyDestroyed) {
             return;
         }
         mSession.url = url;
     }
 
-    /**
-     * Schedules a refresh for a host NativePage default-void call, then lets
-     * the host run. {@code reload()}, {@code download()} and
-     * {@code notifyHidingWithBack()} share one obfuscated no-arg void shape, so
-     * the call is classified by what follows: Back navigates the tab within
-     * {@link #RELOAD_DEFER_MS} and cancels this reload, while the refresh
-     * button leaves the tab alone and the reload runs.
-     */
-    void requestReload() {
-        if (mProxyDestroyed) {
-            return;
-        }
-        MAIN.removeCallbacks(mDeferredReload);
-        MAIN.postDelayed(mDeferredReload, RELOAD_DEFER_MS);
+    @Nullable
+    String pageId() {
+        return mSession.pageId;
     }
 
-    private void cancelPendingReload() {
-        MAIN.removeCallbacks(mDeferredReload);
+    int runtimeEntryId() {
+        return mSession.runtimeEntryId;
     }
 
     private void pollState() {
@@ -789,11 +818,12 @@ final class ExtensionsTabPage {
         }
         mProxyDestroyed = true;
         MAIN.removeCallbacks(mPollRunnable);
-        cancelPendingReload();
         detachSurface();
         mSession.orphanedAtMs = android.os.SystemClock.uptimeMillis();
+        Object tab = mSession.tab();
         Log.i(TAG, "CEM extensions page proxy destroyed; runtime page kept for tab "
-                + mSession.tab.getClass().getName() + " page=" + mSession.pageId);
+                + (tab == null ? "gone" : tab.getClass().getName())
+                + " page=" + mSession.pageId);
     }
 
     /**
@@ -827,7 +857,6 @@ final class ExtensionsTabPage {
         }
         mSession.closed = true;
         MAIN.removeCallbacks(mPollRunnable);
-        cancelPendingReload();
         final String pageId = mSession.pageId;
         if (pageId != null) {
             mSession.source.closePage(pageId);
@@ -965,9 +994,14 @@ final class ExtensionsTabPage {
             }
             if (params.length == 1 && params[0] == String.class
                     && returnType == void.class) {
-                // updateForUrl(String): route the live runtime page.
-                if (args != null && args[0] instanceof String) {
-                    updateUrl((String) args[0]);
+                // updateForUrl(String): NativePageFactory calls this once on a
+                // freshly built page with the URL it was created for. It is
+                // not a committed navigation and carries no entry identity;
+                // the graft's factory seam already recorded the session URL
+                // from the commit that owns this page.
+                if (args != null && args[0] instanceof String
+                        && mSession.url.isEmpty() && !mSession.hasPage()) {
+                    mSession.url = (String) args[0];
                 }
                 return null;
             }
@@ -977,14 +1011,21 @@ final class ExtensionsTabPage {
                 // available on this ART.
                 return args[0];
             }
-            if (method.isDefault() && params.length == 0 && returnType == void.class) {
-                // NativePage.reload()/download()/notifyHidingWithBack(): the host
-                // forwards its refresh button here (Chrome gives a NativePage
-                // priority over the WebContents). The three slots are separate
-                // obfuscated methods of this same shape, so defer the refresh
-                // briefly: a Back that reaches the tab's history cancels it,
-                // and an ordinary refresh (nothing follows) runs it.
-                requestReload();
+            if (params.length == 0 && returnType == void.class) {
+                // NativePage.reload()/download()/notifyHidingWithBack(). The
+                // three slots share one obfuscated shape, so the role comes
+                // from the shipped bytecode (the only same-shape slot invoked
+                // by TabImpl is reload) with the caller class as the
+                // deterministic fallback. Nothing is inferred from a time
+                // window: download() and notifyHidingWithBack() are no-ops
+                // here, and Back is the host's own history navigation.
+                int role = NativePageSemantics.classify(
+                        name, true, mSemantics.reloadMethodName,
+                        immediateHostCaller(), mTabImplClassName,
+                        mSemantics.callerFallbackAllowed);
+                if (role == NativePageSemantics.RELOAD) {
+                    reloadRuntime();
+                }
                 return null;
             }
             if (!method.isDefault()) {
@@ -1004,6 +1045,34 @@ final class ExtensionsTabPage {
 
     /** Marker for "invokeDefault is unavailable"; distinct from a null result. */
     private static final Object NO_DEFAULT = new Object();
+
+    /**
+     * The class that invoked the proxy, skipping the handler and the generated
+     * {@code $Proxy} frame. Used only when the shipped bytecode yielded no
+     * unique reload slot: then TabImpl's direct call is the sole trustworthy
+     * signal, and any other caller (download, back, a future slot) is a no-op.
+     */
+    @Nullable
+    private static String immediateHostCaller() {
+        StackTraceElement[] stack = new Throwable().getStackTrace();
+        boolean leftHandler = false;
+        String handlerName = NativePageHandler.class.getName();
+        for (StackTraceElement frame : stack) {
+            String cls = frame.getClassName();
+            if (!leftHandler) {
+                if (handlerName.equals(cls)) {
+                    leftHandler = true;
+                }
+                continue;
+            }
+            if (cls.contains("$Proxy") || cls.equals(Proxy.class.getName())
+                    || cls.startsWith("jdk.proxy")) {
+                continue;
+            }
+            return cls;
+        }
+        return null;
+    }
 
     @Nullable
     private static Method sInvokeDefault;

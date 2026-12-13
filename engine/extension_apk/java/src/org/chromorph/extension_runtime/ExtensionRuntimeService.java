@@ -225,17 +225,26 @@ public class ExtensionRuntimeService extends EngineIpcService {
 
     /**
      * Native half of the management-page history seam. ChromorphPopup reports
-     * every committed main-frame URL of the chrome://extensions WebContents
-     * (including the page router's history.pushState/replaceState entries).
-     * Official Chrome's tab mirrors each URL into a real navigation entry so
-     * Back/Forward, tab restore and the tab switcher follow the same route as
-     * the upstream page. The event is dropped when no host is subscribed; the
-     * page itself keeps working (the host simply has no entry to mirror).
+     * every committed main-frame navigation of the chrome://extensions
+     * WebContents: the stable NavigationEntry unique id, the controller
+     * position, and whether the commit was a same-document entry, an in-place
+     * replacement (replaceState) or a reload.
+     *
+     * <p>Official Chrome's tab aligns its own navigation entries to these ids;
+     * URL equality is never used as entry identity. The event is dropped when
+     * no host is subscribed; the page itself keeps working (the host simply
+     * has no entry to mirror).
      */
     @CalledByNative
     private static void onPageNavigation(
             @JniType("std::string") String popupId,
-            @JniType("std::string") String url) {
+            @JniType("std::string") String url,
+            long entryId,
+            int entryIndex,
+            int entryCount,
+            boolean sameDocument,
+            boolean replaced,
+            boolean reload) {
         ExtensionRuntimeService service = sInstance;
         if (service == null || popupId == null || popupId.isEmpty()
                 || url == null || url.isEmpty()) {
@@ -244,6 +253,12 @@ public class ExtensionRuntimeService extends EngineIpcService {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("popup_id", popupId);
         data.put("url", url);
+        data.put("entry_id", entryId);
+        data.put("entry_index", entryIndex);
+        data.put("entry_count", entryCount);
+        data.put("same_document", sameDocument);
+        data.put("replaced", replaced);
+        data.put("reload", reload);
         service.publishEvent(
                 CapabilityIds.EVENT_EXTENSIONS_PAGE_NAVIGATION, data);
     }
@@ -453,11 +468,14 @@ public class ExtensionRuntimeService extends EngineIpcService {
 
         boolean nativePopupLoad(@JniType("std::string") String popupId);
 
-        // Navigates the management page WebContents to another
-        // chrome://extensions URL (its ?id= router). Refused for action popups.
+        // Navigates the management page WebContents to the route the host
+        // selected. entryId is the runtime NavigationEntry unique id mapped
+        // to the host entry, or a negative value when the URL is a new
+        // document. Refused for action popups.
         boolean nativePopupNavigatePage(
                 @JniType("std::string") String popupId,
-                @JniType("std::string") String url);
+                @JniType("std::string") String url,
+                long entryId);
 
         // Reloads the management page's current navigation (the host tab's
         // refresh). Refused for action popups.

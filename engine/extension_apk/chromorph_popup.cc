@@ -3,6 +3,7 @@
 
 #include "engine/extension_apk/chromorph_popup.h"
 
+#include <cstdint>
 #include <utility>
 
 #include "base/check.h"
@@ -30,13 +31,18 @@ namespace {
 constexpr gfx::Size kMinSize = gfx::Size(25, 25);
 constexpr gfx::Size kMaxSize = gfx::Size(800, 600);
 
-// Hands one committed management-page URL to the Java service, which
+// Hands one committed management-page navigation to the Java service, which
 // publishes it to the attached host over the authenticated IPC session. The
-// page id is the logical popup id the host addresses this page with.
-void NotifyPageNavigation(std::string popup_id, std::string url) {
+// page id is the logical popup id the host addresses this page with; the
+// entry id is this controller's stable NavigationEntry identity.
+void NotifyPageNavigation(std::string popup_id, std::string url,
+                          int64_t entry_id, int32_t entry_index,
+                          int32_t entry_count, bool same_document, bool replaced,
+                          bool reload) {
   JNIEnv* env = base::android::AttachCurrentThread();
   ::org::chromorph::extension_runtime::ExtensionRuntimeServiceJni::
-      onPageNavigation(env, popup_id, url);
+      onPageNavigation(env, popup_id, url, entry_id, entry_index, entry_count,
+                       same_document, replaced, reload);
 }
 
 }  // namespace
@@ -112,43 +118,48 @@ void ChromorphPopup::LoadInitialPage() {
   web_contents_->GetController().LoadURLWithParams(params);
 }
 
-void ChromorphPopup::Navigate(const GURL& url) {
+bool ChromorphPopup::Navigate(const GURL& url, int64_t entry_id) {
   if (!web_contents_ || !url.is_valid()) {
-    return;
+    return false;
+  }
+  content::NavigationController& controller = web_contents_->GetController();
+  if (entry_id >= 0) {
+    // Identity route: the host selected one of its entries, and this is the
+    // runtime entry mapped to it. Reach exactly that entry; a repeated URL in
+    // another entry is a different document and must not be chosen.
+    content::NavigationEntry* current = controller.GetLastCommittedEntry();
+    if (current && current->GetUniqueID() == entry_id) {
+      url_ = url;
+      return true;
+    }
+    const int count = controller.GetEntryCount();
+    for (int i = 0; i < count; ++i) {
+      content::NavigationEntry* entry = controller.GetEntryAtIndex(i);
+      if (!entry || entry->GetUniqueID() != entry_id) {
+        continue;
+      }
+      if (entry->GetURL() != url) {
+        // The host and runtime disagree about what this entry holds. Refuse
+        // instead of navigating to a route the mapping did not describe.
+        return false;
+      }
+      url_ = url;
+      loaded_ = false;
+      controller.GoToIndex(i);
+      return true;
+    }
+    // Stale identity (the runtime pruned or replaced the entry). Never fall
+    // back to searching history by URL.
+    return false;
   }
   url_ = url;
   loaded_ = false;
-  content::NavigationController& controller = web_contents_->GetController();
-  // The page router moves through its own history with pushState, so every
-  // route the host tab can travel back to already exists as a session-history
-  // entry here. Move to the nearest matching entry instead of appending a new
-  // document (which would grow this controller out of step with the tab).
-  const int current = controller.GetCurrentEntryIndex();
-  const int count = controller.GetEntryCount();
-  int best = -1;
-  int best_distance = count + 1;
-  for (int i = 0; i < count; ++i) {
-    content::NavigationEntry* entry = controller.GetEntryAtIndex(i);
-    if (!entry || entry->GetURL() != url) {
-      continue;
-    }
-    const int distance = i > current ? i - current : current - i;
-    if (distance < best_distance) {
-      best = i;
-      best_distance = distance;
-    }
-  }
-  if (best >= 0) {
-    if (best != current) {
-      controller.GoToIndex(best);
-    }
-    return;
-  }
-  // A route the page never visited (host deep link): a normal load, exactly
-  // like Chrome loading the native page URL.
+  // A route the page never visited (host deep link or restored tab): a normal
+  // load, exactly like Chrome loading the native page URL.
   content::NavigationController::LoadURLParams params(url);
   params.transition_type = ui::PAGE_TRANSITION_AUTO_TOPLEVEL;
   controller.LoadURLWithParams(params);
+  return true;
 }
 
 bool ChromorphPopup::Reload() {
@@ -270,19 +281,32 @@ void ChromorphPopup::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
   // Only the management page host reports route changes; an action popup's
   // document belongs to the extension and has no host-side tab URL.
-  if (!navigation_handle || !extension_id_.empty() || popup_id_.empty()) {
+  if (!navigation_handle || !web_contents_ || !extension_id_.empty() ||
+      popup_id_.empty()) {
     return;
   }
   if (!navigation_handle->IsInPrimaryMainFrame() ||
       navigation_handle->IsErrorPage()) {
     return;
   }
-  // This fires for both full document commits and the page router's
-  // history.pushState/replaceState same-document entries. Delivering from a
-  // posted task keeps the observer dispatch free of cross-process work.
+  // This fires for full document commits and for the page router's
+  // history.pushState/replaceState/reload entries. Snapshot the entry
+  // identity now: the NavigationHandle is destroyed after the commit
+  // callback, so only plain values are handed to the posted task.
+  content::NavigationController& controller = web_contents_->GetController();
+  content::NavigationEntry* entry = controller.GetLastCommittedEntry();
+  const int64_t entry_id = entry ? entry->GetUniqueID() : -1;
+  const int32_t entry_index = controller.GetLastCommittedEntryIndex();
+  const int32_t entry_count = controller.GetEntryCount();
+  const bool same_document = navigation_handle->IsSameDocument();
+  const bool replaced = navigation_handle->DidReplaceEntry();
+  const bool reload =
+      navigation_handle->GetReloadType() != content::ReloadType::NONE;
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(&NotifyPageNavigation, popup_id_,
-                                navigation_handle->GetURL().spec()));
+      FROM_HERE,
+      base::BindOnce(&NotifyPageNavigation, popup_id_,
+                     navigation_handle->GetURL().spec(), entry_id, entry_index,
+                     entry_count, same_document, replaced, reload));
 }
 
 void ChromorphPopup::RenderFrameCreated(

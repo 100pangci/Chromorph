@@ -247,31 +247,12 @@ public final class HostInterfaceResolver {
 
     /**
      * Every dex-bearing file the host installed: base APK plus split APKs.
-     *
-     * <p>{@code ApplicationInfo.sourceDir} is the base; {@code splitSourceDirs}
-     * covers the rest. Both are host-owned values read through the package
-     * manager, not paths the module constructs.
+     * Shared with the native-page semantics resolver so both read exactly the
+     * same host-owned paths.
      */
     @NonNull
     private List<File> hostDexFiles() {
-        List<File> files = new ArrayList<>();
-        try {
-            ApplicationInfo info = context.getPackageManager().getApplicationInfo(
-                    context.getPackageName(), 0);
-            if (info.sourceDir != null) {
-                files.add(new File(info.sourceDir));
-            }
-            if (Build.VERSION.SDK_INT >= 21 && info.splitSourceDirs != null) {
-                for (String split : info.splitSourceDirs) {
-                    if (split != null) {
-                        files.add(new File(split));
-                    }
-                }
-            }
-        } catch (PackageManager.NameNotFoundException e) {
-            Log.w(TAG, "CEM cannot read host ApplicationInfo", e);
-        }
-        return files;
+        return HostDexSource.hostApkFiles(context);
     }
 
     /** Digest result including failures, which make the identity incomplete. */

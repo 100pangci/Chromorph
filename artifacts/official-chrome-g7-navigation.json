@@ -1,0 +1,66 @@
+{
+  "schema": "cem.official-chrome-g7-navigation/1",
+  "serial": "9acdf429",
+  "run_id": "20261213T124204Z",
+  "checks": [
+    {
+      "check": "toolbar-entry-injected",
+      "pass": true,
+      "detail": "host toolbar carries the entry"
+    },
+    {
+      "check": "management-page-opened",
+      "pass": true,
+      "detail": "12-13 20:42:12.084 24280 24280 I CEM     : CEM extensions tab graft installs page for chrome-native://extensions/ tab=org.chromium.chrome.browser.tab.TabImpl runtime=new chrome-native://extensions/"
+    },
+    {
+      "check": "runtime-entry-identity",
+      "pass": true,
+      "detail": "runtime entry=2 host entry=-1"
+    },
+    {
+      "check": "management-page-in-host",
+      "pass": true,
+      "detail": "page node=[0,120][1440,3200] resumed=com.android.chrome"
+    },
+    {
+      "check": "second-management-tab-opened",
+      "pass": true,
+      "detail": "first entry=2 second entry=8"
+    },
+    {
+      "check": "host-navigation-identity-fail-closed",
+      "pass": true,
+      "detail": "loader reported the commit surface unavailable"
+    },
+    {
+      "check": "nativepage-slots-fail-closed",
+      "pass": true,
+      "detail": "loader refused to pick an unverified NativePage slot"
+    },
+    {
+      "check": "no-url-identity-false-success",
+      "pass": true,
+      "detail": "no mirror completed and no identityless runtime event accepted"
+    },
+    {
+      "check": "screenshot-captured",
+      "pass": true,
+      "detail": "/home/ywpc/Project/Code/自用工具/Chromorph/artifacts/official-chrome-g7-navigation.png"
+    },
+    {
+      "check": "back-keeps-runtime-page",
+      "pass": true,
+      "detail": "12-13 20:42:23.271 24280 24280 I CEM     : CEM extensions page proxy destroyed; runtime page kept for tab org.chromium.chrome.browser.tab.TabImpl page=e312b444-9b0d-4a17-8488-735e9b9c76d4"
+    },
+    {
+      "check": "independent-runtime-pages",
+      "pass": true,
+      "detail": "distinct runtime page ids after Back=['68acb8d7-29a7-4506-8175-7b0a1574918d', 'a6449c2a-fb9d-4b66-b2a3-0c8b806b6787', 'e312b444-9b0d-4a17-8488-735e9b9c76d4']"
+    }
+  ],
+  "failed": 0,
+  "screenshot": "/home/ywpc/Project/Code/自用工具/Chromorph/artifacts/official-chrome-g7-navigation.png",
+  "logcat": "/home/ywpc/Project/Code/自用工具/Chromorph/artifacts/official-chrome-g7-navigation-logcat.txt",
+  "passed": 11
+}

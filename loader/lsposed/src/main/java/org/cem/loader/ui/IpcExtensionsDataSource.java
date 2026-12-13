@@ -133,8 +133,19 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                             Object pageId = data.get("popup_id");
                             Object url = data.get("url");
                             if (pageId instanceof String && url instanceof String) {
+                                // Entry identity is the runtime's stable
+                                // NavigationEntry unique id; index/count are
+                                // only a positional cross-check, never the
+                                // identity. An old runtime that reports no id
+                                // degrades to -1 and is handled as unmapped.
                                 ExtensionsTabGraft.onRuntimePageNavigation(
-                                        (String) pageId, (String) url);
+                                        (String) pageId, (String) url,
+                                        intValue(data.get("entry_id"), -1),
+                                        intValue(data.get("entry_index"), -1),
+                                        intValue(data.get("entry_count"), 0),
+                                        Boolean.TRUE.equals(data.get("same_document")),
+                                        Boolean.TRUE.equals(data.get("replaced")),
+                                        Boolean.TRUE.equals(data.get("reload")));
                             }
                         }
                     });
@@ -515,8 +526,18 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                                     : "engine.extension.list failed";
                         } else {
                             List<Action> found = new ArrayList<>();
-                            for (Entry entry : parse(response)) {
-                                if (!entry.enabled || !entry.hasAction) {
+                            List<Entry> candidates = parse(response);
+                            // Upstream's toolbar order is the pinned pref's
+                            // order (extensions.pinned_extensions), not the
+                            // registry's enumeration order.
+                            Collections.sort(candidates, (a, b) ->
+                                    Integer.compare(a.pinnedIndex, b.pinnedIndex));
+                            for (Entry entry : candidates) {
+                                // Upstream's toolbar paints exactly the pinned
+                                // actions ExtensionPrefs lists; unpinned ones
+                                // stay reachable through the extensions menu.
+                                if (!entry.enabled || !entry.hasAction
+                                        || !entry.pinned) {
                                     continue;
                                 }
                                 // Only extensions whose real
@@ -931,6 +952,8 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                     Boolean.TRUE.equals(map.get("enabled")),
                     Boolean.TRUE.equals(map.get("has_action")),
                     Boolean.TRUE.equals(map.get("has_popup")),
+                    Boolean.TRUE.equals(map.get("pinned")),
+                    intValue(map.get("pinned_index"), -1),
                     stringList(map.get("api_permissions")),
                     stringList(map.get("host_permissions"))));
         }
@@ -998,6 +1021,8 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
     @Override
     public void navigatePage(@NonNull final String pageId,
                              @NonNull final String pageUrl,
+                             final int runtimeEntryId,
+                             final long navigationSeq,
                              @NonNull final PageCallback callback) {
         final String requestedUrl = ExtensionsUrl.toRuntimeUrl(pageUrl);
         final AtomicBoolean delivered = new AtomicBoolean(false);
@@ -1015,6 +1040,11 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                         params.put("op", "navigate");
                         params.put("popup_id", pageId);
                         params.put("url", requestedUrl);
+                        // The runtime reaches this exact NavigationEntry id via
+                        // GoToIndex; -1 means the host entry has no runtime
+                        // counterpart and the URL is loaded as a new document.
+                        params.put("entry_id", runtimeEntryId);
+                        params.put("seq", navigationSeq);
                         Map<String, Object> response = peer.requestBlocking(
                                 CapabilityIds.ENGINE_EXTENSIONS_PAGE,
                                 params, REQUEST_TIMEOUT_MS);

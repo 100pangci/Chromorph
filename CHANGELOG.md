@@ -7,6 +7,40 @@ software at present.
 
 ## [Unreleased]
 
+### Phase 8.1 — 宿主集成合同收敛（2026-12-13）
+
+- 统一宿主上下文合同：新增 `HostTabContext`，跨进程只交换逻辑 ID、代次、
+  标签/文档身份、已提交 URL 与运行时会话身份；迟到、过期与重复事件按文档
+  身份丢弃，标签 ID 复用由代次区分，不再以 URL 相等代替标签或文档身份。
+  宿主导航条目身份新增 `NavigationMirror`：pushState 产生新条目、
+  replaceState 原地更新、reload 重绑当前条目、宿主发起的历史遍历复用原
+  映射，未提交/被取消的导航不产生条目，固定时间窗口猜测已移除。
+- 宿主能力发现严格化：`HostInterfaceResolver` 只接受唯一且经真实制品验证
+  的候选；`NativePageSemantics` 对同形状槽位（reload/download/
+  notifyHidingWithBack/destroy）拒绝猜测，歧义时明确不可用，其余能力继续
+  工作。官方 Chrome 158 没有 5 参 navigation-commit Java 方法，加载器报告
+  `entry identity disabled` 并 fail-closed，不以 URL 或首个候选代替。
+- 页面桥与注入生命周期：`HostPageBridge` 以 profile+标签+逻辑 ID+代次+
+  文档身份校验请求，标签移除时显式撤销注入，`WeakHashMap` value 不再反向
+  强引用 key；`ExtensionActionButtons` 与 `ExtensionsMenuBridge` 捕获请求
+  文档并在文档切换后丢弃陈旧结果，轮询改为有界退避并随宿主 attach 状态
+  暂停。
+- 工具栏消费真实 `extensions.pinned_extensions`：运行时 `engine.extension.
+  list` 增加 `pinned`/`pinned_index`，安装完成按上游
+  `toolbar_actions_model.cc` 的默认固定策略（`extensions.pinned_by_default`
+  为 true 且存在 action）固定新扩展；loader 只绘制固定 action，并按 pref
+  顺序排序。固定/取消固定经运行时的真实 pref 更新并在菜单操作后立即刷新。
+- 验收脚本：G6 扩展菜单脚本更新为移植后的上游菜单（注册表行数与真实
+  夹具一致，9/9）；新增 G7 导航验收（管理页承载、运行时条目身份、双管理
+  标签独立页面、Back 保留运行时页面、宿主能力 fail-closed，11/11）；G6
+  action/badge 在默认固定路径上复验 18/18。生产运行时 APK
+  `264f0b58…`（后随 pinned 顺序修复为 `7a181a65…`）、ELF build id
+  `2166cdc096e3c30f`，非 debuggable、ACL 仅官方 Chrome；loader release
+  663.2 KiB 且与运行时 host pin 一致。
+- 永久架构门禁新增五项（AGENTS.md 11–15）：管理页 NativePage、无固定时间
+  窗口导航猜测、发现失败不用未验证候选、身份不是 URL、权限 fail-closed；
+  `architecture_gates.py` 与 `tests/run_tests.py` 自动执行。
+
 ### Added (2026-12-13)
 
 - Machine-readable upstream provenance: `provenance/upstream-provenance.json`

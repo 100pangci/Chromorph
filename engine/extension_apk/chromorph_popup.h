@@ -73,15 +73,18 @@ class ChromorphPopup : public content::WebContentsObserver,
   // the WebContents delegates (ContentView/WindowAndroid).
   void LoadInitialPage();
 
-  // Navigates the management page to another chrome://extensions URL (the
-  // page's own ?id= / ?activity= / ?options= router). Only the page host
-  // (extension_id() empty) accepts this; an action popup URL comes from the
-  // extension manifest and is never caller-supplied. The page navigates its
-  // own route with history.pushState, so a URL the page already visited is
-  // reached through this WebContents' session history (GoToIndex) exactly
-  // like Chrome's Back/Forward would, instead of appending a duplicate
-  // document load; an unseen deep link is loaded normally.
-  void Navigate(const GURL& url);
+  // Navigates the management page to the route the host selected. Only the
+  // page host (extension_id() empty) accepts this; an action popup URL comes
+  // from the extension manifest and is never caller-supplied.
+  //
+  // `entry_id` is the runtime NavigationEntry unique id the host mapped to
+  // the host entry it committed. It is the identity: the entry is reached
+  // through GoToIndex on that exact id, never by searching for a matching
+  // URL (two history entries may share one URL). A stale id fails instead of
+  // falling back to a URL guess. A negative id means the host entry has no
+  // runtime counterpart (deep link, restored tab); the URL is loaded as a
+  // new document and its resulting entry is reported back on commit.
+  bool Navigate(const GURL& url, int64_t entry_id);
 
   // Reloads the management page's current navigation (the host tab's refresh
   // button). Refused for action popups: their lifecycle belongs to the
@@ -130,8 +133,10 @@ class ChromorphPopup : public content::WebContentsObserver,
   // WebContentsObserver:
   void DidFinishLoad(content::RenderFrameHost* render_frame_host,
                      const GURL& validated_url) override;
-  // Reports the management page's committed main-frame URLs (including
-  // same-document history entries) to Java, under this host's popup id.
+  // Reports each committed main-frame navigation to Java: URL, stable
+  // NavigationEntry unique id, controller position, and the commit kind
+  // (same-document / entry replacement / reload). The id is what the host
+  // maps its own entries to; the URL alone is not an identity.
   void DidFinishNavigation(content::NavigationHandle* navigation_handle) override;
   void RenderFrameCreated(content::RenderFrameHost* render_frame_host) override;
   void RenderFrameHostChanged(content::RenderFrameHost* old_host,

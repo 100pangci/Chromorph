@@ -1,42 +1,47 @@
 {
   "schema": "cem.official-chrome-g6-action-badge/1",
   "serial": "9acdf429",
-  "run_id": "20261212T110318Z",
+  "run_id": "20261213T124051Z",
   "checks": [
     {
       "check": "driver-installed",
       "pass": true,
-      "detail": "Install command complete in 157 ms"
+      "detail": "Install command complete in 192 ms"
+    },
+    {
+      "check": "profile-reset",
+      "pass": true,
+      "detail": "Success"
     },
     {
       "check": "fixture-preclean",
       "pass": true,
-      "detail": "preclean ok=True removed=1"
+      "detail": "preclean ok=True removed=0"
     },
     {
       "check": "fixture-badge-ready",
       "pass": true,
-      "detail": "12-12 19:03:20.734 10283 10477 I CEMDRIVER: CEMDRIVER action badge ready id=dmgkiaaekhckklfejdldkkfgfnejmmah text=G6 icon=true"
+      "detail": "12-13 20:40:54.643 23314 23411 I CEMDRIVER: CEMDRIVER action badge ready id=dpahnofffodmbcjaanegghpanccbbmof text=G6 icon=true"
     },
     {
       "check": "toolbar-entry-injected",
       "pass": true,
-      "detail": "12-12 19:03:21.941 10736 10736 I CEM     : CEM toolbar entry injected: container=id=toolbar_buttons children=4 button=162px"
+      "detail": "12-13 20:40:55.593 23610 23610 I CEM     : CEM toolbar entry injected: container=id=toolbar_buttons children=4 index=2 button=162px"
     },
     {
       "check": "action-button-injected",
       "pass": true,
-      "detail": "12-12 19:03:25.029 10736 10736 I CEM     : CEM toolbar actions count=4 cchinagccheacnebkpnajdbcjecddcho:badge=-:icon=ok dmgkiaaekhckklfejdldkkfgfnejmmah:badge=G6:icon=ok emijdpcibgpbhehbekcjkcemalikamom:badge=-:icon=ok jmmkcbjicaiajmfgelfanmgempmlaldl:badge=-:icon=ok"
+      "detail": "12-13 20:41:01.628 23610 23610 I CEM     : CEM toolbar actions count=1 capacity=1 hidden=0 dpahnofffodmbcjaanegghpanccbbmof:badge=G6:icon=ok"
     },
     {
       "check": "action-button-reachable",
       "pass": true,
-      "detail": "[792,120][954,309]"
+      "detail": "[954,120][1116,309]"
     },
     {
       "check": "badge-visible",
       "pass": true,
-      "detail": "[887,134][947,181]"
+      "detail": "[1044,134][1109,181]"
     },
     {
       "check": "screenshot-captured",
@@ -46,17 +51,17 @@
     {
       "check": "action-button-tapped",
       "pass": true,
-      "detail": "[792,120][954,309]"
+      "detail": "[954,120][1116,309]"
     },
     {
       "check": "runtime-badge-updated",
       "pass": true,
-      "detail": "12-12 19:03:27.864 10283 10477 I CEMDRIVER: CEMDRIVER action badge updated text=G6+"
+      "detail": "12-13 20:41:04.744 23314 23411 I CEMDRIVER: CEMDRIVER action badge updated text=G6+"
     },
     {
       "check": "worker-observed-click",
       "pass": true,
-      "detail": "12-12 19:03:27.874 10283 10477 I CEMDRIVER: CEMDRIVER action click observed clicks=1"
+      "detail": "12-13 20:41:04.749 23314 23411 I CEMDRIVER: CEMDRIVER action click observed clicks=1"
     },
     {
       "check": "host-badge-refreshed",
@@ -98,12 +103,12 @@
         "method": "engine.extension.install",
         "ok": true,
         "result": {
-          "id": "dmgkiaaekhckklfejdldkkfgfnejmmah",
+          "id": "dpahnofffodmbcjaanegghpanccbbmof",
           "method": "engine.extension.install",
           "name": "CEM Action Badge Fixture",
           "ok": true,
           "operation_id": 1,
-          "path": "/data/user/0/org.chromorph.extension_runtime/files/cem/extension-staging/b7b57e7d-3bb3-4fdf-8a24-72ab1b4d5773",
+          "path": "/data/user/0/org.chromorph.extension_runtime/files/cem/extension-staging/c895244c-b304-4735-96ce-46fd6eb9f946",
           "state": "INSTALLED",
           "version": "1.0.0",
           "extension": {
@@ -111,18 +116,22 @@
               "storage"
             ],
             "enabled": true,
+            "has_action": true,
+            "has_popup": false,
             "host_permissions": [],
-            "id": "dmgkiaaekhckklfejdldkkfgfnejmmah",
+            "id": "dpahnofffodmbcjaanegghpanccbbmof",
             "location": "unpacked",
             "name": "CEM Action Badge Fixture",
+            "pinned": true,
+            "pinned_index": 0,
             "type": "extension",
             "version": "1.0.0"
           }
         },
-        "duration_ms": 133
+        "duration_ms": 135
       }
     ],
-    "session_id": "995b309e-2fc7-4ebc-8152-5f850ddf4e2d",
+    "session_id": "9842354b-a80f-4197-bd28-fac9709ed849",
     "peer_capabilities": {
       "engine.health": "AVAILABLE",
       "engine.capabilities": "AVAILABLE",
@@ -136,12 +145,15 @@
       "engine.extension.reload": "AVAILABLE",
       "engine.extension.storage": "AVAILABLE",
       "engine.extension.action": "AVAILABLE",
+      "engine.extensions.menu": "AVAILABLE",
+      "engine.extension.popup": "AVAILABLE",
+      "engine.extensions.page": "AVAILABLE",
       "engine.event.dispatch": "AVAILABLE",
       "engine.event.broadcast": "AVAILABLE",
       "engine.runtime.message": "AVAILABLE",
       "engine.dnr.evaluate": "AVAILABLE"
     },
-    "id": "dmgkiaaekhckklfejdldkkfgfnejmmah",
+    "id": "dpahnofffodmbcjaanegghpanccbbmof",
     "badge_state": {
       "badge_background_color": -16033840,
       "badge_text": "G6",
@@ -188,58 +200,21 @@
         "method": "engine.extension.list",
         "ok": true,
         "result": {
-          "count": 4,
+          "count": 1,
           "extensions": [
             {
               "api_permissions": [
-                "declarativeNetRequest"
-              ],
-              "enabled": true,
-              "host_permissions": [
-                "http://127.0.0.1/*"
-              ],
-              "id": "cchinagccheacnebkpnajdbcjecddcho",
-              "location": "unpacked",
-              "name": "CEM DNR Fetch Fixture",
-              "type": "extension",
-              "version": "1.0.0"
-            },
-            {
-              "api_permissions": [
                 "storage"
               ],
               "enabled": true,
+              "has_action": true,
+              "has_popup": false,
               "host_permissions": [],
-              "id": "dmgkiaaekhckklfejdldkkfgfnejmmah",
+              "id": "dpahnofffodmbcjaanegghpanccbbmof",
               "location": "unpacked",
               "name": "CEM Action Badge Fixture",
-              "type": "extension",
-              "version": "1.0.0"
-            },
-            {
-              "api_permissions": [
-                "storage",
-                "tabs"
-              ],
-              "enabled": true,
-              "host_permissions": [
-                "http://127.0.0.1:8137/*"
-              ],
-              "id": "emijdpcibgpbhehbekcjkcemalikamom",
-              "location": "unpacked",
-              "name": "CEM host bridge fixture",
-              "type": "extension",
-              "version": "1.0.0"
-            },
-            {
-              "api_permissions": [
-                "storage"
-              ],
-              "enabled": true,
-              "host_permissions": [],
-              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
-              "location": "unpacked",
-              "name": "CEM Engine Management Fixture",
+              "pinned": true,
+              "pinned_index": 0,
               "type": "extension",
               "version": "1.0.0"
             }
@@ -252,70 +227,28 @@
         "method": "engine.extension.uninstall",
         "ok": true,
         "result": {
-          "enabled_count": 3,
+          "enabled_count": 0,
           "extension": null,
-          "id": "dmgkiaaekhckklfejdldkkfgfnejmmah",
-          "installed_count": 3,
+          "id": "dpahnofffodmbcjaanegghpanccbbmof",
+          "installed_count": 0,
           "ok": true,
           "operation_in_progress": false,
           "unpacked_restores_in_progress": 0
         },
-        "duration_ms": 3
+        "duration_ms": 6
       },
       {
         "method": "engine.extension.list",
         "ok": true,
         "result": {
-          "count": 3,
-          "extensions": [
-            {
-              "api_permissions": [
-                "declarativeNetRequest"
-              ],
-              "enabled": true,
-              "host_permissions": [
-                "http://127.0.0.1/*"
-              ],
-              "id": "cchinagccheacnebkpnajdbcjecddcho",
-              "location": "unpacked",
-              "name": "CEM DNR Fetch Fixture",
-              "type": "extension",
-              "version": "1.0.0"
-            },
-            {
-              "api_permissions": [
-                "storage",
-                "tabs"
-              ],
-              "enabled": true,
-              "host_permissions": [
-                "http://127.0.0.1:8137/*"
-              ],
-              "id": "emijdpcibgpbhehbekcjkcemalikamom",
-              "location": "unpacked",
-              "name": "CEM host bridge fixture",
-              "type": "extension",
-              "version": "1.0.0"
-            },
-            {
-              "api_permissions": [
-                "storage"
-              ],
-              "enabled": true,
-              "host_permissions": [],
-              "id": "jmmkcbjicaiajmfgelfanmgempmlaldl",
-              "location": "unpacked",
-              "name": "CEM Engine Management Fixture",
-              "type": "extension",
-              "version": "1.0.0"
-            }
-          ],
+          "count": 0,
+          "extensions": [],
           "ok": true
         },
-        "duration_ms": 3
+        "duration_ms": 8
       }
     ],
-    "session_id": "0a8ce38e-6b92-4ab5-bbb8-91ea5967e34a",
+    "session_id": "a0d742ff-52a3-4da9-b5f2-8e1fdde3a410",
     "peer_capabilities": {
       "engine.health": "AVAILABLE",
       "engine.capabilities": "AVAILABLE",
@@ -329,20 +262,23 @@
       "engine.extension.reload": "AVAILABLE",
       "engine.extension.storage": "AVAILABLE",
       "engine.extension.action": "AVAILABLE",
+      "engine.extensions.menu": "AVAILABLE",
+      "engine.extension.popup": "AVAILABLE",
+      "engine.extensions.page": "AVAILABLE",
       "engine.event.dispatch": "AVAILABLE",
       "engine.event.broadcast": "AVAILABLE",
       "engine.runtime.message": "AVAILABLE",
       "engine.dnr.evaluate": "AVAILABLE"
     },
     "ids": [
-      "dmgkiaaekhckklfejdldkkfgfnejmmah"
+      "dpahnofffodmbcjaanegghpanccbbmof"
     ],
     "removed": 1,
     "remaining": [],
     "ok": true
   },
-  "fixture_id": "dmgkiaaekhckklfejdldkkfgfnejmmah",
+  "fixture_id": "dpahnofffodmbcjaanegghpanccbbmof",
   "screenshot": "/home/ywpc/Project/Code/自用工具/Chromorph/artifacts/official-chrome-g6-action-badge.png",
   "logcat": "/home/ywpc/Project/Code/自用工具/Chromorph/artifacts/official-chrome-g6-action-badge-logcat.txt",
-  "passed": 17
+  "passed": 18
 }

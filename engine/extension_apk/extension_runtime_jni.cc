@@ -353,6 +353,21 @@ base::DictValue ExtensionToDict(const extensions::ExtensionRegistry& registry,
   dict.Set("type", TypeToString(extension.GetType()));
   dict.Set("location", LocationToString(extension.location()));
   dict.Set("enabled", registry.enabled_extensions().Contains(extension.id()));
+  // The toolbar's pinned list, read from the same ExtensionPrefs pref the
+  // upstream browser-layer ToolbarActionsModel consumes
+  // (extensions.pinned_extensions). The loader paints toolbar buttons only for
+  // pinned actions, in this pref's order; it does not keep a second pinned
+  // model of its own.
+  if (extensions::ExtensionPrefs* prefs =
+          extensions::ExtensionPrefs::Get(registry.browser_context())) {
+    extensions::ExtensionIdList pinned = prefs->GetPinnedExtensions();
+    auto position = std::find(pinned.begin(), pinned.end(), extension.id());
+    dict.Set("pinned", position != pinned.end());
+    dict.Set("pinned_index", position == pinned.end()
+                                 ? -1
+                                 : static_cast<int>(
+                                       std::distance(pinned.begin(), position)));
+  }
   // The manifest action (action/browser_action/page_action) is the real
   // upstream ExtensionAction; the extensions menu uses these fields to decide
   // whether a row can execute that action and whether execution opens a popup
@@ -415,6 +430,44 @@ constexpr char kDeveloperModePref[] = "extensions.ui.developer_mode";
 // compatible with Chrome.
 constexpr char kExtensionsPinnedByDefaultPref[] =
     "extensions.pinned_by_default";
+
+// chrome/browser/ui/toolbar/toolbar_actions_model.cc pins a newly installed
+// extension when the profile's pin-by-default preference is set. The
+// standalone runtime deliberately has no browser product layer, so this one
+// browser-model default is mirrored at the end of a successful install; the
+// pinned list itself stays the real extensions.pinned_extensions pref that
+// ExtensionPrefs persists and that the ported extensions menu and the loader's
+// toolbar both read.
+void PinInstalledExtensionIfDefault(content::BrowserContext* context,
+                                    const extensions::Extension* extension) {
+  if (!context || !extension) {
+    return;
+  }
+  extensions::ExtensionPrefs* prefs = extensions::ExtensionPrefs::Get(context);
+  PrefService* profile_prefs = user_prefs::UserPrefs::Get(context);
+  const bool toggle =
+      profile_prefs &&
+      profile_prefs->GetBoolean(kExtensionsPinnedByDefaultPref);
+  extensions::ExtensionActionManager* manager =
+      extensions::ExtensionActionManager::Get(context);
+  extensions::ExtensionAction* action =
+      manager ? manager->GetExtensionAction(*extension) : nullptr;
+  // Pin-by-default only applies to extensions that expose a toolbar action,
+  // matching toolbar_actions_model.cc's is_pinned_by_feature branch. The
+  // preference itself is upstream's persisted user choice: a profile that has
+  // the toggle off keeps its extensions unpinned.
+  if (!prefs || !toggle || !action) {
+    return;
+  }
+  extensions::ExtensionIdList pinned = prefs->GetPinnedExtensions();
+  if (std::find(pinned.begin(), pinned.end(), extension->id()) ==
+      pinned.end()) {
+    pinned.push_back(extension->id());
+    prefs->SetPinnedExtensions(pinned);
+    LOG(INFO) << "Chromorph default pin applied id=" << extension->id()
+              << " pinned_count=" << pinned.size();
+  }
+}
 
 base::FilePath UnpackedRecordPath(content::BrowserContext* context) {
   return context->GetPath().AppendASCII(kUnpackedRecordName);
@@ -1684,6 +1737,7 @@ std::string JNI_ExtensionRuntimeService_NativeInstallUnpacked(
           result.Set("id", extension->id());
           result.Set("name", extension->name());
           result.Set("version", extension->VersionString());
+          PinInstalledExtensionIfDefault(owner->context.get(), extension);
           // Persist the source directory only for staging installs this
           // runtime performed, and only after Chromium accepted them.
           if (owner->context && IsStagingInstallPath(path)) {
@@ -1807,6 +1861,7 @@ std::string JNI_ExtensionRuntimeService_NativeInstallCrx(
             result.Set("id", extension->id());
             result.Set("name", extension->name());
             result.Set("version", extension->VersionString());
+            PinInstalledExtensionIfDefault(owner->context.get(), extension);
             LOG(INFO) << "Chromorph runtime CRX3 install done id="
                       << extension->id()
                       << " version=" << extension->VersionString();
@@ -2853,7 +2908,8 @@ bool JNI_ExtensionRuntimeService_NativePopupLoad(
 bool JNI_ExtensionRuntimeService_NativePopupNavigatePage(
     JNIEnv* env,
     const std::string& popup_id,
-    const std::string& url) {
+    const std::string& url,
+    int64_t entry_id) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   ::chromorph::ChromorphPopup* popup = GetPopup(GetRuntimeState(), popup_id);
   // Only the chrome://extensions page host may be navigated by the host. An
@@ -2866,8 +2922,7 @@ bool JNI_ExtensionRuntimeService_NativePopupNavigatePage(
       page_url.host() != "extensions") {
     return false;
   }
-  popup->Navigate(page_url);
-  return true;
+  return popup->Navigate(page_url, entry_id);
 }
 
 bool JNI_ExtensionRuntimeService_NativePopupReload(

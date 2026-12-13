@@ -350,19 +350,19 @@
       "id": "extension_action_popup",
       "local": [
         {
-          "bytes": 12320,
+          "bytes": 13699,
           "path": "engine/extension_apk/chromorph_popup.cc",
-          "sha256": "0355a976084b06574f197627c30be806a9fd61aac31c7a9260e4905e11ec6ffa"
+          "sha256": "be09e7a9da56d42e2d471c96d163f4a31c354fb3c1a093c615828f71eca0bcd6"
         },
         {
-          "bytes": 7503,
+          "bytes": 7820,
           "path": "engine/extension_apk/chromorph_popup.h",
-          "sha256": "f17ec04155a8ed137294c61b837ba10e73f6577cefc9eb9f283fed9afe6cd92e"
+          "sha256": "b93125a9a3bff21e33078b7de21fefbd440f97834a6e4cf7ad23033181cfc5f3"
         },
         {
-          "bytes": 17058,
+          "bytes": 17550,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionPopupController.java",
-          "sha256": "4127b82b6ad9c57979d2f4d2b9f140bbb6140d65a11849088523aa6704626472"
+          "sha256": "e897944fb760df9ed597a2e012678ad67d2d1c0c067e2604601e38d95e8f774f"
         },
         {
           "bytes": 18605,
@@ -439,9 +439,9 @@
           "sha256": "6b8ee99c112c67d882993377713db3d7e1d91e895576749f0bc05ad8a9202016"
         },
         {
-          "bytes": 20280,
+          "bytes": 26423,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionActionButtons.java",
-          "sha256": "95aa47bce20e44ad0ecd3518201f428699c2e6fc89535e04b3e975d7fcafa54f"
+          "sha256": "322a73cfc5bcddbd44ffbb1240d8685217e6ead501bf53e62b5b638c8f3cc82b"
         },
         {
           "bytes": 15748,
@@ -449,9 +449,9 @@
           "sha256": "a08e977d97e299e3f2f806ed858a2d0443368b191a215be309e539cadb5ab49e"
         },
         {
-          "bytes": 15861,
+          "bytes": 17111,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuBridge.java",
-          "sha256": "958fbd699507482ba09ed7f9d7f825968fc5752d8e32fe64e2dc94f563d91ac8"
+          "sha256": "8e66899396d8902d0d5997f922f9a2dd95ee89e7ad5cc024543db3a9ba630557"
         },
         {
           "bytes": 3723,
@@ -459,9 +459,9 @@
           "sha256": "6ec264c254474f79547db7ff4728216c1c730e67358ece61e1a6e757ebbca388"
         },
         {
-          "bytes": 24262,
+          "bytes": 24478,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuCoordinator.java",
-          "sha256": "1619490cd91019db37d6169d5af9b6e066ee1519b6f4e00a8acab694384bc8fb"
+          "sha256": "cd321bd2325505349df68f3a71017bdfc283ebd00c321a015a603af8ba214ac1"
         },
         {
           "bytes": 4221,

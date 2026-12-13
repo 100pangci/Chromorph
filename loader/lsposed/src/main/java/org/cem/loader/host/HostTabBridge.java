@@ -19,6 +19,7 @@ import org.cem.loader.ipc.Json;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -72,12 +73,45 @@ public final class HostTabBridge {
     private static final String TAG = "CEM";
     private static final long POLL_INTERVAL_MS = 500;
 
+    /** One committed main-frame navigation as Chrome reported it. */
+    public static final class CommitInfo {
+        public final long navigationGeneration;
+        public final long documentGeneration;
+        public final int entryIndex;
+        public final int entryCount;
+        public final int transitionType;
+        public final String url;
+
+        CommitInfo(long navigationGeneration, long documentGeneration, int entryIndex,
+                   int entryCount, int transitionType, String url) {
+            this.navigationGeneration = navigationGeneration;
+            this.documentGeneration = documentGeneration;
+            this.entryIndex = entryIndex;
+            this.entryCount = entryCount;
+            this.transitionType = transitionType;
+            this.url = url;
+        }
+
+        @NonNull
+        @Override
+        public String toString() {
+            return "commit{url=" + url + ", entry=" + entryIndex + "/" + entryCount
+                    + ", transition=0x" + Integer.toHexString(transitionType)
+                    + ", navGen=" + navigationGeneration
+                    + ", docGen=" + documentGeneration + "}";
+        }
+    }
+
     /** One live tab as seen by this bridge. */
     public static final class TabView {
         public final long profileId;
+        public final int hostWindowId;
         public final int hostTabId;
         public final long logicalId;
         public final long generation;
+        public final int navigationEntryIndex;
+        public final long navigationGeneration;
+        public final long documentGeneration;
         public final String url;
         public final String title;
         public final boolean active;
@@ -85,12 +119,17 @@ public final class HostTabBridge {
         final Object webContents;
         final Object tab;
 
-        TabView(long profileId, int hostTabId, long logicalId, long generation, String url,
-                String title, boolean active, Object webContents, Object tab) {
+        TabView(long profileId, int hostWindowId, int hostTabId, long logicalId, long generation,
+                int navigationEntryIndex, long navigationGeneration, long documentGeneration,
+                String url, String title, boolean active, Object webContents, Object tab) {
             this.profileId = profileId;
+            this.hostWindowId = hostWindowId;
             this.hostTabId = hostTabId;
             this.logicalId = logicalId;
             this.generation = generation;
+            this.navigationEntryIndex = navigationEntryIndex;
+            this.navigationGeneration = navigationGeneration;
+            this.documentGeneration = documentGeneration;
             this.url = url;
             this.title = title;
             this.active = active;
@@ -103,6 +142,17 @@ public final class HostTabBridge {
         @NonNull
         public Object tabObject() {
             return tab;
+        }
+
+        /** Identity snapshot for loader seams. Chrome is the authority for it. */
+        @NonNull
+        public HostTabContext context() {
+            IpcPeer peer = sPeer;
+            return new HostTabContext(profileId, hostWindowId, hostTabId, logicalId,
+                    generation, navigationEntryIndex, navigationGeneration,
+                    documentGeneration, url, title, active, true, incognito,
+                    peer == null ? "" : peer.sessionId(),
+                    peer == null ? 0L : peer.generation());
         }
     }
 
@@ -171,6 +221,7 @@ public final class HostTabBridge {
 
     private static final class TabState {
         long profileId;
+        int hostWindowId = HostTabContext.UNKNOWN_INDEX;
         int hostTabId;
         String url = "";
         String title = "";
@@ -178,9 +229,25 @@ public final class HostTabBridge {
         boolean removed;
         long logicalId;
         long generation;
+        int navigationEntryIndex = HostTabContext.UNKNOWN_INDEX;
+        int navigationEntryCount;
+        long navigationGeneration;
+        long documentGeneration;
+        int lastTransition;
+        CommitInfo lastCommit;
         WeakReference<Object> tab = new WeakReference<>(null);
         Object webContents;
     }
+
+    /**
+     * Host navigations this bridge itself started through {@code loadUrl}.
+     * Their factory call runs before the commit, so the commit record still
+     * describes the previous entry; the factory hook consults this map to tell
+     * "pre-commit page creation for the requested URL" apart from "the host
+     * just committed this URL". The entry is consumed by the commit hook.
+     */
+    private static final Map<Object, String> PENDING_LOADS =
+            Collections.synchronizedMap(new WeakHashMap<Object, String>());
 
     private HostTabBridge() {}
 
@@ -231,6 +298,7 @@ public final class HostTabBridge {
             sGurlAccessors = stringAccessors(gurl);
             sLoader = loader;
             resolveHostNavigation(tabImpl, loader);
+            hookCommit(tabImpl, gurl);
 
             XposedBridge.hookAllConstructors(tabImpl, new XC_MethodHook() {
                 @Override
@@ -309,9 +377,10 @@ public final class HostTabBridge {
                 if (tab == null) {
                     continue;
                 }
-                out.add(new TabView(state.profileId, state.hostTabId, state.logicalId,
-                        state.generation, state.url, state.title,
-                        state.active, state.webContents, tab));
+                out.add(new TabView(state.profileId, state.hostWindowId, state.hostTabId,
+                        state.logicalId, state.generation, state.navigationEntryIndex,
+                        state.navigationGeneration, state.documentGeneration, state.url,
+                        state.title, state.active, state.webContents, tab));
             }
             return Collections.unmodifiableList(out);
         }
@@ -326,6 +395,260 @@ public final class HostTabBridge {
                 TABS.put(tab, null);
             }
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Navigation-entry identity
+    // ------------------------------------------------------------------
+
+    private static final Map<Object, CommitInfo> COMMITS =
+            Collections.synchronizedMap(new WeakHashMap<Object, CommitInfo>());
+    private static volatile Method sCommitMethod;
+    private static volatile Method sGetLastCommittedEntryIndex;
+    private static volatile Method sGetEntryCount;
+    private static volatile Class<?> sNavigationControllerClass;
+    private static volatile boolean sCommitUnavailable;
+    /**
+     * Nesting depth of Chrome's post-commit Java method on this thread. The
+     * native-page factory is called synchronously on both the pre-commit
+     * {@code TabImpl.loadUrl} path and the post-commit
+     * {@code handleDidFinishNavigation} path; this flag is the deterministic
+     * discriminator, never a time window. The value is only meaningful on the
+     * UI thread, where both calls happen.
+     */
+    private static final ThreadLocal<int[]> COMMIT_DEPTH = new ThreadLocal<int[]>() {
+        @Override
+        protected int[] initialValue() {
+            return new int[1];
+        }
+    };
+
+    /** True while this thread is inside Chrome's post-commit handler. */
+    public static boolean insideCommit() {
+        return COMMIT_DEPTH.get()[0] > 0;
+    }
+
+    /**
+     * Hooks the host's post-commit Java method that carries the committed URL.
+     *
+     * <p>The method is matched by signature only — {@code void(GURL, int,
+     * boolean, boolean, Origin)} — because it is a Java-to-Java call whose name
+     * R8 may rename. If several distinct signatures match, the identity
+     * surface is ambiguous and stays disabled; the loader then reports
+     * {@link HostTabContext#UNKNOWN_INDEX} and navigation identity falls back
+     * to the tab/document generations instead of a made-up entry index.
+     */
+    private static void hookCommit(@NonNull Class<?> tabImpl, @NonNull Class<?> gurl) {
+        if (sCommitMethod != null || sCommitUnavailable) {
+            return;
+        }
+        Map<String, Method> candidates = new LinkedHashMap<>();
+        for (Class<?> current = tabImpl; current != null && current != Object.class;
+             current = current.getSuperclass()) {
+            for (Method method : current.getDeclaredMethods()) {
+                if (Modifier.isStatic(method.getModifiers())
+                        || method.getReturnType() != void.class) {
+                    continue;
+                }
+                Class<?>[] p = method.getParameterTypes();
+                if (p.length != 5 || p[0] != gurl || p[1] != int.class
+                        || p[2] != boolean.class || p[3] != boolean.class
+                        || p[4].isPrimitive() || p[4] == String.class) {
+                    continue;
+                }
+                candidates.put(java.util.Arrays.toString(p), method);
+            }
+        }
+        if (candidates.size() != 1) {
+            sCommitUnavailable = true;
+            Log.w(TAG, "CEM tab navigation identity ambiguous/absent: "
+                    + candidates.size() + " commit-shaped methods on "
+                    + tabImpl.getName() + "; entry identity disabled");
+            return;
+        }
+        Method commit = candidates.values().iterator().next();
+        commit.setAccessible(true);
+        try {
+            XposedBridge.hookMethod(commit, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    int[] depth = COMMIT_DEPTH.get();
+                    depth[0]++;
+                    try {
+                        onHostCommit(param.thisObject, param.args);
+                    } catch (Throwable t) {
+                        // Navigation identity must never break the host commit.
+                        Log.w(TAG, "CEM tab commit observation failed", t);
+                    }
+                }
+
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    int[] depth = COMMIT_DEPTH.get();
+                    if (depth[0] > 0) {
+                        depth[0]--;
+                    }
+                }
+            });
+            sCommitMethod = commit;
+            Log.i(TAG, "CEM tab navigation identity hooked: "
+                    + commit.getDeclaringClass().getName() + "."
+                    + commit.getName());
+        } catch (Throwable t) {
+            sCommitUnavailable = true;
+            Log.w(TAG, "CEM tab navigation identity hook failed: " + t);
+        }
+    }
+
+    private static void onHostCommit(@Nullable Object tab, @Nullable Object[] args) {
+        if (tab == null || args == null || args.length < 4) {
+            return;
+        }
+        String url = gurlSpec(args[0]);
+        int transition = args[1] instanceof Integer ? (Integer) args[1] : 0;
+        int index = HostTabContext.UNKNOWN_INDEX;
+        int count = 0;
+        Object webContents = invoke(sGetWebContents, tab);
+        if (webContents != null) {
+            try {
+                Method getter = navigationControllerGetter(webContents.getClass());
+                if (getter != null) {
+                    Object controller = getter.invoke(webContents);
+                    if (controller != null) {
+                        Method indexMethod = controllerIntMethod(controller.getClass(), false);
+                        Method countMethod = controllerIntMethod(controller.getClass(), true);
+                        if (indexMethod != null) {
+                            Object value = indexMethod.invoke(controller);
+                            if (value instanceof Integer) {
+                                index = (Integer) value;
+                            }
+                        }
+                        if (countMethod != null) {
+                            Object value = countMethod.invoke(controller);
+                            if (value instanceof Integer) {
+                                count = (Integer) value;
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable t) {
+                Log.d(TAG, "CEM navigation position unavailable: " + t);
+            }
+        }
+        PENDING_LOADS.remove(tab);
+        synchronized (LOCK) {
+            TabState state = TABS.get(tab);
+            long navGen;
+            long docGen;
+            CommitInfo previous = COMMITS.get(tab);
+            navGen = previous == null ? 1L : previous.navigationGeneration + 1;
+            docGen = previous == null ? 1L : previous.documentGeneration + 1;
+            CommitInfo commit = new CommitInfo(navGen, docGen, index, count, transition, url);
+            COMMITS.put(tab, commit);
+            if (state != null) {
+                state.navigationGeneration = navGen;
+                state.documentGeneration = docGen;
+                state.navigationEntryIndex = index;
+                state.navigationEntryCount = count;
+                state.lastTransition = transition;
+                state.lastCommit = commit;
+            }
+        }
+    }
+
+    /** The latest commit Chrome reported for {@code tab}, or null. */
+    @Nullable
+    public static CommitInfo commitOf(@Nullable Object tab) {
+        return tab == null ? null : COMMITS.get(tab);
+    }
+
+    /**
+     * True when the factory call for {@code tab} is the pre-commit call made by
+     * {@code TabImpl.loadUrl}, not the post-commit call.
+     *
+     * <p>{@code loadUrl} asks for the native page before the navigation
+     * commits; the commit hook records the new entry afterwards. A pending
+     * marker set by this bridge's own {@code loadUrlInTab} is the unambiguous
+     * signal for the mirror path; for other host navigations the caller
+     * compares the requested URL with the last commit URL.
+     */
+    public static boolean isPendingBrowserInitiatedLoad(@Nullable Object tab,
+                                                        @NonNull String url) {
+        if (tab == null) {
+            return false;
+        }
+        String pending = PENDING_LOADS.get(tab);
+        return pending != null && pending.equals(url);
+    }
+
+    /** Reads {@code getLastCommittedEntryIndex} / {@code getEntryCount} by name. */
+    @Nullable
+    private static Method controllerIntMethod(@NonNull Class<?> controllerClass, boolean count) {
+        Method cached = count ? sGetEntryCount : sGetLastCommittedEntryIndex;
+        if (cached != null && cached.getDeclaringClass().isAssignableFrom(controllerClass)) {
+            return cached;
+        }
+        String name = count ? "getEntryCount" : "getLastCommittedEntryIndex";
+        for (Class<?> current = controllerClass; current != null;
+             current = current.getSuperclass()) {
+            try {
+                Method method = current.getDeclaredMethod(name);
+                if (method.getParameterCount() == 0 && method.getReturnType() == int.class) {
+                    method.setAccessible(true);
+                    if (count) {
+                        sGetEntryCount = method;
+                    } else {
+                        sGetLastCommittedEntryIndex = method;
+                    }
+                    sNavigationControllerClass = controllerClass;
+                    return method;
+                }
+            } catch (Throwable ignored) {
+                // Try the superclass.
+            }
+        }
+        return null;
+    }
+
+    /** Identity snapshot for one live tab object, or null when untracked. */
+    @Nullable
+    public static HostTabContext contextOf(@Nullable Object tab) {
+        if (tab == null) {
+            return null;
+        }
+        synchronized (LOCK) {
+            TabState state = TABS.get(tab);
+            if (state == null || state.removed || state.tab.get() != tab) {
+                return null;
+            }
+            return new HostTabContext(state.profileId, state.hostWindowId, state.hostTabId,
+                    state.logicalId, state.generation, state.navigationEntryIndex,
+                    state.navigationGeneration, state.documentGeneration, state.url,
+                    state.title, state.active, true, false,
+                    sPeer == null ? "" : sPeer.sessionId(),
+                    sPeer == null ? 0L : sPeer.generation());
+        }
+    }
+
+    /** Identity snapshot of the active regular tab, or null. */
+    @Nullable
+    public static HostTabContext activeTabContext() {
+        synchronized (LOCK) {
+            for (TabState state : STATES.values()) {
+                if (state.removed || !state.active
+                        || state.profileId == HostObjectRegistry.INCOGNITO_PROFILE
+                        || state.tab.get() == null) {
+                    continue;
+                }
+                return new HostTabContext(state.profileId, state.hostWindowId, state.hostTabId,
+                        state.logicalId, state.generation, state.navigationEntryIndex,
+                        state.navigationGeneration, state.documentGeneration, state.url,
+                        state.title, true, true, false,
+                        sPeer == null ? "" : sPeer.sessionId(),
+                        sPeer == null ? 0L : sPeer.generation());
+            }
+        }
+        return null;
     }
 
     private static void startPolling() {
@@ -397,8 +720,11 @@ public final class HostTabBridge {
                     if (gone) {
                         continue;
                     }
+                    // This host surface exposes no window identity on
+                    // TabImpl; -1 is reported honestly instead of inventing 0.
                     HostObjectRegistry.Applied applied = REGISTRY.onTabCreated(profileId,
-                            /*hostWindowId=*/0, hostId, url, title, nextSequence());
+                            (long) HostTabContext.UNKNOWN_INDEX, hostId, url, title,
+                            nextSequence());
                     state.logicalId = applied.tab.logicalId;
                     state.generation = applied.tab.generation;
                     state.url = url;
@@ -419,8 +745,11 @@ public final class HostTabBridge {
                     if (gone) {
                         continue;
                     }
+                    // This host surface exposes no window identity on
+                    // TabImpl; -1 is reported honestly instead of inventing 0.
                     HostObjectRegistry.Applied applied = REGISTRY.onTabCreated(profileId,
-                            /*hostWindowId=*/0, hostId, url, title, nextSequence());
+                            (long) HostTabContext.UNKNOWN_INDEX, hostId, url, title,
+                            nextSequence());
                     state = new TabState();
                     state.profileId = profileId;
                     state.hostTabId = hostId;
@@ -449,7 +778,16 @@ public final class HostTabBridge {
                                 + " generation=" + state.generation);
                         state.removed = true;
                         state.webContents = null;
+                        // The tab's WebContents and injector die with the
+                        // TabImpl; release the page-bridge record now instead
+                        // of waiting for a later poll.
+                        HostPageBridge.onTabRemoved(state.logicalId, state.generation);
                         emit("tabs.onRemoved", removedArgs(hostId, state.logicalId));
+                        // The generation history lives in HostObjectRegistry;
+                        // the snapshot row itself must not accumulate for every
+                        // tab ever opened. A destroyed TabImpl still mapped in
+                        // TABS is skipped by the gone check below on later polls.
+                        STATES.remove(key);
                     }
                     continue;
                 }
@@ -736,6 +1074,10 @@ public final class HostTabBridge {
         }
         try {
             Object params = newLoadUrlParams(url);
+            // The factory seam runs before the commit; this marker lets the
+            // native-page graft tell that pre-commit call apart from the
+            // post-commit call without a time window.
+            PENDING_LOADS.put(tab, ExtensionsUrl.toHostUrl(url));
             sLoadUrl.invoke(tab, params);
             MAIN.postDelayed(() -> {
                 try {
@@ -748,9 +1090,82 @@ public final class HostTabBridge {
             Log.i(TAG, "CEM host navigation requested: " + url);
             return true;
         } catch (Throwable t) {
+            PENDING_LOADS.remove(tab);
             Log.w(TAG, "CEM host navigation failed: " + url, t);
             return false;
         }
+    }
+
+    /**
+     * Selects one existing host navigation entry by its controller index.
+     *
+     * <p>This is the host half of a runtime-internal history traversal (the
+     * upstream page router occasionally calls {@code history.back()} to skip a
+     * duplicate entry). The index came from this bridge's own
+     * entry-identity mapping, so it is a logical entry identity, not a URL
+     * guess. {@code goToNavigationIndex} is a JNI-locked Java method and keeps
+     * its name across R8; it is still matched reflectively rather than
+     * hardcoded into any call site.
+     */
+    public static boolean goToIndexInTab(@Nullable Object tab, int index) {
+        if (!sInstalled || tab == null || index < 0) {
+            return false;
+        }
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            final Object target = tab;
+            MAIN.post(() -> goToIndexInTab(target, index));
+            return true;
+        }
+        Object webContents = invoke(sGetWebContents, tab);
+        if (webContents == null) {
+            return false;
+        }
+        try {
+            Method getter = navigationControllerGetter(webContents.getClass());
+            if (getter == null) {
+                return false;
+            }
+            Object controller = getter.invoke(webContents);
+            if (controller == null) {
+                return false;
+            }
+            Method lastIndex = controllerIntMethod(controller.getClass(), false);
+            if (lastIndex != null) {
+                Object current = lastIndex.invoke(controller);
+                if (current instanceof Integer && (Integer) current == index) {
+                    return true;
+                }
+            }
+            Method goTo = controllerIndexMethod(controller.getClass());
+            if (goTo == null) {
+                return false;
+            }
+            goTo.invoke(controller, index);
+            Log.i(TAG, "CEM host navigation to entry " + index + " requested");
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "CEM host navigation to entry " + index + " failed", t);
+            return false;
+        }
+    }
+
+    /** {@code goToNavigationIndex(int)} on the JNI-locked NavigationController. */
+    @Nullable
+    private static Method controllerIndexMethod(@NonNull Class<?> controllerClass) {
+        for (Class<?> current = controllerClass; current != null;
+             current = current.getSuperclass()) {
+            try {
+                Method method = current.getDeclaredMethod(
+                        "goToNavigationIndex", int.class);
+                if (method.getReturnType() == void.class) {
+                    method.setAccessible(true);
+                    return method;
+                }
+            } catch (Throwable ignored) {
+                // Try the superclass.
+            }
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------
@@ -1090,12 +1505,20 @@ public final class HostTabBridge {
             Method withPosition = createShape(candidate, int.class, 3);
             Method basic = createShape(candidate, null);
             if (withIntent != null || withPosition != null || basic != null) {
+                if (getter != null && creatorInterface != candidate) {
+                    // Two unrelated creator-shaped getters: the role is
+                    // ambiguous, so tab creation stays unavailable instead of
+                    // calling whichever the JVM listed first.
+                    Log.w(TAG, "CEM host TabCreator ambiguous: "
+                            + creatorInterface.getName() + " / "
+                            + candidate.getName());
+                    return;
+                }
                 getter = method;
                 creatorInterface = candidate;
                 sCreateWithIntent = withIntent;
                 sCreateWithPosition = withPosition;
                 sCreateBasic = basic;
-                break;
             }
         }
         if (getter == null) {
@@ -1283,9 +1706,10 @@ public final class HostTabBridge {
                     continue;
                 }
                 LAST_NOTIFIED.put(state, state.url);
-                changed.add(new TabView(state.profileId, state.hostTabId, state.logicalId,
-                        state.generation, state.url, state.title, state.active,
-                        state.webContents, tab));
+                changed.add(new TabView(state.profileId, state.hostWindowId, state.hostTabId,
+                        state.logicalId, state.generation, state.navigationEntryIndex,
+                        state.navigationGeneration, state.documentGeneration, state.url,
+                        state.title, state.active, state.webContents, tab));
             }
         }
         if (changed.isEmpty()) {
@@ -1383,16 +1807,14 @@ public final class HostTabBridge {
     }
 
     private static List<Object> createdArgs(TabView view, boolean resync) {
-        Map<String, Object> tab = tabDict(view.hostTabId, view.logicalId, view.generation,
-                view.url, view.title, view.active, view.incognito, resync);
+        Map<String, Object> tab = tabDict(view, resync);
         List<Object> args = new ArrayList<>();
         args.add(tab);
         return args;
     }
 
     private static List<Object> createdArgs(TabState state, boolean resync) {
-        Map<String, Object> tab = tabDict(state.hostTabId, state.logicalId, state.generation,
-                state.url, state.title, state.active, false, resync);
+        Map<String, Object> tab = tabDict(state, resync);
         List<Object> args = new ArrayList<>();
         args.add(tab);
         return args;
@@ -1419,8 +1841,7 @@ public final class HostTabBridge {
         List<Object> args = new ArrayList<>();
         args.add(state.hostTabId);
         args.add(changeInfo);
-        args.add(tabDict(state.hostTabId, state.logicalId, state.generation, state.url,
-                state.title, state.active, false, false));
+        args.add(tabDict(state, false));
         return args;
     }
 
@@ -1439,13 +1860,36 @@ public final class HostTabBridge {
         return args;
     }
 
-    private static Map<String, Object> tabDict(int hostTabId, long logicalId, long generation,
-                                               String url, String title, boolean active,
+    private static Map<String, Object> tabDict(TabView view, boolean resync) {
+        Map<String, Object> tab = tabDict(view.hostWindowId, view.hostTabId,
+                view.logicalId, view.generation, view.navigationEntryIndex,
+                view.navigationGeneration, view.documentGeneration, view.url, view.title,
+                view.active, view.incognito, resync);
+        return tab;
+    }
+
+    private static Map<String, Object> tabDict(TabState state, boolean resync) {
+        return tabDict(state.hostWindowId, state.hostTabId, state.logicalId,
+                state.generation, state.navigationEntryIndex, state.navigationGeneration,
+                state.documentGeneration, state.url, state.title, state.active, false,
+                resync);
+    }
+
+    private static Map<String, Object> tabDict(int hostWindowId, int hostTabId,
+                                               long logicalId, long generation,
+                                               int navigationEntryIndex,
+                                               long navigationGeneration,
+                                               long documentGeneration, String url,
+                                               String title, boolean active,
                                                boolean incognito, boolean resync) {
         Map<String, Object> tab = new LinkedHashMap<>();
         tab.put("id", hostTabId);
         tab.put("logicalId", logicalId);
         tab.put("generation", generation);
+        tab.put("windowId", hostWindowId);
+        tab.put("navigationEntryIndex", navigationEntryIndex);
+        tab.put("navigationGeneration", navigationGeneration);
+        tab.put("documentGeneration", documentGeneration);
         tab.put("url", url);
         tab.put("title", title);
         tab.put("active", active);
@@ -1559,8 +2003,7 @@ public final class HostTabBridge {
     public static String snapshotJson() {
         List<Object> rows = new ArrayList<>();
         for (TabView tab : snapshot()) {
-            rows.add(tabDict(tab.hostTabId, -1, 0, tab.url, tab.title, tab.active,
-                    tab.incognito, false));
+            rows.add(tabDict(tab, false));
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("tabs", rows);

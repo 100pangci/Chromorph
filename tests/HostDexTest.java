@@ -100,12 +100,16 @@ public final class HostDexTest {
     private static final String[] TYPES = {
         "Lcom/example/Caller;",   // 0: the class whose method holds the call
         "LJ/N;",                  // 1: JNI Zero's mux class
+        "Lcom/example/Page;",     // 2: the NativePage-shaped interface
+        "V",                      // 3: void return descriptor
     };
-    private static final String[] TYPE_NAMES = {"ZJ", "C"};
+    private static final String[] TYPE_NAMES = {"ZJ", "C", "reload", "download"};
 
-    private static final int MUX_ZJ = 0;   // method_id #0
-    private static final int MUX_C = 1;    // method_id #1
-    private static final int CALLER = 2;   // method_id #2
+    private static final int MUX_ZJ = 0;     // method_id #0
+    private static final int MUX_C = 1;      // method_id #1
+    private static final int CALLER = 2;     // method_id #2
+    private static final int PAGE_RELOAD = 3;    // method_id #3
+    private static final int PAGE_DOWNLOAD = 4;  // method_id #4
 
     private static void runSyntheticSuite() {
         final int v0 = 0;
@@ -166,11 +170,62 @@ public final class HostDexTest {
                 insns(const16(v0, 5), invoke35c(MUX_ZJ, v0),
                         const16(v0, 5), invoke35c(MUX_ZJ, v0)));
 
+        checkInterfaceCalls();
+
         // Header validation: implausible counts. A huge count must be refused
         // before allocation, not blow up with OutOfMemoryError.
         checkHeaderRejection();
         checkCleanHeaderAccepted();
         checkMalformedMagic();
+    }
+
+    /**
+     * The invoke-interface scanner behind NativePageSemantics. It must report
+     * which obfuscated same-shape slots the caller class actually invokes, and
+     * it must not count invoke-static lookalikes (different dispatch).
+     */
+    private static void checkInterfaceCalls() {
+        HostDex dex = buildDex(insns(
+                invokeInterface35c(PAGE_RELOAD), invokeInterface3rc(PAGE_DOWNLOAD)));
+        if (dex == null) {
+            fail("interface calls", "synthetic dex did not parse");
+            return;
+        }
+        List<HostDex.InterfaceCallSite> sites = dex.interfaceCalls(
+                "Lcom/example/Caller;", "Lcom/example/Page;");
+        if (sites.size() != 2) {
+            fail("interface calls", "expected 2 sites, got " + sites.size());
+        } else {
+            boolean reload = false;
+            boolean download = false;
+            for (HostDex.InterfaceCallSite site : sites) {
+                if (!"()V".equals(site.calleeSignature)) {
+                    fail("interface calls", "wrong signature " + site.calleeSignature);
+                }
+                reload |= "reload".equals(site.calleeName);
+                download |= "download".equals(site.calleeName);
+            }
+            if (!reload || !download) {
+                fail("interface calls", "reload/download not both reported");
+            } else {
+                println("[ok] interface calls -> reload, download");
+            }
+        }
+        // A different callee interface selects nothing.
+        if (!dex.interfaceCalls("Lcom/example/Caller;", "LJ/N;").isEmpty()) {
+            fail("interface calls", "callee filter admitted a different interface");
+        } else {
+            println("[ok] interface callee filter");
+        }
+        // invoke-static (0x71) to the same method id is not an interface call.
+        HostDex staticDex = buildDex(insns((Object) invoke35c(PAGE_RELOAD)));
+        if (staticDex == null
+                || !staticDex.interfaceCalls("Lcom/example/Caller;",
+                        "Lcom/example/Page;").isEmpty()) {
+            fail("interface calls", "invoke-static was counted as invoke-interface");
+        } else {
+            println("[ok] invoke-static excluded");
+        }
     }
 
     private static final int v3 = 3;
@@ -294,6 +349,16 @@ public final class HostDexTest {
         return new Integer[]{(0x00 << 8) | 0x77, methodIdx, 0x0000};
     }
 
+    /** 35c invoke-interface with no arguments: A|G|op = 0x0072. */
+    private static Integer[] invokeInterface35c(int methodIdx) {
+        return new Integer[]{0x0072, methodIdx, 0x0000};
+    }
+
+    /** 3rc invoke-interface/range with no arguments: AA|op = 0x0078. */
+    private static Integer[] invokeInterface3rc(int methodIdx) {
+        return new Integer[]{0x0078, methodIdx, 0x0000};
+    }
+
     /** const/4 (11n): unit = B(15..12) | A(11..8) | opcode. */
     private static Integer[] const4(int reg, int literal) {
         return new Integer[]{((literal & 0xF) << 12) | (reg << 8) | 0x12};
@@ -322,17 +387,21 @@ public final class HostDexTest {
      *
      * <pre>
      *   header (112 bytes)
-     *   string_ids  : 5 entries (caller, J/N, ZJ, C, method name "caller")
-     *   type_ids    : 2 entries
-     *   proto_ids   : 2 entries (ZJ()Z, C()V)
-     *   method_ids  : 3 entries
+     *   string_ids  : 9 entries (caller, J/N, ZJ, C, method name "caller",
+     *                 Page, reload, download, V)
+     *   type_ids    : 4 entries
+     *   proto_ids   : 3 entries (ZJ()Z, C()V, ()V)
+     *   method_ids  : 7 entries
      *   class_defs  : 1 (Caller)
      *   class_data  : one direct method with the given code
      *   code_item   : at offset 1024, stable across every image
      * </pre>
      *
      * <p>Offsets are fixed rather than computed so the test can name the
-     * code_item offset without threading a result back out.
+     * code_item offset without threading a result back out. The Page entries
+     * exist only so the invoke-interface call-site scan can be exercised: the
+     * interface is never declared as a class, exactly like an obfuscated host
+     * interface reached through a typed field.
      */
     private static final int CODE_ITEM_OFF = 1024;
 
@@ -351,7 +420,8 @@ public final class HostDexTest {
         b.put(2, (byte) 'x');
         b.put(3, (byte) '\n');
 
-        String[] strings = {"Lcom/example/Caller;", "LJ/N;", "ZJ", "C", "caller"};
+        String[] strings = {"Lcom/example/Caller;", "LJ/N;", "ZJ", "C", "caller",
+                "Lcom/example/Page;", "reload", "download", "V"};
         int stringIdsOff = 112;
         int stringDataOff = stringIdsOff + strings.length * 4;
         int[] stringOffsets = new int[strings.length];
@@ -362,8 +432,8 @@ public final class HostDexTest {
         }
         int typeIdsOff = cursor;
         int protoIdsOff = typeIdsOff + TYPES.length * 4;
-        int methodIdsOff = protoIdsOff + 8 * 12;
-        int classDefsOff = methodIdsOff + 3 * 8;
+        int methodIdsOff = protoIdsOff + 3 * 12;
+        int classDefsOff = methodIdsOff + 5 * 8;
         int classDataOff = classDefsOff + 32;
 
         // header
@@ -371,9 +441,9 @@ public final class HostDexTest {
         b.putInt(0x3C, stringIdsOff);        // string_ids_off
         b.putInt(0x40, TYPES.length);        // type_ids_size
         b.putInt(0x44, typeIdsOff);          // type_ids_off
-        b.putInt(0x48, 2);                   // proto_ids_size
+        b.putInt(0x48, 3);                   // proto_ids_size
         b.putInt(0x4C, protoIdsOff);         // proto_ids_off
-        b.putInt(0x58, 3);                   // method_ids_size
+        b.putInt(0x58, 5);                   // method_ids_size
         b.putInt(0x5C, methodIdsOff);        // method_ids_off
         b.putInt(0x60, 1);                   // class_defs_size
         b.putInt(0x64, classDefsOff);        // class_defs_off
@@ -393,6 +463,8 @@ public final class HostDexTest {
         // type_ids: descriptor_idx
         b.putInt(typeIdsOff, 0);              // Caller -> string 0
         b.putInt(typeIdsOff + 4, 1);          // J/N   -> string 1
+        b.putInt(typeIdsOff + 8, 5);          // Page  -> string 5
+        b.putInt(typeIdsOff + 12, 8);         // V     -> string 8
 
         // proto_ids: shorty_idx, return_type_idx, parameters_off(0)
         b.putInt(protoIdsOff, 2);             // shorty "ZJ"
@@ -401,11 +473,16 @@ public final class HostDexTest {
         b.putInt(protoIdsOff + 12, 3);        // shorty "C"
         b.putInt(protoIdsOff + 16, 0);        // returns Caller
         b.putInt(protoIdsOff + 20, 0);
+        b.putInt(protoIdsOff + 24, 8);        // shorty "V"
+        b.putInt(protoIdsOff + 28, 3);        // returns void
+        b.putInt(protoIdsOff + 32, 0);
 
         // method_ids: class_idx(ushort), proto_idx(ushort), name_idx
-        putMethod(b, methodIdsOff + 0, 1, 0, 2);   // J/N.ZJ
-        putMethod(b, methodIdsOff + 8, 1, 1, 3);   // J/N.C
-        putMethod(b, methodIdsOff + 16, 0, 1, 4);  // Caller.caller
+        putMethod(b, methodIdsOff + 0, 1, 0, 2);    // J/N.ZJ
+        putMethod(b, methodIdsOff + 8, 1, 1, 3);    // J/N.C
+        putMethod(b, methodIdsOff + 16, 0, 1, 4);   // Caller.caller
+        putMethod(b, methodIdsOff + 24, 2, 2, 6);   // Page.reload()V
+        putMethod(b, methodIdsOff + 32, 2, 2, 7);   // Page.download()V
 
         // class_def: class_idx, access, superclass, interfaces_off,
         //            source_file, annotations, class_data_off, static_values

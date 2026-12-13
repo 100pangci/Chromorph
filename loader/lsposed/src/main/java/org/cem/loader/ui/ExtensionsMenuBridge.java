@@ -22,6 +22,8 @@ import android.view.View;
 
 import org.cem.loader.annotations.NonNull;
 import org.cem.loader.annotations.Nullable;
+import org.cem.loader.host.HostTabBridge;
+import org.cem.loader.host.HostTabContext;
 
 import org.cem.loader.ui.ExtensionsMenuTypes.ControlState;
 import org.cem.loader.ui.ExtensionsMenuTypes.ExtensionSitePermissionsState;
@@ -253,8 +255,11 @@ final class ExtensionsMenuBridge {
                                     + " failed: " + error);
                         }
                         // Upstream's pin toggle is observed as
-                        // onPinnedActionsChanged().
+                        // onPinnedActionsChanged(); the toolbar is the other
+                        // consumer of the same pinned list and refreshes
+                        // immediately instead of waiting for its fallback poll.
                         refresh(generation, RefreshKind.PINNED, null);
+                        ExtensionActionButtons.notifyStateChanged();
                     }
                 });
     }
@@ -295,8 +300,10 @@ final class ExtensionsMenuBridge {
                                         + error);
                             }
                             // The reload-required section disappears from
-                            // every row once the marker is cleared.
+                            // every row once the marker is cleared, and a
+                            // reloaded extension rebuilds its toolbar action.
                             refresh(generation, RefreshKind.MODEL, null);
+                            ExtensionActionButtons.notifyStateChanged();
                         }
                     });
         }
@@ -335,8 +342,10 @@ final class ExtensionsMenuBridge {
                 // Site access mutations are per action upstream, so the
                 // observer gets onActionUpdated(index) instead of the coarse
                 // onModelChanged(); this keeps an open site permissions page
-                // open and refreshed.
+                // open and refreshed. The toolbar button state (visible /
+                // enabled) follows the same mutation.
                 refresh(generation, RefreshKind.ACTION, extensionId);
+                ExtensionActionButtons.notifyStateChanged();
             }
         };
     }
@@ -358,11 +367,21 @@ final class ExtensionsMenuBridge {
             return;
         }
         final String url = mUrlSupplier.currentUrl();
+        // The snapshot is computed for one tab document. Capture which document
+        // that was, so an answer delivered after Chrome committed a new one is
+        // not painted over the current tab.
+        final HostTabContext requestedContext = HostTabBridge.activeTabContext();
         mDataSource.menuState(url, new ExtensionsDataSource.MenuCallback() {
             @Override
             public void onResult(@Nullable ExtensionsDataSource.MenuState state,
                                  String error) {
                 if (mDestroyed || generation != mGeneration) {
+                    return;
+                }
+                HostTabContext current = HostTabBridge.activeTabContext();
+                if (requestedContext != null && current != null
+                        && !current.sameDocumentAs(requestedContext)) {
+                    refresh(mGeneration, kind, extensionId);
                     return;
                 }
                 if (state == null) {

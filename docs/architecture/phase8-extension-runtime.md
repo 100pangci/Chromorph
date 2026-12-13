@@ -203,21 +203,54 @@ Popup 采用「宿主窗口 + 运行时 renderer」的分工，保持官方 Chro
 
 ### G7 chrome://extensions 宿主入口与上游管理页承载
 
-官方 Chrome 158 没有扩展 WebUI：标签导航到 `chrome://extensions/` 会提交 `ERR_INVALID_URL`，但 omnibox 与标签历史保留真实 URL。宿主入口以该事实为嫁接点，不重写 Chrome 的导航与 UI：
+官方 Chrome 158 没有扩展 WebUI：标签导航到 `chrome://extensions/` 会提交 `ERR_INVALID_URL`，但 omnibox 与标签历史保留真实 URL。Phase 8.1 的最终架构不是 Activity 根覆盖层，而是宿主自己的标签 `NativePage`：
 
-- **真实宿主导航**：`HostTabBridge` 在原有 TabImpl 构造函数/JNI getter 表面之外，按结构形状解析 `TabImpl.loadUrl`（单参数，参数简单名 `LoadUrlParams`；Chrome 158 保留 `(int,GURL)`/`(String,int)`/`(GURL)` 三种构造形状，按形状选择，不硬编码混淆名、方法序号或偏移；本轮实测选中 `(int,GURL)`），并以 `LoadUrlParams` 构造真实导航，因此 omnibox、历史与错误页流水线都是 Chrome 自己的。
-- **活动标签 URL 流**：轮询状态 diff 复用 500 ms 节奏，`loadUrl` 钩子额外提供 60 ms 低延迟触发；每个活动常规标签的 URL 变化通过主线程监听器送出，供入口使用。
-- **页面承载**：`ChromeExtensionsEntry` 观察到活动标签进入 `chrome://extensions` 后，让运行时以真实 WebContents 打开上游 Thorium M159 管理页（真实 `ExtensionRegistry`／`developerPrivate`）。`ExtensionsPageWindow` 不创建 `PopupWindow`，而是在 `android.R.id.content` 下插入透明 `FrameLayout` + `SurfaceView`（`setZOrderMediaOverlay(true)`）；根视图不绘制背景，`HostToolbarAnchor.toolbarBottomOnScreen` 按资源条目名 `control_container`／`toolbar_container`／`toolbar` 特征匹配工具栏底边，`OnGlobalLayoutListener` 在地址栏展开、旋转与键盘出现时实时更新顶部内边距，Surface 经 `surfaceChanged` 重新 attach。因为它是同一 Activity 窗口内的视图而非独立窗口，Chrome 工具栏、菜单与标签切换造成的焦点移动不会让管理页消失；视图 detach 时关闭运行时页面，Activity/进程恢复后入口重新打开。引擎 Binder 会话未附着时按 700 ms 退避重试（上限 10 次），覆盖 Chrome 启动恢复标签早于会话的场景。
-- **菜单入口与详情**：扩展菜单「管理扩展程序」调用同一入口，经真实 `TabImpl.loadUrl` 把 `chrome://extensions/` 写进地址栏。行菜单「管理此扩展程序」在页面未显示时走同一宿主导航；页面已显示时不再早退，而是经 `engine.extensions.page op=navigate` 在同一个页面 `WebContents` 上执行真实导航（原生 `ChromorphPopup::Navigate`，仅管理页 host 接受且 URL 限 `chrome://extensions`），并由 `HostTabBridge` 同步地址栏。`?id=` 详情始终由页面自己的路由（extensions.js `GetCurrentPage`）渲染；从 `?id=` 按宿主返回时，活动标签 URL 流把页面导航回列表路由。loader 原先自造的「详情」BottomSheet 已删除，不再有第二套管理 UI。
-- **并发与打开语义**：页面打开请求有进程级 in-flight 去重，URL 流、菜单入口与兜底计时器不会重复创建运行时页面；异步结果返回时若宿主导航目标已离开，页面被关闭而不是显示。非活动标签会清除其 URL 通知记录，切回同一 `chrome://extensions` URL 时仍会重开。
-- **返回语义**：Back／Escape 完全交给 Chrome 自己的返回栈；页面视图不再注册 overlay 级 `OnBackInvokedCallback`，也不劫持 Activity 的返回。URL 已离开 `chrome://extensions` 时由 URL 流关闭页面视图，地址栏 URL 与 Chrome 历史保持不变。
-- **验收**：旧 `PopupWindow` 覆盖层真机通过 4/4（地址栏输入、返回、菜单管理、`?id=` 深链）+ 复核回归 2/2；2026-12-13 的同窗口内容区 `SurfaceView` 承载在官方 Chrome 158 / Android 17 上真机 10/10：菜单入口、地址栏入口、焦点保持（地址栏编辑 + 软键盘）、Chrome 主菜单覆盖、宿主返回、`?id=` 深链与从详情返回列表、横竖屏重排、进程重启恢复、扩展菜单开关。同轮修复页面常驻后的深链早退缺陷。截图与日志见 [承载证据](../../artifacts/phase8-chrome-extensions-tabhost/README.md)。边界：页面内 `history.replaceState` 路由不回写 Chrome 地址栏；触摸与硬件按键经既有通道转发，软键盘 IME 与无障碍节点尚未接入 Surface 内容；卸载确认仍属 G8 后续。
+- **真实宿主标签生命周期**：loader 在 `TabDelegateFactory.createNativePage` 的结构接缝返回代理，`TabImpl.loadUrl` 把 `chrome://extensions` 重写为宿主注册的 `chrome-native://extensions`，Chrome 随即以它自己的标签导航、地址栏、标题、导航条目、缩略图、冻结/恢复与销毁流程承载页面。运行时上游 `ExtensionsUI` 的真实 `WebContents` 作为该标签的 `NativePage` 内容渲染进标签的 `TextureView`；没有 Activity 根覆盖层、`PopupWindow`、`setZOrderMediaOverlay`，也没有第二套浏览器。此前的同窗口 `SurfaceView` 覆盖层已整体删除，仅作为历史记录保留在 [承载证据](../../artifacts/phase8-chrome-extensions-tabhost/README.md)。
+- **菜单入口与页面身份**：扩展菜单「管理扩展程序」调用宿主真实 `TabCreator.createNewTab`（`LoadUrlParams` + `FROM_CHROME_UI`），每个管理标签都是独立的宿主标签与独立运行时页面；`?id=` 详情由上游页面自己的路由器渲染。运行时页面之间、页面与宿主之间只交换逻辑 pageId、标签/文档身份与 `NavigationEntry` 唯一 id。
+- **导航身份与 fail-closed**：`NavigationMirror` 以运行时 `NavigationEntry::GetUniqueID` 对齐宿主条目——pushState 产生新条目、replaceState 原地更新、reload 重绑当前条目、宿主历史遍历复用原映射；被替换索引的旧映射会删除，乱序/迟到提交按代次丢弃。官方 Chrome 158 的 `TabImpl` 体系没有 5 参 navigation-commit Java 方法，loader 明确记录 `entry identity disabled`，不以 URL 相等或首个候选替代；`NativePageSemantics` 对 reload/download/notifyHidingWithBack/destroy 同形状槽位报告 `refusing to choose`，受影响能力显式不可用，其余能力继续工作。
+- **返回与恢复语义**：Back／Escape 完全交给 Chrome 自己的标签与历史栈；宿主销毁页面代理后运行时页面按 pageId 保留，供同一标签再次显示时复用，迟到页面创建响应按文档身份丢弃。
+- **验收**：Phase 8.1 最终生产制品在官方 Chrome 158 / Android 17 上真机 11/11：菜单「管理扩展程序」打开真实标签内容区、运行时条目身份 `entry=2/8`、两个管理标签拥有不同运行时 pageId、Back 销毁代理并保留运行时页面、commit 身份与 NativePage 槽位 fail-closed、页面始终在官方 Chrome 内（`resumed=com.android.chrome`）。[G7 导航验收](../../artifacts/official-chrome-g7-navigation.json)。边界：运行时页面由独立 renderer 绘制，宿主无障碍树只暴露页面容器与工具栏，页面内卡片/路由点击无法由宿主 a11y 驱动；`replaceState` 按上游语义不产生宿主新条目；软键盘 IME、无障碍语义与文本选择需在下一阶段建立统一的 RemotePage 交互边界。
 
 ### G8 签名 CRX3 安装、运行与重启恢复
 
 G8 把安装路径从 unpacked 目录扩展到真实 CRX3：运行时经上游 `CrxInstaller::CreateSilent`（`OffStoreInstallAllowedFromSettingsPage`）安装，CRX3 头解析、RSA 签名校验、扩展 ID 派生和 `SandboxedUnpacker` 全部由上游完成；unzip 在 utility 进程执行，运行时新增 `ChromorphContentUtilityClient` 注册 `unzip::UnzipperImpl`，并打包 `components_strings` 资源。安装目录为 `Extensions/<id>/<version>`，location 为 `kInternal`；成功回调先 `PrefService::CommitPendingWrite` 再发布 IPC 结果，保证 force-stop 后 `RestoreInstalledCrx` 能从 prefs 重建扩展；manifest 缺失时回退读取安装目录的 `manifest.json`，统一经 `extensions::Extension::Create` 重建（不依赖仅测试可用的 blocking scope）。卸载与启用/禁用成功后同样提交 prefs。sandbox 错误按 `CrxInstallError::type()` 选择 `sandbox_failure_detail()`，不再对 sandbox 错误调用仅适用于非 sandbox 的 `detail()`。
 
 验收（`run_g8_crx_install.py` + `CrxInstallActivity`/`CrxRestoreActivity`，真机 19/19）：签名 CRX3 安装、ID/name/version 与 registry 一致、MV3 worker 经真实 `MessageService` 回应外部消息、worker 写 `storage.local` 并经 `StorageFrontend` 读回、篡改包被 `CRX_SIGNATURE_VERIFICATION_FAILED`（`sandbox_failure_detail=18`）拒绝且不破坏有效安装、重启后从 prefs 恢复为 enabled、卸载后 `NOT_FOUND`。同一构建回归 M2–M9 102/102 + M3b 5/5 + G6 action/badge 17/17；静态 15/15；GN 闭包 17,771 边／15,965 目标／浏览器产品目标 0；生产 ACL 拒绝验收驱动 4/4，生产 APK 上 M9 9/9。边界：夹具由测试密钥签名，不是 CWS 包；安装确认 UI、CWS 下载/更新后端仍未覆盖。Popup 与管理页已在 G7 实现并完成真机复验。 [G8 验收](../../artifacts/phase8-extension-g8-crx-install.json) · [构建清单](../../artifacts/phase8-extension-g8-build.json) · [静态证据](../../artifacts/phase8-extension-g8-static.json) · [生产静态](../../artifacts/phase8-extension-g8-production-static.json) · [生产 M9](../../artifacts/phase8-extension-g8-production-m9.json)
+
+## Phase 8.1 宿主集成合同（2026-12-13）
+
+本轮把 Phase 7/8 的宿主适配从“按需补丁”收敛为可检查的合同。所有跨进程对象仍是逻辑 ID、代次与结构化数据；Chrome 是标签、文档与导航状态的唯一权威，运行时是扩展注册、权限、安装与生命周期的唯一权威。
+
+### 宿主上下文（`HostTabContext`）
+
+| 字段 | 语义 |
+| --- | --- |
+| `profileId` / `hostTabId` / `logicalId` / `tabGeneration` | 标签身份；宿主标签 ID 可复用，逻辑 ID 与代次区分新旧标签 |
+| `navigationEntryIndex` / generation | 已提交导航条目位置与代次；无法可靠发现时为 `UNKNOWN_INDEX` |
+| `documentGeneration` / `sessionId` / `sessionGeneration` | 文档代次与运行时会话身份；运行时重启后旧请求按会话代次丢弃 |
+| URL / Origin / active / visible | 宿主已提交状态；不用于身份比较 |
+
+- 请求必须携带发出时的上下文；`HostPageBridge` 以 profile+标签+逻辑 ID+代次+文档身份匹配，迟到或跨文档请求返回 `document` 错误。
+- 标签移除时 `HostTabBridge` 显式调用 `HostPageBridge.onTabRemoved`；注入表的 value（injector→WebContents）不再作为 `WeakHashMap` 的弱 key，避免 value 反向强引用 key 导致标签对象永不回收。
+- `ExtensionActionButtons` 与 `ExtensionsMenuBridge` 捕获请求文档，回调时文档已变化的旧结果被丢弃并重新发起；轮询使用 3 s 起步的指数退避（上限 60 s），Activity detach 后暂停并关闭 popup。
+- `ExtensionActionButtons` 的 controller 表为 `WeakHashMap<Activity, WeakReference<...>>`，Activity 销毁后不会留下强引用链。
+
+### 导航身份（`NavigationMirror`）
+
+- 条目身份是运行时 `NavigationEntry::GetUniqueID`；宿主侧记录 entry index/count、transition 与条目代次，绝不按 URL 搜索最近条目。
+- pushState → 新条目；replaceState → 原地更新同一 entry，不新增宿主条目；reload → 重绑当前条目；ForwardBack → 复用已映射条目；新导航 → 新运行时文档，不复用被替换条目的旧 id。
+- 宿主选择的导航按 transition 区分：只有遍历/刷新复用 runtime entry，新 load 传 `NONE`。历史遍历映射缺失时回退到宿主自己的提交记录，不发明映射。
+- 官方 Chrome 158 无 commit Java 面：`0 commit-shaped methods` → `entry identity disabled`；`NativePageSemantics` 同形状槽位歧义 → `refusing to choose`。两者都是明确的能力不可用，日志与验收脚本断言不得出现 URL 替代或虚假镜像成功。
+
+### 工具栏与固定
+
+- 运行时 `engine.extension.list` 输出 `pinned` 与 `pinned_index`（`extensions.pinned_extensions` 中的位置）。安装完成按上游 `toolbar_actions_model.cc` 的默认固定分支写入 pref：`extensions.pinned_by_default` 为 true 且扩展存在真实 action、非企业策略/同步/默认安装。
+- loader 只绘制固定 action，并按 `pinned_index` 排序；菜单固定/取消固定、action 点击、页面 reload 后立即刷新，轮询仅作有界兼容回退。
+- pin-by-default 是持久化用户偏好：profile 中被关闭时保持关闭；验收脚本以 `pm clear` 取得新 profile 的默认值，而不是在生产代码里强制重置。
+
+### 门禁
+
+`tools/analysis/architecture_gates.py` 新增并永久执行五项检查（AGENTS.md 11–15）：管理页必须保持宿主 `NativePage`；导航不得使用固定时间窗口猜测；发现失败不得采用未验证候选；身份不得是 URL；权限与授权保持 fail-closed。`tests/run_tests.py` 同时运行宿主集成合同测试（重复 URL 多条目、pushState/replaceState、乱序/迟到提交、标签 ID 复用、文档隔离）。
 
 ## 架构固化与上游自动同步（2026-12-13）
 
