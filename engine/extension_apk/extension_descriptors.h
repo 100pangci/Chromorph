@@ -12,7 +12,10 @@ namespace chromorph {
 // Descriptor for the merged extension runtime resource pack. The browser opens
 // it as an APK asset and the embedder must forward the same descriptor to every
 // child process: sandboxed renderers cannot use the Java AssetManager.
-enum { kExtensionRuntimePakDescriptor = kContentIPCDescriptorMax + 1 };
+enum {
+  kExtensionRuntimePakDescriptor = kContentIPCDescriptorMax + 1,
+  kExtensionLocalePakDescriptor,
+};
 
 }  // namespace chromorph
 

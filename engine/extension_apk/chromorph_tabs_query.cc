@@ -1,0 +1,349 @@
+// Copyright 2026 The Chromorph Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// Adapted from TabsQueryFunction, WindowsGetCurrentFunction, ExtensionTabUtil
+// and WebNavigationGetAllFramesFunction. Only the authenticated Chrome host
+// can enumerate the actual window, TabModel and frame tree.
+#include "engine/extension_apk/chromorph_tabs_query.h"
+
+#include <algorithm>
+#include <map>
+#include <set>
+#include <utility>
+#include <vector>
+
+#include "base/android/jni_android.h"
+#include "base/android/jni_string.h"
+#include "base/functional/bind.h"
+#include "base/json/json_reader.h"
+#include "base/no_destructor.h"
+#include "base/strings/pattern.h"
+#include "base/strings/utf_string_conversions.h"
+#include "chrome/common/extensions/api/tabs.h"
+#include "chrome/common/extensions/api/web_navigation.h"
+#include "chrome/common/extensions/api/windows.h"
+#include "extensions/browser/extension_api_frame_id_map.h"
+#include "extensions/browser/extension_function.h"
+#include "extensions/browser/extension_function_registry.h"
+#include "extensions/browser/extension_registry.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/mojom/api_permission_id.mojom-shared.h"
+#include "extensions/common/permissions/permissions_data.h"
+#include "extensions/common/url_pattern_set.h"
+#include "engine/extension_apk/extension_runtime_jni_headers/ExtensionRuntimeService_jni.h"
+
+namespace chromorph {
+namespace {
+
+namespace tabs = extensions::api::tabs;
+namespace windows = extensions::api::windows;
+namespace frames = extensions::api::web_navigation::GetAllFrames;
+namespace types = extensions::api::extension_types;
+using Reply = base::OnceCallback<void(const std::string&)>;
+using Pending = std::map<int64_t, Reply>;
+constexpr char kUnavailable[] = "A live Chrome tab model is unavailable.";
+
+// UI sequence only. Never reuse an ID across profile teardown.
+Pending& Queries() {
+  static base::NoDestructor<Pending> pending;
+  return *pending;
+}
+
+class HostSnapshotFunction : public ExtensionFunction {
+ protected:
+  ~HostSnapshotFunction() override = default;
+
+  ResponseAction QueryTabs() {
+    auto params = tabs::Query::Params::Create(args());
+    EXTENSION_FUNCTION_VALIDATE(params);
+    query_ = std::move(params->query_info);
+    // No guess for state that the host binding cannot establish.
+    if (!extension() || query_.audible || query_.muted || query_.highlighted ||
+        query_.frozen || query_.discarded || query_.auto_discardable ||
+        query_.group_id || query_.split_view_id ||
+        query_.status != tabs::TabStatus::kNone ||
+        query_.window_type != tabs::WindowType::kNone) {
+      return RespondNow(Error("Chrome cannot verify the requested tab filter."));
+    }
+    if (query_.url) {
+      std::vector<std::string> patterns;
+      if (query_.url->as_string) {
+        patterns.push_back(*query_.url->as_string);
+      } else if (query_.url->as_strings) {
+        patterns.swap(*query_.url->as_strings);
+      }
+      std::string error;
+      if (!urls_.Populate(patterns, URLPattern::SCHEME_ALL, true, &error)) {
+        return RespondNow(Error(std::move(error)));
+      }
+    }
+    return Request();
+  }
+
+  template <typename Params>
+  ResponseAction QueryWindow() {
+    auto params = Params::Create(args());
+    EXTENSION_FUNCTION_VALIDATE(params);
+    if (!extension()) {
+      return RespondNow(Error(kUnavailable));
+    }
+    const auto& options = params->query_options;
+    if (options && options->window_types &&
+        !std::ranges::contains(*options->window_types, windows::WindowType::kNormal)) {
+      return RespondNow(Error("No matching browser window."));
+    }
+    return_window_ = true;
+    populate_ = options && options->populate.value_or(false);
+    return Request();
+  }
+
+  ResponseAction QueryFrames() {
+    auto params = frames::Params::Create(args());
+    EXTENSION_FUNCTION_VALIDATE(params);
+    if (!extension() || !extension()->permissions_data()->HasAPIPermission(
+                            extensions::mojom::APIPermissionID::kWebNavigation)) {
+      return RespondNow(Error("Missing webNavigation permission."));
+    }
+    frame_tab_ = params->details.tab_id;
+    if (frame_tab_ < 0) {
+      return RespondNow(WithArguments(base::Value()));
+    }
+    return Request();
+  }
+
+ private:
+  ResponseAction Request() {
+    static int64_t next_id = 0;
+    const int64_t id = ++next_id;
+    if (Queries().size() >= 32 ||
+        !::org::chromorph::extension_runtime::ExtensionRuntimeServiceJni::
+            requestHostTabs(base::android::AttachCurrentThread(), id, frame_tab_)) {
+      return RespondNow(Error(kUnavailable));
+    }
+    // The Java callback always posts to this UI sequence, including failures.
+    Queries().emplace(id, base::BindOnce(&HostSnapshotFunction::OnTabs, this));
+    return RespondLater();
+  }
+
+  void OnTabs(const std::string& json) {
+    auto reply = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
+    const auto* rows = reply ? reply->FindList("tabs") : nullptr;
+    auto* registry = browser_context()
+                         ? extensions::ExtensionRegistry::Get(browser_context())
+                         : nullptr;
+    if (!rows || !reply->FindInt("windowId") ||
+        !reply->FindBool("focused") || !registry || !extension() ||
+        registry->enabled_extensions().GetByID(extension()->id()) != extension()) {
+      Respond(Error(kUnavailable));
+      return;
+    }
+    const auto* permissions = extension()->permissions_data();
+    if (frame_tab_ >= 0 && rows->empty()) {
+      Respond(WithArguments(base::Value()));
+      return;
+    }
+    if (rows->empty() || (frame_tab_ >= 0 && rows->size() != 1)) {
+      Respond(Error(kUnavailable));
+      return;
+    }
+    base::ListValue result;
+    for (const auto& item : *rows) {
+      const auto* row = item.GetIfDict();
+      if (!row || row->FindBool("incognito").value_or(true) ||
+          !row->FindBool("active") || !row->FindBool("pinned") ||
+          !row->FindInt("index") || !row->FindInt("id") ||
+          row->FindInt("windowId") != reply->FindInt("windowId")) {
+        Respond(Error(kUnavailable));
+        return;
+      }
+      // The host admits exactly one unambiguous regular window.
+      if (!query_.current_window.value_or(true) ||
+          !query_.last_focused_window.value_or(true) ||
+          (query_.window_id && *query_.window_id != windows::WINDOW_ID_CURRENT &&
+           query_.window_id != row->FindInt("windowId")) ||
+          (query_.index && *query_.index >= 0 && query_.index != row->FindInt("index")) ||
+          (query_.active && query_.active != row->FindBool("active")) ||
+          (query_.pinned && query_.pinned != row->FindBool("pinned"))) {
+        continue;
+      }
+      const auto* spec = row->FindString("url");
+      const auto* title = row->FindString("title");
+      const GURL url = spec ? GURL(*spec) : GURL();
+      // No activeTab grant can be inferred from a click, tab ID or URL.
+      // The same access check gates both matching and the returned properties.
+      const bool visible = url.is_valid() &&
+          (permissions->HasAPIPermission(extensions::mojom::APIPermissionID::kTab) ||
+           permissions->HasHostPermission(url) || extension()->origin().IsSameOriginWith(url));
+      if (frame_tab_ >= 0) {
+        if (!visible || !url.SchemeIsHTTPOrHTTPS() || row->FindInt("id") != frame_tab_) {
+          Respond(Error("Frame access unavailable for this tab."));
+          return;
+        }
+        RespondWithFrame(*row, url);
+        return;
+      }
+      if ((query_.title && !query_.title->empty() &&
+           (!visible || !title ||
+            !base::MatchPattern(base::UTF8ToUTF16(*title), base::UTF8ToUTF16(*query_.title)))) ||
+          (!urls_.is_empty() && (!visible || !urls_.MatchesURL(url)))) {
+        continue;
+      }
+      base::DictValue tab;
+      for (const char* field : {"id", "windowId", "index", "pinned", "active", "incognito"}) {
+        tab.Set(field, row->Find(field)->Clone());
+      }
+      if (visible) {
+        tab.Set("url", url.spec());
+        if (title) tab.Set("title", *title);
+      }
+      result.Append(std::move(tab));
+    }
+    if (return_window_) {
+      // Multi-window, picture-in-picture and custom tabs are rejected by
+      // the host. Do not guess optional geometry or desktop state.
+      base::DictValue window;
+      window.Set("id", *reply->FindInt("windowId"));
+      window.Set("focused", *reply->FindBool("focused"));
+      window.Set("type", "normal");
+      window.Set("incognito", false);
+      window.Set("alwaysOnTop", false);
+      if (populate_) {
+        window.Set("tabs", std::move(result));
+      }
+      Respond(WithArguments(std::move(window)));
+    } else {
+      Respond(WithArguments(std::move(result)));
+    }
+  }
+
+  void RespondWithFrame(const base::DictValue& row, const GURL& url) {
+    using FrameMap = extensions::ExtensionApiFrameIdMap;
+    const auto* raw = row.FindString("documentId");
+    const auto process = row.FindInt("processId");
+    if (!raw || !process || *process <= 0) {
+      Respond(Error(kUnavailable));
+      return;
+    }
+    const auto document = FrameMap::DocumentIdFromString(*raw);
+    if (document.is_empty()) {
+      Respond(Error(kUnavailable));
+      return;
+    }
+    // Chrome has checked each RFH and its process against the current primary
+    // frame. Child edges must form a complete, parent-first tree.
+    const int count = row.FindInt("frameCount").value_or(-1);
+    const auto* children = row.FindList("children");
+    if (count < 1 || count > 32 ||
+        (children ? children->size() : 0u) != static_cast<size_t>(count - 1)) {
+      Respond(Error(kUnavailable));
+      return;
+    }
+    std::vector<frames::Results::DetailsType> result;
+    auto& frame = result.emplace_back();
+    frame.url = url.spec();
+    frame.frame_id = FrameMap::kTopFrameId;
+    frame.parent_frame_id = FrameMap::kInvalidFrameId;
+    frame.document_id = document.ToString();
+    frame.frame_type = types::FrameType::kOutermostFrame;
+    frame.document_lifecycle = types::DocumentLifecycle::kActive;
+    frame.process_id = *process;
+    frame.error_occurred = false;
+    if (children) {
+      std::map<int, std::string> parents{{frame.frame_id, frame.document_id}};
+      std::set<std::string> seen{frame.document_id};
+      const auto* permissions = extension()->permissions_data();
+      for (const auto& child : *children) {
+        const auto* node = child.GetIfDict();
+        const auto* child_url = node ? node->FindString("url") : nullptr;
+        const auto* token = node ? node->FindString("document") : nullptr;
+        if (!child_url || !token) {
+          Respond(Error(kUnavailable));
+          return;
+        }
+        const auto id = node->FindInt("id").value_or(-1);
+        const auto parent = node->FindInt("parent").value_or(-1);
+        const auto doc = FrameMap::DocumentIdFromString(*token);
+        const GURL address(*child_url);
+        const bool visible =
+            address.IsAboutBlank() || address.IsAboutSrcdoc() ||
+            (address.SchemeIsHTTPOrHTTPS() && !address.has_username() &&
+             !address.has_password() &&
+             (permissions->HasAPIPermission(extensions::mojom::APIPermissionID::kTab) ||
+              permissions->HasHostPermission(address)));
+        if (!address.is_valid() || !visible || doc.is_empty() ||
+            id <= 0 || parents.contains(id) || !parents.contains(parent) ||
+            !seen.insert(doc.ToString()).second) {
+          Respond(Error(kUnavailable));
+          return;
+        }
+        auto& sub = result.emplace_back();
+        sub.url = address.spec();
+        sub.frame_id = id;
+        sub.parent_frame_id = parent;
+        sub.document_id = doc.ToString();
+        sub.parent_document_id = parents.at(parent);
+        sub.frame_type = types::FrameType::kSubFrame;
+        sub.document_lifecycle = types::DocumentLifecycle::kActive;
+        sub.process_id = *process;
+        sub.error_occurred = false;
+        parents.emplace(id, sub.document_id);
+      }
+    }
+    Respond(ArgumentList(frames::Results::Create(result)));
+  }
+
+  tabs::Query::Params::QueryInfo query_;
+  extensions::URLPatternSet urls_;
+  bool return_window_ = false;
+  bool populate_ = false;
+  int frame_tab_ = -1;
+};
+
+class ChromorphTabsQueryFunction final : public HostSnapshotFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("tabs.query", TABS_QUERY)
+  ResponseAction Run() override { return QueryTabs(); }
+};
+
+class ChromorphWindowsGetCurrentFunction final : public HostSnapshotFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("windows.getCurrent", WINDOWS_GETCURRENT)
+  ResponseAction Run() override {
+    return QueryWindow<windows::GetCurrent::Params>();
+  }
+};
+
+class ChromorphWindowsGetLastFocusedFunction final : public HostSnapshotFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("windows.getLastFocused", WINDOWS_GETLASTFOCUSED)
+  ResponseAction Run() override {
+    return QueryWindow<windows::GetLastFocused::Params>();
+  }
+};
+
+class ChromorphGetAllFramesFunction final : public HostSnapshotFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("webNavigation.getAllFrames", WEBNAVIGATION_GETALLFRAMES)
+  ResponseAction Run() override { return QueryFrames(); }
+};
+}  // namespace
+
+void RegisterTabsQuery(ExtensionFunctionRegistry* registry) {
+  registry->RegisterFunction<ChromorphTabsQueryFunction>();
+  registry->RegisterFunction<ChromorphWindowsGetCurrentFunction>();
+  registry->RegisterFunction<ChromorphWindowsGetLastFocusedFunction>();
+  registry->RegisterFunction<ChromorphGetAllFramesFunction>();
+}
+
+void CompleteTabsQuery(int64_t request_id, const std::string& result) {
+  auto pending = Queries().extract(request_id);
+  if (!pending.empty()) std::move(pending.mapped()).Run(result);
+}
+
+void CancelTabsQueries() {
+  Pending pending;
+  pending.swap(Queries());
+  for (auto& [id, reply] : pending) std::move(reply).Run("");
+}
+}  // namespace chromorph

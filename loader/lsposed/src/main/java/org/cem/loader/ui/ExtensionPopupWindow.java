@@ -391,6 +391,13 @@ final class ExtensionPopupWindow implements PopupWindow.OnDismissListener,
 
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+        if (mSurfaceView != null && mPopup != null) {
+            int[] location = new int[2];
+            mSurfaceView.getLocationOnScreen(location);
+            Log.i(TAG, "CEM popup surface layout: " + mPopup.popupId
+                    + " size=" + width + "x" + height
+                    + " at=" + location[0] + "," + location[1]);
+        }
         attachSurface(holder);
     }
 
@@ -400,6 +407,7 @@ final class ExtensionPopupWindow implements PopupWindow.OnDismissListener,
         if (popup == null) {
             return;
         }
+        Log.i(TAG, "CEM popup surface detached: " + popup.popupId);
         TRANSFER.execute(new Runnable() {
             @Override
             public void run() {

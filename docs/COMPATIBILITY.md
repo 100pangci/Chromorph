@@ -4,6 +4,47 @@
 
 **基线**：参考运行时 `org.cem.reference`（Chromium `159.0.8154.58` 与 `android-extensions-support` 最小补丁栈），2026-12-09 真机验收。官方 Chrome M158 和完整 EngineHost 的嫁接验证单独记录在 §4–§5。
 
+## 第三方原包实测
+
+2026-12-16 至 17 日在官方 Chrome 159.0.8154.107、Android 17 上测试了 [Stylus 2.4.18](https://chromewebstore.google.com/detail/stylus/clngdbkpkpeebahjckkjfobafhncgmne)。使用商店分发的原始 CRX3。完整 ID、版本和摘要见[原包证据](../artifacts/official-chrome-third-party-stylus.json)，网页读数见[应用和撤销实测](../artifacts/official-chrome-stylus-styles.json)。
+
+| 能力 | 真机结果 | 限制 |
+|---|---|---|
+| 传输、签名与安装 | 1,244,188 字节分 13 块传入。原生安装器核验包身份，注册表显示已启用 | 尚无面向用户的安装确认和商店更新流程 |
+| 后台与持久化 | 安装时观察到真实 Worker，强停运行时后恢复相同 ID 和版本，卸载完成 | 仅恢复注册表时未观察到 Worker 常驻。离线 sync 未连接账号同步 |
+| 普通标签与弹窗 | 从工具栏打开生产版弹窗。单框架页面出现 48 个 AX 节点，11 个可点击。带一个 srcdoc 子框架时为 49 个，12 个可点击 | 仅验证单窗口、非隐身普通标签。跨进程框架树查询仍不可用 |
+| 样式管理与网页效果 | 受控 HTTP 网页上保存、冷启动、刷新、停用、重新启用和删除均得到预期颜色。同域未匹配路径保持原样 | 样式由验收版弹窗接口录入。未验收编辑器、子框架内注入或公网 HTTPS。仍缺 `contextMenus.create/remove` |
+
+### 复验原包
+
+在有独立测试配置的设备上使用 release loader、验收运行时与 IME 测试驱动。构建 IPC 测试驱动时传入本地原包和预期 ID，安装生成的 APK 后运行通用探针。探针会停止 Chrome 和运行时，安装、恢复并卸载测试扩展。仅在可丢弃的空配置上使用。含第三方包的测试驱动不可发布。
+
+```sh
+python tests/ipc-driver/build_driver_apk.py --crx "$CRX" --expected-id "$EXTENSION_ID"
+adb install -r builds/tests/ipc-driver/ipc-driver-debug.apk
+python tests/official-chrome-acceptance/run_crx_package.py --crx "$CRX" \
+  --popup-title "$ACTION_TITLE" --test-page --toggle-checkbox --json builds/third-party-check.json
+```
+
+`--test-page` 使用短期 adb 反向端口打开本机静态网页。`--toggle-checkbox` 适用于唯一、可安全往返的弹窗复选框，其他场景可省略。探针通过 Android 无障碍服务执行点击，只保存统计结果。
+
+### 复验网页样式
+
+沿用上述驱动和独立的空配置。准备相同签名的验收版和生产版 APK，先安装验收版。测试机需要 Python 的 `websockets` 15 或更高版本。以下命令分别检查单框架和带一个同进程子框架的页面。两次之间需解锁设备并使用新的空配置。
+
+```sh
+python tests/official-chrome-acceptance/stylus_roundtrip.py \
+  --crx "$CRX" --popup-title Stylus --test-page --toggle-checkbox \
+  --acceptance-apk "$ACCEPTANCE" --production-apk "$PRODUCTION" \
+  --json builds/style-single.json
+python tests/official-chrome-acceptance/stylus_roundtrip.py \
+  --crx "$CRX" --popup-title Stylus --test-page --toggle-checkbox --with-frame \
+  --acceptance-apk "$ACCEPTANCE" --production-apk "$PRODUCTION" \
+  --json builds/style-frame.json
+```
+
+脚本会强停 Chrome 和运行时，用 `adb install -r` 切换运行时，最后切回验收版以卸载扩展。完成后应恢复生产版及原配置。调试连接只访问已核验扩展的原版弹窗。测试数据通过该弹窗的保存和删除接口提交，不写扩展数据库。生产版只通过真实工具栏和无障碍节点操作。网页自身读取计算样式，页面脚本不设置测试颜色。扩展专用的测试步骤只存在于测试目录。
+
 ## Phase 8 独立原生核心
 
 | 验证项 | 制品和环境 | 结果 |
@@ -20,7 +61,7 @@
 
 **Phase 8.1 宿主集成合同（2026-12-13，真机结论，官方 Chrome 158.0.8127.107）**：最终生产制品 sha256 `7a181a65…ae9d`、ELF Build ID `2166cdc096e3c30f`、非 debuggable、ACL 仅官方 Chrome。真机事实：① `chrome://extensions` 管理页经菜单“管理扩展程序”由宿主 `TabCreator` 打开，是真实标签 `NativePage` 内容区（透明 `FrameLayout` + 运行时 renderer 的 `TextureView`），无 Activity 根覆盖层或 `PopupWindow`；两个管理标签拥有独立运行时页面（Back 后两个不同 `page=` id），Back 销毁宿主代理并保留运行时页面。② 运行时报告真实 `NavigationEntry` 身份（`entry=2/8`）；loader 的 `NavigationMirror` 以条目身份而非 URL 对齐，pushState/replaceState/reload/历史遍历语义由单元合同测试覆盖。③ 官方 Chrome 158 的 `TabImpl` 体系**没有** 5 参 navigation-commit Java 方法，loader 记录 `entry identity disabled` 并 fail-closed，不以 URL 或首个候选替代；`NativePageSemantics` 对 reload/download/notifyHidingWithBack/destroy 同形状槽位报告 `refusing to choose`，管理标签刷新因此不可用；其余能力保持 `caps=19`。④ 工具栏只绘制 `extensions.pinned_extensions` 中的 action，安装完成按上游默认固定策略自动固定（`pinned=true`），badge 实时刷新与点击闭环真机 18/18。⑤ 宿主无障碍树只暴露页面容器与工具栏，运行时页面内部 DOM 不进入宿主 a11y；这是独立 renderer + 上游 UI 不模拟的必然边界，也是下一阶段 RemotePage 交互（IME/无障碍/文本选择）的起点。（Phase 8.2 已恢复内容库 `NavigationHandle.didStart/didFinish` 接缝、把宿主菜单 reload 路由到运行时页面，并以 `RemotePageBridge` 补齐 IME/选择/无障碍；③ 保留为 8.1 当时的能力状态。） [G7 导航](../artifacts/official-chrome-g7-navigation.json) · [G6 action](../artifacts/official-chrome-g6-action-badge.json) · [G6 菜单](../artifacts/official-chrome-g6-extensions-ui.json)
 
-**Phase 8.2 RemotePage 交互边界（2026-12-14，构建/静态通过，真机待设备恢复）**：官方 Chrome 与独立运行时之间新增统一交互通道：管理页与 action popup 共用真实 `ImeAdapterImpl`/`ThreadedInputConnection` 的 IME、`SelectionPopupControllerImpl` 的平台文本选择、`WebContentsAccessibilityImpl` 的 AX 树与 `WebContentsImpl` 的编辑命令；宿主提供真实 `InputConnection`、`AccessibilityNodeProvider` 与 Surface 承载，不引入隐藏 `EditText`、逐字符 JS 注入、截图/OCR 或自绘语义。文档代次在提交回调内同步推进，写请求执行前校验代次；迟到的旧文档响应触发宿主完整失效，不会以旧镜像配新代次写页面。生产 APK sha256 `1f3e2a0c…2b35`（211,744,291 B）、静态 15/15、GN 闭包浏览器产品目标 0；验收 APK sha256 `75c0fbcb…14f3`（debuggable + 测试 ACL）。设备离线导致 G7 interaction/navigation 真机脚本未运行；兼容性结论仅限构建与静态证据。 [生产清单](../artifacts/phase8-extension-g82-build.json) · [静态证据](../artifacts/phase8-extension-g82-static.json) · [验收清单](../artifacts/phase8-extension-g82-acceptance-build.json)
+**Phase 8.2** 于 2026-12-16 完成 Chrome 159 真机回归。导航 15/15，交互及权限 68/68，签名扩展 20/20。[真机检查明细](../artifacts/official-chrome-g82-159-device.json) · [制品与静态检查](../artifacts/phase8-extension-g82-159-static.json) · [Stylus 实测](../artifacts/official-chrome-third-party-stylus.json)
 
 **生产补丁栈与静态矩阵（2026-12-13，无真机）**：生产栈收敛为 `thorium-runtime`（3 个 Thorium 补丁）+ `chromorph-core`（4 个 Chromorph 补丁）。生产 APK 静态检查：`debuggable=false`、ACL 仅 `com.android.chrome`、唯一 exported 组件为 `ExtensionRuntimeService`、无 launcher Activity；GN 闭包 17,831 个目标，浏览器产品目标 0；ELF 为 AArch64、含 170 个 JNI 导出、无 `cem_engine_` 导出、无 EngineHost 负载；IPC 的签名校验、uid 0 拒绝、单签名者、协议版本与无裸指针检查通过；未知版本由 `GenericChromeAdapter` 降级。该矩阵是静态与构建证据，不替代真机。 [矩阵证据](../artifacts/compatibility-matrix.json) · [架构门禁](../artifacts/architecture-gates.json) · [来源清单](../provenance/upstream-provenance.json) · [重建证据](../artifacts/clean-reconstruction.json)
 
@@ -48,16 +89,16 @@
 | 顺序 | 扩展 | 已安装 | 已加载 | 已初始化 | 已运行 | 已功能验收 | 说明 |
 |---|---|---|---|---|---|---|---|
 | 1 | 简单 Content Script 扩展 | ❌ | ❌ | ❌ | ❌ | ❌ | 内置夹具覆盖了同类机制，但不等同第三方包 |
-| 2 | 简单 Popup 扩展 | ❌ | ❌ | ❌ | ❌ | ❌ | 机制已在 G7 用内置 popup 夹具闭环（真实 WebContents 渲染到宿主 Surface，9/9），但第三方 popup 包尚未获取/安装/验收 |
-| 3 | Stylus | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收 |
+| 2 | 简单 Popup 扩展 | ❌ | ❌ | ❌ | ❌ | ❌ | 尚未单独选取该类别的原包。第三方弹窗交互见下行 |
+| 3 | Stylus 2.4.18 | ✅ | ✅ | 部分核实 | ✅ | 样式往返通过 | 真机验证普通网页应用、撤销、刷新恢复和排除未匹配路径。未逐项核实监听器和完整编辑器 |
 | 4 | Tampermonkey / Violentmonkey | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收 |
 | 5 | AdGuard | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收；DNR PoC 只证明机制，不证明该扩展 |
 | 6 | uBlock Origin Lite | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收；静态 DNR 机制已验证，扩展本身未验证 |
 | 7 | Bitwarden | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收 |
 
-**结论**：截至 2026-12-09，**没有任何第三方扩展通过验收**。参考运行时的夹具与 PoC 证明的是上游 M159 扩展系统的子集能力，不是这些扩展的兼容性。任何“安装成功”“出现在列表里”的说法都不构成通过。
+截至 2026-12-17，已验证 Stylus 的主文档样式功能。其他第三方扩展仍需独立验收。
 
-**G8 状态（2026-12-12）**：Phase 8 已通过上游 `CrxInstaller` 安装并运行一个由测试密钥签名的 CRX3 夹具（ID `pilcbpejlnadinodepofdhmccjochmam`），覆盖签名校验、ID 派生、MV3 SW 外部消息、`chrome.storage.local`、typed 签名拒绝、force-stop 重启恢复与卸载（真机 19/19）。它不是 Chrome Web Store 第三方扩展，上表七项仍全部未验收。 [G8 证据](../artifacts/phase8-extension-g8-crx-install.json)
+早期 G8 使用测试密钥签名的 CRX3 夹具完成 19 项回归。[2026-12-12 证据](../artifacts/phase8-extension-g8-crx-install.json) 记录了当时的夹具结果，本轮新增离线 sync 隔离检查。
 
 **G7 popup 状态（2026-12-12）**：内置 `action-popup` 夹具已在官方 Chrome 内打开 manifest popup，页面由独立运行时的真实扩展 renderer 绘制到宿主提供的 Surface；两次触摸注入后页面自证 `clicks=2`，GROW 触发 auto-resize 且 `grows=1`，CLOSE 触发 `window.close()` 后宿主窗口关闭且 `closes=1`。这是机制验收，不是第三方 popup 扩展验收。 [G7 证据](../artifacts/phase8-extension-g7-popup.json)
 
@@ -98,9 +139,9 @@
 | 页面 ↔ SW 双向消息 | ✅ `runtime.onMessageExternal`，13–116 ms | `artifacts/official-chrome-m9-page-bridge.json` |
 | 扩展菜单 / popup / chrome://extensions UI | Phase 7 时 ❌（`extensions.menu` UNSUPPORTED）；Phase 8 G6 已补工具栏入口、扩展菜单与 action 按钮/badge（菜单 12/12、action 17/17）；G7 已补 action popup 真实渲染、触摸、auto-resize 与 `window.close`（9/9），以及工具栏 action 动态内联与菜单溢出执行；`chrome://extensions` 管理页已由真实上游页面承载，2026-12-13 改为标签内容区承载并真机复验 10/10 | `artifacts/official-chrome-g6-extensions-ui.json` · `artifacts/official-chrome-g6-action-badge.json` · `artifacts/phase8-extension-g7-popup.json` · `artifacts/phase8-extension-g7-toolbar-overflow.json` · `artifacts/phase8-chrome-extensions-tabhost/README.md` |
 | 签名 CRX3 安装与运行（Phase 8 G8） | ✅ 上游 `CrxInstaller` 安装、真实 SW 外部消息/storage、typed 签名拒绝、重启恢复、卸载；夹具密钥非 CWS | `artifacts/phase8-extension-g8-crx-install.json` |
-| 第三方扩展 | ❌ 未验收 | — |
+| 第三方扩展 | Stylus 原包安装、弹窗交互、主文档样式应用和撤销通过 | [原包](../artifacts/official-chrome-third-party-stylus.json) · [网页效果](../artifacts/official-chrome-stylus-styles.json) |
 
-**限制**：`windowId` 恒 `-1`；`isWindowClosing` 恒 `false`；页面桥只在新
+**早期标签事件桥的限制**　事件中的 `windowId` 恒为 `-1`，`isWindowClosing` 恒为 `false`。本轮只读查询单独读取活动窗口的任务 ID。页面桥只在新
 文档注入（已打开页面需 reload）；DNR 执行范围目前为 loopback URL；多扩展
 同时匹配时取首个动作；无痕 withheld 的自动化验收需人工打开无痕标签。G8 的
 CRX 安装由鉴权 IPC 触发上游 settings-page silent 路径，安装确认 UI 尚未移植；

@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import traceback
@@ -157,8 +158,10 @@ TESTS = [
 
 
 def run_tool(script: str, args: list[str]) -> tuple[bool, str]:
-    cmd = [sys.executable, str(REPO_ROOT / script), *args]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    # Keep diagnostics from the Python checks intact on Windows consoles
+    # whose legacy encoding cannot represent the reports' punctuation.
+    cmd = [sys.executable, "-X", "utf8", str(REPO_ROOT / script), *args]
+    proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
     output = (proc.stdout or "") + (proc.stderr or "")
     return proc.returncode == 0, output
 
@@ -320,6 +323,7 @@ def test_host_integration_contract() -> tuple[bool, str]:
     sources = [str(p) for p in annotations] + [
         str(host_root / "HostDex.java"),
         str(host_root / "HostTabContext.java"),
+        str(host_root / "HostFrameTree.java"),
         str(host_root / "NavigationMirror.java"),
         str(host_root / "NativePageSemantics.java"),
         str(REPO_ROOT / "tests" / "HostIntegrationContractTest.java"),
@@ -338,6 +342,15 @@ def test_host_integration_contract() -> tuple[bool, str]:
         jrun.sweep_orphans(quiet=True)
     detail = (run.stdout + run.stderr).strip()
     return run.returncode == 0, detail
+
+
+def test_content_transport() -> tuple[bool, str]:
+    node = shutil.which("node")
+    if not node:
+        return SKIP, "Node.js unavailable for the isolated content transport test"
+    result = subprocess.run([node, str(REPO_ROOT / "tests" / "content_transport_test.cjs")],
+                            capture_output=True, text=True, timeout=20)
+    return result.returncode == 0, (result.stdout + result.stderr).strip()
 
 
 def test_engine_manifest() -> tuple[bool, str]:
@@ -508,6 +521,8 @@ def test_engine_host() -> tuple[bool, str]:
     cmd += [str(p) for p in host_src] + [str(p) for p in ipc] \
         + [str(p) for p in capability]
     cmd.append(str(REPO_ROOT / "tests" / "EngineHostTest.java"))
+    cmd += [str(REPO_ROOT / "engine/extension_apk/java/src/org/chromorph/extension_runtime/CrxUpload.java"),
+            str(REPO_ROOT / "tests/CrxUploadTest.java")]
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if proc.returncode != 0:
         return False, "javac failed:\n" + proc.stdout + proc.stderr
@@ -516,6 +531,13 @@ def test_engine_host() -> tuple[bool, str]:
             [str(java), "-cp", str(out) + os.pathsep + str(platform),
              "org.cem.enginehost.EngineHostTest"],
             capture_output=True, text=True, timeout=300)
+        if run.returncode == 0:
+            upload = subprocess.run(
+                [str(java), "-cp", str(out) + os.pathsep + str(platform),
+                 "org.chromorph.extension_runtime.CrxUploadTest"],
+                capture_output=True, text=True, timeout=60)
+            return upload.returncode == 0, (run.stdout + run.stderr
+                                            + upload.stdout + upload.stderr).strip()
     finally:
         jrun.sweep_orphans(quiet=True)
     detail = (run.stdout + run.stderr).strip()
@@ -785,6 +807,7 @@ def main(argv=None) -> int:
         ("host adapters", test_host_adapters_present),
         ("host dex parser", test_host_dex_parser),
         ("host integration contract", test_host_integration_contract),
+        ("isolated content transport", test_content_transport),
         ("engine manifest", test_engine_manifest),
         ("capability framework + IPC", test_capability_ipc),
         ("engine host routing/honesty", test_engine_host),

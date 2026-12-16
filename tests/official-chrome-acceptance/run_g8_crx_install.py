@@ -117,7 +117,7 @@ def wait_report(serial: str, name: str, schema: str, previous: str | None,
 
 
 def read_logs(serial: str) -> str:
-    return cd.su(serial, f"logcat -d -s {LOG_TAGS}", timeout=120).stdout
+    return cd.logcat(serial, LOG_TAGS, timeout=120)
 
 
 def id_from_spki_sha256(spki_sha256: str) -> str:
@@ -316,6 +316,11 @@ def main() -> int:
             and restore.get("restored_enabled") is True,
             "restored id=" + str(restore.get("expected_id"))
             + " listed=" + str(restore.get("restored_listed")))
+        nonce = driver.get("message_nonce")
+        add("worker-local-and-offline-sync-isolated-after-restart",
+            bool(nonce) and restore.get("local_nonce") == nonce
+            and restore.get("sync_nonce") == "sync-" + nonce,
+            "same key, distinct values read after a runtime restart")
         add("uninstalled-clean-after-restore",
             restore.get("cleanup_uninstalled") is True,
             "post-restore engine.extension.get reported NOT_FOUND")

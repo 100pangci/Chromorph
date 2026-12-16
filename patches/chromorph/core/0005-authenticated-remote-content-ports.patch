@@ -1,0 +1,134 @@
+--- a/extensions/browser/api/messaging/message_service.h
++++ b/extensions/browser/api/messaging/message_service.h
+@@ -95,6 +95,13 @@
+   // Convenience method to get the MessageService for a browser context.
+   static MessageService* Get(content::BrowserContext* context);
+ 
++  // Embedder-only metadata for an authenticated content-script port in a
++  // different browser process. Never accepted from a Mojo renderer request.
++  struct RemoteFrame {
++    base::DictValue tab;
++    ExtensionApiFrameIdMap::FrameData frame;
++  };
++
+   // Given an extension's ID, opens a channel between the given renderer "port"
+   // and every listening context owned by that extension. `channel_name` is
+   // an optional identifier for use by extension developers. `opener_port` is an
+@@ -106,7 +113,8 @@
+                               const std::string& target_extension_id,
+                               const GURL& source_url,
+                               mojom::ChannelType channel_type,
+-                              const std::string& channel_name);
++                              const std::string& channel_name,
++                              const RemoteFrame* remote_frame = nullptr);
+ 
+   using ExternalConnectionInfo = mojom::ExternalConnectionInfo;
+   void OpenChannelToExtension(
+--- a/extensions/browser/api/messaging/messaging_delegate.h
++++ b/extensions/browser/api/messaging/messaging_delegate.h
+@@ -49,6 +49,19 @@
+   virtual std::optional<base::DictValue> MaybeGetTabInfo(
+       content::WebContents* web_contents);
+ 
++  // Invoked only after the regular source-context and extension-id checks.
++  // Embedders with no out-of-process tab transport retain the default denial.
++  virtual std::unique_ptr<MessagePort> CreateRemoteTabReceiver(
++      content::BrowserContext* context,
++      const ExtensionId& extension_id,
++      const PortId& port_id,
++      int tab_id,
++      int frame_id,
++      const std::string& document_id,
++      mojom::ChannelType channel_type) {
++    return nullptr;
++  }
++
+   // Returns the WebContents for the given tab ID, if found.
+   virtual content::WebContents* GetWebContentsByTabId(
+       content::BrowserContext* browser_context,
+--- a/extensions/browser/api/messaging/message_service.cc
++++ b/extensions/browser/api/messaging/message_service.cc
+@@ -453,7 +453,19 @@
+     const std::string& target_extension_id,
+     const GURL& source_url,
+     mojom::ChannelType channel_type,
+-    const std::string& channel_name) {
++    const std::string& channel_name,
++    const RemoteFrame* remote_frame) {
++  if (remote_frame &&
++      (!source.is_for_native_host() ||
++       source_endpoint.type != MessagingEndpoint::Type::kContentScript ||
++       source_endpoint.extension_id != target_extension_id ||
++       !source_url.SchemeIsHTTPOrHTTPS() ||
++       remote_frame->frame.document_id.is_empty() ||
++       remote_frame->frame.frame_id != ExtensionApiFrameIdMap::kTopFrameId ||
++       remote_frame->frame.tab_id < 0 ||
++       remote_frame->tab.FindInt("id") != remote_frame->frame.tab_id)) {
++    return;
++  }
+   // Overall open channel metrics tracking.
+   std::set<base::UnguessableToken> open_channel_tracking_ids;
+   base::UnguessableToken open_channel_tracking_id(
+@@ -476,7 +488,8 @@
+             source_endpoint.type == MessagingEndpoint::Type::kNativeApp);
+   int source_process_id = source.render_process_id();
+   DCHECK_EQ(source_process_id == content::ChildProcessHost::kInvalidUniqueID,
+-            source_endpoint.type == MessagingEndpoint::Type::kNativeApp);
++            remote_frame ||
++                source_endpoint.type == MessagingEndpoint::Type::kNativeApp);
+   content::RenderFrameHost* source_render_frame_host =
+       source.is_for_render_frame() ? source.GetRenderFrameHost() : nullptr;
+   if (!source.IsValid()) {
+@@ -632,7 +645,11 @@
+   if (source_render_frame_host)
+     source_origin = source_render_frame_host->GetLastCommittedOrigin();
+ 
+-  if (source_tab) {
++  if (remote_frame) {
++    source_tab = remote_frame->tab.Clone();
++    source_frame = remote_frame->frame;
++    source_origin = url::Origin::Create(source_url);
++  } else if (source_tab) {
+     DCHECK(source_render_frame_host);
+     source_frame = ExtensionApiFrameIdMap::Get()->GetFrameData(
+         source_render_frame_host->GetGlobalId());
+@@ -844,18 +861,18 @@
+       ExtensionsBrowserClient::Get()->IsSameContext(source_context, context_));
+   content::WebContents* receiver_contents =
+       messaging_delegate_->GetWebContentsByTabId(source_context, tab_id);
+-  if (!receiver_contents || receiver_contents->GetController().NeedsReload()) {
+-    // The tab isn't loaded yet. Don't attempt to connect.
+-    opener_port->DispatchOnDisconnect(kReceivingEndDoesntExistError);
+-    return;
+-  }
+-
+-  MaybeDisableBackForwardCacheForMessaging(
+-      receiver_contents->GetPrimaryMainFrame());
+-
+   const PortId receiver_port_id = source_port_id.GetOppositePortId();
+-  std::unique_ptr<MessagePort> receiver = CreateReceiverForTab(
+-      extension_id, receiver_port_id, receiver_contents, frame_id, document_id);
++  std::unique_ptr<MessagePort> receiver;
++  if (!receiver_contents) {
++    receiver = messaging_delegate_->CreateRemoteTabReceiver(
++        source_context, extension_id, receiver_port_id, tab_id, frame_id,
++        document_id, channel_type);
++  } else if (!receiver_contents->GetController().NeedsReload()) {
++    MaybeDisableBackForwardCacheForMessaging(
++        receiver_contents->GetPrimaryMainFrame());
++    receiver = CreateReceiverForTab(extension_id, receiver_port_id,
++                                    receiver_contents, frame_id, document_id);
++  }
+   if (!receiver.get()) {
+     opener_port->DispatchOnDisconnect(kReceivingEndDoesntExistError);
+     return;
+@@ -884,7 +901,8 @@
+     source_url = BackgroundInfo::GetBackgroundServiceWorkerScriptURL(extension);
+   }
+ 
+-  BrowserContext* receiver_context = receiver_contents->GetBrowserContext();
++  BrowserContext* receiver_context =
++      receiver_contents ? receiver_contents->GetBrowserContext() : source_context;
+   DCHECK(ExtensionsBrowserClient::Get()->IsSameContext(receiver_context,
+                                                        context_));
+   std::unique_ptr<OpenChannelParams> params =

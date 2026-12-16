@@ -40,7 +40,18 @@
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
+#if defined(CHROMORPH_TEST_DEVTOOLS)
+#include "content/public/browser/devtools_manager_delegate.h"
+#endif
+
 namespace chromorph {
+
+#if defined(CHROMORPH_TEST_DEVTOOLS)
+std::unique_ptr<content::DevToolsManagerDelegate>
+ExtensionBrowserClient::CreateDevToolsManagerDelegate() {
+  return std::make_unique<content::DevToolsManagerDelegate>();
+}
+#endif
 
 ExtensionBrowserClient::ExtensionBrowserClient() = default;
 
@@ -316,6 +327,11 @@ void ExtensionBrowserClient::GetAdditionalMappedFilesForChildProcess(
   mappings->ShareWithRegion(
       kExtensionRuntimePakDescriptor, pak_fd,
       descriptors->GetRegion(kExtensionRuntimePakDescriptor));
+  int locale_fd = descriptors->MaybeGet(kExtensionLocalePakDescriptor);
+  if (locale_fd >= 0) {
+    mappings->ShareWithRegion(kExtensionLocalePakDescriptor, locale_fd,
+                              descriptors->GetRegion(kExtensionLocalePakDescriptor));
+  }
 }
 #endif
 

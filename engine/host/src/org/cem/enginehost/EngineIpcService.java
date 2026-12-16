@@ -191,6 +191,28 @@ public class EngineIpcService extends Service {
         }
     }
 
+    /** Select by Binder UID and the signer's ACL decision, never HELLO fields. */
+    protected synchronized IpcPeer authenticatedPeer(String packageName) {
+        if (closed) return null;
+        IpcPeer match = null;
+        for (Map.Entry<Integer, EngineBinder> entry : sessions.entrySet()) {
+            int uid = entry.getKey();
+            IpcPeer.Authenticator.Decision decision = authPolicy.verify(uid);
+            IpcPeer peer = entry.getValue().peer();
+            if (decision != null && decision.allowed && peer != null && peer.isActive()
+                    && (packageName + "/uid" + uid).equals(decision.peerLabel)) {
+                if (match != null) return null;
+                match = peer;
+            }
+        }
+        return match;
+    }
+
+    /** Each authenticated registration owns its own request-handler state. */
+    protected IpcPeer.Handler createSessionHandler(IpcPeer peer) {
+        return new EngineRequestHandler(runtime);
+    }
+
     private EngineBinder startSession(int uid) {
         final AuthPolicy policy = authPolicy;
         final String buildId = engineBuildId();
@@ -202,7 +224,6 @@ public class EngineIpcService extends Service {
         });
         IpcPeer peer = new IpcPeer(IpcPeer.Role.SERVER, binder,
                 buildId, EngineHostInfo.PROTOCOL_VERSION, null)
-                .setHandler(new EngineRequestHandler(runtime))
                 .setCapabilitiesSupplier(new IpcPeer.CapabilitiesSupplier() {
                     @Override
                     public java.util.List<java.util.Map<String, Object>> capabilities() {
@@ -215,6 +236,7 @@ public class EngineIpcService extends Service {
                 .setMaxRequestsPerSecond(100)
                 .setResumeStore(resumeStore)
                 .setHandshakeTimeoutMs(10000);
+        peer.setHandler(createSessionHandler(peer));
         // Default deny for events. Host-facing events are the uninstall
         // confirmation request (the runtime cannot draw a dialog itself, so
         // the decision is made by official Chrome and returned through

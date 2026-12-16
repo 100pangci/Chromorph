@@ -25,6 +25,26 @@ public final class CommandReceiver extends BroadcastReceiver {
             Log.i("CEMIME", "CEMIME command missing cmd");
             return;
         }
+        if ("chrome_nodes".equals(command)) {
+            MenuAccessibilityService service = MenuAccessibilityService.instance();
+            if (service != null && isOrderedBroadcast()) {
+                String xml = service.chromeNodes();
+                byte[] bytes = xml.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                if (bytes.length <= 128 * 1024) {
+                    setResultData(android.util.Base64.encodeToString(
+                            bytes, android.util.Base64.NO_WRAP));
+                }
+            }
+            return;
+        }
+        if ("activate_node".equals(command)) {
+            MenuAccessibilityService service = MenuAccessibilityService.instance();
+            if (service != null && isOrderedBroadcast()) {
+                setResultData(service.activate(intent.getStringExtra("bounds"),
+                        intent.getStringExtra("class")) ? "activated" : "unavailable");
+            }
+            return;
+        }
         if ("a11y_click".equals(command)) {
             MenuAccessibilityService service = MenuAccessibilityService.instance();
             if (service == null) {

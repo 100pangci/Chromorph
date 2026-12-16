@@ -748,9 +748,14 @@ final class RemotePageBridge {
 
     void sendAccessibilityContentChanged() {
         try {
-            mHostView.sendAccessibilityEvent(
-                    android.view.accessibility.AccessibilityEvent
-                            .TYPE_WINDOW_CONTENT_CHANGED);
+            // A generic window change invalidates the host alone. The cached
+            // virtual descendants must also be refreshed after a page edit.
+            android.view.accessibility.AccessibilityEvent event =
+                    android.view.accessibility.AccessibilityEvent.obtain(
+                            android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+            event.setContentChangeTypes(
+                    android.view.accessibility.AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE);
+            mHostView.sendAccessibilityEventUnchecked(event);
         } catch (Throwable ignored) {
         }
     }

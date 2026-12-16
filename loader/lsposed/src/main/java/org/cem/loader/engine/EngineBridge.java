@@ -13,6 +13,8 @@ import android.os.Looper;
 import android.util.Log;
 
 import org.cem.loader.capability.HostIdentity;
+import org.cem.loader.capability.CapabilityIds;
+import org.cem.loader.host.HostTabBridge;
 import org.cem.loader.compatibility.HostFingerprint;
 import org.cem.loader.host.HostIdentityFactory;
 import org.cem.loader.host.HostInterfaceManifest;
@@ -21,6 +23,8 @@ import org.cem.loader.ipc.binder.BinderIpcTransport;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Client side of the official-Chrome -> engine-host attachment.
@@ -45,6 +49,7 @@ import java.util.List;
 public final class EngineBridge {
 
     private static final String TAG = "CEM";
+    private static final ExecutorService HOST_READS = Executors.newSingleThreadExecutor();
 
     public interface Listener {
         void onConnected(IpcPeer peer, HostIdentity identity, HostFingerprint fingerprint);
@@ -186,6 +191,11 @@ public final class EngineBridge {
         this.peer = new IpcPeer(IpcPeer.Role.CLIENT, transportRef,
                 config.engineBuildId, config.protocolVersion,
                 new org.cem.loader.ipc.IpcScheduler.Default());
+        // Some snapshot requests also need an authenticated CDP frame tree.
+        // Only the Java model read runs on the UI thread.
+        peer.setDispatchExecutor(HOST_READS)
+                .allowHostRequest(CapabilityIds.HOST_TAB_SNAPSHOT,
+                        (method, params, token) -> HostTabBridge.queryTabs(peer, token, params));
         // A session that completed its handshake has no pending request to
         // notice the engine's death; without this the bridge would report a
         // live session forever. The listener turns peer closure into the same

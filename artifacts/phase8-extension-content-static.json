@@ -1,0 +1,95 @@
+{
+  "schema": "chromorph.runtime-validation/2",
+  "device": {
+    "date": "2026-12-17",
+    "base_revision": "51e40ab",
+    "working_tree_changes": true,
+    "host_package": "com.android.chrome",
+    "chrome": "159.0.8154.107",
+    "sdk": 37,
+    "abi": "arm64-v8a",
+    "locale": "zh-Hans-CN",
+    "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db"
+  },
+  "runtime_package": "org.chromorph.extension_runtime",
+  "release_loader_sha256": "df5df880824bbe43ee1925d818cf720cfdd41054135862d66f4e702bbfe11c59",
+  "loader_transport_sha256": "0bbbaa8368423653086902e87d9efd5e507caf3997275d140e2812a793ac3001",
+  "production": {
+    "sha256": "f8aa2600684f06745228ac47c38820bbed9fc58886e9d4b5096cae6ff078fd92",
+    "size": 213120707,
+    "elf_build_id": "dfb10f8fc4c7690b",
+    "native_sha256": "8318c6abf5ed99596abc1f6a0c28416805936aa7d0e39ffcefa4ac2fcd0c61a9",
+    "debuggable": false,
+    "acl_packages": [
+      "com.android.chrome"
+    ],
+    "test_socket_literal": false
+  },
+  "acceptance": {
+    "sha256": "888c0c4243efb60363f23ee7e0b9168d1630a7df7bca905fbda953fe1c42b003",
+    "size": 213251779,
+    "elf_build_id": "d814a3bbfa6c0fb7",
+    "native_sha256": "c68da3c00e8ce251067ad9388b50029fd215f4c27496920985903dea88f63465",
+    "debuggable": true,
+    "acl_packages": [
+      "com.android.chrome",
+      "dev.cem.ipcdriver"
+    ],
+    "test_socket_literal": true
+  },
+  "same_native_library": false,
+  "test_only_difference": "Authenticated Android DevTools socket for extension page inspection compiled only in debuggable builds.",
+  "production_checks": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "java_classes": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "production_static_passed": true,
+  "linked_test_socket_gate": {
+    "tool": "tools/build/build_extension_apk.py",
+    "production_passed": true,
+    "acceptance_passed": true,
+    "acceptance_rejected_under_production_rules": "unexpected_test_devtools_socket"
+  },
+  "gn": {
+    "root": "//engine/extension_apk:chromorph_extension_runtime_apk",
+    "dependency_edges": 17833,
+    "unique_targets": 16027,
+    "browser_product_targets": []
+  },
+  "strict_gates": [
+    "no build script applies patches",
+    "upstream modifications are declared: 280 modified tracked files, all covered by stack manifests",
+    "production stack excludes legacy and test entries: 8 patches",
+    "production safety defaults",
+    "production GN closure has no browser product target: 17833 targets, 0 browser product targets",
+    "management page stays a host NativePage",
+    "no fixed time-window navigation guessing",
+    "host discovery never uses an unverified candidate",
+    "navigation and document identity are not URLs",
+    "permission decisions stay fail-closed",
+    "remote page interaction stays on the native pipeline",
+    "provenance manifest is current: 13 components",
+    "all architecture gates passed"
+  ],
+  "local_tests": {
+    "command": "python tests/run_tests.py --verbose",
+    "pass_lines": 35,
+    "failures": 0,
+    "gn_note": "Local checkout has no generated build. Strict GN checks ran on the Linux builder."
+  },
+  "provenance_sha256": "582e6029c65d66a0346bd8968caf514443ff919f73ca2b84bb9348899fe18b11",
+  "production_patch_sha256": "80032e7e172479b0dd8fc0e48dd01f4dd41780f5bacba7e21864ee4a44dbd07c"
+}

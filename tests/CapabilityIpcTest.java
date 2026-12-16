@@ -688,6 +688,28 @@ public final class CapabilityIpcTest {
     }
 
     private static void ipcRequestTests() throws Exception {
+        Fixture reverse = new Fixture("engine-1", "engine-1", true);
+        reverse.client.allowHostRequest(CapabilityIds.HOST_TAB_SNAPSHOT,
+                (method, params, token) -> Collections.singletonMap("read", true));
+        reverse.shake(completeIdentity("engine-1"));
+        for (String method : new String[] { CapabilityIds.HOST_TAB_SNAPSHOT, "other" }) {
+            AtomicReference<Object> answer = new AtomicReference<>();
+            reverse.server.request(method, Collections.emptyMap(), 2000, new IpcPeer.Callback() {
+                @Override public void onResponse(Map<String, Object> result) {
+                    answer.set(result.get("read"));
+                }
+                @Override public void onFailure(IpcException error) {
+                    answer.set(error.code);
+                }
+            });
+            reverse.server.flushOutbound(2000);
+            deliver(reverse.serverTransport, reverse.client);
+            reverse.client.flushOutbound(2000);
+            deliver(reverse.clientTransport, reverse.server);
+            eq("other".equals(method) ? IpcException.Code.UNKNOWN_METHOD : Boolean.TRUE,
+                    answer.get(), "only the explicit host method is callable");
+        }
+        reverse.close();
         Fixture fixture = new Fixture("engine-1", "engine-1", true);
         final AtomicReference<Map<String, Object>> response = new AtomicReference<>();
         final AtomicReference<String> error = new AtomicReference<>();

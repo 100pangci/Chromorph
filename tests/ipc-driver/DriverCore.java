@@ -21,11 +21,15 @@ import org.cem.loader.ipc.IpcTransport;
 import org.cem.loader.ipc.Json;
 import org.cem.loader.ipc.binder.BinderIpcTransport;
 
+import java.io.BufferedReader;
+import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -652,12 +656,13 @@ final class DriverCore {
         Map<String, Object> record = null;
         while (System.currentTimeMillis() < deadline) {
             Map<String, Object> step = callRaw("engine.extension.storage",
-                    storageGetParams(id, Arrays.asList("g7_popup")));
+                    storageGetParams(id, Arrays.asList("g7_popup", "tab_checks")));
             Object raw = resultData(step).get("g7_popup");
             if (raw instanceof Map) {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> parsed = (Map<String, Object>) raw;
-                record = parsed;
+                record = new LinkedHashMap<>(parsed);
+                record.put("tab_checks", resultData(step).get("tab_checks"));
                 if (numberAtLeast(parsed, "opens", 1)) {
                     break;
                 }
@@ -743,6 +748,159 @@ final class DriverCore {
         return last == null ? new LinkedHashMap<String, Object>() : last;
     }
 
+    private Map<String, Object> checkedCall(String method, Map<String, Object> params)
+            throws IOException {
+        Map<String, Object> step = call(method, params);
+        if (!Boolean.TRUE.equals(step.get("ok"))) {
+            throw new IOException(method + ": " + step.get("error"));
+        }
+        return resultMap(step);
+    }
+
+    /** Send the exact APK asset, with one outstanding chunk at a time. */
+    private Map<String, Object> sendPackage(Map<String, Object> metadata,
+                                            Map<String, Object> report) throws IOException {
+        String method = "engine.extension.install";
+        Map<String, Object> request = new LinkedHashMap<>();
+        int size = ((Number) metadata.get("size")).intValue();
+        request.put("crx_upload", "begin");
+        request.put("size", size);
+        request.put("sha256", metadata.get("sha256"));
+        Map<String, Object> begin = checkedCall(method, request);
+        int chunk = ((Number) begin.get("chunk_size")).intValue();
+        if (chunk < 1 || chunk > 128 * 1024 || !(begin.get("upload_id") instanceof String)
+                || ((Number) begin.get("offset")).longValue() != 0) {
+            throw new IOException("invalid upload acknowledgment");
+        }
+        String id = (String) begin.get("upload_id");
+        byte[] buffer = new byte[chunk];
+        int chunks = 0;
+        try (DataInputStream in = new DataInputStream(context.getAssets().open("probe.crx"))) {
+            for (int offset = 0; offset < size;) {
+                int count = Math.min(chunk, size - offset);
+                in.readFully(buffer, 0, count);
+                request.clear();
+                request.put("crx_upload", "append");
+                request.put("upload_id", id);
+                request.put("offset", offset);
+                request.put("data", android.util.Base64.encodeToString(
+                        buffer, 0, count, android.util.Base64.NO_WRAP));
+                Map<String, Object> reply = checkedCall(method, request);
+                offset += count;
+                if (!id.equals(reply.get("upload_id"))
+                        || ((Number) reply.get("offset")).longValue() != offset) {
+                    throw new IOException("invalid chunk acknowledgment");
+                }
+                report.put("chunks", ++chunks);
+            }
+            if (in.read() != -1) throw new IOException("trailing CRX data");
+        }
+        request.clear();
+        request.put("crx_upload", "finish");
+        request.put("upload_id", id);
+        return checkedCall(method, request);
+    }
+
+    /** Independent of the G8 fixture, with no assumptions about an extension's APIs. */
+    void runPackageProbe(String phase) {
+        String name = "package-" + phase;
+        Map<String, Object> report = baseReport(name);
+        report.put("schema", "chromorph.crx-probe/1");
+        boolean ok = false;
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                context.getAssets().open("probe.json"), StandardCharsets.UTF_8))) {
+            Map<String, Object> metadata = Json.parseObject(reader.readLine());
+            report.put("package", metadata);
+            String id = (String) metadata.get("id");
+            connectAndWait(report);
+            if ("install".equals(phase)) {
+                Map<String, Object> initial = checkedCall("engine.extension.list",
+                        new LinkedHashMap<>());
+                if (!(initial.get("extensions") instanceof List)
+                        || !((List<?>) initial.get("extensions")).isEmpty()) {
+                    throw new IOException("probe needs an empty test profile");
+                }
+                Map<String, Object> installed = sendPackage(metadata, report);
+                boolean matched = id.equals(installed.get("id"))
+                        && id.equals(installed.get("expected_id"))
+                        && "crx".equals(installed.get("format"));
+                report.put("verified_id", matched);
+                if (!matched) throw new IOException("signed package identity mismatch");
+            }
+            Map<String, Object> list = call("engine.extension.list", new LinkedHashMap<>());
+            if (!listedId(list, id)) throw new IOException("package absent from registry");
+            Map<String, Object> row = dict(checkedCall("engine.extension.get",
+                    idParams(id)).get("extension"));
+            if (!metadata.get("version").equals(row.get("version"))) {
+                throw new IOException("unexpected installed version");
+            }
+            report.put("version", row.get("version"));
+            report.put("enabled", row.get("enabled"));
+            if ("cleanup".equals(phase)) {
+                checkedCall("engine.extension.uninstall", idParams(id));
+                Map<String, Object> after = checkedCall("engine.extension.list",
+                        new LinkedHashMap<>());
+                ok = after.get("extensions") instanceof List
+                        && ((List<?>) after.get("extensions")).isEmpty();
+            } else {
+                if (Boolean.TRUE.equals(metadata.get("declares_worker"))) {
+                    long deadline = android.os.SystemClock.elapsedRealtime() + 4000;
+                    boolean observed = false;
+                    do {
+                        Object active = row.get("active_workers");
+                        if (active instanceof Number && ((Number) active).intValue() > 0) {
+                            observed = true;
+                            break;
+                        }
+                        sleepQuietly(150);
+                        row = dict(checkedCall("engine.extension.get", idParams(id)).get("extension"));
+                    } while (android.os.SystemClock.elapsedRealtime() < deadline);
+                    // Lazy workers can be idle. Their presence alone does not
+                    // prove initialization completed or an API call worked.
+                    report.put("worker_observed", observed);
+                }
+                Map<String, Object> action = dict(resultMap(callRaw(
+                        "engine.extension.action", actionParams("get", id))).get("action"));
+                report.put("has_popup", Boolean.TRUE.equals(action.get("has_popup")));
+                report.put("popup_origin_matches", String.valueOf(action.get("popup_url"))
+                        .startsWith("chrome-extension://" + id + "/"));
+                ok = Boolean.TRUE.equals(row.get("enabled"));
+            }
+        } catch (Exception e) {
+            report.put("error", String.valueOf(e));
+        } finally {
+            report.put("ok", ok);
+            closePeer();
+            writeReport(name, report);
+        }
+    }
+
+    private String sendCrxMessage(String id, List<Object> steps, String message)
+            throws IOException {
+        Map<String, Object> params = idParams(id);
+        params.put("message", message);
+        params.put("timeout_ms", 8000);
+        Map<String, Object> sent = call("engine.runtime.message", params);
+        steps.add(sent);
+        Object requestId = resultMap(sent).get("request_id");
+        if (!(requestId instanceof String)) throw new IOException("worker message rejected");
+        long deadline = android.os.SystemClock.elapsedRealtime() + WORKER_OBSERVATION_TIMEOUT_MS;
+        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+            Map<String, Object> query = idParams(id);
+            query.put("action", "result");
+            query.put("request_id", requestId);
+            Map<String, Object> poll = call("engine.runtime.message", query);
+            Map<String, Object> state = resultMap(poll);
+            if ("done".equals(state.get("state"))) {
+                steps.add(poll);
+                return String.valueOf(state.get("response_json"));
+            }
+            if (!Boolean.TRUE.equals(poll.get("ok"))) break;
+            sleepQuietly(250);
+        }
+        throw new IOException("worker message did not complete");
+    }
+
     boolean runCrxInstall() {
         Map<String, Object> report = baseReport("crx");
         report.put("schema", "cem.ipcdriver-g8/1");
@@ -818,51 +976,13 @@ final class DriverCore {
             // worker produced with its own runtime and storage APIs.
             String nonce = "g8-" + System.currentTimeMillis();
             report.put("message_nonce", nonce);
-            Map<String, Object> messageParams = idParams(expectedId);
-            messageParams.put("message", "{\"channel\":\"chromorph-g8\","
-                    + "\"nonce\":\"" + nonce + "\"}");
-            messageParams.put("timeout_ms", Integer.valueOf(8000));
-            Map<String, Object> send = call("engine.runtime.message",
-                    messageParams);
-            ok &= addStep(steps, send);
-            Map<String, Object> sendResult = resultMap(send);
-            Object requestId = sendResult.get("request_id");
-            boolean messageAnswered = false;
-            String messageAnswer = "";
-            Map<String, Object> lastPoll = null;
-            if (Boolean.TRUE.equals(sendResult.get("ok"))
-                    && requestId instanceof String) {
-                long deadline = System.currentTimeMillis()
-                        + WORKER_OBSERVATION_TIMEOUT_MS;
-                while (System.currentTimeMillis() < deadline) {
-                    Map<String, Object> pollParams = idParams(expectedId);
-                    pollParams.put("action", "result");
-                    pollParams.put("request_id", requestId);
-                    Map<String, Object> poll = call("engine.runtime.message",
-                            pollParams);
-                    lastPoll = poll;
-                    Map<String, Object> pollState = resultMap(poll);
-                    if ("done".equals(String.valueOf(
-                            pollState.get("state")))) {
-                        messageAnswer = String.valueOf(
-                                pollState.get("response_json"));
-                        messageAnswered = messageAnswer.contains(
-                                "\"answer\":\"g8-pong\"")
-                                && messageAnswer.contains(nonce)
-                                && messageAnswer.contains(expectedId);
-                        break;
-                    }
-                    if (Boolean.FALSE.equals(poll.get("ok"))) {
-                        break;
-                    }
-                    sleepQuietly(250);
-                }
-            }
-            report.put("message_answered", Boolean.valueOf(messageAnswered));
+            String messageAnswer = sendCrxMessage(expectedId, steps,
+                    "{\"channel\":\"chromorph-g8\",\"nonce\":\"" + nonce + "\"}");
+            Map<String, Object> reply = Json.parseObject(messageAnswer);
+            boolean messageAnswered = "g8-pong".equals(reply.get("answer"))
+                    && nonce.equals(reply.get("nonce")) && expectedId.equals(reply.get("extension"));
+            report.put("message_answered", messageAnswered);
             report.put("message_answer", messageAnswer);
-            if (lastPoll != null) {
-                steps.add(lastPoll);
-            }
             ok &= messageAnswered;
 
             // The worker's own chrome.storage.local record proves the code ran
@@ -990,6 +1110,17 @@ final class DriverCore {
                     Boolean.valueOf(versionMatches));
             report.put("restored_enabled", Boolean.valueOf(enabled));
             ok &= nameMatches && versionMatches && enabled;
+
+            Map<String, Object> storage = idParams(expectedId);
+            storage.put("op", "get");
+            storage.put("keys", Arrays.asList("g8_message_nonce"));
+            Object original = resultData(call("engine.extension.storage", storage))
+                    .get("g8_message_nonce");
+            Map<String, Object> reply = Json.parseObject(sendCrxMessage(expectedId, steps,
+                    "{\"channel\":\"chromorph-g8\",\"readSync\":true}"));
+            report.put("local_nonce", original);
+            report.put("sync_nonce", reply.get("stored"));
+            ok &= original instanceof String && ("sync-" + original).equals(reply.get("stored"));
 
             ok &= addStep(steps, call("engine.extension.uninstall",
                     idParams(expectedId)));

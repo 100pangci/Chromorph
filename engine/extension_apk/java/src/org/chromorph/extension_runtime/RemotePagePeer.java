@@ -32,11 +32,10 @@ import org.chromium.ui.base.WindowAndroid;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Runtime half of the RemotePage interaction bridge.
@@ -119,6 +118,12 @@ final class RemotePagePeer {
                 session.imeAdapter = (ImeAdapterImpl) adapter;
                 session.imeAdapter.setInputMethodManagerWrapper(
                         new HostImeWrapper(session));
+                // RenderWidgetHostViewAndroid needs the native selection
+                // controller to create its touch handles on the first press.
+                // Creating it lazily in selectionState is already too late.
+                if (SelectionPopupControllerImpl.fromWebContents(webContents) == null) {
+                    throw new IllegalStateException("no selection controller");
+                }
                 Log.i(TAG, "remote page IME installed: page=" + pageId);
             } else {
                 Log.w(TAG, "remote page has no ImeAdapterImpl: page=" + pageId);
@@ -445,6 +450,10 @@ final class RemotePagePeer {
                 pending.put("document_generation", session.documentGeneration);
                 return Json.write(pending);
             }
+            // The platform queries the host node first. This refreshes Chromium's
+            // root id, including after a navigation which replaced the AX tree.
+            AccessibilityNodeInfo hostInfo = provider.createAccessibilityNodeInfo(View.NO_ID);
+            if (hostInfo != null) hostInfo.recycle();
             int rootId = impl.getCurrentRootIdForExperiment();
             if (rootId == View.NO_ID) {
                 Map<String, Object> pending = new LinkedHashMap<>();
@@ -471,20 +480,30 @@ final class RemotePagePeer {
             nodes.add(host);
 
             ArrayDeque<Integer> queue = new ArrayDeque<>();
-            Set<Integer> visited = new HashSet<>();
+            // The *ForTesting JNI implementations are absent from release
+            // builds. Retain the real parent edge while traversing the AX tree.
+            Map<Integer, Integer> parents = new HashMap<>();
             queue.add(rootId);
-            visited.add(rootId);
+            parents.put(rootId, View.NO_ID);
             while (!queue.isEmpty() && nodes.size() < limit) {
                 int id = queue.removeFirst();
-                int[] children = impl.getChildIdsForTesting(id);
-                if (children == null) {
-                    children = new int[0];
+                int[] children = impl.getChildIdsForExperiment(id);
+                List<Integer> included = new ArrayList<>();
+                if (children != null) {
+                    for (int child : children) {
+                        if (parents.size() >= limit - 1) break;
+                        if (child != View.NO_ID && !parents.containsKey(child)) {
+                            parents.put(child, id);
+                            included.add(child);
+                            queue.add(child);
+                        }
+                    }
                 }
                 AccessibilityNodeInfoCompat node = impl.buildFreshAccessibilityNodeInfo(id);
                 Map<String, Object> encoded = new LinkedHashMap<>();
                 encoded.put("id", id);
-                encoded.put("parent", impl.getParentIdForTesting(id));
-                encoded.put("children", children);
+                encoded.put("parent", parents.get(id));
+                encoded.put("children", included);
                 if (node != null) {
                     encoded.put("class", nullToEmpty(node.getClassName()));
                     encoded.put("text", nullToEmpty(node.getText()));
@@ -509,11 +528,6 @@ final class RemotePagePeer {
                     encoded.put("flags", 0);
                 }
                 nodes.add(encoded);
-                for (int child : children) {
-                    if (child != View.NO_ID && visited.add(child)) {
-                        queue.add(child);
-                    }
-                }
             }
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("ok", true);
@@ -525,7 +539,7 @@ final class RemotePagePeer {
             result.put("nodes", nodes);
             return Json.write(result);
         } catch (Throwable t) {
-            Log.w(TAG, "remote page accessibility snapshot failed: " + t);
+            Log.w(TAG, "remote page accessibility snapshot failed", t);
             return error("accessibility snapshot failed: " + t);
         }
     }

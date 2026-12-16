@@ -16,7 +16,10 @@ import android.view.Surface;
 import org.cem.enginehost.EngineIpcService;
 import org.cem.enginehost.EngineRuntime;
 import org.cem.loader.capability.CapabilityIds;
+import org.cem.loader.ipc.IpcPeer;
+import org.cem.loader.ipc.IpcException;
 import org.cem.loader.ipc.Json;
+import org.chromium.base.CommandLine;
 import org.chromium.base.library_loader.LibraryProcessType;
 import org.chromium.content_public.browser.BrowserStartupController;
 import org.chromium.content_public.browser.WebContents;
@@ -77,12 +80,25 @@ public class ExtensionRuntimeService extends EngineIpcService {
 
     @Override
     public void onCreate() {
-        // EngineIpcService.onCreate creates the runtime through createRuntime()
-        // before this method starts the browser process below. The adapter only
-        // reads native state, so it is safe to construct first.
         super.onCreate();
         sInstance = this;
+    }
 
+    // ResourceBundle is initialized by content startup, before nativeStart.
+    // Wait for the first bind/start intent so the host locale is known.
+    private void ensureBrowserStarted(Intent intent) {
+        if (mBrowserStarted) return;
+        applyHostConfiguration(intent);
+        java.util.Locale locale = java.util.Locale.getDefault();
+        String language = "en-US";
+        if ("zh".equals(locale.getLanguage())) {
+            String region = locale.getCountry();
+            boolean traditional = "Hant".equals(locale.getScript())
+                    || (locale.getScript().isEmpty()
+                        && ("TW".equals(region) || "HK".equals(region) || "MO".equals(region)));
+            language = traditional ? "zh-TW" : "zh-CN";
+        }
+        CommandLine.getInstance().appendSwitchWithValue("lang", language);
         try {
             BrowserStartupController.getInstance()
                     .startBrowserProcessesSync(
@@ -99,6 +115,20 @@ public class ExtensionRuntimeService extends EngineIpcService {
     protected EngineRuntime createRuntime() {
         mExtensionRuntime = NativeExtensionEngineRuntime.create(this);
         return mExtensionRuntime;
+    }
+
+    @Override
+    protected IpcPeer.Handler createSessionHandler(IpcPeer peer) {
+        IpcPeer.Handler next = mExtensionRuntime.withCrxUpload(peer, super.createSessionHandler(peer));
+        return (method, params, token) -> {
+            if (!"engine.content.exchange".equals(method)) return next.handle(method, params, token);
+            if (peer != authenticatedPeer("com.android.chrome") || token.isCancelled()) {
+                throw new IpcException(IpcException.Code.SESSION_INVALID, "no signed host session");
+            }
+            Map<String, Object> trusted = new LinkedHashMap<>(params);
+            trusted.put("session", peer.sessionId());
+            return mExtensionRuntime.exchangeContent(trusted, token, peer);
+        };
     }
 
     @Override
@@ -121,11 +151,11 @@ public class ExtensionRuntimeService extends EngineIpcService {
             Log.w(TAG, "Could not enter the foreground; continuing bound", t);
         }
 
+        ensureBrowserStarted(intent);
         if (!mBrowserStarted) {
             Log.e(TAG, "Ignoring start request: content browser is not running");
             return START_STICKY;
         }
-        applyHostConfiguration(intent);
         if (mNativeStartRequested) {
             Log.i(TAG, "Ignoring duplicate start request: runtime is already running");
             return START_STICKY;
@@ -163,11 +193,11 @@ public class ExtensionRuntimeService extends EngineIpcService {
             Log.w(TAG, "Refusing bind without the extension runtime IPC action");
             return null;
         }
+        ensureBrowserStarted(intent);
         if (!mBrowserStarted) {
             Log.e(TAG, "Refusing bind: content browser did not start");
             return null;
         }
-        applyHostConfiguration(intent);
         // Production path: no bootstrap extension. Extension state comes from
         // the real registry and later IPC installs, not from a smoke fixture.
         startNativeRuntime("", "");
@@ -482,8 +512,46 @@ public class ExtensionRuntimeService extends EngineIpcService {
         }
     }
 
+    /** The acceptance driver is never a source of Chrome tab data. */
+    @CalledByNative
+    private static boolean requestHostTabs(long requestId, int framesFor) {
+        ExtensionRuntimeService owner = sInstance;
+        if (owner == null) return false;
+        IpcPeer host = owner.authenticatedPeer("com.android.chrome");
+        if (host == null) return false;
+        long generation = host.generation();
+        android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+        try {
+            Map<String, Object> params = new LinkedHashMap<>();
+            if (framesFor >= 0) params.put("framesFor", framesFor);
+            host.request(CapabilityIds.HOST_TAB_SNAPSHOT, params, 2500,
+                    new IpcPeer.Callback() {
+                        @Override
+                        public void onResponse(Map<String, Object> result) {
+                            ui.post(() -> {
+                                if (sInstance != owner) return;
+                                boolean valid = host == owner.authenticatedPeer("com.android.chrome")
+                                        && host.generation() == generation;
+                                ExtensionRuntimeServiceJni.get().nativeHostTabs(requestId,
+                                        valid && result != null ? Json.write(result) : "");
+                            });
+                        }
+
+                        @Override
+                        public void onFailure(IpcException error) {
+                            onResponse(null);
+                        }
+                    });
+            return true;
+        } catch (IpcException error) {
+            return false;
+        }
+    }
+
     @NativeMethods
     interface Natives {
+        void nativeHostTabs(long requestId, @JniType("std::string") String result);
+
         @JniType("std::string")
         String nativeStart(
                 @JniType("std::string") String extensionDirectory,
@@ -537,6 +605,9 @@ public class ExtensionRuntimeService extends EngineIpcService {
 
         @JniType("std::string")
         String nativeRuntimeMessage(@JniType("std::string") String request);
+
+        @JniType("std::string")
+        String nativeContentExchange(@JniType("std::string") String request);
 
         @JniType("std::string")
         String nativeDnrEvaluate(@JniType("std::string") String request);

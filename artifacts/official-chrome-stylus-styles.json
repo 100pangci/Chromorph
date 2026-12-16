@@ -1,0 +1,135 @@
+{
+  "schema": "chromorph.signed-extension-style-trial/1",
+  "device": {
+    "date": "2026-12-17",
+    "base_revision": "51e40ab",
+    "working_tree_changes": true,
+    "host_package": "com.android.chrome",
+    "chrome": "159.0.8154.107",
+    "sdk": 37,
+    "abi": "arm64-v8a",
+    "locale": "zh-Hans-CN",
+    "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db"
+  },
+  "build": "phase8-extension-content-static.json",
+  "extension": {
+    "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+    "version": "2.4.18",
+    "size": 1244188,
+    "declares_worker": true,
+    "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+  },
+  "source": "https://chromewebstore.google.com/detail/stylus/clngdbkpkpeebahjckkjfobafhncgmne",
+  "modified_crx": false,
+  "script": "tests/official-chrome-acceptance/stylus_roundtrip.py",
+  "fixture": "HTTP loopback in a regular official Chrome tab via temporary adb reverse. The page only observes computed style and extension globals, and navigates on command.",
+  "style_input": "Original popup API.styles.editSave and API.styles.remove in a disposable acceptance profile via authenticated adb DevTools. No extension source, preference or database edits.",
+  "production_action": "Cold start with the saved style, reload, history.replaceState, Android accessibility ACTION_CLICK twice on the checked style row. No runtime test listener in this APK.",
+  "main_world_probe": [
+    "chrome.runtime.id",
+    "window.API",
+    "window[\"apply.js\"]"
+  ],
+  "cases": [
+    {
+      "document": "single_frame",
+      "ok": true,
+      "install_verified": true,
+      "restored": true,
+      "uninstalled": true,
+      "initial_popup": {
+        "ax_nodes": 40,
+        "clickable_nodes": 8
+      },
+      "production_popup": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 48,
+        "clickable_nodes": 11
+      },
+      "production_ax_clicks": 2,
+      "computed_background_color": {
+        "acceptance_before_save": "rgba(0, 0, 0, 0)",
+        "acceptance_saved": "rgb(17, 93, 181)",
+        "production_cold_before_apply": "rgba(0, 0, 0, 0)",
+        "production_cold_applied": "rgb(17, 93, 181)",
+        "production_reload_before_apply": "rgba(0, 0, 0, 0)",
+        "production_reload_applied": "rgb(17, 93, 181)",
+        "production_ax_disabled": "rgba(0, 0, 0, 0)",
+        "production_ax_reenabled": "rgb(17, 93, 181)",
+        "production_unmatched_document": "rgba(0, 0, 0, 0)",
+        "acceptance_restored_before_apply": "rgba(0, 0, 0, 0)",
+        "acceptance_restored_applied": "rgb(17, 93, 181)",
+        "acceptance_removed": "rgba(0, 0, 0, 0)"
+      },
+      "replace_state_without_second_injection": true,
+      "main_world_probe_detected_extension_globals": false,
+      "verified_documents": 5,
+      "script_file_executions": 5,
+      "wire_events_including_replies_and_disconnects": {
+        "from_worker": 39,
+        "from_frame": 45
+      },
+      "verified_two_frame_reads": 0,
+      "child_document_and_parent_checked_in_popup": null,
+      "exchange_errors_before_uninstall": 0,
+      "rejected_exchange_after_uninstall": true
+    },
+    {
+      "document": "top_and_srcdoc_child",
+      "ok": true,
+      "install_verified": true,
+      "restored": true,
+      "uninstalled": true,
+      "initial_popup": {
+        "ax_nodes": 41,
+        "clickable_nodes": 9
+      },
+      "production_popup": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 49,
+        "clickable_nodes": 12
+      },
+      "production_ax_clicks": 2,
+      "computed_background_color": {
+        "acceptance_before_save": "rgba(0, 0, 0, 0)",
+        "acceptance_saved": "rgb(17, 93, 181)",
+        "production_cold_before_apply": "rgba(0, 0, 0, 0)",
+        "production_cold_applied": "rgb(17, 93, 181)",
+        "production_reload_before_apply": "rgba(0, 0, 0, 0)",
+        "production_reload_applied": "rgb(17, 93, 181)",
+        "production_ax_disabled": "rgba(0, 0, 0, 0)",
+        "production_ax_reenabled": "rgb(17, 93, 181)",
+        "acceptance_restored_before_apply": "rgba(0, 0, 0, 0)",
+        "acceptance_restored_applied": "rgb(17, 93, 181)",
+        "acceptance_removed": "rgba(0, 0, 0, 0)"
+      },
+      "replace_state_without_second_injection": true,
+      "main_world_probe_detected_extension_globals": false,
+      "verified_documents": 4,
+      "script_file_executions": 4,
+      "wire_events_including_replies_and_disconnects": {
+        "from_worker": 33,
+        "from_frame": 39
+      },
+      "verified_two_frame_reads": 4,
+      "child_document_and_parent_checked_in_popup": true,
+      "exchange_errors_before_uninstall": 0,
+      "rejected_exchange_after_uninstall": true
+    }
+  ],
+  "limits": [
+    "Controlled HTTP only; no public HTTPS, cross-process frame or subframe injection claim.",
+    "No full editor or store installation UI, global extension compatibility or exact document_start ordering claim."
+  ],
+  "cleanup": {
+    "production_and_loader_device_hashes_verified": true,
+    "prior_runtime_profile_restored": true,
+    "original_driver_apk_hashes_verified": true,
+    "input_and_accessibility_settings_restored": true,
+    "temporary_profiles_removed": 7,
+    "matching_test_tabs_closed": 8,
+    "device_locked": true
+  }
+}

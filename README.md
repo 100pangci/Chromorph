@@ -4,7 +4,9 @@
 
 Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩展框架，而是把上游 Chromium、Thorium 的扩展组件接进宿主进程。上游扩展源码保持完整，本仓库只维护嫁接层。
 
-> **状态：研究原型，Phase 7 M1–M9 与 Phase 8 G3–G8 / Phase 8.1 已在真机闭环。** 官方 Chrome 本身不含扩展系统；Phase 8 的独立扩展运行时 `org.chromorph.extension_runtime`（Chromium 159 扩展栈）提供真实运行时，LSPosed 模块把官方 Chrome 的标签、网络、页面以及扩展工具栏入口、菜单与 action 按钮接进去。已经真机验证：扩展管理、storage/action/event/DNR、宿主能力、tabs 事件、进程内 CDP、官方 Chrome 流量的 DNR block/allow/redirect、页面 ↔ MV3 service worker 双向消息、Chrome 工具栏内的扩展入口、上游扩展菜单与真实 action badge/icon/click、按 `extensions.pinned_extensions` 自动固定与按 pref 顺序绘制，以及签名 CRX3 安装、运行与重启恢复。G7 的 action Popup 与 `chrome://extensions` 已在 Chrome 标签内容区域承载真实上游页面；Phase 8.1 统一了宿主上下文、标签/文档身份与导航条目身份合同，并在官方 158 上对无法可靠发现的 commit 身份与同形状 NativePage 槽位保持 fail-closed。**仍是研究原型**：安装确认 UI 与真实第三方扩展未验收；Phase 8.2 已建立统一的 RemotePage 交互边界（真实 `ImeAdapterImpl`/`ThreadedInputConnection`、`SelectionPopupControllerImpl` 文本选择、`WebContentsAccessibilityImpl` 无障碍树、文档代次双端校验，生产与验收 APK 均构建及静态通过），但该边界的真机验收因设备离线尚未执行。详见 [`docs/STATUS.md`](docs/STATUS.md)。
+> **研究原型。** 在 Android 17 真机的官方 Chrome 159.0.8154.107 上，原版 Stylus 2.4.18 已能给普通 HTTP 网页应用样式。生产版冷启动和刷新后均能恢复样式，弹窗可停用和重新启用。验收版负责安装原包，通过原版弹窗接口保存和删除测试样式。用户安装确认界面和商店更新流程仍待实现。[样式实测](artifacts/official-chrome-stylus-styles.json)
+>
+> [项目状态](docs/STATUS.md) · [兼容性矩阵](docs/COMPATIBILITY.md) · [真机证据](artifacts/official-chrome-g82-159-device.json)
 
 ## 这个项目证明了什么
 
@@ -85,14 +87,14 @@ python tools/sync/gen_provenance.py --check
 - [`docs/ARTIFACTS.md`](docs/ARTIFACTS.md) — 预构建制品管理、版本等级规则、同版本二进制差实测、验收证据索引
 - [`docs/ENGINE_CAPABILITY_MATRIX.md`](docs/ENGINE_CAPABILITY_MATRIX.md) — M159 逐能力源码分类与运行时验证状态
 - [`docs/architecture/engine-host-graft.md`](docs/architecture/engine-host-graft.md) — 方案 B：扩展运行时与官方 Chrome 的边界与分工
-- [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) — 扩展兼容性矩阵（第三方扩展全部未验收）
+- [扩展兼容性矩阵与原包复验步骤](docs/COMPATIBILITY.md)
 
 ## 已知限制
 
 - 扩展系统在官方手机 Chrome 中不存在；生产路线是独立扩展运行时 + 鉴权 IPC（Phase 8；Phase 7 的 EngineHost 方案 B 为历史基线），不是把引擎 `.so` 塞进 Chrome。官方 Chrome 不导出引擎所需的 C++ 符号，独立 .so 接入已被实测否决；
 - 官方 Chrome 上已有扩展工具栏入口、扩展菜单与 action 按钮/badge（G6）；action Popup 与 `chrome://extensions` 由独立运行时渲染真实上游页面，像素与输入经 Surface/事件通道接入 Chrome 标签内容区域（G7，真机通过）；Back 键保持 Chrome 自身行为，不额外劫持。安装确认 UI 尚未移植，CRX 安装当前由鉴权 IPC 触发上游 settings-page silent 路径；
-- 第三方扩展（uBlock Origin Lite、AdGuard、Stylus、Tampermonkey、Bitwarden 等）**全部未验收**；已通过的只有仓库内置夹具与机制级 PoC（含 G8 测试密钥签名的 CRX3，`docs/COMPATIBILITY.md`）；
-- `windowId` 恒为 `-1`、`isWindowClosing` 恒为 `false`；页面桥只对新文档注入（已打开页面需 reload）；DNR 执行范围目前限定 loopback URL；多扩展同时匹配时取首个动作；
+- 内容脚本只覆盖普通标签的主文档和静态声明的隔离脚本。执行发生在提交校验之后，不能保证早于网页首段脚本。已测单框架页面和带同进程子框架的页面，详见[兼容性范围](docs/COMPATIBILITY.md)。尚未验证公网 HTTPS、子框架脚本和完整样式编辑流程。uBlock Origin Lite、AdGuard、Tampermonkey 和 Bitwarden 尚未完成原包验收。
+- 早期标签事件桥的 `windowId` 为 `-1`，`isWindowClosing` 为 `false`。本轮只读标签和窗口查询使用 Chrome 的 Android 任务 ID。页面桥只对新文档注入，已打开的页面需要重载。DNR 执行范围目前限定在回环地址，多扩展同时匹配时取首个动作。
 - 模块 APK 只有在构建前 staging 了引擎产物与清单时才会打包 `libcem_engine.so`（`tools/build/build_module.py --engine-dir` / `builds/engine/asset`）；默认不打包时不冒充已打包。生产扩展能力来自独立扩展运行时 `org.chromorph.extension_runtime` 的鉴权 IPC 会话（Phase 7 的 EngineHost 为历史基线）；
 - Windows 上只能构建 LSPosed 模块与原生 loader；
 - 按 GPL-3.0-or-later 分发，**不提供任何担保**。

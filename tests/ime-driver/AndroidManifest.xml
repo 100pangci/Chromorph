@@ -44,6 +44,7 @@
 
         <receiver
             android:name=".CommandReceiver"
+            android:permission="android.permission.DUMP"
             android:exported="true" />
     </application>
 

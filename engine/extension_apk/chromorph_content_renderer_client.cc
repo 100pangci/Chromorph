@@ -8,17 +8,35 @@
 
 #include "base/logging.h"
 #include "chrome/common/extensions/chrome_extensions_client.h"
+#include "chrome/renderer/extensions/api/tabs_hooks_delegate.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_frame_observer.h"
 #include "engine/extension_apk/chromorph_extensions_renderer_client.h"
 #include "extensions/common/extensions_client.h"
 #include "extensions/renderer/api/core_extensions_renderer_api_provider.h"
+#include "extensions/renderer/bindings/api_bindings_system.h"
 #include "extensions/renderer/dispatcher.h"
 #include "extensions/renderer/extensions_renderer_client.h"
+#include "extensions/renderer/native_extension_bindings_system.h"
 #include "services/service_manager/public/cpp/binder_registry.h"
 
 namespace chromorph {
 namespace {
+
+// Keep all core bindings. Only extract the product-layer renderer hooks
+// whose browser-side service is linked into this runtime.
+class RendererAPIProvider final
+    : public extensions::CoreExtensionsRendererAPIProvider {
+ public:
+  void AddBindingsSystemHooks(
+      extensions::Dispatcher* dispatcher,
+      extensions::NativeExtensionBindingsSystem* system) const override {
+    CoreExtensionsRendererAPIProvider::AddBindingsSystemHooks(dispatcher, system);
+    system->api_system()->RegisterHooksDelegate(
+        "tabs", std::make_unique<extensions::TabsHooksDelegate>(
+                    system->messaging_service()));
+  }
+};
 
 // ExtensionsRendererClient::RenderFrameCreated() installs Mojo bindings whose
 // lifetime must match the RenderFrame. Chrome keeps these bindings in a
@@ -62,7 +80,7 @@ ChromorphContentRendererClient::~ChromorphContentRendererClient() = default;
 
 void ChromorphContentRendererClient::RenderThreadStarted() {
   extensions_renderer_client_->AddAPIProvider(
-      std::make_unique<extensions::CoreExtensionsRendererAPIProvider>());
+      std::make_unique<RendererAPIProvider>());
   extensions_renderer_client_->RenderThreadStarted();
 }
 

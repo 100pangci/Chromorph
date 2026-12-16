@@ -11,6 +11,7 @@
 #include "components/keyed_service/core/simple_dependency_manager.h"
 #include "components/keyed_service/core/simple_factory_key.h"
 #include "components/keyed_service/core/simple_key_map.h"
+#include "engine/extension_apk/chromorph_extensions_browser_client.h"
 
 namespace chromorph {
 
@@ -21,6 +22,12 @@ ChromorphBrowserContext::ChromorphBrowserContext(const base::FilePath& path)
 }
 
 ChromorphBrowserContext::~ChromorphBrowserContext() {
+  auto* client = static_cast<ChromorphExtensionsBrowserClient*>(
+      extensions::ExtensionsBrowserClient::Get());
+  const bool is_main = client && client->main_context() == this;
+  if (is_main) {
+    client->DetachContextObservers();
+  }
   NotifyWillBeDestroyed();
 
   // The SimpleDependencyManager must be passed after the
@@ -30,6 +37,12 @@ ChromorphBrowserContext::~ChromorphBrowserContext() {
       BrowserContextDependencyManager::GetInstance(), this,
       SimpleDependencyManager::GetInstance(), key_.get());
 
+  // Shutdown may synchronously complete a pending worker registration.
+  // ExtensionRegistry::Get and EventRouter::Get still redirect through this
+  // profile until the keyed services above have all been destroyed.
+  if (is_main) {
+    client->ClearMainContext();
+  }
   SimpleKeyMap::GetInstance()->Dissociate(this);
 
   ShutdownStoragePartitions();

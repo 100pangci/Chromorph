@@ -1,0 +1,456 @@
+// Copyright 2026 The Chromorph Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "engine/extension_apk/chromorph_content_world.h"
+
+#include <map>
+#include <optional>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "base/functional/bind.h"
+#include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/no_destructor.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
+#include "base/unguessable_token.h"
+#include "content/public/browser/browser_context.h"
+#include "extensions/browser/api/messaging/channel_endpoint.h"
+#include "extensions/browser/api/messaging/message_service.h"
+#include "extensions/browser/extension_registry.h"
+#include "extensions/browser/load_and_localize_file.h"
+#include "extensions/common/api/messaging/message.h"
+#include "extensions/common/api/messaging/messaging_endpoint.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/extension_resource.h"
+#include "extensions/common/manifest_handlers/content_scripts_handler.h"
+#include "extensions/common/permissions/permissions_data.h"
+#include "extensions/common/user_script.h"
+#include "url/origin.h"
+
+namespace chromorph {
+namespace {
+
+using extensions::Extension;
+using extensions::ExtensionApiFrameIdMap;
+using extensions::Message;
+using extensions::MessagePort;
+using extensions::MessageService;
+using extensions::PortId;
+using extensions::mojom::ChannelType;
+
+constexpr size_t kScriptBudget = 80 * 1024;
+constexpr size_t kMessageBudget = 48 * 1024;
+constexpr auto kLease = base::Seconds(20);
+constexpr auto kReplyTimeout = base::Seconds(10);
+
+std::string Token() {
+  return base::UnguessableToken::Create().ToString();
+}
+
+std::string String(const base::DictValue& d, const char* key) {
+  const std::string* value = d.FindString(key);
+  return value ? *value : std::string();
+}
+
+base::DictValue Failure(const char* why) {
+  base::DictValue result;
+  result.Set("ok", false);
+  result.Set("detail", why);
+  return result;
+}
+
+// The extension, file list and target origin are never supplied by page JS.
+// Use the manifest handler's parsed scripts and Chromium's access decision.
+bool Allowed(const Extension& extension, const GURL& url) {
+  return url.SchemeIsHTTPOrHTTPS() && !url.has_username() && !url.has_password() &&
+         extension.permissions_data()->CanRunContentScriptOnPage(
+             url, -1, nullptr);
+}
+
+struct Channel {
+  PortId port;
+  bool inbound;
+  bool persistent;
+  base::TimeTicks deadline;
+};
+
+// Only accessed on the native UI sequence. Keys never leave the authenticated
+// host peer. A port holds a WeakPtr, not a reference to a previous profile.
+struct World {
+  raw_ptr<content::BrowserContext> owner = nullptr;
+  scoped_refptr<const Extension> extension;
+  std::string peer;
+  GURL url;
+  MessageService::RemoteFrame source;
+  bool loaded = false;
+  bool bound = false;
+  bool failed = false;
+  base::TimeTicks seen = base::TimeTicks::Now();
+  base::ListValue scripts;
+  base::ListValue events;
+  std::map<std::string, Channel> channels;
+  base::WeakPtrFactory<World> weak{this};
+
+  bool Live(content::BrowserContext* context) const {
+    return owner == context && !failed && base::TimeTicks::Now() - seen < kLease &&
+           extensions::ExtensionRegistry::Get(context)
+                   ->enabled_extensions().GetByID(extension->id()) == extension.get() &&
+           Allowed(*extension, url);
+  }
+
+  void Queue(const std::string& op, const std::string& id, std::string data) {
+    if (events.size() >= 32 || data.size() > kMessageBudget) {
+      failed = true;
+      return;
+    }
+    base::DictValue event;
+    event.Set("op", op);
+    event.Set("id", id);
+    event.Set("data", std::move(data));
+    events.Append(std::move(event));
+  }
+};
+
+using Store = std::map<std::string, std::unique_ptr<World>>;
+Store& Worlds() {
+  static base::NoDestructor<Store> worlds;
+  return *worlds;
+}
+
+class HostPort final : public MessagePort {
+ public:
+  HostPort(MessageService* service, const PortId& port, World& world,
+           const std::string& key)
+      : MessagePort(service->GetChannelDelegate(), port),
+        world_(world.weak.GetWeakPtr()), key_(key) {}
+
+  bool IsValidPort() override {
+    return world_ && !world_->failed && world_->channels.contains(key_);
+  }
+
+  void DispatchOnMessage(Message message) override {
+    if (!IsValidPort()) {
+      return;
+    }
+    if (!std::holds_alternative<std::string>(message.message_data())) {
+      world_->failed = true;
+      return;
+    }
+    const auto& channel = world_->channels.at(key_);
+    world_->Queue(channel.inbound ? "request" :
+                  (channel.persistent ? "message" : "answer"),
+                  key_, message.data());
+  }
+
+  void DispatchOnDisconnect(const std::string& error) override {
+    if (!IsValidPort()) {
+      return;
+    }
+    world_->channels.erase(key_);
+    world_->Queue("disconnect", key_, error);
+  }
+
+ private:
+  const base::WeakPtr<World> world_;
+  const std::string key_;
+};
+
+void Drop(content::BrowserContext* context, const std::string& key) {
+  auto entry = Worlds().extract(key);
+  if (entry.empty()) {
+    return;
+  }
+  World& world = *entry.mapped();
+  world.weak.InvalidateWeakPtrs();
+  auto* service = MessageService::Get(context);
+  for (const auto& [id, channel] : world.channels) {
+    service->CloseChannel(channel.port, "The content document was unloaded.");
+  }
+}
+
+void Expire(std::string key, base::WeakPtr<World> world) {
+  if (!world) {
+    return;
+  }
+  auto* context = world->owner.get();
+  if (!world->Live(context)) {
+    Drop(context, key);
+    return;
+  }
+  for (auto it = world->channels.begin(); it != world->channels.end();) {
+    if (!it->second.persistent && it->second.deadline <= base::TimeTicks::Now()) {
+      auto entry = world->channels.extract(it++);
+      world->Queue("disconnect", entry.key(), "Message port timed out.");
+      MessageService::Get(context)->CloseChannel(entry.mapped().port,
+                                                 "Message port timed out.");
+    } else {
+      ++it;
+    }
+  }
+  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, base::BindOnce(&Expire, std::move(key), world),
+      base::Seconds(2));
+}
+
+void DidLoad(base::WeakPtr<World> world, std::vector<std::string> contents,
+             std::optional<std::string> error) {
+  if (!world) {
+    return;
+  }
+  size_t bytes = 0;
+  for (auto& script : contents) {
+    bytes += script.size();
+    if (bytes > kScriptBudget) {
+      world->failed = true;
+      return;
+    }
+    world->scripts.Append(std::move(script));
+  }
+  world->loaded = !error && !world->scripts.empty();
+  world->failed = !world->loaded;
+}
+
+base::DictValue Prepare(content::BrowserContext* context,
+                        const std::string& peer, const base::DictValue& tab) {
+  const auto doc = ExtensionApiFrameIdMap::DocumentIdFromString(
+      String(tab, "documentId"));
+  const int tab_id = tab.FindInt("id").value_or(-1);
+  const int window = tab.FindInt("windowId").value_or(-1);
+  const GURL url(String(tab, "url"));
+  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS() || doc.is_empty() ||
+      tab_id < 0 || window < 0 || tab.FindBool("incognito").value_or(true) ||
+      !tab.FindBool("active").value_or(false) ||
+      tab.FindInt("processId").value_or(-1) <= 0) {
+    return Failure("Unverified host document");
+  }
+  std::vector<std::string> expired;
+  for (const auto& [key, world] : Worlds()) {
+    if (world->source.frame.tab_id == tab_id || world->peer != peer) {
+      expired.push_back(key);
+    }
+  }
+  for (const auto& key : expired) {
+    Drop(context, key);
+  }
+  base::ListValue plans;
+  for (const auto& extension :
+       extensions::ExtensionRegistry::Get(context)->enabled_extensions()) {
+    if (!Allowed(*extension, url) || Worlds().size() >= 32) {
+      continue;
+    }
+    std::vector<extensions::ExtensionResource> files;
+    for (const auto& script :
+         extensions::ContentScriptsInfo::GetContentScripts(extension.get())) {
+      if (script->execution_world() != extensions::mojom::ExecutionWorld::kIsolated ||
+          !script->MatchesDocument(url, /*is_subframe=*/false) ||
+          script->run_location() != extensions::mojom::RunLocation::kDocumentStart) {
+        continue;
+      }
+      for (const auto& js : script->js_scripts()) {
+        files.push_back(extension->GetResource(js->relative_path()));
+      }
+    }
+    if (files.empty() || files.size() > 32) {
+      continue;
+    }
+    auto key = Token();
+    auto& world = Worlds()[key] = std::make_unique<World>();
+    world->owner = context;
+    world->extension = extension;
+    world->peer = peer;
+    world->url = url;
+    auto& frame = world->source.frame;
+    frame.frame_id = ExtensionApiFrameIdMap::kTopFrameId;
+    frame.parent_frame_id = ExtensionApiFrameIdMap::kInvalidFrameId;
+    frame.tab_id = tab_id;
+    frame.window_id = window;
+    frame.document_id = doc;
+    frame.frame_type = extensions::api::extension_types::FrameType::kOutermostFrame;
+    frame.document_lifecycle = extensions::api::extension_types::DocumentLifecycle::kActive;
+    for (const char* field : {"id", "index", "windowId", "active", "pinned", "incognito"}) {
+      if (const auto* value = tab.Find(field)) {
+        world->source.tab.Set(field, value->Clone());
+      }
+    }
+    world->source.tab.Set("url", url.spec());
+    extensions::LoadAndLocalizeResources(
+        *extension, std::move(files), false, kScriptBudget,
+        base::BindOnce(&DidLoad, world->weak.GetWeakPtr()));
+    Expire(key, world->weak.GetWeakPtr());
+    base::DictValue item;
+    item.Set("key", key);
+    item.Set("id", extension->id());
+    item.Set("root", extension->url().spec());
+    plans.Append(std::move(item));
+  }
+  base::DictValue response;
+  response.Set("ok", true);
+  response.Set("plans", std::move(plans));
+  return response;
+}
+
+bool Handle(content::BrowserContext* context, World& world, const base::DictValue& event) {
+  auto* service = MessageService::Get(context);
+  auto op = String(event, "op");
+  auto id = String(event, "id");
+  auto data = String(event, "data");
+  if (id.empty() || id.size() > 80 || data.size() > kMessageBudget) {
+    return false;
+  }
+  const bool connect = op == "connect";
+  if (op == "send" || connect) {
+    if (id.front() != 's' || world.channels.size() >= 32 ||
+        world.channels.contains(id) || (connect && data.size() > 512)) {
+      return false;
+    }
+    PortId port(base::UnguessableToken::Create(), 1, true,
+                extensions::mojom::SerializationFormat::kJson);
+    world.channels.emplace(id, Channel{port, false, connect,
+                                      base::TimeTicks::Now() + kReplyTimeout});
+    const auto& ext = world.extension->id();
+    service->OpenChannelToExtension(
+        extensions::ChannelEndpoint(context), port,
+        extensions::MessagingEndpoint::ForContentScript(ext),
+        std::make_unique<HostPort>(service, port, world, id), ext, world.url,
+        connect ? ChannelType::kConnect : ChannelType::kSendMessage,
+        connect ? data : std::string(), &world.source);
+    if (!connect && world.channels.contains(id)) {
+      service->PostMessage(port, Message(std::move(data), false));
+    }
+    return true;
+  }
+  auto it = world.channels.find(id);
+  if (it == world.channels.end()) {
+    return true;  // The other end already closed or timed out.
+  }
+  const auto channel = it->second;
+  if (op == "close" || (op == "reply" && channel.inbound)) {
+    world.channels.erase(it);
+    if (op == "reply") {
+      service->PostMessage(channel.port, Message(std::move(data), false));
+    }
+    service->CloseChannel(channel.port, std::string());
+    return true;
+  }
+  if (op == "post" && channel.persistent) {
+    service->PostMessage(channel.port, Message(std::move(data), false));
+    return true;
+  }
+  return false;
+}
+}  // namespace
+
+base::DictValue ExchangeContent(content::BrowserContext* context,
+                                const base::DictValue& request) {
+  auto op = String(request, "op");
+  const auto peer = String(request, "session");
+  if (peer.empty()) {
+    return Failure("missing peer");
+  }
+  if (op == "prepare") {
+    const auto* tab = request.FindDict("tab");
+    return tab ? Prepare(context, peer, *tab) : Failure("missing tab");
+  }
+  const auto key = String(request, "key");
+  auto it = Worlds().find(key);
+  if (it == Worlds().end() || it->second->peer != peer) {
+    return Failure("no content port for this session");
+  }
+  World& world = *it->second;
+  base::DictValue result;
+  result.Set("ok", true);
+  if (op == "release") {
+    Drop(context, key);
+    return result;
+  }
+  if (!world.Live(context) || op != "exchange") {
+    Drop(context, key);
+    return Failure("invalidated content world");
+  }
+  if (auto* url = request.FindString("url")) {
+    const GURL current(*url);
+    if (ExtensionApiFrameIdMap::DocumentIdFromString(String(request, "documentId")) !=
+            world.source.frame.document_id ||
+        !current.is_valid() || !url::Origin::Create(world.url).IsSameOriginWith(current) ||
+        !Allowed(*world.extension, current)) {
+      Drop(context, key);
+      return Failure("unverified document update");
+    }
+    world.url = current;
+    world.source.tab.Set("url", current.spec());
+  }
+  world.seen = base::TimeTicks::Now();
+  if (!world.loaded) {
+    result.Set("pending", true);
+    return result;
+  }
+  if (!world.scripts.empty()) {
+    result.Set("scripts", std::move(world.scripts));
+    world.scripts = base::ListValue();
+    return result;
+  }
+  const auto* events = request.FindList("events");
+  if (!events || events->size() > 32) {
+    return Failure("invalid content message batch");
+  }
+  world.bound = true;
+  for (const auto& value : *events) {
+    if (!value.is_dict() ||
+        !Handle(context, world, value.GetDict())) {
+      Drop(context, key);
+      return Failure("invalid content message");
+    }
+  }
+  result.Set("events", std::move(world.events));
+  world.events = base::ListValue();
+  auto encoded = base::WriteJson(result);
+  if (!encoded || encoded->size() > 140 * 1024) {
+    Drop(context, key);
+    return Failure("content response exceeds wire budget");
+  }
+  return result;
+}
+
+std::unique_ptr<MessagePort> HostContentReceiver(
+    content::BrowserContext* context, const std::string& extension_id,
+    const PortId& port, int tab, int frame, const std::string& document,
+    ChannelType type) {
+  if ((frame != ExtensionApiFrameIdMap::kInvalidFrameId &&
+       frame != ExtensionApiFrameIdMap::kTopFrameId) ||
+      type != ChannelType::kSendMessage) {
+    return nullptr;
+  }
+  World* match = nullptr;
+  for (const auto& [key, world] : Worlds()) {
+    if (world->bound && world->extension->id() == extension_id &&
+        world->source.frame.tab_id == tab && world->Live(context) &&
+        (document.empty() || world->source.frame.document_id ==
+             ExtensionApiFrameIdMap::DocumentIdFromString(document))) {
+      if (match) {
+        return nullptr;
+      }
+      match = world.get();
+    }
+  }
+  if (!match || match->channels.size() >= 32) {
+    return nullptr;
+  }
+  const auto id = Token();
+  match->channels.emplace(id, Channel{port, true, false,
+                                       base::TimeTicks::Now() + kReplyTimeout});
+  return std::make_unique<HostPort>(MessageService::Get(context), port, *match, id);
+}
+
+void CloseContentWorlds(content::BrowserContext* context) {
+  while (!Worlds().empty()) {
+    const std::string key = Worlds().begin()->first;
+    Drop(context, key);
+  }
+}
+}  // namespace chromorph

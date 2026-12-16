@@ -172,6 +172,18 @@ def exported_components(manifest_tree: str) -> list[dict]:
     return [entry for entry in found if entry["exported"]]
 
 
+def contains_test_socket(archive: zipfile.ZipFile, name: str) -> bool:
+    """Check the linked ELF as well as the manifest, including split reads."""
+    marker = b"chromorph_test_devtools_remote"
+    tail = b""
+    with archive.open(name) as stream:
+        while chunk := stream.read(1024 * 1024):
+            if marker in tail + chunk:
+                return True
+            tail = chunk[-(len(marker) - 1):]
+    return False
+
+
 def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
                       allow_debuggable: bool = False) -> dict:
     """不依赖设备的 APK 结构校验，作为制品证据写入 manifest。
@@ -179,8 +191,10 @@ def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
     Fail-closed: aapt2 is required. An absent tool used to leave the manifest
     strings empty, which made the debuggable check pass by accident.
     """
+    native_library = f"lib/arm64-v8a/{LIBRARY}"
     with zipfile.ZipFile(apk) as archive:
         names = archive.namelist()
+        test_socket = native_library in names and contains_test_socket(archive, native_library)
         acl = archive.read("assets/engine-host/acl.properties").decode(
             "utf-8", errors="replace") if "assets/engine-host/acl.properties" in names else ""
     expected_assets = (
@@ -188,7 +202,6 @@ def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
         "assets/icudtl.dat",
         "assets/snapshot_blob_64.bin",
     )
-    native_library = f"lib/arm64-v8a/{LIBRARY}"
     aapt2 = (source / "third_party/android_sdk/public/build-tools/37.0.0"
              / "aapt2")
     if not aapt2.is_file():
@@ -221,6 +234,7 @@ def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
         "acl_packages": acl_packages,
         "acl_signer_count": len(acl_signers),
         "test_caller_acl": "dev.cem.ipcdriver" in acl,
+        "test_devtools_socket": test_socket,
         "ipc_action": "org.chromorph.extension_runtime.IPC" in manifest_tree,
         "exported_components": exported_components(manifest_tree),
         "lib_entries": sorted(name for name in names if name.startswith("lib/")),
@@ -250,6 +264,10 @@ def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
     # belong to test builds only; a production APK must carry neither.
     if not allow_debuggable and checks["debuggable"]:
         problems.append("production_apk_is_debuggable")
+    if test_socket and (not allow_debuggable or not checks["debuggable"]):
+        problems.append("unexpected_test_devtools_socket")
+    if allow_debuggable and not test_socket:
+        problems.append("missing_test_devtools_socket")
     if not acceptance and checks["test_caller_acl"]:
         problems.append("production_apk_has_test_caller_acl")
     if acceptance and not checks["test_caller_acl"]:

@@ -1,14 +1,50 @@
 # CEM 2.0 状态报告
 
-**日期**：2026-12-14
+**日期**　2026-12-17
 **目标宿主**：`com.android.chrome` 159.0.8154.58（锁定）
-**实测宿主**：**`com.android.chrome` 158.0.8127.107**（实测设备，Android 17/SDK 37）
+**实测宿主**　官方 Chrome `159.0.8154.107`，Android 17、SDK 37、arm64-v8a
 **Chromium**：`159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`
 **引擎参考构建**：`libcem_engine.so`，Fedora 45 构建主机，2026-12-08 重编，27 个 C ABI 导出，sha256 `dd0177ca7f28b109353d61d48f7fd6ce3b0e77d246a6696e8c32a8270af577ba`
 
-> 设备上的 Chrome 是 158，锁定的检查树是 159。两者在扩展编译开关上结论一致；具体类名/方法名保留情况以 158 实测为准。这是已记录的不一致。
+> 本轮宿主与锁定源码同属 M159，补丁号不同。下文的 M158 记录是此前版本的实测结果。
 
 本报告只记录**已经发生并被验证**的事实。未完成项明确标注，不以推测代替。
+
+## 2026-12-17　普通网页隔离脚本和原版 Stylus
+
+同一份商店 CRX3 在两个独立的空配置中完成实测。普通 Chrome 标签通过 adb 反向端口访问 HTTP 测试页。页面用 `getComputedStyle` 上报背景色，并检查主世界是否出现扩展的运行时 ID 或脚本全局变量。两次均未检测到这些变量。
+
+| 步骤 | 单框架页面 | 主框架含一个同进程子框架 |
+|---|---|---|
+| 验收版通过原版弹窗保存仅匹配当前 URL 的样式 | 透明 → 蓝色 | 透明 → 蓝色 |
+| 切换生产版、冷启动，再刷新 | 两次均自动应用 | 两次均自动应用 |
+| 同文档 replaceState | 未重复执行 | 未重复执行 |
+| 生产版弹窗样式复选框执行两次 ACTION_CLICK | 蓝色 → 透明 → 蓝色 | 蓝色 → 透明 → 蓝色 |
+| 同域不同路径，保留相同元素 ID | 始终透明 | 未执行 |
+| 切回验收版，通过原版接口删除 | 蓝色 → 透明 | 蓝色 → 透明 |
+
+生产版不含测试调试入口，ACL 仅含官方 Chrome。验收版通过带 Android 对端校验的本地调试套接字调用原版弹窗的保存、删除接口。因此本轮两种 APK 的原生库摘要不同。生产包静态检查 15/15，Linux 构建机的严格架构门禁通过，完整浏览器产品目标为零。两次卸载后的迟到请求均被拒绝。设备已恢复原配置、驱动和输入、无障碍设置，保留经摘要核对的生产包和 release loader。
+
+本轮覆盖主框架、同扩展 JSON 消息和指定样式的应用与撤销。仍需验证公网 HTTPS、多扩展并发和跨进程框架。完整样式编辑器、准确的 document_start 时序及 contextMenus 尚未完成。
+
+[样式读数与操作记录](../artifacts/official-chrome-stylus-styles.json) · [构建与门禁](../artifacts/phase8-extension-content-static.json) · [复验方法](COMPATIBILITY.md#复验网页样式)
+
+## 2026-12-16　Phase 8.2 真机验收与第三方扩展
+
+| 测试范围 | 运行时 | 结果 |
+|---|---|---|
+| 管理页导航 | 生产版 | 15/15。宿主提交条目与运行时条目匹配，两个管理页独立，重载、返回、旋转和重启恢复均通过 |
+| 管理页与弹窗交互 | 验收版 | 68/68。原有 61 项及新增 7 项标签、窗口、权限和消息检查均通过 |
+| 签名 CRX3 回归 | 验收版 | 20/20。拒绝篡改签名，重启后同一键在 local 与离线 sync 中保留各自值 |
+| 原版 Stylus 2.4.18 | 验收版 | 部分通过。签名安装、后台 Worker、重启恢复、工具栏弹窗、复选框往返和卸载均有真机证据 |
+
+TalkBack 和触摸探索开启时，由 Android 无障碍测试服务触发真实 `ACTION_CLICK`。本次没有评估人工双击手势或语音播报。弹窗文档自行记录了 `inputs=1` 和 `last_value=popup`。强制停止运行时后，Chrome 原进程存活，重启后可重新绑定。
+
+Phase 8.2 当日的生产和验收 APK 使用相同的原生库。生产 APK 不可调试，仅允许签名匹配的官方 Chrome。静态检查 15/15，严格架构门禁通过，GN 闭包中浏览器产品目标为零。测试结束后恢复了原扩展配置、输入法、无障碍设置和原有测试驱动。
+
+该轮仅验证到弹窗交互，网页样式见 12 月 17 日记录。已观察到 `contextMenus.create/remove` 缺失。没有改写第三方 CRX，运行时和宿主均不按扩展 ID、名称或版本分流。
+
+[真机检查明细](../artifacts/official-chrome-g82-159-device.json) · [制品与静态检查](../artifacts/phase8-extension-g82-159-static.json) · [Stylus 实测](../artifacts/official-chrome-third-party-stylus.json)
 
 **架构固化与上游自动同步专项（2026-12-13，无真机）**：上游源码所有权、补丁栈和生产安全已完成整改，设备已于夜间断开，**本节所有结论均为构建、静态或代码级证据，不代表新的真机验收**。
 
@@ -21,7 +57,7 @@
 - **自动同步**：新增每日 `upstream-watch.yml`、手动 `upstream-sync.yml`、生产 `runtime-build.yml`、每周 `compatibility-matrix.yml`；`native-engine-build.yml` 标记为 archived reference-only。监视演练发现上游已到 Chromium 160.0.8195.35 / Thorium main `6ccaf073`；冲突演练、候选锁生成与 provenance 重建均通过。[upstream-watch.json](../artifacts/upstream-watch.json) · [upstream-sync-drills.json](../artifacts/upstream-sync-drills.json) · [compatibility-matrix.json](../artifacts/compatibility-matrix.json)
 - **G7 承载重构（历史，已被下一条原生标签路径取代）**：`chrome://extensions` 曾从 `PopupWindow` 覆盖层改为同窗口 `android.R.id.content` 下的 `SurfaceView`；该覆盖式承载因不是真实标签内容而整体重做，保留此条仅作历史记录。[历史证据](../artifacts/phase8-chrome-extensions-tabhost/README.md)
 - **G7 原生标签路径重构（2026-12-13，真机通过）**：管理页改为官方 Chrome 真实标签自身的 `NativePage`，由 `TabDelegateFactory.createNativePage` 的结构接缝安装，页面内容、地址栏、标题、导航条目、缩略图、冻结/恢复与销毁全部走 Chrome 自己的标签生命周期；运行时上游 `ExtensionsUI` 的真实 `WebContents` 渲染进该页面的 `TextureView`，无 Activity 根覆盖层、无 PopupWindow、无 `setZOrderMediaOverlay`、无第二套浏览器。本轮修复：详情页系统 Back（默认 void 槽延迟刷新 + 宿主路由变化取消 + 新建代理保留运行时页面并 `updateUrl`）、标签卡缩略图（软件 Canvas 绘制纹理帧 + 宿主缩略图接口形状发现）、会话恢复 IPC 限流饥饿（事件广播与控制请求分窗限流，22 标签冷启动 0 次 `request rate exceeded`）、恢复工厂实现类差异（从标签自身工厂字段挂钩并按签名匹配）。真机复验冷启动恢复详情路由、详情 Back 回列表、菜单前进回详情、Chrome 刷新保持路由、横屏 surface 重挂、缩略图与恢复工厂。已知缺口：IME 软键盘（`TextureView` 无 `InputConnection`）、无障碍语义、运行时界面语言（仅 en-US pak）、多标签独立路由与关闭重开验收。[证据](../artifacts/phase8-g7-native-tab-route/README.md)
-- **未覆盖**：上游 160 升级未执行；`upstream-sync.yml` 的 self-hosted 全量 checkout 步骤尚未在 GitHub Actions 上实际运行；安装确认 UI、真实第三方扩展与 CWS 后端仍冻结。
+- 当时没有执行上游 160 升级、GitHub Actions 自托管完整 checkout 或第三方原包测试。原包测试进展见本页 12 月 16 日记录。
 
 **Phase 8.1 宿主集成合同收敛（2026-12-13，真机通过）**：本轮在官方 Chrome `158.0.8127.107`（Android 17/SDK 37）上收敛宿主集成层，最终生产制品：`ChromorphExtensionRuntime.apk` 211,727,907 B，sha256 `7a181a6572bb7e2fb59d016dd57d4f43ed6db2667af39611c54c9bca6516ae9d`，`libchromorph_extension_runtime_apk.so` 176,622,152 B，sha256 `97030a9aed5bd3dd59c3c66fcbc2ed220cb14d6206c68292f41e91390defd6e0`，ELF Build ID `2166cdc096e3c30f`，非 debuggable，ACL 仅 `com.android.chrome`；loader release 679,072 B（663.2 KiB），sha256 `d1e65b9ebca54c6d71a3fe718e6d9ab66efc86f3a53bfb9c835c327871cbd63b`，`assets/engine/host.properties` 与运行时 host pin 完全一致。
 
@@ -33,15 +69,15 @@
 - **静态与离线**：`architecture_gates.py` 全部通过（含新增五项永久门禁）；`tests/run_tests.py` 0 失败、3 个因缺失可选分析输入跳过；provenance 覆盖 49 个上游文件/8 个组件且为当前。
 - **已知限制（真机实测）**：运行时页面由独立 renderer 绘制到宿主 `TextureView`，宿主无障碍树只暴露页面容器与工具栏，无法从宿主 a11y 触发页面内卡片/路由点击；官方 158 没有 navigation-commit 身份面，Back/Forward/Reload 的条目级镜像保持 fail-closed；`TabImpl.reload` 被混淆且 NativePage 同形状槽位歧义，管理标签刷新不可用；`replaceState` 按上游语义不产生宿主新条目，恢复路由依赖已提交 URL。下一阶段的 IME/无障碍/文本选择需先建立统一的 RemotePage 交互边界。
 
-**Phase 8.2 RemotePage 交互边界与宿主合同收口（2026-12-14，构建/静态通过；真机待设备恢复）**：本轮在 Phase 8.1 的宿主身份合同之上建立统一的 RemotePage 交互边界，`chrome://extensions` 管理页与 action popup 共用同一条真实通道。
+**Phase 8.2 RemotePage 交互边界与宿主合同收口（2026-12-14，初版构建记录，真机结果见上文）**：本轮在 Phase 8.1 的宿主身份合同之上建立统一的 RemotePage 交互边界，`chrome://extensions` 管理页与 action popup 共用同一条真实通道。
 
 - **交互边界**：loader 新增 `RemotePageBridge`/`RemotePageChannel`（每页单 in-flight、队列上限 24、队满先合并 `set_composing_text`、仍满则向 IME 返回失败）/`RemoteInputConnection`（平台 `InputConnection` 全量实现，编辑转发到运行时真实 `ThreadedInputConnection`，同步查询由 `RemoteTextMirror` 的有界窗口回答）/`RemoteAccessibilityProvider`（把运行时 `WebContentsAccessibilityImpl` 的真实 AX 树映射为宿主 `AccessibilityNodeProvider`）；Surface 承载走 `RemotePageTextureView`/`RemotePageSurfaceView`。没有隐藏 `EditText`、逐字符 JS 注入、截图/OCR 或自绘语义。
 - **IME 与选择**：运行时 `RemotePagePeer` 使用真实 `ImeAdapterImpl`/`ThreadedInputConnection`；`SelectionPopupControllerImpl` 的真实选区触发平台 `TYPE_FLOATING` ActionMode，selectAll/cut/copy/paste 走 `WebContentsImpl`。批编辑按上游语义在会话层镜像（上游 `beginBatchEdit/endBatchEdit` 断言专用 IME 线程），批内抑制 selection 事件、最外层关闭时请求新状态；`commitText("\n")` 按上游序列清空组合区并发软键盘 Enter。未实现的完成/纠正/内容提交显式返回 false。
 - **文档代次**：每个非 same-document 提交同时递增运行时 `Session.documentGeneration` 与宿主；`DidFinishNavigation` 在提交回调内同步上报，代次先于任何后续页面请求推进；已提交导航按序全部上报（不再用 epoch 丢弃真实提交）。写请求携带宿主代次，运行时执行前拒绝陈旧代次；任意响应携带更高代次时宿主执行与导航事件相同的完整失效（关闭连接、清镜像、取消 ActionMode、失效 AX、重查编辑器），旧文档镜像不会留在新代次之下。
-- **生产制品（最终源码）**：`ChromorphExtensionRuntime.apk` 211,744,291 B，sha256 `1f3e2a0c799856dc43a50b323134a71a1911a26111ecacc478816fe358812b35`；`libchromorph_extension_runtime_apk.so` 176,622,152 B，sha256 `ecd26f6ce8493b05552bb916b8a78e79995f4f610d094222befc36dc12e0c644`，ELF Build ID `3e67683ea2060549`；非 debuggable，ACL 仅 `com.android.chrome`。静态证据 15/15；GN 闭包 17,831 条依赖边、16,025 个唯一目标，浏览器产品目标 0。loader release 703,648 B（687.2 KiB），sha256 `ef7acd72e43b9e1c6be4e1c86f9b73f5c4d037dc45d8fc9acb40c4dabf8fbfbb`，内嵌 `assets/engine/host.properties`（sha256 `bd8e6c05…0e71`）与运行时 host pin 一致。 [生产清单](../artifacts/phase8-extension-g82-build.json) · [静态证据](../artifacts/phase8-extension-g82-static.json)
+- **12 月 14 日生产制品**：`ChromorphExtensionRuntime.apk` 211,744,291 B，sha256 `1f3e2a0c799856dc43a50b323134a71a1911a26111ecacc478816fe358812b35`；`libchromorph_extension_runtime_apk.so` 176,622,152 B，sha256 `ecd26f6ce8493b05552bb916b8a78e79995f4f610d094222befc36dc12e0c644`，ELF Build ID `3e67683ea2060549`；非 debuggable，ACL 仅 `com.android.chrome`。静态证据 15/15；GN 闭包 17,831 条依赖边、16,025 个唯一目标，浏览器产品目标 0。loader release 703,648 B（687.2 KiB），sha256 `ef7acd72e43b9e1c6be4e1c86f9b73f5c4d037dc45d8fc9acb40c4dabf8fbfbb`，内嵌 `assets/engine/host.properties`（sha256 `bd8e6c05…0e71`）与运行时 host pin 一致。 [生产清单](../artifacts/phase8-extension-g82-build.json) · [静态证据](../artifacts/phase8-extension-g82-static.json)
 - **离线验证**：`architecture_gates.py` 全部通过（含 RemotePage 原生管线门禁）；`tests/run_tests.py` 0 失败、3 个因缺失可选分析输入跳过；provenance 覆盖 49 个上游文件/8 个组件且为当前；两个 G7 验收脚本 `py_compile` 通过，交互脚本新增批编辑检查（真实 AX 树验证插入与删除）。
 - **验收制品**：`ChromorphExtensionRuntime-acceptance-g82.apk` 211,744,291 B，sha256 `75c0fbcb81bb549c5ffdfdfb71fbff2e5a739c01762fa7a20513237df73214f3`，二进制清单 `debuggable=true`、ACL 为验收版本（官方 Chrome + `dev.cem.ipcdriver`），与生产 APK 分开命名、不发布；路径 `builds/engine/extension-apk-arm64/apks/acceptance/`。 [验收清单](../artifacts/phase8-extension-g82-acceptance-build.json)
-- **真机状态（如实记录）**：设备在本轮结束时物理离线（`adb devices` 为空、`lsusb` 无 Google 设备），`run_g7_interaction.py`/`run_g7_navigation.py` **尚未执行**，本节不含真机结论。设备恢复后的步骤：安装验收版 APK（`--acceptance`，debuggable + 测试 ACL）与 release loader，运行两个脚本；结束后恢复原 IME（fcitx5）与已启用的无障碍服务、force-stop 运行时并锁屏。
+- 12 月 14 日设备离线，当天的制品只完成了静态检查。12 月 16 日重建后的真机结果见本页顶部。
 
 **Phase 8.0 基础阶段（2026-12-11）**：独立 `chromorph_extension_runtime` 已在 Android ARM64 完成真实编译与链接。`.so` 为 4,895,960 B，Build ID `4156909961f36555`。真机 8/8 检查验证了 Chromium manifest、扩展 ID、权限解析及拒绝路径。GN 闭包包含 7,461 个传递目标，完整浏览器产品目标命中数为 0。下一阶段为独立 Content embedder、真实 BrowserContext 和 ExtensionSystem。Phase 7 M1–M9 的验证仍属于完整 EngineHost 基线。 [Phase 8 架构与复现](architecture/phase8-extension-runtime.md) · [制品清单](../artifacts/phase8-extension-runtime-build.json) · [真机记录](../artifacts/phase8-extension-runtime-smoke.json)
 
@@ -802,7 +838,7 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 
 1. **Linux 构建主机凭据缺失（硬约束）**：本轮无法重编参考 APK、引擎或上游补丁。参考 APK 内嵌夹具仍为旧 content.js（`513a00f4…`），验收通过 `run-as` 刷新并同时记录刷新前后哈希；重建 APK 后该步骤自然消失。
 2. **官方 Chrome 没有扩展系统，也没有 C++ 导出**：这是已实测事实，不是待办。方案 B 的宿主嫁接必须新写，且只能用 CDP Fetch 等现存 seam；生产 IPC 同样是新实现。
-3. **第三方扩展验收未做**：Stylus、Tampermonkey、AdGuard、uBlock Origin Lite、Bitwarden 等均未安装、未运行、未验收。夹具与 PoC 的成功不能读成兼容性结论。
+3. 当时尚未进行第三方原包验收。2026-12-16 起已验证 Stylus 的安装、运行与弹窗交互，最新范围见 [兼容性矩阵](COMPATIBILITY.md)。
 4. **下一步顺序**：恢复 Linux 构建主机后先重编参考 APK 消除夹具刷新差异，再实现引擎侧 IPC 服务端与主机侧 CDP Fetch 执行器；在官方 Chrome 上从“只读状态同步”开始，逐级验证，任何一级未达成即停在原级。
 
 ## 11. Phase 6.0：能力框架与生产 IPC（2026-12-10）

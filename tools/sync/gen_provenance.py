@@ -49,6 +49,131 @@ PRODUCTION_STACK = "chromorph-production"
 #                         build, served verbatim by the runtime
 COMPONENTS = [
     {
+        "id": "host_isolated_content_messaging",
+        "derivation": "adapted-copy",
+        "upstream": [
+            "extensions/browser/api/messaging/message_service.cc",
+            "extensions/browser/api/messaging/message_service.h",
+            "extensions/browser/api/messaging/messaging_delegate.h",
+            "extensions/browser/api/messaging/message_port.h",
+            "extensions/browser/load_and_localize_file.cc",
+            "extensions/common/manifest_handlers/content_scripts_handler.cc",
+            "extensions/common/permissions/permissions_data.cc",
+            "extensions/common/user_script.cc",
+            "extensions/renderer/api/runtime_hooks_delegate.cc",
+            "content/public/android/java/src/org/chromium/content/browser/framehost/RenderFrameHostImpl.java",
+            "third_party/blink/renderer/core/inspector/inspector_page_agent.cc",
+        ],
+        "local": [
+            "engine/extension_apk/chromorph_content_world.cc",
+            "engine/extension_apk/chromorph_content_world.h",
+            "engine/extension_apk/chromorph_extensions_browser_client.cc",
+            "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
+            "engine/extension_apk/java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
+            "loader/lsposed/src/main/assets/engine/content-transport.js",
+        ],
+        "notes": [
+            "Use manifest, UserScript and PermissionsData decisions from the enabled extension. "
+            "Load signed files through Chromium. Bind each host isolated context to a fresh "
+            "frame challenge and an authenticated Chrome session. Transport same-extension "
+            "JSON messages through native MessagePort and MessageService, retaining sender "
+            "checks on ordinary renderer requests.",
+        ],
+    },
+    {
+        "id": "debug_extension_target_inspection",
+        "derivation": "adapted-copy",
+        "upstream": [
+            "content/shell/browser/shell_devtools_manager_delegate.cc",
+            "content/public/browser/android/devtools_auth.h",
+            "content/public/browser/devtools_manager_delegate.h",
+        ],
+        "local": [
+            "engine/extension_apk/extension_browser_client.cc",
+            "engine/extension_apk/extension_browser_client.h",
+            "engine/extension_apk/extension_runtime_jni.cc",
+            "engine/extension_apk/BUILD.gn",
+        ],
+        "notes": [
+            "Debuggable APK only. Authenticated Android abstract socket for adb inspection "
+            "of real extension targets. No content shell link or production listener.",
+        ],
+    },
+    {
+        "id": "host_tabs_query",
+        "derivation": "adapted-copy",
+        "upstream": [
+            "chrome/browser/extensions/api/tabs/tabs_api.cc",
+            "chrome/browser/extensions/api/tabs/tabs_api.h",
+            "chrome/browser/extensions/api/tabs/windows_api.cc",
+            "chrome/browser/extensions/api/tabs/windows_api.h",
+            "chrome/browser/extensions/api/web_navigation/web_navigation_api.cc",
+            "extensions/browser/extension_api_frame_id_map.cc",
+            "content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsImpl.java",
+            "content/public/android/java/src/org/chromium/content/browser/framehost/RenderFrameHostImpl.java",
+            "chrome/browser/extensions/extension_tab_util.cc",
+            "chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabModelJniBridge.java",
+            "chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabCollectionTabModelImpl.java",
+            "chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.java",
+        ],
+        "local": [
+            "engine/extension_apk/chromorph_tabs_query.cc",
+            "engine/extension_apk/chromorph_tabs_query.h",
+            "loader/lsposed/src/main/java/org/cem/loader/host/HostTabQuery.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameQuery.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameTree.java",
+            "loader/lsposed/src/main/java/org/cem/loader/engine/EngineBridge.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
+        ],
+        "notes": [
+            "Use generated tabs.query and windows parameters, URLPatternSet and PermissionsData. "
+            "Replace browser-window enumeration with a fresh authenticated Android "
+            "TabModel read. Only one unambiguous regular window is supported. "
+            "Require a verified single-process RenderFrameHost tree for webNavigation, "
+            "resolve child edges via the authenticated primary document's Page.getFrameTree and use "
+            "an opaque document token scoped to the host commit, never a native pointer.",
+        ],
+    },
+    {
+        "id": "renderer_tabs_messaging",
+        "derivation": "adapted-copy",
+        "upstream": [
+            "chrome/renderer/extensions/api/chrome_extensions_renderer_api_provider.cc",
+            "chrome/renderer/extensions/api/tabs_hooks_delegate.cc",
+            "chrome/renderer/extensions/api/tabs_hooks_delegate.h",
+            "extensions/browser/api/messaging/message_service.cc",
+        ],
+        "local": [
+            "engine/extension_apk/chromorph_content_renderer_client.cc",
+        ],
+        "notes": [
+            "Register unmodified TabsHooksDelegate alongside CoreExtensionsRendererAPIProvider. "
+            "MessageService owns port validation and disconnects for unavailable receivers.",
+        ],
+    },
+    {
+        "id": "extension_settings_sync",
+        "derivation": "adapted-copy",
+        "upstream": [
+            f"chrome/browser/extensions/api/storage/{unit}.{suffix}"
+            for unit in ("setting_sync_data", "settings_sync_processor",
+                         "settings_sync_util", "sync_storage_backend",
+                         "syncable_settings_storage", "sync_value_store_cache")
+            for suffix in ("cc", "h")
+        ] + ["chrome/browser/extensions/api/chrome_extensions_api_client.cc"],
+        "local": [
+            "engine/extension_apk/chromorph_sync_value_store_cache.cc",
+            "engine/extension_apk/chromorph_extensions_browser_client.cc",
+        ],
+        "notes": [
+            "Compile the five upstream extension settings implementation units directly. "
+            "Keep StorageFrontend, SyncStorageBackend, persistence and quota enforcement.",
+            "The adapted SyncValueStoreCache omits the browser profile sync startup "
+            "request. This independent profile has no account or cloud sync service.",
+        ],
+    },
+    {
         "id": "extension_action_api",
         "derivation": "adapted-copy",
         "upstream": [

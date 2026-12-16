@@ -34,6 +34,9 @@
                   android:exported="false"/>
         <activity android:name=".CrxRestoreActivity"
                   android:exported="false"/>
+        <activity android:name=".PackageProbeActivity" android:exported="false"/>
+        <activity android:name=".PackageProbeActivity$Restore" android:exported="false"/>
+        <activity android:name=".PackageProbeActivity$Cleanup" android:exported="false"/>
         <activity android:name=".ActionBadgeActivity"
                   android:exported="false"/>
         <activity android:name=".ActionBadgeCleanupActivity"

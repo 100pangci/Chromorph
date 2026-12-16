@@ -6,12 +6,12 @@ package dev.cem.ime;
 import android.accessibilityservice.AccessibilityService;
 import android.graphics.Rect;
 import android.util.Log;
+import android.text.TextUtils;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -59,7 +59,93 @@ public final class MenuAccessibilityService extends AccessibilityService {
     public void onInterrupt() {
     }
 
-    /** Logs the text/description of every interactive window's nodes. */
+    // A uiautomator dump temporarily suppresses the other accessibility
+    // services, including TalkBack. Read Chrome's own platform nodes through
+    // the already-bound service instead. No accessibility text in logcat.
+    String chromeNodes() {
+        StringBuilder xml = new StringBuilder("<hierarchy>");
+        for (AccessibilityWindowInfo window : getWindows()) {
+            if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            AccessibilityNodeInfo root = window.getRoot();
+            if (root == null || !"com.android.chrome".contentEquals(
+                    String.valueOf(root.getPackageName()))) continue;
+            ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+            queue.add(root);
+            int remaining = 500;
+            while (!queue.isEmpty() && remaining-- > 0) {
+                AccessibilityNodeInfo node = queue.removeFirst();
+                if (node.isPassword() || !node.isVisibleToUser()
+                        || "com.android.chrome:id/url_bar".equals(node.getViewIdResourceName())) continue;
+                Rect bounds = new Rect();
+                node.getBoundsInScreen(bounds);
+                xml.append("<node class=\"").append(node.getClassName())
+                        .append("\" checkable=\"").append(node.isCheckable())
+                        .append("\" checked=\"").append(node.isChecked())
+                        .append("\" resource-id=\"").append(escaped(node.getViewIdResourceName()))
+                        .append("\" bounds=\"").append(bounds.toShortString())
+                        .append("\" text=\"").append(escaped(node.getText()))
+                        .append("\" content-desc=\"").append(escaped(node.getContentDescription()))
+                        .append("\"/>");
+                for (int i = 0; i < node.getChildCount(); i++) {
+                    AccessibilityNodeInfo child = node.getChild(i);
+                    if (child != null) queue.add(child);
+                }
+            }
+        }
+        return xml.append("</hierarchy>").toString();
+    }
+
+    private static String escaped(CharSequence value) {
+        return value == null ? "" : TextUtils.htmlEncode(value.toString());
+    }
+
+    /** Activate a unique visible Chrome control previously resolved from its AX tree. */
+    boolean activate(String bounds, String className) {
+        AccessibilityNodeInfo target = null;
+        Rect rect = new Rect();
+        for (AccessibilityWindowInfo window : getWindows()) {
+            if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            AccessibilityNodeInfo root = window.getRoot();
+            if (root == null || !"com.android.chrome".contentEquals(
+                    String.valueOf(root.getPackageName()))) continue;
+            ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+            queue.add(root);
+            int remaining = 500;
+            while (!queue.isEmpty()) {
+                if (--remaining < 0) return false;
+                AccessibilityNodeInfo node = queue.removeFirst();
+                if (node.isPassword() || !node.isVisibleToUser()
+                        || "com.android.chrome:id/url_bar".equals(node.getViewIdResourceName())) continue;
+                node.getBoundsInScreen(rect);
+                if (rect.toShortString().equals(bounds)
+                        && String.valueOf(node.getClassName()).equals(className)) {
+                    if (target != null) return false;
+                    target = node;
+                }
+                for (int i = 0; i < node.getChildCount(); i++) {
+                    AccessibilityNodeInfo child = node.getChild(i);
+                    if (child != null) queue.add(child);
+                }
+            }
+        }
+        if (target == null) return false;
+        target.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS);
+        return target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+    }
+
+    private static boolean menuLabel(CharSequence value) {
+        if (value == null) return false;
+        switch (value.toString()) {
+            case "全选": case "剪切": case "复制": case "粘贴":
+            case "Select all": case "Cut": case "Copy": case "Paste":
+            case "更多选项": case "More options": case "More":
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** Only report known edit controls and bounds in Chrome's windows. */
     void dumpWindows() {
         List<AccessibilityWindowInfo> windows = getWindows();
         Log.i(TAG, "CEMIME a11y windows count="
@@ -69,7 +155,8 @@ public final class MenuAccessibilityService extends AccessibilityService {
         }
         for (AccessibilityWindowInfo window : windows) {
             AccessibilityNodeInfo root = window.getRoot();
-            if (root == null) {
+            if (root == null || !"com.android.chrome".contentEquals(
+                    String.valueOf(root.getPackageName()))) {
                 continue;
             }
             int type = window.getType();
@@ -79,6 +166,8 @@ public final class MenuAccessibilityService extends AccessibilityService {
             while (!queue.isEmpty() && count < 400) {
                 AccessibilityNodeInfo node = queue.removeFirst();
                 count++;
+                if (node.isPassword() || !node.isVisibleToUser()
+                        || "com.android.chrome:id/url_bar".equals(node.getViewIdResourceName())) continue;
                 CharSequence text = node.getText();
                 CharSequence desc = node.getContentDescription();
                 CharSequence className = node.getClassName();
@@ -95,12 +184,10 @@ public final class MenuAccessibilityService extends AccessibilityService {
                             + " bounds=[" + bounds.left + "," + bounds.top
                             + "," + bounds.right + "," + bounds.bottom + "]");
                 }
-                if ((text != null && text.length() > 0)
-                        || (desc != null && desc.length() > 0)) {
+                if (menuLabel(text) || menuLabel(desc)) {
                     Log.i(TAG, "CEMIME a11y node window=" + type
                             + " class=" + node.getClassName()
-                            + " text=" + text
-                            + " desc=" + desc);
+                            + " label=" + (menuLabel(text) ? text : desc));
                 }
                 for (int i = 0; i < node.getChildCount(); i++) {
                     AccessibilityNodeInfo child = node.getChild(i);
@@ -112,17 +199,18 @@ public final class MenuAccessibilityService extends AccessibilityService {
         }
     }
 
-    /** Clicks the first node in any window whose text/desc contains label. */
+    /** Clicks an exact editing command in Chrome's floating menu. */
     boolean click(String label) {
         List<AccessibilityWindowInfo> windows = getWindows();
         if (windows == null) {
             Log.i(TAG, "CEMIME a11y click label=" + label + " ok=false reason=no-windows");
             return false;
         }
-        List<String> seen = new ArrayList<>();
+        if (!menuLabel(label)) return false;
         for (AccessibilityWindowInfo window : windows) {
             AccessibilityNodeInfo root = window.getRoot();
-            if (root == null) {
+            if (root == null || !"com.android.chrome".contentEquals(
+                    String.valueOf(root.getPackageName()))) {
                 continue;
             }
             ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
@@ -131,14 +219,12 @@ public final class MenuAccessibilityService extends AccessibilityService {
             while (!queue.isEmpty() && visited < 600) {
                 AccessibilityNodeInfo node = queue.removeFirst();
                 visited++;
+                if (node.isPassword() || !node.isVisibleToUser()) continue;
                 CharSequence text = node.getText();
                 CharSequence desc = node.getContentDescription();
                 String valueText = text == null ? "" : text.toString();
                 String valueDesc = desc == null ? "" : desc.toString();
-                if (!valueText.isEmpty() || !valueDesc.isEmpty()) {
-                    seen.add(valueText + "|" + valueDesc);
-                }
-                if (valueText.contains(label) || valueDesc.contains(label)) {
+                if (node.isClickable() && (valueText.equals(label) || valueDesc.equals(label))) {
                     boolean ok = node.performAction(
                             AccessibilityNodeInfo.ACTION_CLICK);
                     Log.i(TAG, "CEMIME a11y click label=" + label
@@ -155,7 +241,7 @@ public final class MenuAccessibilityService extends AccessibilityService {
             }
         }
         Log.i(TAG, "CEMIME a11y click label=" + label
-                + " ok=false reason=not-found seen=" + seen);
+                + " ok=false reason=not-found");
         return false;
     }
 }

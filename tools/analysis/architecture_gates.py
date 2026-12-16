@@ -369,6 +369,14 @@ def remote_page_interaction_stays_native(g: Gates) -> None:
                        "SelectionPopupControllerImpl"):
             if marker not in text:
                 problems.append(f"RemotePagePeer no longer uses real {marker}")
+        for marker in ("getChildIdsForTesting(", "getParentIdForTesting("):
+            if marker in text:
+                problems.append(f"release AX tree calls a test-only JNI method {marker}")
+        if "SelectionPopupControllerImpl.fromWebContents(webContents)" not in text:
+            problems.append("native selection handles lack an initial controller")
+    build = (ENGINE_APK / "BUILD.gn").read_text(encoding="utf-8")
+    if "ax_strings_en-US.pak" not in build:
+        problems.append("runtime lacks AX role strings")
 
     flows = {
         "ui/RemotePageTextureView.java": ("onCreateInputConnection",

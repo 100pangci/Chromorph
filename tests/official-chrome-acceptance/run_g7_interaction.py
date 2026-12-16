@@ -11,8 +11,8 @@ proves the interaction boundary on the live host:
   * the page's accessibility tree comes from the runtime's real
     ``WebContentsAccessibilityImpl`` and is served to TalkBack through the
     host's ``AccessibilityNodeProvider``;
-  * TalkBack activation of a page node performs the action through that
-    provider, focusing the real page editor;
+  * with TalkBack and touch exploration enabled, an accessibility service
+    invokes ACTION_CLICK through that provider to focus the page editor;
   * the host IME binds to a real ``InputConnection`` created by the page's
     ``ImeAdapterImpl``; a platform InputMethodService (test driver) delivers
     commitText/setComposingText/deleteSurrounding/setSelection through it;
@@ -37,6 +37,7 @@ extension runtime installed or installed through this run's APK arguments.
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime
 import json
 import re
@@ -164,7 +165,8 @@ def has_text(xml: str, value: str) -> bool:
 def find_editable(xml: str, within: tuple[int, int, int, int] | None = None) -> dict | None:
     """Finds an editable virtual node, optionally inside one screen rect."""
     for node in cd._nodes(xml):
-        if "EditText" not in node.get("class", ""):
+        if ("EditText" not in node.get("class", "")
+                or node.get("resource-id", "").endswith(":id/url_bar")):
             continue
         if within is not None:
             match = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",
@@ -188,6 +190,17 @@ def bounds_rect(bounds: str) -> tuple[int, int, int, int] | None:
     return tuple(int(v) for v in match.groups())
 
 
+def chrome_nodes(serial: str) -> str:
+    """Query the bound service without disconnecting TalkBack via uiautomator."""
+    result = cd.adb(serial, ["shell", "am", "broadcast", "-n",
+                             IME_PACKAGE + "/.CommandReceiver",
+                             "--es", "cmd", "chrome_nodes"], timeout=35)
+    match = re.search(r'data="([A-Za-z0-9+/=]+)"', result.stdout)
+    if not match:
+        raise cd.ProbeError("Chrome accessibility driver did not return a snapshot")
+    return base64.b64decode(match.group(1), validate=True).decode("utf-8")
+
+
 def page_editor(serial: str, page_rect: tuple[int, int, int, int] | None) -> dict | None:
     """Finds the page's editable AX node inside the page content area.
 
@@ -196,7 +209,7 @@ def page_editor(serial: str, page_rect: tuple[int, int, int, int] | None) -> dic
     the runtime page's own editor. The content rect is re-read on every call
     because showing the IME resizes or pans the host content area.
     """
-    xml = cd.ui_xml(serial)
+    xml = chrome_nodes(serial)
     node = find_node(xml, content_desc=PAGE_LABEL)
     rect = bounds_rect(node["bounds"]) if node else page_rect
     return find_editable(xml, rect)
@@ -300,7 +313,7 @@ def wait_a11y_service(serial: str, component: str, timeout: float) -> bool:
     deadline = time.time() + timeout
     while time.time() < deadline:
         text = cd.su(serial, "dumpsys accessibility", timeout=30).stdout
-        if component.split("/")[-1] in text:
+        if component.split("/")[-1] in text and "touchExplorationEnabled=true" in text:
             return True
         time.sleep(1)
     return False
@@ -349,7 +362,7 @@ def ime_exec(serial: str, command: str, *, timeout: float = 15,
 
 
 def a11y_dump(serial: str, timeout: float = 15) -> str:
-    """Asks the test accessibility service to log every window's nodes.
+    """Asks the service to report Chrome's editing controls and editor bounds.
 
     The floating ActionMode panel is a separate, non-focusable window that
     ``uiautomator dump`` (active window only) does not include; an
@@ -403,33 +416,6 @@ def _a11y_click_once(serial: str, label: str,
     return False, "no result for " + label
 
 
-def a11y_editor(serial: str, within: tuple[int, int, int, int] | None) -> dict | None:
-    """Finds a real EditText node across every interactive window.
-
-    The popup is a separate focusable window; uiautomator's active-window dump
-    may not include it. The test accessibility service enumerates all
-    interactive windows, so its EditText nodes name the same real editor the
-    host AX provider serves.
-    """
-    tail = a11y_dump(serial)
-    candidates = []
-    for match in re.finditer(
-            r"CEMIME a11y editable window=\d+ layer=(-?\d+) class=(\S+) bounds="
-            r"\[(-?\d+),(-?\d+),(-?\d+),(-?\d+)\]", tail):
-        layer = int(match.group(1))
-        left, top, right, bottom = (int(v) for v in match.groups()[2:])
-        cx, cy = (left + right) // 2, (top + bottom) // 2
-        if within is not None and not (within[0] <= cx <= within[2]
-                                       and within[1] <= cy <= within[3]):
-            continue
-        candidates.append((layer, match.group(2),
-                           f"[{left},{top}][{right},{bottom}]"))
-    if not candidates:
-        return None
-    layer, className, bounds = max(candidates)
-    return {"class": className, "bounds": bounds}
-
-
 def a11y_click(serial: str, labels: tuple[str, ...],
                timeout: float = 10) -> tuple[bool, str]:
     """Activates an ActionMode item through accessibility.
@@ -471,18 +457,19 @@ def tap_bounds(serial: str, bounds: str) -> bool:
     return cd._tap_bounds(serial, bounds)
 
 
-def double_tap_bounds(serial: str, bounds: str) -> bool:
-    match = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds or "")
-    if not match:
-        return False
-    left, top, right, bottom = (int(v) for v in match.groups())
-    x = (left + right) // 2
-    y = (top + bottom) // 2
-    # One shell invocation keeps both taps inside TalkBack's double-tap
-    # window; two adb round trips are usually too slow.
-    proc = cd.adb(serial, ["shell", f"input tap {x} {y}; input tap {x} {y}"],
-                  check=False)
-    return proc.returncode == 0
+def activate_node(serial: str, node: dict) -> None:
+    """Invoke the real Android AX action while TalkBack is bound.
+
+    Injected adb taps can bypass touch exploration on production devices.
+    Resolve a unique control in Chrome instead of clicking screen pixels.
+    """
+    result = cd.adb(serial, ["shell", "am", "broadcast", "-n",
+                             IME_PACKAGE + "/.CommandReceiver",
+                             "--es", "cmd", "activate_node",
+                             "--es", "class", node["class"],
+                             "--es", "bounds", node["bounds"]], timeout=30)
+    if 'data="activated"' not in result.stdout:
+        raise cd.ProbeError("Chrome AX control absent, ambiguous or click rejected")
 
 
 def long_press_bounds(serial: str, bounds: str, duration_ms: int = 900) -> bool:
@@ -515,6 +502,8 @@ def main() -> int:
     parser.add_argument("--driver-apk", default=str(DEFAULT_DRIVER_APK))
     parser.add_argument("--ime-apk", default=str(DEFAULT_IME_APK))
     parser.add_argument("--skip-install", action="store_true")
+    parser.add_argument("--keep-profile", action="store_true",
+                        help="Use an already isolated runtime profile without clearing app data")
     args = parser.parse_args()
 
     serial = cd.device_serial(args.serial)
@@ -530,6 +519,7 @@ def main() -> int:
     log_capture = ""
     screenshot_saved = False
     original_ime = None
+    original_enabled_imes = None
     original_services = None
     original_accessibility = None
     page_id = None
@@ -551,6 +541,7 @@ def main() -> int:
     try:
         cd.require_unlocked(serial)
         original_ime = secure_get(serial, "default_input_method")
+        original_enabled_imes = secure_get(serial, "enabled_input_methods")
         original_services = secure_get(serial, "enabled_accessibility_services")
         original_accessibility = secure_get(serial, "accessibility_enabled")
         package_dump = cd.adb(serial, ["shell", "dumpsys", "package",
@@ -561,8 +552,6 @@ def main() -> int:
             "chrome": match.group(1) if match else "",
             "locale": cd.adb(serial, ["shell", "getprop", "persist.sys.locale"],
                              check=False).stdout.strip(),
-            "original_ime": original_ime,
-            "original_accessibility_services": original_services,
         }
 
         cd.force_stop(serial, cd.CHROME_PACKAGE)
@@ -590,10 +579,13 @@ def main() -> int:
         cd.force_stop(serial, cd.CHROME_PACKAGE)
         cd.force_stop(serial, cd.ENGINE_PACKAGE)
         cd.force_stop(serial, DRIVER_PACKAGE)
-        reset = cd.su(serial, f"pm clear {cd.ENGINE_PACKAGE}")
-        add("profile-reset",
-            reset.returncode == 0 and "Success" in reset.stdout,
-            (reset.stdout or reset.stderr).strip()[-120:])
+        report["profile_reset_requested"] = not args.keep_profile
+        if not args.keep_profile:
+            reset = cd.su(serial, f"pm clear {cd.ENGINE_PACKAGE}")
+            reset_ok = reset.returncode == 0 and "Success" in reset.stdout
+            add("profile-reset", reset_ok, (reset.stdout or reset.stderr).strip()[-120:])
+            if not reset_ok:
+                raise cd.ProbeError("runtime profile reset failed")
         clear_remote(serial, f"{DRIVER_FILES}/{INSTALL_REPORT}")
         clear_remote(serial, f"{DRIVER_FILES}/{POPUP_REPORT}")
         clear_remote(serial, f"{DRIVER_FILES}/{POPUP_CLEANUP_REPORT}")
@@ -613,19 +605,9 @@ def main() -> int:
         wait_log(serial, "CEM engine session", 60)
 
         # --- Open chrome://extensions as a real host tab.
+        from run_g7_navigation import open_extensions_menu
+        manage, _ = open_extensions_menu(serial)
         before = len(log_text(serial))
-        xml = cd.ui_xml(serial)
-        entry = find_node(xml, content_desc=ENTRY_LABELS[0]) \
-            or find_node(xml, content_desc=ENTRY_LABELS[1])
-        if entry is None:
-            raise cd.ProbeError("extensions toolbar entry not reachable")
-        tap_bounds(serial, entry["bounds"])
-        time.sleep(2)
-        xml = cd.ui_xml(serial)
-        manage = find_node(xml, text=MANAGE_ROWS[0]) \
-            or find_node(xml, text=MANAGE_ROWS[1])
-        if manage is None:
-            raise cd.ProbeError("extensions menu did not expose its manage row")
         tap_bounds(serial, manage["bounds"])
         wait_log_after(serial, "CEM extensions tab graft installs page",
                        before, 60)
@@ -699,7 +681,7 @@ def main() -> int:
                 snapshot = wait_ax_snapshot(serial, None, 10)
                 break
             except cd.ProbeError:
-                xml = cd.ui_xml(serial)
+                xml = chrome_nodes(serial)
                 time.sleep(1)
         if not snapshot:
             raise cd.ProbeError("no accessibility snapshot reached the host")
@@ -713,16 +695,32 @@ def main() -> int:
         xml = ""
         fixture_visible = False
         editor = None
+        search_tapped = False
+        # The collapsed search button focuses the field as soon as it opens.
+        # Bind the test IME before that click so we exercise a fresh connection.
+        if set_ime(serial, IME_ID) != IME_ID:
+            raise cd.ProbeError("cannot select the scripted IME")
+        add("ime-driver-selected", True, IME_ID)
+        activation_start = len(log_text(serial))
         while time.time() < deadline:
-            xml = cd.ui_xml(serial)
+            xml = chrome_nodes(serial)
             fixture_visible = fixture_visible or has_text(xml, FIXTURE_NAME)
             editor = editor or find_editable(xml, page_rect)
             if fixture_visible and editor is not None:
                 break
+            # The real WebUI collapses search to an icon on narrow screens.
+            # Activate the AX control before looking for the virtual editor.
+            search = next((n for n in cd._nodes(xml)
+                           if n["class"].endswith(".Button")
+                           and n["text"] in ("搜索扩展程序", "Search extensions")
+                           and page_rect and _inside(n["bounds"], page_rect)), None)
+            if search and not search_tapped and editor is None and fixture_visible:
+                activate_node(serial, search)
+                search_tapped = True
             time.sleep(1)
         add("ax-page-content", fixture_visible,
             "fixture name visible in the host accessibility tree"
-            if fixture_visible else "fixture name absent from uiautomator dump")
+            if fixture_visible else "fixture name absent from the Chrome accessibility tree")
         add("ax-editable-node", editor is not None,
             "search editor=" + (editor["bounds"] if editor else "absent")
             + " class=" + (editor.get("class", "") if editor else ""))
@@ -733,12 +731,9 @@ def main() -> int:
         # Scope the string to the management page's own bounds so a host
         # toolbar label cannot satisfy it; the WebUI strings must come from
         # the upstream resources the runtime loaded for the host Locale.
-        localized_node = next(
-            (node for node in cd._nodes(xml)
-             if localized_text in node.get("text", "")), None)
-        localized = localized_node is not None and (
-            page_node is None
-            or _inside(localized_node["bounds"], page_node["bounds"]))
+        localized = page_rect is not None and any(
+            localized_text in node.get("text", "")
+            and _inside(node["bounds"], page_rect) for node in cd._nodes(xml))
         add("upstream-page-locale", localized,
             "upstream page string " + localized_text
             + (" present" if localized else " absent")
@@ -747,42 +742,27 @@ def main() -> int:
             raise cd.ProbeError(
                 "no editable node in the management page accessibility tree")
 
-        # --- TalkBack activation (single tap focuses, double tap clicks) must
-        # perform ACTION_CLICK through the host provider and focus the editor.
-        before_len = len(log_text(serial))
-        ime_shown = False
-        for attempt in range(3):
-            tap_bounds(serial, editor["bounds"])
-            time.sleep(0.6)
-            double_tap_bounds(serial, editor["bounds"])
-            try:
-                wait_log_after(serial, "CEM remote page IME shown",
-                               before_len, 15)
-                ime_shown = True
-                break
-            except cd.ProbeError:
-                continue
-        add("talkback-activates-page-editor", ime_shown,
-            "IME show event followed TalkBack activation"
-            if ime_shown else "no IME show event after TalkBack double tap")
+        # Verify an actual virtual-node click and the resulting IME request
+        # on this page, with Android touch exploration enabled.
+        before_len = activation_start
+        marker = "CEM remote page IME shown: page=" + str(page_id)
+        if marker not in log_text(serial)[before_len:]:
+            activate_node(serial, editor)
+        interaction = wait_log_after(serial, marker, before_len, 15)
+        ime_shown = "CEM remote page AX click: page=" + str(page_id) in interaction
+        add("ax-activates-page-editor-with-talkback", ime_shown,
+            "AX click and IME show on the same page with TalkBack bound")
         if not ime_shown:
             raise cd.ProbeError("page editor never requested the IME")
 
-        if set_ime(serial, IME_ID) != IME_ID:
-            raise cd.ProbeError(
-                "cannot select the scripted IME; current="
-                + secure_get(serial, "default_input_method"))
-        add("ime-driver-selected", True, IME_ID)
         try:
-            start_line = wait_log(serial, "CEMIME startInput", 20)
+            start_line = wait_log_after(serial, "CEMIME startInput ", activation_start, 20)
         except cd.ProbeError:
             # Switching IME may stop the input session; re-activate the page
             # editor so the system binds the new IME to its connection.
-            tap_bounds(serial, editor["bounds"])
-            time.sleep(0.6)
-            double_tap_bounds(serial, editor["bounds"])
+            activate_node(serial, editor)
             try:
-                start_line = wait_log(serial, "CEMIME startInput", 20)
+                start_line = wait_log_after(serial, "CEMIME startInput ", activation_start, 20)
             except cd.ProbeError:
                 start_line = ""
         add("ime-bound-to-host-connection",
@@ -805,9 +785,9 @@ def main() -> int:
             "ok=true" in result and "hello你好" in result, result.strip())
         ime_exec(serial, "finish_composing")
         result = ime_exec(serial, "commit", text="!")
-        ime_exec(serial, "delete", before=1)
+        result = ime_exec(serial, "delete", before=1)
         add("ime-delete-surrounding", "ok=true" in result
-            and "!" not in result, result.strip())
+            and 'before="hello你好"' in result and "!" not in result, result.strip())
         result = ime_exec(serial, "set_selection", start=0, end=0)
         add("ime-set-selection", "ok=true" in result and "sel=0..0" in result,
             result.strip())
@@ -829,7 +809,7 @@ def main() -> int:
         deadline = time.time() + 10
         ax_text_ok = False
         while time.time() < deadline:
-            ax_xml = cd.ui_xml(serial)
+            ax_xml = chrome_nodes(serial)
             if "Xhello" in ax_xml:
                 ax_text_ok = True
                 break
@@ -853,16 +833,16 @@ def main() -> int:
         deadline = time.time() + 10
         batch_ax_ok = False
         while time.time() < deadline:
-            if "BXhello" in cd.ui_xml(serial):
+            if "BXhello" in chrome_nodes(serial):
                 batch_ax_ok = True
                 break
             time.sleep(1)
-        ime_exec(serial, "set_selection", start=0, end=1)
+        ime_exec(serial, "set_selection", start=1, end=1)
         ime_exec(serial, "delete", before=1)
         deadline = time.time() + 10
         restored = False
         while time.time() < deadline:
-            ax_xml = cd.ui_xml(serial)
+            ax_xml = chrome_nodes(serial)
             if "BXhello" not in ax_xml and "Xhello" in ax_xml:
                 restored = True
                 break
@@ -1096,7 +1076,7 @@ def main() -> int:
         deadline = time.time() + 45
         popup_button = None
         while time.time() < deadline:
-            xml = cd.ui_xml(serial)
+            xml = chrome_nodes(serial)
             popup_button = find_node(xml, content_desc=POPUP_FIXTURE_NAME)
             if popup_button is not None:
                 break
@@ -1106,41 +1086,38 @@ def main() -> int:
         if popup_button is None:
             raise cd.ProbeError("popup action button never appeared")
 
-        # TalkBack drives the click on the toolbar button.
+        # Exercise the toolbar AX click while TalkBack is bound.
         enable_talkback(serial)
+        if not wait_a11y_service(serial, "TalkBackService", 20):
+            raise cd.ProbeError("TalkBack did not resume touch exploration")
         time.sleep(3)
+        # The toolbar may have completed a layout animation while TalkBack
+        # rebound. Resolve the current bounds from the accessibility service.
+        popup_button = find_node(chrome_nodes(serial), content_desc=POPUP_FIXTURE_NAME)
+        if popup_button is None:
+            raise cd.ProbeError("popup action unavailable after TalkBack rebound")
         before_len = len(log_text(serial))
-        popup_shown = False
-        for attempt in range(3):
-            tap_bounds(serial, popup_button["bounds"])
-            time.sleep(0.6)
-            double_tap_bounds(serial, popup_button["bounds"])
-            try:
-                wait_log_after(serial, "CEM extension popup shown",
-                               before_len, 15)
-                popup_shown = True
-                break
-            except cd.ProbeError:
-                continue
-        add("popup-opened-by-talkback", popup_shown,
-            "popup window shown after TalkBack activation"
+        activate_node(serial, popup_button)
+        popup_shown = bool(wait_log_after(serial, "CEM extension popup shown",
+                                          before_len, 15))
+        add("ax-opens-popup-with-talkback", popup_shown,
+            "popup shown after Android AX click with TalkBack bound"
             if popup_shown else "popup never shown")
         if not popup_shown:
             raise cd.ProbeError("extension popup did not open")
 
-        shown_text = log_text(serial)
+        shown_text = log_text(serial)[before_len:]
         shown_line = next((line for line in shown_text.splitlines()
                            if "CEM extension popup shown" in line), "")
         match = re.search(r"shown: (\S+) size=(\d+)x(\d+) at=(-?\d+),(-?\d+)",
                           shown_line)
         popup_id = match.group(1) if match else None
+        if not popup_id:
+            raise cd.ProbeError("missing runtime popup identity")
         popup_rect = None
-        if match:
-            popup_rect = (int(match.group(4)), int(match.group(5)),
-                          int(match.group(4)) + int(match.group(2)),
-                          int(match.group(5)) + int(match.group(3)))
         add("popup-surface-attached",
-            "CEM popup surface attached" in shown_text,
+            bool(re.search(r"CEM popup surface attached \d+x\d+: " + re.escape(popup_id),
+                           wait_log_after(serial, "CEM popup surface attached", before_len, 10))),
             "surface attached log present")
 
         try:
@@ -1152,13 +1129,18 @@ def main() -> int:
         deadline = time.time() + 15
         popup_editor = None
         while time.time() < deadline:
-            xml = cd.ui_xml(serial)
-            popup_editor = find_editable(xml, popup_rect)
-            if popup_editor is None:
-                try:
-                    popup_editor = a11y_editor(serial, popup_rect)
-                except cd.ProbeError:
-                    popup_editor = None
+            # showAsDropDown runs before the first layout and the renderer
+            # can resize its Surface again once CSS has been applied.
+            layouts = re.findall(r"CEM popup surface layout: " + re.escape(popup_id)
+                                 + r" size=(\d+)x(\d+) at=(-?\d+),(-?\d+)", log_text(serial))
+            if not layouts:
+                time.sleep(0.5)
+                continue
+            width, height, left, top = map(int, layouts[-1])
+            popup_rect = (left, top, left + width, top + height)
+            xml = chrome_nodes(serial)
+            if find_node(xml, text="CEM Popup Ready"):
+                popup_editor = find_editable(xml, popup_rect)
             if popup_editor is not None:
                 break
             time.sleep(1)
@@ -1168,17 +1150,13 @@ def main() -> int:
         popup_ime = False
         if popup_editor is not None:
             before_len = len(log_text(serial))
-            for attempt in range(3):
-                tap_bounds(serial, popup_editor["bounds"])
-                time.sleep(0.6)
-                double_tap_bounds(serial, popup_editor["bounds"])
-                try:
-                    wait_log_after(serial, "CEM remote page IME shown",
-                                   before_len, 15)
-                    popup_ime = True
-                    break
-                except cd.ProbeError:
-                    continue
+            activate_node(serial, popup_editor)
+            marker = "CEM remote page IME shown: page=" + popup_id
+            try:
+                tail = wait_log_after(serial, marker, before_len, 15)
+                popup_ime = "CEM remote page AX click: page=" + popup_id in tail
+            except cd.ProbeError:
+                popup_ime = False
         add("popup-ime-shown", popup_ime,
             "popup editor requested the host IME"
             if popup_ime else "no IME request from popup editor")
@@ -1186,11 +1164,11 @@ def main() -> int:
         if popup_ime:
             result = ime_exec(serial, "commit", text="popup")
             add("popup-ime-commit", "ok=true" in result
-                and "popup" in result, result.strip())
+                and 'before="popup"' in result, result.strip())
             deadline = time.time() + 10
             popup_ax_text = False
             while time.time() < deadline:
-                xml = cd.ui_xml(serial)
+                xml = chrome_nodes(serial)
                 node = find_node(xml, text="popup")
                 if node is not None and (popup_rect is None
                                          or _inside(node["bounds"], popup_rect)):
@@ -1218,12 +1196,28 @@ def main() -> int:
             and "popup" in str(record.get("last_value", "")),
             "inputs=" + str(record.get("inputs"))
             + " last_value=" + str(record.get("last_value"))[:80])
+        tab_checks = record.get("tab_checks") or {}
+        for check in ("ordered", "current", "window", "scrubbed", "filtered",
+                      "unsupported", "disconnected"):
+            add("popup-tabs-query-" + check, tab_checks.get(check) is True,
+                "storage-only popup, tabs.query " + check)
         add("popup-fixture-uninstalled", bool(cleanup.get("ok")),
             "cleanup ok=" + str(cleanup.get("ok")))
 
         # --- Lifecycle: killing the runtime must fail closed in the host
         # (explicit bridge failure, Chrome intact, no replay of old requests),
         # and a fresh Chrome start must establish a new authenticated session.
+        # The cleanup activity can return to the launcher. Bring Chrome back
+        # before killing the service, then require the same host process.
+        if resumed_package(serial) != cd.CHROME_PACKAGE:
+            cd.start_chrome(serial)
+            time.sleep(2)
+        def host_pid():
+            return cd.adb(serial, ["shell", "pidof", cd.CHROME_PACKAGE],
+                          check=False).stdout.strip()
+        original_pid = host_pid()
+        if not original_pid or resumed_package(serial) != cd.CHROME_PACKAGE:
+            raise cd.ProbeError("Chrome not in foreground before engine death test")
         before_len = len(log_text(serial))
         cd.force_stop(serial, cd.ENGINE_PACKAGE)
         try:
@@ -1236,7 +1230,7 @@ def main() -> int:
             if bridge_failure else "no bridge failure log after runtime kill")
         time.sleep(1.5)
         add("host-survives-engine-death",
-            resumed_package(serial) == cd.CHROME_PACKAGE,
+            host_pid() == original_pid and resumed_package(serial) == cd.CHROME_PACKAGE,
             "resumed=" + (resumed_package(serial) or "unknown"))
         before_len = len(log_text(serial))
         cd.force_stop(serial, cd.CHROME_PACKAGE)
@@ -1263,19 +1257,31 @@ def main() -> int:
         except Exception:  # noqa: BLE001
             pass
         try:
-            if original_ime is not None:
+            if original_ime not in (None, "", "null"):
                 cd.adb(serial, ["shell", "ime", "set", original_ime],
                        check=False)
-                cd.adb(serial, ["shell", "ime", "disable", IME_ID],
-                       check=False)
+            if original_enabled_imes is not None:
+                enabled = {entry.split(";")[0] for entry in original_enabled_imes.split(":")}
+                if IME_ID not in enabled:
+                    cd.adb(serial, ["shell", "ime", "disable", IME_ID], check=False)
+                if secure_get(serial, "enabled_input_methods") != original_enabled_imes:
+                    restore_setting(serial, "enabled_input_methods", original_enabled_imes)
             if original_services is not None:
                 restore_setting(serial, "enabled_accessibility_services",
                                 original_services)
             if original_accessibility is not None:
                 restore_setting(serial, "accessibility_enabled",
                                 original_accessibility)
-        except Exception:  # noqa: BLE001
-            pass
+            report["settings_restored"] = all(
+                value is None or secure_get(serial, key) == value
+                for key, value in (("default_input_method", original_ime),
+                                   ("enabled_input_methods", original_enabled_imes),
+                                   ("enabled_accessibility_services", original_services),
+                                   ("accessibility_enabled", original_accessibility)))
+            if not report["settings_restored"]:
+                add("settings-restore", False, "input or accessibility settings changed")
+        except Exception as error:  # noqa: BLE001
+            add("settings-restore", False, type(error).__name__)
         cd.force_stop(serial, cd.CHROME_PACKAGE)
         cd.force_stop(serial, cd.ENGINE_PACKAGE)
         cd.force_stop(serial, DRIVER_PACKAGE)

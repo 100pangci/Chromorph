@@ -52,7 +52,19 @@ PAGE_LABEL = "Chromorph extensions page"
 MANAGE_ROW = ("管理扩展程序", "Manage extensions")
 ENTRY_LABEL = ("扩展程序", "Extensions")
 OVERFLOW_LABEL = ("更多选项", "More options")
-RELOAD_ROW = ("重新加载", "Reload")
+RELOAD_ROW = ("重新加载", "刷新", "Reload", "Refresh")
+
+
+def chrome_control(xml: str, labels: tuple[str, ...], resources: tuple[str, ...]):
+    nodes = cd._nodes(xml)
+    for resource in resources:
+        matches = [n for n in nodes
+                   if n["resource-id"] == cd.CHROME_PACKAGE + ":id/" + resource]
+        if len(matches) == 1:
+            return matches[0]
+    matches = [n for n in nodes
+               if n["text"] in labels or n["content-desc"] in labels]
+    return matches[0] if len(matches) == 1 else None
 
 
 def wait_tail(serial: str, needles: list[str], before_len: int,
@@ -132,9 +144,14 @@ def open_extensions_menu(serial: str, timeout: float = 30) -> tuple[dict | None,
     raise cd.ProbeError("extensions menu never opened: " + last)
 
 
-def tap_manage(serial: str) -> None:
+def tap_manage(serial: str) -> int:
     manage, _ = open_extensions_menu(serial)
-    cd._tap_bounds(serial, manage["bounds"])
+    # Chrome may restore an existing management tab while the menu opens.
+    # Only count a page created after this specific menu action.
+    before = len(cd.logcat(serial, LOG_TAGS))
+    if not cd._tap_bounds(serial, manage["bounds"]):
+        raise cd.ProbeError("cannot activate Manage extensions")
+    return before
 
 
 def open_chrome_menu(serial: str, timeout: float = 10) -> str:
@@ -143,8 +160,7 @@ def open_chrome_menu(serial: str, timeout: float = 10) -> str:
     last = ""
     while time.time() < deadline:
         xml = cd.ui_xml(serial)
-        more = find_node(xml, content_desc=OVERFLOW_LABEL[0]) \
-            or find_node(xml, content_desc=OVERFLOW_LABEL[1])
+        more = chrome_control(xml, OVERFLOW_LABEL, ("menu_button", "menu_button_wrapper"))
         if more is None:
             last = "overflow button absent"
             time.sleep(0.5)
@@ -152,7 +168,7 @@ def open_chrome_menu(serial: str, timeout: float = 10) -> str:
         cd._tap_bounds(serial, more["bounds"])
         time.sleep(1.5)
         xml = cd.ui_xml(serial)
-        if any(label in xml for label in RELOAD_ROW):
+        if chrome_control(xml, RELOAD_ROW, ("reload_menu_id", "reload_menu")):
             return xml
         last = "reload row absent from the menu"
         cd.press_back(serial)
@@ -166,7 +182,7 @@ def drive_reload(serial: str) -> tuple[bool, str]:
         xml = open_chrome_menu(serial)
     except cd.ProbeError as error:
         return False, str(error)
-    row = find_node(xml, text=RELOAD_ROW[0]) or find_node(xml, text=RELOAD_ROW[1])
+    row = chrome_control(xml, RELOAD_ROW, ("reload_menu_id", "reload_menu"))
     if row is None:
         cd.press_back(serial)
         return False, "reload row not in the host menu"
@@ -187,6 +203,26 @@ def resumed_package(serial: str) -> str:
 
 def page_opened_ids(text: str) -> list[str]:
     return re.findall(r"CEM extensions page opened: (\S+) url=", text)
+
+
+def mapping_evidence(tail: str) -> str:
+    """Either side can commit first. Match subsequent replies to a real host index."""
+    if len(set(page_opened_ids(tail))) != 1:
+        return ""
+    host = None
+    for line in tail.splitlines():
+        commit = re.search(r"CEM host commit commit\{url=chrome-native://extensions/[^,]*, "
+                           r"entry=(\d+)/(\d+)", line)
+        if commit:
+            host = commit[1] if int(commit[1]) < int(commit[2]) else None
+        if re.search(r"CEM runtime initial entry .* entry=\d+ host=\d+ matched=true", line):
+            return line.strip()[-200:]
+        reply = re.search(r"CEM runtime answered host-led route .* entry=\d+ host=(\d+)", line)
+        mirror = re.search(r"CEM extensions tab graft completed mirror .* hostEntry=(\d+) "
+                           r"runtimeEntry=\d+", line)
+        if (reply and reply[1] == host) or (mirror and mirror[1] == host):
+            return line.strip()[-200:]
+    return ""
 
 
 def main() -> int:
@@ -245,13 +281,11 @@ def main() -> int:
 
         # First management tab: a real host tab whose committed entry the
         # navigation seam reports before the NativePage factory runs.
-        before = len(cd.logcat(serial, LOG_TAGS))
-        tap_manage(serial)
-        tail = wait_all(serial, ["CEM extensions page opened:"], before, 90)
-        try:
-            tail += wait_all(serial, ["CEM runtime initial entry"], before, 20)
-        except cd.ProbeError:
-            pass
+        before = tap_manage(serial)
+        tail = wait_all(serial, ["CEM extensions tab graft installs page",
+                                 "CEM extensions page opened:",
+                                 "CEM runtime initial entry"], before, 90)
+        first_ids = page_opened_ids(tail)
         install = next((line for line in tail.splitlines()
                         if "CEM extensions tab graft installs page" in line), "")
         opened = next((line for line in tail.splitlines()
@@ -285,13 +319,14 @@ def main() -> int:
                 if seam_unavailable else "seam installation not reported",
                 status="not-covered")
         if seam_installed:
-            mirrored = "CEM extensions tab graft completed mirror" in text
-            initial_matched = "matched=true" in entry_line and first_host >= 0
-            add("entry-identity-mapped", mirrored or initial_matched,
-                next((line.strip()[-200:] for line in text.splitlines()
-                      if "CEM extensions tab graft completed mirror" in line),
-                     entry_line.strip()[-200:] if initial_matched
-                     else "host entry and runtime entry were never mapped"))
+            evidence = mapping_evidence(tail)
+            deadline = time.monotonic() + 10
+            while not evidence and time.monotonic() < deadline:
+                time.sleep(0.25)
+                text = cd.logcat(serial, LOG_TAGS)
+                evidence = mapping_evidence(text[before:])
+            add("entry-identity-mapped", bool(evidence),
+                evidence or "host entry and runtime entry were never mapped")
             add("no-url-identity-substitution",
                 "commit has no entry identity; following" not in text,
                 "the host exposed the committed entry; no URL-only route was taken")
@@ -320,39 +355,38 @@ def main() -> int:
         # reachable in this locale/build.
         before = len(cd.logcat(serial, LOG_TAGS))
         tapped, detail = drive_reload(serial)
+        reloaded = False
         if tapped:
             try:
-                reload_tail = wait_tail(serial,
-                                        ["CEM extensions page reload requested"],
-                                        before, 20)
-                add("host-reload-routed", True,
+                if len(first_ids) != 1:
+                    raise cd.ProbeError("reload target is ambiguous")
+                reload_tail = wait_tail(
+                    serial, ["CEM extensions page reload requested: " + first_ids[0],
+                             "CEM runtime entry reloaded "], before, 20)
+                reloaded = True
+                add("host-reload-routed", reloaded,
                     next((line.strip()[-160:] for line in reload_tail.splitlines()
-                          if "CEM extensions page reload requested" in line), ""))
+                          if "CEM runtime entry reloaded " in line), ""))
             except cd.ProbeError as error:
                 add("host-reload-routed", False, str(error))
         else:
             add("host-reload-routed", False,
                 "host UI path not reachable: " + detail, status="not-covered")
-        add("reload-hook-installed",
-            "CEM extensions tab graft reload hooked" in cd.logcat(serial, LOG_TAGS),
-            next((line.strip()[-160:] for line in
-                  cd.logcat(serial, LOG_TAGS).splitlines()
-                  if "CEM extensions tab graft reload hooked" in line),
-                 "reload hook installation not reported"))
+        # A renamed TabImpl.reload is handled by the NativePage proxy. Verify
+        # that route using the bytecode resolution plus the actual round trip.
+        route = next((line.strip()[-220:] for line in text.splitlines()
+                      if "CEM extensions tab graft reload hooked" in line
+                      or "CEM NativePage semantics: the only same-shape NativePage slot" in line
+                      or "CEM NativePage semantics: the host NativePage interface conserves reload()" in line), "")
+        add("reload-route-verified", bool(route) and reloaded,
+            route or "no verified tab hook or NativePage slot")
 
         # Second management tab: each menu action goes through the host's own
         # TabCreator, so the runtime must build a second independent page.
-        before = len(cd.logcat(serial, LOG_TAGS))
-        tap_manage(serial)
-        reload_tail = wait_all(serial, ["CEM extensions page opened:"],
-                               before, 90)
-        try:
-            reload_tail += wait_all(serial, ["CEM runtime initial entry"],
-                                    before, 20)
-        except cd.ProbeError:
-            pass
+        before = tap_manage(serial)
+        reload_tail = wait_all(serial, ["CEM extensions page opened:",
+                                        "CEM runtime initial entry"], before, 90)
         new_ids = page_opened_ids(reload_tail)
-        first_ids = page_opened_ids(cd.logcat(serial, LOG_TAGS)[:before])
         distinct = [pid for pid in new_ids if pid not in first_ids]
         match = re.search(r"entry=(\d+) host=(-?\d+)",
                           next((line for line in reload_tail.splitlines()
@@ -380,7 +414,7 @@ def main() -> int:
                 serial, ["CEM extensions tab graft installs page"], before, 120)
             restart_opened = wait_all(
                 serial, ["CEM extensions page opened:"], before, 30)
-            restart_tail += restart_opened
+            restart_tail = restart_opened
             add("chrome-restart-restores-page", True,
                 "host restored its tab and re-installed the runtime page")
         except cd.ProbeError as error:
@@ -417,23 +451,41 @@ def main() -> int:
                                original_auto_rotate], check=False)
             time.sleep(1)
 
-        # Back: the host owns the tab lifecycle, so the NativePage proxies are
-        # destroyed; the runtime pages stay alive for reuse by a later show.
+        # Chrome can destroy a native proxy or background the entire task.
+        # In the latter case, prove continuity by reloading the same page ID.
+        restored = set(page_opened_ids(restart_tail))
         before = len(cd.logcat(serial, LOG_TAGS))
         cd.press_back(serial)
-        deadline = time.time() + 20
+        deadline = time.time() + 10
         tail = ""
+        backgrounded = False
         while time.time() < deadline:
             text = cd.logcat(serial, LOG_TAGS)
-            tail = text[before:] if len(text) >= before else text
+            tail = text[before:]
             if "runtime page kept for tab" in tail:
+                break
+            active = resumed_package(serial)
+            if active and active != cd.CHROME_PACKAGE:
+                backgrounded = True
                 break
             time.sleep(0.5)
         kept = [line for line in tail.splitlines()
-                if "runtime page kept for tab" in line]
+                if "runtime page kept for tab" in line
+                and any("page=" + pid in line for pid in restored)]
+        if backgrounded:
+            cd.start_chrome(serial)
+            if len(restored) == 1 and drive_reload(serial)[0]:
+                pid = next(iter(restored))
+                resumed = wait_tail(serial, ["CEM extensions page reload requested: " + pid,
+                                             "CEM runtime entry reloaded "], before, 20)
+                if (not page_opened_ids(resumed) and "CEM engine session " not in resumed
+                        and resumed_package(serial) == cd.CHROME_PACKAGE):
+                    kept.append("Chrome backgrounded and resumed, same page ID reloaded")
         add("back-keeps-runtime-page", bool(kept), kept[-1].strip()[-220:]
-            if kept else "no proxy-destroyed log after Back")
+            if kept else "no proof of page continuity after Back")
 
+        if resumed_package(serial) != cd.CHROME_PACKAGE:
+            raise cd.ProbeError("Chrome is not foreground, skipping screenshot")
         png = cd.adb_bytes(serial, ["exec-out", "screencap", "-p"], timeout=60)
         if png[:8] == b"\x89PNG\r\n\x1a\n":
             Path(args.screenshot).write_bytes(png)

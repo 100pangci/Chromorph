@@ -1,0 +1,419 @@
+// Copyright 2026 The Chromorph Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.cem.loader.host;
+
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+
+import org.cem.loader.cdp.CdpClient;
+import org.cem.loader.ipc.IpcPeer;
+import org.cem.loader.ipc.Json;
+import org.cem.loader.ipc.Wire;
+import org.cem.loader.nativebridge.NativeLoader;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.ref.WeakReference;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipFile;
+
+/** A signed-host transport for a committed, regular top-level document. */
+final class ContentScriptHost {
+    private static final Handler UI = new Handler(Looper.getMainLooper());
+    private static final ExecutorService IO = Executors.newFixedThreadPool(2);
+    private static final Map<Integer, ContentScriptHost> LIVE = new ConcurrentHashMap<>();
+    private static volatile IpcPeer current;
+    private static volatile String binding;
+    private final IpcPeer peer;
+    private final long generation;
+    private final int tab;
+    private final WeakReference<Object> tabObject;
+    private volatile HostTabBridge.CommitInfo commit;
+    private String sentUrl;
+    private final List<World> worlds = new ArrayList<>();
+    private final Map<String, Map<String, Object>> contexts = new ConcurrentHashMap<>();
+    private final String proof = UUID.randomUUID().toString();
+    private final String challenge = UUID.randomUUID().toString();
+    private CdpClient client;
+    private volatile String session;
+    private String mainFrame;
+    private String mainLoader;
+    private volatile boolean verified;
+    private final HostFrameTree frameTree = new HostFrameTree();
+
+    private static final class World {
+        final String key, id, root;
+        final String endpoint = UUID.randomUUID().toString();
+        String context;
+        Object outbound = Collections.emptyList();
+        World(Map<String, Object> plan) {
+            key = (String) plan.get("key");
+            id = (String) plan.get("id");
+            root = (String) plan.get("root");
+        }
+    }
+
+    private ContentScriptHost(IpcPeer peer, int id, Object object,
+                              HostTabBridge.CommitInfo commit) {
+        this.peer = peer;
+        generation = peer.generation();
+        tab = id;
+        tabObject = new WeakReference<>(object);
+        this.commit = commit;
+        sentUrl = commit.url;
+    }
+
+    static void attached(IpcPeer peer) {
+        current = peer;
+        UI.post(() -> {
+            if (current != peer) return;
+            for (HostTabBridge.TabView view : HostTabBridge.snapshot()) {
+                if (!view.incognito) committed(view.tabObject(), HostTabBridge.commitOf(view.tabObject()));
+            }
+        });
+    }
+
+    static void detached() {
+        current = null;
+        LIVE.clear();
+    }
+
+    static void removed(int id) {
+        LIVE.remove(id);
+    }
+
+    // HostFrameQuery checked every RFH against the primary process on the UI
+    // thread. Read parent edges from that document's own authenticated CDP
+    // session off-thread. Any mismatch denies the complete tree.
+    static void completeFrames(IpcPeer peer, Map<String, Object> snapshot) throws IOException {
+        for (Object item : list(snapshot.get("tabs"))) {
+            Map<String, Object> row = dict(item);
+            int count = (Integer) row.get("frameCount");
+            if (count == 1) continue;
+            ContentScriptHost host = LIVE.get((Integer) row.get("id"));
+            if (host == null || !host.verified || host.peer != peer || !host.live()
+                    || !host.commit.documentId.equals(row.get("documentId"))) throw new IOException();
+            HostTabBridge.CommitInfo current = host.commit;
+            Map<String, Object> tree = dict(host.call("Page.getFrameTree", map()).get("frameTree"));
+            row.put("children", host.frameTree.children(tree, host.mainFrame, host.mainLoader, count));
+            if (host.commit != current || !host.live() || !host.verified
+                    || Json.write(snapshot).getBytes(StandardCharsets.UTF_8).length
+                            > Wire.MAX_PAYLOAD - 1024) throw new IOException();
+            Log.d("CEM", "CEM verified host frame tree count=" + count);
+        }
+    }
+
+    static void sameDocument(Object object, HostTabBridge.CommitInfo next) {
+        ContentScriptHost host = LIVE.get(HostTabBridge.regularTabId(object));
+        if (host == null || host.tabObject.get() != object) return;
+        if (!host.commit.documentId.equals(next.documentId)
+                || HostTabBridge.verifiedCommit(object) != next) {
+            LIVE.remove(host.tab, host);
+            return;
+        }
+        // pushState and fragment changes do not create a new execution context.
+        host.commit = next;
+    }
+
+    static void committed(Object object, HostTabBridge.CommitInfo commit) {
+        if (object == null || commit == null || current == null) return;
+        WeakReference<Object> weak = new WeakReference<>(object);
+        UI.post(() -> start(weak, commit, 0));
+    }
+
+    private static void start(WeakReference<Object> weak, HostTabBridge.CommitInfo commit, int retry) {
+        Object object = weak.get();
+        IpcPeer peer = current;
+        if (peer == null || !peer.isActive() || object == null
+                || HostTabBridge.commitOf(object) != commit) return;
+        try {
+            int id = HostTabBridge.regularTabId(object);
+            if (id < 0) return;
+            ContentScriptHost old = LIVE.get(id);
+            if (old != null && old.peer == peer && old.commit == commit) return;
+            if (old != null) LIVE.remove(id, old);
+            if (!(commit.url.startsWith("https://") || commit.url.startsWith("http://"))
+                    || HostTabBridge.verifiedCommit(object) != commit) return;
+            Map<String, Object> facts = HostTabQuery.readContentTarget(id);
+            List<?> rows = (List<?>) facts.get("tabs");
+            if (rows.size() != 1) return;
+            Map<String, Object> row = dict(rows.get(0));
+            if (!Boolean.TRUE.equals(row.get("active"))
+                    || !commit.documentId.equals(row.get("documentId"))) return;
+            ContentScriptHost host = new ContentScriptHost(peer, id, object, commit);
+            LIVE.put(id, host);
+            IO.execute(() -> host.prepare(row));
+        } catch (Exception e) {
+            if (retry < 5) UI.postDelayed(() -> start(weak, commit, retry + 1), 300);
+        }
+    }
+
+    private boolean live() {
+        return current == peer && peer.isActive() && peer.generation() == generation
+                && LIVE.get(tab) == this && tabObject.get() != null
+                && HostTabBridge.commitOf(tabObject.get()) == commit;
+    }
+
+    private void prepare(Map<String, Object> row) {
+        String step = "authorize";
+        try {
+            if (!live()) {
+                close();
+                return;
+            }
+            Map<String, Object> result = exchange(map("op", "prepare", "tab", row));
+            for (Object item : list(result.get("plans"))) worlds.add(new World(dict(item)));
+            if (worlds.isEmpty()) {
+                LIVE.remove(tab, this);
+                return;
+            }
+            Log.i("CEM", "CEM content plans=" + worlds.size());
+            step = "frame proof";
+            CountDownLatch marked = new CountDownLatch(1);
+            UI.post(() -> {
+                if (live() && HostTabBridge.markContentFrame(tabObject.get(), commit,
+                        proof, challenge)) marked.countDown();
+            });
+            if (!marked.await(2500, TimeUnit.MILLISECONDS) || !live()) throw new IOException();
+            step = "target identity";
+            String verifiedContext = identify();
+            step = "isolated context";
+            for (World world : worlds) {
+                String name = "Chromorph-" + UUID.randomUUID();
+                Object id = call("Page.createIsolatedWorld", map("frameId", mainFrame,
+                        "worldName", name, "grantUniveralAccess", false)).get("executionContextId");
+                Map<String, Object> context = contexts.get(String.valueOf(id));
+                if (!isolated(context) || !name.equals(context.get("name"))) throw new IOException();
+                world.context = (String) context.get("uniqueId");
+                if (world.context == null || world.context.isEmpty()) throw new IOException();
+            }
+            // A cross-document navigation can race createIsolatedWorld while
+            // preserving the target and frame IDs. Demand the same unique
+            // context again before delivering any capabilities or source.
+            step = "document recheck";
+            String key = Json.write(proof);
+            if (!challenge.equals(evaluate(verifiedContext,
+                    "(()=>{const v=globalThis[" + key + "];delete globalThis[" + key
+                            + "];return v})()", true))) throw new IOException();
+            verified = true;
+            for (World world : new ArrayList<>(worlds)) {
+                try {
+                    loadScripts(world);
+                } catch (Exception e) {
+                    discard(world, "script load", e);
+                }
+            }
+            tick();
+        } catch (Exception e) {
+            fail(step, e);
+        }
+    }
+
+    private void loadScripts(World world) throws Exception {
+        String args = Json.write(world.id) + "," + Json.write(world.root)
+                + "," + Json.write(world.endpoint);
+        Object ready = evaluate(world.context, bindings() + "(" + args + ")", true);
+        if (!Boolean.TRUE.equals(ready)) throw new IOException();
+        Map<String, Object> packet;
+        int attempts = 0;
+        do {
+            if (++attempts > 40 || !live()) throw new IOException();
+            packet = exchange(map("op", "exchange", "key", world.key));
+            if (Boolean.TRUE.equals(packet.get("pending"))) Thread.sleep(60);
+        } while (Boolean.TRUE.equals(packet.get("pending")));
+        List<?> scripts = list(packet.get("scripts"));
+        if (scripts.isEmpty()) throw new IOException();
+        for (Object file : scripts) {
+            if (!(file instanceof String)) throw new IOException();
+            evaluate(world.context, (String) file, false);
+        }
+        Log.i("CEM", "CEM isolated content scripts executed=" + scripts.size());
+    }
+
+    // Android may inline the Java world-ID argument. Its native isolated
+    // context is used only for the random, short-lived document challenge.
+    // An origin/URL or a CDP target ID by itself never authorizes execution.
+    private String identify() throws Exception {
+        client = CdpClient.connect();
+        client.addListener((method, params, sid) -> {
+            if (sid == null || !sid.equals(session)) return;
+            if ("Runtime.executionContextCreated".equals(method)) {
+                Map<String, Object> context = dict(params.get("context"));
+                contexts.put(String.valueOf(context.get("id")), context);
+            } else if ("Runtime.executionContextDestroyed".equals(method)) {
+                contexts.remove(String.valueOf(params.get("executionContextId")));
+            } else if ("Runtime.executionContextsCleared".equals(method)) {
+                verified = false;
+                contexts.clear();
+            }
+        });
+        Set<?> excluded = new HashSet<>(list(client.call("Target.getBrowserContexts",
+                map()).get("browserContextIds")));
+        for (Object target : list(client.call("Target.getTargets", map()).get("targetInfos"))) {
+            Map<String, Object> info = dict(target);
+            if (!"page".equals(info.get("type")) || !commit.url.equals(info.get("url"))
+                    || excluded.contains(info.get("browserContextId"))) continue;
+            session = (String) client.call("Target.attachToTarget",
+                    map("targetId", info.get("targetId"), "flatten", true)).get("sessionId");
+            if (session == null) throw new IOException();
+            contexts.clear();
+            Map<String, Object> frame = dict(dict(call("Page.getFrameTree", map())
+                    .get("frameTree")).get("frame"));
+            mainFrame = (String) frame.get("id");
+            mainLoader = (String) frame.get("loaderId");
+            call("Runtime.enable", map());
+            if (mainFrame == null || mainLoader == null || mainLoader.isEmpty()) throw new IOException();
+            for (Map<String, Object> context : new ArrayList<>(contexts.values())) {
+                if (!isolated(context)) continue;
+                String uid = (String) context.get("uniqueId");
+                if (uid == null || uid.isEmpty()) continue;
+                String key = Json.write(proof);
+                Object value = evaluate(uid, "globalThis[" + key + "]", true);
+                if (challenge.equals(value)) {
+                    Log.i("CEM", "CEM isolated document proof matched");
+                    return uid;
+                }
+            }
+            client.call("Target.detachFromTarget", map("sessionId", session));
+            session = null;
+        }
+        throw new IOException("no verified context");
+    }
+
+    private boolean isolated(Map<String, Object> context) {
+        if (context == null || mainFrame == null) return false;
+        Map<String, Object> aux = dict(context.get("auxData"));
+        return mainFrame.equals(aux.get("frameId")) && Boolean.FALSE.equals(aux.get("isDefault"))
+                && "isolated".equals(aux.get("type"));
+    }
+
+    private void tick() {
+        if (worlds.isEmpty() || !live()) {
+            close();
+            return;
+        }
+        boolean busy = false;
+        HostTabBridge.CommitInfo currentDocument = commit;
+        for (World world : new ArrayList<>(worlds)) {
+            try {
+                Map<String, Object> request = map("op", "exchange",
+                        "key", world.key, "events", world.outbound);
+                if (!sentUrl.equals(currentDocument.url)) {
+                    request.put("url", currentDocument.url);
+                    request.put("documentId", currentDocument.documentId);
+                }
+                Map<String, Object> packet = exchange(request);
+                List<?> events = list(packet.get("events"));
+                String expression = "globalThis[" + Json.write(world.endpoint) + "]("
+                        + Json.write(events) + ")";
+                Object value = evaluate(world.context, expression, true);
+                if (!(value instanceof List)) throw new IOException("content context unloaded");
+                world.outbound = value;
+                if (!events.isEmpty() || !list(value).isEmpty()) {
+                    busy = true;
+                    Log.d("CEM", "CEM content exchange fromWorker=" + events.size()
+                            + " fromFrame=" + list(value).size());
+                }
+            } catch (Exception e) {
+                discard(world, "exchange", e);
+            }
+        }
+        sentUrl = currentDocument.url;
+        if (worlds.isEmpty()) close();
+        else UI.postDelayed(() -> IO.execute(this::tick), busy ? 45 : 300);
+    }
+
+    private Object evaluate(String uid, String expression, boolean result) throws IOException {
+        if (!live()) throw new IOException();
+        Map<String, Object> response = call("Runtime.evaluate", map("uniqueContextId", uid,
+                "expression", expression, "returnByValue", result, "silent", true,
+                "allowUnsafeEvalBlockedByCSP", false));
+        if (response.containsKey("exceptionDetails")) {
+            throw new IOException("script exception");
+        }
+        return dict(response.get("result")).get("value");
+    }
+
+    private Map<String, Object> call(String method, Map<String, Object> params) throws IOException {
+        return client.callOnSession(session, method, params);
+    }
+
+    private Map<String, Object> exchange(Map<String, Object> params) throws Exception {
+        if (!live()) throw new IOException();
+        return peer.requestBlocking("engine.content.exchange", params, 5000);
+    }
+
+    private void fail(String step, Exception e) {
+        if (live()) Log.w("CEM", "CEM content unavailable at " + step + ": "
+                + e.getClass().getSimpleName());
+        close();
+    }
+
+    private void close() {
+        verified = false;
+        LIVE.remove(tab, this);
+        if (client != null) client.close();
+        for (World world : worlds) release(world);
+        worlds.clear();
+    }
+
+    private void discard(World world, String step, Exception e) {
+        if (live()) Log.w("CEM", "CEM content unavailable at " + step + ": "
+                + e.getClass().getSimpleName());
+        worlds.remove(world);
+        release(world);
+    }
+
+    private void release(World world) {
+        if (!peer.isActive()) return;
+        try {
+            peer.requestBlocking("engine.content.exchange",
+                    map("op", "release", "key", world.key), 2000);
+        } catch (Exception ignored) {
+            // The native lease expires independently of the host.
+        }
+    }
+
+    private static String bindings() throws IOException {
+        if (binding != null) return binding;
+        try (ZipFile apk = new ZipFile(NativeLoader.moduleApkPath());
+             InputStream in = apk.getInputStream(apk.getEntry("assets/engine/content-transport.js"));
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] block = new byte[4096];
+            for (int read; (read = in.read(block)) != -1;) out.write(block, 0, read);
+            binding = new String(out.toByteArray(), StandardCharsets.UTF_8);
+            return binding;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> dict(Object raw) {
+        return raw instanceof Map ? (Map<String, Object>) raw : Collections.emptyMap();
+    }
+
+    private static List<?> list(Object raw) {
+        return raw instanceof List ? (List<?>) raw : Collections.emptyList();
+    }
+
+    private static Map<String, Object> map(Object... pairs) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) result.put((String) pairs[i], pairs[i + 1]);
+        return result;
+    }
+}

@@ -50,10 +50,9 @@ class ChromorphExtensionsBrowserClient
   // chrome://extensions page. Must run after CreateBrowserContextServices:
   // the router observes ExtensionPrefs/PermissionsManager/WarningService.
   void StartDeveloperPrivateEventRouter();
-  // Must be called before the main context is destroyed: it drops the
-  // CrxInstaller support objects that hold raw pointers into the context, so
-  // no redirect keeps a dangling raw_ptr and a later start can publish a new
-  // context.
+  // Drop profile observers before keyed-service shutdown. Keep redirects
+  // live until those services have finished unregistering from each other.
+  void DetachContextObservers();
   void ClearMainContext();
   content::BrowserContext* main_context() const { return main_context_; }
 

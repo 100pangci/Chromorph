@@ -16,6 +16,8 @@
 #include <vector>
 
 #include "base/android/jni_android.h"
+#include "engine/extension_apk/chromorph_tabs_query.h"
+#include "engine/extension_apk/chromorph_content_world.h"
 #include "base/base64.h"
 #include "base/base_paths.h"
 #include "base/base_paths_android.h"
@@ -122,8 +124,34 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "engine/extension_apk/extension_runtime_jni_headers/ExtensionRuntimeService_jni.h"
 
+#if defined(CHROMORPH_TEST_DEVTOOLS)
+#include "content/public/browser/android/devtools_auth.h"
+#include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/devtools_socket_factory.h"
+#include "net/base/net_errors.h"
+#include "net/socket/unix_domain_server_socket_posix.h"
+#endif
+
 namespace org::chromorph::extension_runtime {
 namespace {
+
+#if defined(CHROMORPH_TEST_DEVTOOLS)
+// Debug APK only. Follow the Android content shell's authenticated local
+// socket path. No TCP, tethering, JS evaluation IPC or test extension hooks.
+class TestSocketFactory final : public content::DevToolsSocketFactory {
+ private:
+  std::unique_ptr<net::ServerSocket> CreateForHttpServer() override {
+    auto socket = std::make_unique<net::UnixDomainServerSocket>(
+        base::BindRepeating(&content::CanUserConnectToDevTools), true);
+    if (socket->BindAndListen("chromorph_test_devtools_remote", 4) != net::OK)
+      return nullptr;
+    return socket;
+  }
+  std::unique_ptr<net::ServerSocket> CreateForTethering(std::string*) override {
+    return nullptr;
+  }
+};
+#endif
 
 using extensions::declarative_net_request::CompositeMatcher;
 using extensions::declarative_net_request::DNRManifestData;
@@ -1418,6 +1446,11 @@ std::string StartExtensionRuntime(const std::string& extension_dir_utf8,
   RestoreUnpacked(generation);
   RestoreInstalledCrx(generation);
 
+#if defined(CHROMORPH_TEST_DEVTOOLS)
+  content::DevToolsAgentHost::StartRemoteDebuggingServer(
+      std::make_unique<TestSocketFactory>(), profile_dir, base::FilePath());
+#endif
+
   base::DictValue dict;
   dict.Set("ready", true);
   dict.Set("pid", static_cast<int>(base::GetCurrentProcId()));
@@ -1520,7 +1553,14 @@ std::string JNI_ExtensionRuntimeService_NativeGetExtension(
   }
   base::DictValue dict;
   dict.Set("ok", true);
-  dict.Set("extension", ExtensionToDict(*registry, *extension));
+  auto row = ExtensionToDict(*registry, *extension);
+  // A registry entry alone does not establish that an MV3 worker runs.
+  // Expose only a count, never process identities or pointers.
+  if (auto* manager = extensions::ProcessManager::Get(state->context.get())) {
+    row.Set("active_workers", static_cast<int>(
+        manager->GetServiceWorkersForExtension(id).size()));
+  }
+  dict.Set("extension", std::move(row));
   return StatusJson(std::move(dict));
 }
 
@@ -2361,6 +2401,18 @@ std::string JNI_ExtensionRuntimeService_NativeBroadcastEvent(
   return StatusJson(std::move(dict));
 }
 
+std::string JNI_ExtensionRuntimeService_NativeContentExchange(
+    JNIEnv* env, const std::string& request) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  RuntimeState* state = GetRuntimeState();
+  std::string error;
+  auto parsed = ParseRequest(request, &error);
+  if (!state->context || !parsed) {
+    return ErrorJson("Content channel is unavailable");
+  }
+  return StatusJson(::chromorph::ExchangeContent(state->context.get(), *parsed));
+}
+
 std::string JNI_ExtensionRuntimeService_NativeRuntimeMessage(
     JNIEnv* env,
     const std::string& request) {
@@ -3004,6 +3056,13 @@ void JNI_ExtensionRuntimeService_NativePopupDestroy(
   state->popups.erase(popup_id);
 }
 
+void JNI_ExtensionRuntimeService_NativeHostTabs(JNIEnv* env,
+                                               int64_t request_id,
+                                               const std::string& result) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  ::chromorph::CompleteTabsQuery(request_id, result);
+}
+
 void JNI_ExtensionRuntimeService_NativeStop(JNIEnv* env) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   RuntimeState* state = GetRuntimeState();
@@ -3014,6 +3073,11 @@ void JNI_ExtensionRuntimeService_NativeStop(JNIEnv* env) {
     state->probe_timer.reset();
   }
   InvalidateGeneration();
+  ::chromorph::CancelTabsQueries();
+  ::chromorph::CloseContentWorlds(state->context.get());
+#if defined(CHROMORPH_TEST_DEVTOOLS)
+  content::DevToolsAgentHost::StopRemoteDebuggingServer();
+#endif
   // Popups own WebContents bound to the profile; they must go before the
   // profile is torn down. Each destructor detaches its compositor surface and
   // removes the WebContents view from its WindowAndroid.
@@ -3036,15 +3100,8 @@ void JNI_ExtensionRuntimeService_NativeStop(JNIEnv* env) {
   state->loader.reset();
   state->menu_state.reset();
 
-  // The process-level ExtensionsBrowserClient outlives the profile, and its
-  // CrxInstaller support objects keep raw pointers and observations into it.
-  // Drop them before the context is destroyed, then drop the raw_ptr so a
-  // later start in the same process cannot observe reused memory.
-  if (extensions::ExtensionsBrowserClient* client =
-          extensions::ExtensionsBrowserClient::Get()) {
-    static_cast<::chromorph::ChromorphExtensionsBrowserClient*>(client)
-        ->ClearMainContext();
-  }
+  // ChromorphBrowserContext owns the ordering of client observer teardown,
+  // keyed-service shutdown and removing the profile redirect.
   state->context.reset();
   // The management page must never observe a destroyed PrefService.
   ::chromorph::SetExtensionsUIPrefs(nullptr);

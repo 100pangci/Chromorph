@@ -1,0 +1,89 @@
+{
+  "schema": "chromorph.third-party-crx/1",
+  "device": {
+    "date": "2026-12-16",
+    "base_revision": "51e40ab",
+    "working_tree_changes": true,
+    "host_package": "com.android.chrome",
+    "chrome": "159.0.8154.107",
+    "sdk": 37,
+    "abi": "arm64-v8a",
+    "locale": "zh-Hans-CN",
+    "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db"
+  },
+  "build": "phase8-extension-g82-159-static.json",
+  "runtime": "acceptance",
+  "source": "https://chromewebstore.google.com/detail/stylus/clngdbkpkpeebahjckkjfobafhncgmne",
+  "name": "Stylus",
+  "original_crx": {
+    "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+    "version": "2.4.18",
+    "size": 1244188,
+    "declares_worker": true,
+    "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+  },
+  "script": "tests/official-chrome-acceptance/run_crx_package.py",
+  "options": [
+    "--popup-title",
+    "Stylus",
+    "--test-page",
+    "--toggle-checkbox"
+  ],
+  "modified_crx": false,
+  "install": {
+    "verified_id": true,
+    "version": "2.4.18",
+    "enabled": true,
+    "chunks": 13,
+    "has_popup": true,
+    "popup_origin_matches": true,
+    "worker_observed": true,
+    "ok": true
+  },
+  "restored_after_force_stop": {
+    "version": "2.4.18",
+    "enabled": true,
+    "has_popup": true,
+    "popup_origin_matches": true,
+    "worker_observed": false,
+    "ok": true
+  },
+  "popup": {
+    "ok": true,
+    "surface": true,
+    "ax_nodes": 35,
+    "clickable_nodes": 7,
+    "checkbox_roundtrip": true,
+    "loopback_document": true
+  },
+  "verified_single_render_frame_host": true,
+  "popup_clicks_on_same_virtual_node": 2,
+  "popup_ax_observations": [
+    {
+      "nodes": 35,
+      "roots": 1,
+      "clickable": 7
+    },
+    {
+      "nodes": 36,
+      "roots": 1,
+      "clickable": 7
+    },
+    {
+      "nodes": 35,
+      "roots": 1,
+      "clickable": 7
+    }
+  ],
+  "uninstalled": true,
+  "host_tab_content_script_and_style_application": "unverified",
+  "unknown_apis_during_install": [
+    "contextMenus.create",
+    "contextMenus.remove"
+  ],
+  "scope": [
+    "A controlled loopback document, single main frame and one normal Chrome window.",
+    "Passive registry restore need not start the lazy service worker.",
+    "No general compatibility, multi-frame, installation UI or style application result is inferred."
+  ]
+}

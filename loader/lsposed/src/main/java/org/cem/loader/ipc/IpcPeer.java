@@ -152,6 +152,7 @@ public final class IpcPeer {
 
     private Authenticator authenticator;
     private Handler handler;
+    private String reverseMethod;
     private SubscriptionPolicy subscriptionPolicy;
     private CapabilitiesSupplier capabilitiesSupplier;
     private Executor dispatchExecutor = new Executor() {
@@ -373,6 +374,19 @@ public final class IpcPeer {
 
     public IpcPeer setAuthenticator(Authenticator value) {
         this.authenticator = value;
+        return this;
+    }
+
+    /** Explicit opt-in for one host method. All other clients remain receive-only. */
+    public IpcPeer allowHostRequest(String method, Handler value) {
+        synchronized (lock) {
+            if (role != Role.CLIENT || state != State.NEW || reverseMethod != null || method == null
+                    || method.isEmpty() || value == null) {
+                throw new IllegalStateException("invalid host request registration");
+            }
+            reverseMethod = method;
+            handler = value;
+        }
         return this;
     }
 
@@ -754,7 +768,7 @@ public final class IpcPeer {
 
     private void onRequest(Wire.Frame frame) throws IpcException {
         synchronized (lock) {
-            if (role != Role.SERVER || state != State.ACTIVE) {
+            if (state != State.ACTIVE || (role != Role.SERVER && reverseMethod == null)) {
                 logWarn( "request rejected thread="
                         + Thread.currentThread().getName() + " role=" + role
                         + " state=" + state);
@@ -771,6 +785,11 @@ public final class IpcPeer {
                 ? (String) body.get("method") : "";
         Map<String, Object> params = body.get("params") instanceof Map
                 ? mapOf(body.get("params")) : Collections.<String, Object>emptyMap();
+        if (role == Role.CLIENT && !method.equals(reverseMethod)) {
+            sendError(frame.requestId, new IpcException(IpcException.Code.UNKNOWN_METHOD,
+                    "host method not registered"));
+            return;
+        }
         if (method.isEmpty()) {
             sendError(frame.requestId, new IpcException(IpcException.Code.INVALID_ARGUMENT,
                     "request has no method"));

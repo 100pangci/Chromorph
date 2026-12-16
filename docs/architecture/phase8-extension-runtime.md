@@ -252,6 +252,49 @@ G8 把安装路径从 unpacked 目录扩展到真实 CRX3：运行时经上游 `
 
 `tools/analysis/architecture_gates.py` 新增并永久执行五项检查（AGENTS.md 11–15）：管理页必须保持宿主 `NativePage`；导航不得使用固定时间窗口猜测；发现失败不得采用未验证候选；身份不得是 URL；权限与授权保持 fail-closed。`tests/run_tests.py` 同时运行宿主集成合同测试（重复 URL 多条目、pushState/replaceState、乱序/迟到提交、标签 ID 复用、文档隔离）。
 
+## 2026-12-17　官方 Chrome 主文档中的隔离内容脚本
+
+### 从提交到执行
+
+1. `HostTabBridge` 观察实际导航提交。只有能核对当前普通标签、WebContents、提交条目和主 RenderFrameHost 的 HTTP(S) 文档可以发起准备请求。Chrome 的反向查询读取真实 TabModel。受信任会话来自签名校验，验收驱动不能调用 `engine.content.exchange`。不从 URL 或工具栏点击推断授权。
+2. `chromorph_content_world.cc` 在运行时 UI 线程读取已启用的 ExtensionRegistry 项，调用 `PermissionsData::CanRunContentScriptOnPage` 和 `UserScript::MatchesDocument`。只处理清单中声明为 ISOLATED、document_start 的 JavaScript，通过 `LoadAndLocalizeResources` 读取扩展文件。脚本按扩展分组，资源总量每组 80 KiB，最多 32 个文件。
+3. Android 发布构建可能把 Java 隔离环境参数折叠成常量。HostFrameQuery 只在主框架的该隔离环境放置一次性随机值。ContentScriptHost 用 Chrome 自身的 CDP 接口筛选目标并在非默认主框架环境查验随机值。URL 只用于缩小候选范围。每个扩展使用独立的 `Page.createIsolatedWorld`，不授予通用访问权限。在交付绑定和源文件前重新核实原 `uniqueContextId` 并删除随机值。后续求值始终指定独立环境的唯一 ID。
+4. `content-transport.js` 在隔离环境内把同扩展 JSON 消息、回调和连接操作送至宿主。宿主使用签名会话、运行时代次和独立端口令牌进行有界交换。扩展身份、源 URL、标签、文档及接收范围来自受信任的原生记录。没有通过普通网页的 DOM 事件或主世界公开转发接口。
+5. 生产补丁 `0005-authenticated-remote-content-ports.patch` 为 Chromium MessageService 增加原生远端主框架来源和接收端。发送方必须是绑定扩展的内容脚本，普通 renderer 的来源校验保持原样。Worker 唤醒、路由、投递和断开仍走 MessageService 与 MessagePort。反向 `tabs.sendMessage` 只允许同扩展和唯一匹配的标签、框架和可选文档。单条数据上限 48 KiB，一次最多 32 条。单次响应超时 10 秒，未续期的环境 20 秒后失效。
+
+同文档导航沿用执行环境，更新地址时重新校验文档、同源和权限。跨文档重新匹配。每次交换重新核实扩展实例与权限，失效的端口不能向后续文档投递。一个扩展脚本加载或消息交换失败时，其余扩展分别处理。
+
+### 框架树和验收边界
+
+包含 iframe 的网页最初可以运行主框架脚本，但 `webNavigation.getAllFrames` 因无法确认完整树而拒绝，弹窗只剩两个不可操作的 AX 节点。现逐项核实 RenderFrameHost 的主框架、全局 ID 反查、非隐身状态及同一进程。对于多框架页面，再在已核实的 CDP 会话查询 `Page.getFrameTree`，核对主框架、加载标识、数量和父子关系。子框架标识跟随 frame，文档标识跟随 frame 和 loader。对外只传逻辑 ID。无法确认完整树、有跨进程子框架、超过 32 个框架或权限不足时仍拒绝返回。
+
+实测只覆盖普通 HTTP 主文档、一个同进程 srcdoc 子框架的枚举及真实原包的样式往返。执行发生在提交校验后，不能保证先于网站首段脚本。子框架注入、其他 run_at 阶段、动态注册、MAIN 环境、跨扩展消息及完整 API 覆盖均未验收。交换采用轮询，多标签的耗电和延迟仍需评估。
+
+只有显式可调试的构建启用 Android 对端校验的本地 DevTools 套接字。验收脚本在原版弹窗中提交样式数据。生产包无该入口，通过原有 Chrome 工具栏与 AX 控件完成开关。具体步骤见[复验网页样式](../COMPATIBILITY.md#复验网页样式)。[真机读数](../../artifacts/official-chrome-stylus-styles.json) · [生产静态检查](../../artifacts/phase8-extension-content-static.json)
+
+## 2026-12-16　Chrome 159 真机验证与第三方扩展边界
+
+[真机检查明细](../../artifacts/official-chrome-g82-159-device.json) · [制品与静态检查](../../artifacts/phase8-extension-g82-159-static.json) · [Stylus 实测](../../artifacts/official-chrome-third-party-stylus.json)
+
+### 从安装到弹窗
+
+原版第三方 CRX3 首先触及了原先单次 IPC 安装的大小限制。每个已鉴权的客户端现在有独立的 `CrxUpload`，只接收顺序块，每块最多 96 KiB，单包上限 32 MiB，过期时间两分钟。完成时校验传输散列，再交给上游 `CrxInstaller` 校验签名、扩展 ID 和清单。会话关闭时清理未完成的暂存文件。验收驱动从编译期嵌入的资源中读取原包。
+
+Worker 启动时曾因 `storage.sync` 不可用而中断。GN 直接编译上游扩展存储实现，独立配置接入 `StorageFrontend`、`SyncStorageBackend` 和配额控制。`SyncValueStoreCache` 仅去掉浏览器账号同步服务的启动请求。签名夹具在两个命名空间写入同名键，强停重启后分别读回。未提供云同步。
+
+### 只读宿主查询
+
+- `ExtensionFunctionRegistry` 注册只读查询。运行时经当前会话反向请求一次宿主快照。服务端按 Binder UID 和签名 ACL 选择唯一官方 Chrome 客户端，回复时再核对 peer 和代次。每次最多 32 个未完成请求，2.5 秒超时，服务停止时取消。
+- Loader 在主线程通过稳定 JNI 方法的签名观察真实 `TabModel` 实例。归档模型没有活动索引。多窗口、隐身、Custom Tab、恢复中、数据不一致或超出 IPC 大小限制均拒绝。冷启动早期的导航提交通过唯一匹配的当前 `WebContents` 登记标签。
+- `tabs.query` 支持活动状态、固定状态、索引、当前窗口和 URL／标题筛选等子集。`windows.getCurrent` 和 `windows.getLastFocused` 仅支持可确认的单一普通窗口。URL 和标题要求同一标签、文档和已提交条目，筛选和输出共用 Chromium `PermissionsData` 权限判定。没有据此授予 `activeTab`。无法核实的过滤条件返回错误。
+- 该轮 `webNavigation.getAllFrames` 只支持已核实的单框架 HTTP(S) 文档。次日增加同进程子树验证。
+- `TabsHooksDelegate` 直接使用上游实现。无内容脚本接收端时，`MessageService` 断开端口。接入只读窗口和框架信息后，原版弹窗出现 35 个节点，其中 7 个支持点击。
+
+### 真机验收口径
+
+生产版执行导航检查，验收版执行驱动相关检查。二者的原生库哈希一致。TalkBack 开启时由另一无障碍服务对可见的 Chrome 控件执行 `ACTION_CLICK`。本轮没有评估人工触摸探索手势或语音输出。测试配置已移除，原配置和设备输入、无障碍设置已恢复。
+
+
 ## Phase 8.2 RemotePage 交互边界（2026-12-13）
 
 管理页与 action popup 是两类宿主 Surface，但交互语义必须完全一致。Phase 8.2 建立单一的 `RemotePageBridge`：每个存活页面会话在宿主视图（管理页 `TextureView`、popup `SurfaceView`）上绑定一个 bridge，输入法、文本选择、无障碍与焦点只走这一条边界。
@@ -280,7 +323,7 @@ G8 把安装路径从 unpacked 目录扩展到真实 CRX3：运行时经上游 `
 
 ### 无障碍：`WebContentsAccessibilityImpl` 真实 AX 树
 
-- 运行时从 `WebContentsAccessibilityImpl.getAccessibilityNodeProvider()`、`getCurrentRootIdForExperiment()`、`getChildIdsForTesting()`、`buildFreshAccessibilityNodeInfo()`、`getParentIdForTesting()` 序列化真实 AX 树；provider 或 root manager 尚未连接时返回 `pending`，绝不编造节点。快照上限 400 节点，文本截断到 4096。
+- release 运行时通过 `WebContentsAccessibilityImpl` 的平台 provider 获取根节点，用 `getChildIdsForExperiment` 遍历真实子节点并从父子边建立父索引。节点的角色、文本、动作和边界均来自上游 provider。根未就绪时返回 `pending`。
 - 宿主 `AccessibilityNodeProvider` 把运行时节点 id、父子关系、角色 class、文本/描述、动作 id、状态 flags 与 bounds 映射到宿主视图；viewport 取自宿主 Surface 的物理尺寸（运行时 `ApplySize` 同样以该尺寸驱动 WebContents `OnSizeChanged`），因此 bounds 以宿主视图尺寸缩放并加屏幕偏移。绝对滚动动作的 `ACTION_ARGUMENT_SCROLL_AMOUNT_FLOAT` 经 `scroll_amount` 转发给真实 provider。`performAction` 对 click/focus/accessibility-focus/set-text/set-selection/scroll 先让宿主视图取得输入焦点，再把动作转发给真实运行时 provider；无障碍焦点事件按节点 id 发送。
 - 已发布的节点集合只做原子换入：失效或禁用时替换为新集合，绝不原地 `clear()` 正在被系统无障碍交互线程遍历的 map。
 - 刷新有界：仅在存在真实无障碍服务或触摸探索时运行，同一时刻最多一个快照在途，间隔 1 s；动作后 120 ms 触发一次。内容哈希覆盖节点集合、文本、描述、角色、flags、bounds 与动作，文本编辑和动态 DOM 变化会发出 `TYPE_WINDOW_CONTENT_CHANGED`。没有截图/OCR、硬编码语义或手工 DOM 重建。
@@ -448,7 +491,7 @@ python tools/analysis/extension_runtime_closure.py \
 | G5 | 生产运行时接入完成：官方 Chrome M2–M9 102/102 + M3b 5/5 通过（2026-12-12），生产 ACL 拒绝验收驱动 4/4；管理/storage/action/event、宿主能力、tabs、CDP、DNR 执行与页面↔SW 消息均在 `org.chromorph.extension_runtime` 上重跑 | G6–G9：上游 UI 移植、Popup/管理页、CRX3/CWS、多版本与审计；动态 DNR 与 incognito UI 分支仍待覆盖 |
 | G6 | 工具栏入口与菜单管理切片真机 12/12、action 按钮与 badge 17/17 通过（2026-12-12）：官方 Chrome `toolbar_buttons` 条内呈现上游 `chrome_extension` 图标入口与真实 action 按钮，菜单以 M159 `extensions_menu` 结构移植并经 `engine.extension.list` 读取真实 registry，行内开关经 `engine.extension.enable/disable` 完成禁用→刷新→恢复，action badge/icon/click 经 `engine.extension.action` 贯通 | `ExtensionsMenuMediator`/coordinator 完整移植、管理入口；Popup 与 `chrome://extensions` 归 G7 |
 | G7 | action popup 跨进程承载真机 9/9、工具栏 action 溢出与菜单执行真机通过（2026-12-12）；`chrome://extensions` 入口真机 4/4（2026-12-13），同日承载由 `PopupWindow` 改为同窗口标签内容区 `SurfaceView` 并真机 10/10（焦点保持、Chrome 菜单、入口/返回/深链、横竖屏、重启恢复、菜单开关） | 固定/取消固定与拖拽顺序、popup 内链接、IME/无障碍、页面内部 replaceState 与地址栏同步、Content Script 隔离世界与消息通道 |
-| G8 | 签名 CRX3 安装、运行与重启恢复真机 19/19 通过（2026-12-12）：上游 `CrxInstaller` 校验 CRX3 签名与 ID，MV3 SW 外部消息/storage、typed 签名拒绝、prefs 重建与卸载均通过；同构建 M2–M9 102/102 + M3b 5/5 + G6 action/badge 17/17，生产 ACL 4/4、生产 M9 9/9 | CWS 安装确认 UI、CWS 下载/更新后端与真实第三方扩展（G9）；动态 DNR 仍待覆盖 |
+| G8 | 签名 CRX3 安装、运行与重启恢复真机 19/19 通过（2026-12-12）：上游 `CrxInstaller` 校验 CRX3 签名与 ID，MV3 SW 外部消息/storage、typed 签名拒绝、prefs 重建与卸载均通过；同构建 M2–M9 102/102 + M3b 5/5 + G6 action/badge 17/17，生产 ACL 4/4、生产 M9 9/9 | 商店安装确认、下载和更新，以及普通网页中第三方样式效果；动态 DNR 仍待覆盖 |
 | G9 | 当前 manifest 目标已通过生产 GN 产品依赖门禁 | 应用清单、组件、进程、资源及 A/B/C 性能审计 |
 
 ### 迁移完成功能的验收约束

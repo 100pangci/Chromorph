@@ -97,6 +97,7 @@ public final class CapabilityIds {
 
     // --- official Chrome page capability bridge -----------------------------
     public static final String HOST_TAB_EVENTS = "host.tabs.events";
+    public static final String HOST_TAB_SNAPSHOT = "host.tabs.snapshot";
     public static final String HOST_PAGE_SCRIPT = "host.page.script";
     public static final String HOST_PAGE_BRIDGE = "host.page.bridge";
 

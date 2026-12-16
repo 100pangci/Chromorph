@@ -1,0 +1,85 @@
+{
+  "schema": "chromorph.runtime-validation/1",
+  "device": {
+    "date": "2026-12-16",
+    "base_revision": "51e40ab",
+    "working_tree_changes": true,
+    "host_package": "com.android.chrome",
+    "chrome": "159.0.8154.107",
+    "sdk": 37,
+    "abi": "arm64-v8a",
+    "locale": "zh-Hans-CN",
+    "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db"
+  },
+  "runtime_package": "org.chromorph.extension_runtime",
+  "release_loader_sha256": "8d30f3ad6e062c02b8b8b69fa6c7344ab2992c3e37df96d39715ac589356604e",
+  "native_sha256": "f3fd3d7b982cbe6b8d95da351c9669892a1aa819270fa0691cd902d0e03c6c1e",
+  "same_native_library": true,
+  "acceptance": {
+    "sha256": "680532988b8f51bc74f91b3c3b08efca0511bf8d545952571c88fc026b755f1e",
+    "debuggable": true,
+    "packages_with_signer_pins": [
+      "com.android.chrome",
+      "dev.cem.ipcdriver"
+    ]
+  },
+  "production": {
+    "sha256": "674ef31008000aae077674ffab7b1c64b0e2409e4812cd4e8f88142691b1d3c0",
+    "debuggable": false,
+    "packages_with_signer_pins": [
+      "com.android.chrome"
+    ]
+  },
+  "static_checks": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "java_classes": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "gn_closure": {
+    "root": "//engine/extension_apk:chromorph_extension_runtime_apk",
+    "dependency_edges": 17833,
+    "unique_targets": 16027,
+    "browser_product_targets": [],
+    "key_targets": {
+      "//extensions/browser:browser": true,
+      "//extensions/common:common": true,
+      "//extensions/renderer:renderer": true,
+      "//content/public/app:app": true,
+      "//content/public/renderer:renderer": true,
+      "//third_party/blink/public:blink": true,
+      "//components/services/unzip:lib": true
+    }
+  },
+  "elf": {
+    "machine": "AArch64",
+    "size_bytes": 177211976,
+    "build_id": "276f8b2701292512",
+    "sixteen_kb_aligned": true,
+    "jni_onload": true
+  },
+  "product_symbol_hits": {
+    "ChromeBrowserMainParts": 0,
+    "ChromeContentBrowserClient": 0,
+    "ProfileImpl": 0,
+    "BrowserProcessImpl": 0,
+    "ChromeExtensionsBrowserClient": 0
+  },
+  "architecture_gates": {
+    "strict": true,
+    "passed": true,
+    "skipped": 0,
+    "provenance_components": 11
+  }
+}

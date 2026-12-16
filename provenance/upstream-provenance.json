@@ -2,6 +2,516 @@
   "components": [
     {
       "derivation": "adapted-copy",
+      "id": "host_isolated_content_messaging",
+      "local": [
+        {
+          "bytes": 15661,
+          "path": "engine/extension_apk/chromorph_content_world.cc",
+          "sha256": "333cadb4a9cc8b5b8e1eea487b7213941f8003f7926e9af9051842b6ab9a2fbf"
+        },
+        {
+          "bytes": 999,
+          "path": "engine/extension_apk/chromorph_content_world.h",
+          "sha256": "282e75f88cf959dbdeda9f2e32635975c0b454921d23ff69929e51749266200f"
+        },
+        {
+          "bytes": 38839,
+          "path": "engine/extension_apk/chromorph_extensions_browser_client.cc",
+          "sha256": "4d2330eb8e0b1efec144807cabd7dc7dca7dc144673bf0f937f3acc3af43ce88"
+        },
+        {
+          "bytes": 29220,
+          "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
+          "sha256": "0e5d964c1a4844b8b2a6c5fa103d81652dd911147416fc0a78be3b76cca8d31b"
+        },
+        {
+          "bytes": 51523,
+          "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
+          "sha256": "91fd329e75c8cffce9eaed685aa45f18c710428f151455b1986fb647422990a1"
+        },
+        {
+          "bytes": 18886,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
+          "sha256": "9967f80fcb0730fe121c8c9077fd7e6fccd393244b76331d42b62689e8a11e6d"
+        },
+        {
+          "bytes": 5055,
+          "path": "loader/lsposed/src/main/assets/engine/content-transport.js",
+          "sha256": "0bbbaa8368423653086902e87d9efd5e507caf3997275d140e2812a793ac3001"
+        }
+      ],
+      "notes": [
+        "Use manifest, UserScript and PermissionsData decisions from the enabled extension. Load signed files through Chromium. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests."
+      ],
+      "upstream": [
+        {
+          "blob": "4f58d6e6dee2fd200a02a7f84a744309e99d2aa1",
+          "bytes": 63384,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/api/messaging/message_service.cc",
+          "sha256": "2fc9433e69cf34599f99fc2c43a24ae23d954a497aea5dae43605dc97d372a27"
+        },
+        {
+          "blob": "aa5191f0f48fb89f4a644b3857fadc842a642aac",
+          "bytes": 14174,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/api/messaging/message_service.h",
+          "sha256": "5da14e776f82ad042e1602ada23a274a38173c39c75d69f71333f054e1f28db0"
+        },
+        {
+          "blob": "6bf8e46aaf83f0cb0d8f7d797816f07e687d4bd2",
+          "bytes": 2957,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/api/messaging/messaging_delegate.h",
+          "sha256": "26faa1f708bd407b6019ccd6167080c700102f3a1a1d0873018a1cbcbe7ed394"
+        },
+        {
+          "blob": "5863b93552d1a04ab8b609a0251104215acfe932",
+          "bytes": 6129,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/api/messaging/message_port.h",
+          "sha256": "ba72e333f17ee79077ea3fe488121557a64762c982623c43e46512a09c035b14"
+        },
+        {
+          "blob": "0cbb950f8a8d14ce173bfcf449cb8ac22d088d06",
+          "bytes": 6930,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/load_and_localize_file.cc",
+          "sha256": "196a7735c9078df7f6d2bb4184b304e626bd7c3b7e357a3f4f558857c6eef36f"
+        },
+        {
+          "blob": "b46877cecd7d8f766781c58e6d1964e6dd632d67",
+          "bytes": 10132,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/common/manifest_handlers/content_scripts_handler.cc",
+          "sha256": "a4691644a7d9ed5c2ae02e66a230ebc61e5e10915bfe9b5fdaa9955cdad27f5b"
+        },
+        {
+          "blob": "51826bf5d31ab1cf1f0823e24e8dae919a992a98",
+          "bytes": 27525,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/common/permissions/permissions_data.cc",
+          "sha256": "8f34f6cd817727d8f0a7f3e4e6407172651bef3fdd3935e4c16c34d80679fdfc"
+        },
+        {
+          "blob": "672b6fe2fd92c7f83272549a1f2b44c29c5dc674",
+          "bytes": 13853,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/common/user_script.cc",
+          "sha256": "0dc9b751567b4cb9369942fd6fa8253435a5ed8c1257ff1f58021d570e1a8493"
+        },
+        {
+          "blob": "dc7ac11d46d6b3888cb9e58723d6c4ba775454a0",
+          "bytes": 35698,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/renderer/api/runtime_hooks_delegate.cc",
+          "sha256": "dfd07a4b3a28a6244ed07ca5bd1e419c5a0aeb8654e50a15b576c471546c85d1"
+        },
+        {
+          "blob": "e2b2ed70f24255aaf7b0c5c07321170d3ef6e981",
+          "bytes": 16446,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/public/android/java/src/org/chromium/content/browser/framehost/RenderFrameHostImpl.java",
+          "sha256": "5aed9ecbfdf9191d9294543f1d284c52fe53f86df260fccf219497407fd633ea"
+        },
+        {
+          "blob": "970eb0cdf93bf78a1fd12d19cb1d20970b1a434d",
+          "bytes": 81980,
+          "origin": "upstream",
+          "patches": [],
+          "path": "third_party/blink/renderer/core/inspector/inspector_page_agent.cc",
+          "sha256": "365eff20e605b860f19e6e0ebe15fb0a8f6e866f070c6e83482d197fdf26174d"
+        }
+      ]
+    },
+    {
+      "derivation": "adapted-copy",
+      "id": "debug_extension_target_inspection",
+      "local": [
+        {
+          "bytes": 13930,
+          "path": "engine/extension_apk/extension_browser_client.cc",
+          "sha256": "2ed6c36420084d9754df354f698621a1dae0b70264230f78e0237b0c0664cb99"
+        },
+        {
+          "bytes": 3570,
+          "path": "engine/extension_apk/extension_browser_client.h",
+          "sha256": "8b0c02d38082471d8456d47a8172e58721f7d23cee87f563fb49143f72d398c6"
+        },
+        {
+          "bytes": 125540,
+          "path": "engine/extension_apk/extension_runtime_jni.cc",
+          "sha256": "f20c3c73a16bf259a23126012a022d7af2d1f5a4345d8bc43d817245f91cf9bd"
+        },
+        {
+          "bytes": 18768,
+          "path": "engine/extension_apk/BUILD.gn",
+          "sha256": "2192e4c37a82fcc149589da1df4376de399594a7cc3394147513e7b36818ed35"
+        }
+      ],
+      "notes": [
+        "Debuggable APK only. Authenticated Android abstract socket for adb inspection of real extension targets. No content shell link or production listener."
+      ],
+      "upstream": [
+        {
+          "blob": "deb0f608ecae103703d5bcbb569a0e12a408072e",
+          "bytes": 8437,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/shell/browser/shell_devtools_manager_delegate.cc",
+          "sha256": "207f83cb5010764d1de10098f1c12096ae27c8c883ad0913b176d01ce516a101"
+        },
+        {
+          "blob": "b8cc994f7d1162686a8b53d25b8e69dcc87560c6",
+          "bytes": 705,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/public/browser/android/devtools_auth.h",
+          "sha256": "a07bf483b14dc825f4d963a5e625ba0dba388071a80fdc73ee9d1d72d4bc80d7"
+        },
+        {
+          "blob": "9f66813915d19e7bb187caccba94c921ee5a0183",
+          "bytes": 10485,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/public/browser/devtools_manager_delegate.h",
+          "sha256": "d70f885dfe6eccd0209fbdbd9971a67068ba8565d5c8c6deb72ee6d51e5a9ed6"
+        }
+      ]
+    },
+    {
+      "derivation": "adapted-copy",
+      "id": "host_tabs_query",
+      "local": [
+        {
+          "bytes": 13936,
+          "path": "engine/extension_apk/chromorph_tabs_query.cc",
+          "sha256": "d56962c1d47b8694b028b0910a5b60d04d8538f64ef815558c92e160203745e6"
+        },
+        {
+          "bytes": 587,
+          "path": "engine/extension_apk/chromorph_tabs_query.h",
+          "sha256": "aac9111e286e9aa0b52ff72b2475bafd0bcfa918670ca50e4b3eef40c8ca13d2"
+        },
+        {
+          "bytes": 11761,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostTabQuery.java",
+          "sha256": "f509a4d58db820bcd7ac92a6b7ff300287ca9b45b68eca46f491c3ade3b5ccdc"
+        },
+        {
+          "bytes": 7333,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameQuery.java",
+          "sha256": "f0cd7abfbdb0889063960fd6beec4090667ec42520597f6d185e67c5e137bd19"
+        },
+        {
+          "bytes": 3411,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameTree.java",
+          "sha256": "a084bdb34a557c835f1412874eb1ea55102734086639fbbd12686ee886dd1e1c"
+        },
+        {
+          "bytes": 13743,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/engine/EngineBridge.java",
+          "sha256": "7a44b1d1c36688429665f9c07f0e07437defa4e895f143f4261617488bb67ff2"
+        },
+        {
+          "bytes": 123808,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
+          "sha256": "03232068a03cc189eb103574e39468b062d8c9bf64b734256107713a98786531"
+        }
+      ],
+      "notes": [
+        "Use generated tabs.query and windows parameters, URLPatternSet and PermissionsData. Replace browser-window enumeration with a fresh authenticated Android TabModel read. Only one unambiguous regular window is supported. Require a verified single-process RenderFrameHost tree for webNavigation, resolve child edges via the authenticated primary document's Page.getFrameTree and use an opaque document token scoped to the host commit, never a native pointer."
+      ],
+      "upstream": [
+        {
+          "blob": "aabe403010d1b27e3d7f44e472ef948cafd41123",
+          "bytes": 121494,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/tabs/tabs_api.cc",
+          "sha256": "72182d08568621e035c46c6cf15142c32ee6d7888eed5c99c1660a980314a9a1"
+        },
+        {
+          "blob": "b2c49734e5ff5ea36239aa445d7438e402866391",
+          "bytes": 15416,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/tabs/tabs_api.h",
+          "sha256": "d753d89653659f4842041003f667cd728764efa37e67be2dfea0d9ab82959983"
+        },
+        {
+          "blob": "06739fb17452e7061844ca3d74d40a6456016e7e",
+          "bytes": 48474,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/tabs/windows_api.cc",
+          "sha256": "0fc2d8b9b7ab6df79c100843b0d16fa6aa6278e7583e378a31de4d917dd2c4c4"
+        },
+        {
+          "blob": "01b97ee53e730c0e7488c1cd8ff7b990cbef2de1",
+          "bytes": 4315,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/tabs/windows_api.h",
+          "sha256": "bde4ed5d8132f80cb72a360362af80ac8b95c9881e4596b1ef4cc4b0d639c9f8"
+        },
+        {
+          "blob": "c4cb3f2665131a7f4169b9192919bb2f1122c26f",
+          "bytes": 11465,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/web_navigation/web_navigation_api.cc",
+          "sha256": "bd874f9542bac2a3b8f4c4314d82b4163a3338735d89ec7b288edf6a20038869"
+        },
+        {
+          "blob": "1e6d37f3ee4766488194c9de9ce60ea5c4b9204b",
+          "bytes": 15971,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/extension_api_frame_id_map.cc",
+          "sha256": "9baaa0479242b2a887fca0daa7f6a73cf9b1f7a815684bda240906e563dbe381"
+        },
+        {
+          "blob": "65cb00a91eb9d0aefef8095d9bd448af35b04499",
+          "bytes": 57623,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsImpl.java",
+          "sha256": "7bf134337cfcaa06ff52ec4c52b17d418e5edae3048e2ae84024981c8b3b9010"
+        },
+        {
+          "blob": "e2b2ed70f24255aaf7b0c5c07321170d3ef6e981",
+          "bytes": 16446,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/public/android/java/src/org/chromium/content/browser/framehost/RenderFrameHostImpl.java",
+          "sha256": "5aed9ecbfdf9191d9294543f1d284c52fe53f86df260fccf219497407fd633ea"
+        },
+        {
+          "blob": "91501be296e23050499d3cdc332e6164c357b522",
+          "bytes": 46963,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-support.patch",
+              "sha256": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+            }
+          ],
+          "path": "chrome/browser/extensions/extension_tab_util.cc",
+          "sha256": "a5da503b1f3be702815bd981121ff302a233ad0719375a709438e41ce6c58a5a"
+        },
+        {
+          "blob": "e2c39340b69f7d1ddbf2d9fc33eb2b998792d2a0",
+          "bytes": 31680,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabModelJniBridge.java",
+          "sha256": "73bdac8804f3499e8bf4b3221419cfae4215bdc958e7acc2e90f79f9b46f6e54"
+        },
+        {
+          "blob": "6bd197cc3dda54d129a89e6cedc6059b0ff793b6",
+          "bytes": 118894,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/android/java/src/org/chromium/chrome/browser/tabmodel/TabCollectionTabModelImpl.java",
+          "sha256": "29b410cfc7be8ab65d443b6b93197cca8431ba5ad092d4e73d7f5f9ecb6a88e3"
+        },
+        {
+          "blob": "31f8c30cc2a86d623532efd6b0e75847ea591d21",
+          "bytes": 149132,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.java",
+          "sha256": "6d678a64209829289755b6403054dc4177a3d9dd19860378b7c798d21e0d16a5"
+        }
+      ]
+    },
+    {
+      "derivation": "adapted-copy",
+      "id": "renderer_tabs_messaging",
+      "local": [
+        {
+          "bytes": 5985,
+          "path": "engine/extension_apk/chromorph_content_renderer_client.cc",
+          "sha256": "6657a24dc560f13a020df52ddfe0683cfac27247e3ae492ffbfa1eb35810df80"
+        }
+      ],
+      "notes": [
+        "Register unmodified TabsHooksDelegate alongside CoreExtensionsRendererAPIProvider. MessageService owns port validation and disconnects for unavailable receivers."
+      ],
+      "upstream": [
+        {
+          "blob": "61c5d5ee2f398cba438ca8a17ef40e1c096439b5",
+          "bytes": 13290,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/renderer/extensions/api/chrome_extensions_renderer_api_provider.cc",
+          "sha256": "06a31b1729bf36d4595d016de3ae07fb0f48ef51f863ba470d6cab09928c75b2"
+        },
+        {
+          "blob": "cfcb28a085eba82fe204d89361a56f8be336eb8d",
+          "bytes": 7623,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/renderer/extensions/api/tabs_hooks_delegate.cc",
+          "sha256": "e61be1ceb94956d18e273104d1f4d3a6a982fd6131eaee02e90ecb11d5c2f64b"
+        },
+        {
+          "blob": "f2aaa16ea9a01633951ff038b4e4c38e37407e4b",
+          "bytes": 1971,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/renderer/extensions/api/tabs_hooks_delegate.h",
+          "sha256": "7ca23942445b89d82903431ed6a01a345fe2b2e47d4f4ea49b1ca7cb6bb33888"
+        },
+        {
+          "blob": "4f58d6e6dee2fd200a02a7f84a744309e99d2aa1",
+          "bytes": 63384,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/api/messaging/message_service.cc",
+          "sha256": "2fc9433e69cf34599f99fc2c43a24ae23d954a497aea5dae43605dc97d372a27"
+        }
+      ]
+    },
+    {
+      "derivation": "adapted-copy",
+      "id": "extension_settings_sync",
+      "local": [
+        {
+          "bytes": 4428,
+          "path": "engine/extension_apk/chromorph_sync_value_store_cache.cc",
+          "sha256": "7eb5f5b4a828c6f5d3232f1979799b493dfc5869067c51c1a1249f0afc8f5e4d"
+        },
+        {
+          "bytes": 38839,
+          "path": "engine/extension_apk/chromorph_extensions_browser_client.cc",
+          "sha256": "4d2330eb8e0b1efec144807cabd7dc7dca7dc144673bf0f937f3acc3af43ce88"
+        }
+      ],
+      "notes": [
+        "Compile the five upstream extension settings implementation units directly. Keep StorageFrontend, SyncStorageBackend, persistence and quota enforcement.",
+        "The adapted SyncValueStoreCache omits the browser profile sync startup request. This independent profile has no account or cloud sync service."
+      ],
+      "upstream": [
+        {
+          "blob": "320e3325561c3001447764eff927344750f89d9b",
+          "bytes": 2749,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/storage/setting_sync_data.cc",
+          "sha256": "3e25903bbe7aab42f6e7c242efa745f3949e9d9404884b9c9dd58481f2bf4e36"
+        },
+        {
+          "blob": "999323c4dee512f8850cca372894b28e1d8cb9cb",
+          "bytes": 2495,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/storage/setting_sync_data.h",
+          "sha256": "f37595b2cea99581abfc78e159794ff8ec002fc5ecaa91920e680f74cef66b61"
+        },
+        {
+          "blob": "a14684b4ce092645644fe04f639d50debc3d066a",
+          "bytes": 3794,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/storage/settings_sync_processor.cc",
+          "sha256": "e846074abe5342c8191408e15a08023306b0f4402f2ba153594f1286c8df0a2c"
+        },
+        {
+          "blob": "e9d84f74d241bf9cdfa01778b2825e456e6beb1b",
+          "bytes": 2723,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/storage/settings_sync_processor.h",
+          "sha256": "ba9c57d66b69d26bf9797a6daf4a4b8dfe70affb9c5beeae4adef559ac175bb0"
+        },
+        {
+          "blob": "add3ce2e26006c981d1c2aec750b933ac3f74c6e",
+          "bytes": 5060,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/storage/settings_sync_util.cc",
+          "sha256": "31838d2c00d7012bab1fcd1b9308517dd01db8f185598e1d744918ac2f43ed83"
+        },
+        {
+          "blob": "9aab548add5c8d2faa039e75613ad9734bb35dc2",
+          "bytes": 2643,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/storage/settings_sync_util.h",
+          "sha256": "349eab64803e8eee34d8ea6741095b8624a6c214a6359e336ed7ad39fd278127"
+        },
+        {
+          "blob": "6a2fa3c13a5077627220a204ed70b49879901f2d",
+          "bytes": 11522,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/storage/sync_storage_backend.cc",
+          "sha256": "4423c62b8866acccfe24c73337a4f3433868142ab06405851166c51904243a9c"
+        },
+        {
+          "blob": "8bc2b62dfd4199274633bee392466775e84262b6",
+          "bytes": 4347,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/storage/sync_storage_backend.h",
+          "sha256": "3787e100b1d4a881c2f350c1c1f58f094d3ca244220944fcee541b2a621ff050"
+        },
+        {
+          "blob": "e0bdc4c6d51a9f946df879ce1920fe9b78805826",
+          "bytes": 13591,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/storage/syncable_settings_storage.cc",
+          "sha256": "0a5971c5d4bd37c264a7c1a5c657ae8968f1b51024cb0e1045603ea0684fabfe"
+        },
+        {
+          "blob": "49d9551773daf3b794ae7556db33d9611cb740d0",
+          "bytes": 5322,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/storage/syncable_settings_storage.h",
+          "sha256": "098d3bd63ac8f9894910d55b668a8abf7ae5eae0a1e02935014feeb7d94297b5"
+        },
+        {
+          "blob": "48895fc817c1a785e35f191675a249bba134ecc1",
+          "bytes": 4290,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/storage/sync_value_store_cache.cc",
+          "sha256": "271453d19da9926ed789b1a59b102d778824e9b476e232a9ec43e3459ec9f6fd"
+        },
+        {
+          "blob": "c4599106e56aa3edab6b3849e8cfe923e31daaae",
+          "bytes": 2352,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/storage/sync_value_store_cache.h",
+          "sha256": "ba3849a6379f03901aa0769638471d9301337d0165e12a5d2b9fa50fd9a4fc20"
+        },
+        {
+          "blob": "68379696396e4c4f1736593715bbe709fa20df9f",
+          "bytes": 23024,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/chrome_extensions_api_client.cc",
+          "sha256": "f104b0b4baf1c4da1b526c134042a89f4c7d08d06b47fd3a9217db5d08b93c77"
+        }
+      ]
+    },
+    {
+      "derivation": "adapted-copy",
       "id": "extension_action_api",
       "local": [
         {
@@ -365,9 +875,9 @@
           "sha256": "2383337314d41fc4736fe25f913b4a840129c8bd6deddabbdce0bfdc498a3bf8"
         },
         {
-          "bytes": 20171,
+          "bytes": 20588,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPopupWindow.java",
-          "sha256": "6cc014b5e42ee3f90729174e41acf9e497ff64b01580e2147ed015617a68eb21"
+          "sha256": "d5e052b2e81dad33572d3a876418678a3570fab78c62be59f085ea3ccc629f9f"
         }
       ],
       "notes": [
@@ -851,6 +1361,11 @@
       "patch": "patches/chromorph/core/0004-webui-composebox-thorium-assert.patch",
       "required_for": "production",
       "sha256": "8613248ce6b7c5e7f702a52b7c39d18c2d1587991eae979bdc454f2d88d38c7d"
+    },
+    {
+      "patch": "patches/chromorph/core/0005-authenticated-remote-content-ports.patch",
+      "required_for": "production",
+      "sha256": "80032e7e172479b0dd8fc0e48dd01f4dd41780f5bacba7e21864ee4a44dbd07c"
     }
   ],
   "schema_version": 1

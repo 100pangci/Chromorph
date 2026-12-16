@@ -570,6 +570,23 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
         return result;
     }
 
+    /** A transfer cannot outlive its authenticated peer, even across resume. */
+    IpcPeer.Handler withCrxUpload(IpcPeer peer, IpcPeer.Handler next) {
+        CrxUpload upload = new CrxUpload();
+        peer.setClosedListener(reason -> upload.close());
+        return (method, params, token) -> {
+            if (!CapabilityIds.ENGINE_EXTENSION_INSTALL.equals(method)
+                    || params == null || !params.containsKey("crx_upload")) {
+                return next.handle(method, params, token);
+            }
+            requireReady(method);
+            checkCancelled(method, token);
+            File root = stagingRoot();
+            if ("begin".equals(params.get("crx_upload"))) deleteStaleStagedCrx(root);
+            return upload.handle(root, params, token, this::installCrxFile);
+        };
+    }
+
     /** Writes one base64 CRX3 into a fresh file under the staging root. */
     private String writeCrxFile(String encoded) throws IpcException {
         byte[] data;
@@ -1007,6 +1024,18 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
             throw new IpcException(IpcException.Code.CANCELLED,
                     what + " cancelled before the native read");
         }
+    }
+
+    Map<String, Object> exchangeContent(Map<String, Object> request, IpcPeer.CancelToken token,
+                                         IpcPeer peer) throws IpcException {
+        requireReady("engine.content.exchange");
+        return readNativeMap(() -> {
+            checkCancelled("engine.content.exchange", token);
+            if (!peer.isActive()) {
+                throw new IpcException(IpcException.Code.SESSION_INVALID, "detached host");
+            }
+            return ExtensionRuntimeServiceJni.get().nativeContentExchange(Json.write(request));
+        }, "engine.content.exchange");
     }
 
     private Map<String, Object> readNativeJson(Callable<String> call, String what)

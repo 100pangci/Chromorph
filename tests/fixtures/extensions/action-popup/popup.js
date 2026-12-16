@@ -8,6 +8,41 @@
 
 const RECORD_KEY = 'g7_popup';
 
+// This fixture holds only "storage". Never persist any browser identifiers,
+// URLs, titles or the number of tabs. Check the returned properties in situ.
+async function checkTabAccess() {
+  try {
+    const all = await chrome.tabs.query({});
+    const current = await chrome.tabs.query({currentWindow: true, active: true});
+    const host = await chrome.windows.getCurrent({populate: true});
+    const last = await chrome.windows.getLastFocused();
+    const sensitive = ['url', 'pendingUrl', 'title', 'favIconUrl'];
+    const filtered = await chrome.tabs.query({url: '<all_urls>'});
+    const unsupported = await chrome.tabs.query({discarded: true}).then(
+        () => false, () => true);
+    // This fixture has no content scripts. Chromium should disconnect a
+    // message port without a receiver, not return an "unknown API" error.
+    const disconnected = await chrome.tabs.sendMessage(current[0].id, {probe: true}).then(
+        () => false, error => error.message.includes('Receiving end does not exist'));
+    return {
+      ordered: all.length > 0 && all.every((t, i) =>
+        !t.incognito && t.index === i && Number.isInteger(t.id)),
+      current: current.length === 1 && current[0].active &&
+          all.filter(t => t.active).length === 1 &&
+          all[current[0].index]?.id === current[0].id,
+      window: host.id === current[0].windowId && last.id === host.id &&
+          !host.incognito && !last.tabs && host.tabs.length === all.length &&
+          host.tabs.every((t, i) => t.id === all[i].id),
+      scrubbed: [...all, ...current, ...host.tabs].every(t => sensitive.every(k => !(k in t))),
+      filtered: filtered.length === 0,
+      unsupported,
+      disconnected,
+    };
+  } catch {
+    return {failed: true};
+  }
+}
+
 function bump(field, callback) {
   chrome.storage.local.get({[RECORD_KEY]: {}}, (data) => {
     const record = data[RECORD_KEY] || {};
@@ -24,6 +59,7 @@ function bump(field, callback) {
 
 document.addEventListener('DOMContentLoaded', () => {
   bump('opens');
+  checkTabAccess().then(checks => chrome.storage.local.set({tab_checks: checks}));
 
   // Phase 8.2: the host IME edits this real DOM node through Chromium's own
   // ImeAdapter/InputConnection. The record is written by the popup document

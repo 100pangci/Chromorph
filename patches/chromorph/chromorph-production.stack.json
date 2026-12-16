@@ -1,11 +1,18 @@
 {
   "name": "chromorph-production",
-  "description": "Production compilation stack for the independent extension runtime: three Thorium patches the runtime closure actually needs, plus four Chromorph patches for GN parse/closure semantics. No browser-product-only patch and no test-only patch is in this stack. Each entry is upstream text, unchanged.",
+  "description": "Production GN, runtime and authenticated content-script port integration. No browser-product-only or test-only patch.",
   "base_dir": ".",
   "chromium_tag": "159.0.8154.58",
   "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
   "thorium_commit": "95f35c9152e0f8ee83f9d9d795a6aa59663377e4",
   "includes": ["thorium-runtime", "chromorph-core"],
-  "patches": [],
+  "patches": [
+    {
+      "patch": "patches/chromorph/core/0005-authenticated-remote-content-ports.patch",
+      "source": "chromorph",
+      "required_for": "production",
+      "note": "Allow a native embedder to supply a verified external frame and a tab receiver. Renderer sender validation, channel routing and lazy worker startup stay in MessageService."
+    }
+  ],
   "conditions": {}
 }

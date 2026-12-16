@@ -23,7 +23,8 @@ public final class HostIntegrationContractTest {
 
     private static int failures;
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        frameTreeIdentity();
         navigationMirrorIdentity();
         navigationMirrorPendingCorrelation();
         navigationMirrorPruning();
@@ -35,6 +36,47 @@ public final class HostIntegrationContractTest {
             System.exit(1);
         }
         System.out.println("OK");
+    }
+
+    private static Map<String, Object> branch(String id, String loader, String parent) {
+        return Map.of("frame", Map.of("id", id, "loaderId", loader,
+                "parentId", parent, "url", "https://example.test/repeated"));
+    }
+
+    private static Map<String, Object> tree(List<?> children) {
+        return Map.of("frame", Map.of("id", "main", "loaderId", "commit"),
+                "childFrames", children);
+    }
+
+    private static void frameTreeIdentity() throws Exception {
+        HostFrameTree frames = new HostFrameTree();
+        var child = branch("a", "document1", "main");
+        var sibling = branch("b", "document2", "main");
+        List<Object> pair = frames.children(tree(List.of(child, sibling)), "main", "commit", 3);
+        Map<?, ?> first = (Map<?, ?>) pair.get(0);
+        Map<?, ?> second = (Map<?, ?>) pair.get(1);
+        expect("same URL different frame", false, first.get("id").equals(second.get("id")));
+        expect("same URL different document", false,
+                first.get("document").equals(second.get("document")));
+        Map<?, ?> again = (Map<?, ?>) frames.children(tree(List.of(child)), "main", "commit", 2).get(0);
+        expect("stable aliases", first, again);
+        Map<?, ?> reloaded = (Map<?, ?>) frames.children(
+                tree(List.of(branch("a", "document3", "main"))), "main", "commit", 2).get(0);
+        expect("frame survives reload", first.get("id"), reloaded.get("id"));
+        expect("document expires on reload", false,
+                first.get("document").equals(reloaded.get("document")));
+        for (var invalid : List.of(tree(List.of(child, child)),
+                tree(List.of(branch("b", "doc", "unknown"))), tree(List.of()),
+                tree(List.of(branch("main", "doc", "main"))),
+                Map.<String, Object>of("frame", Map.of("id", "main", "loaderId", "stale"),
+                        "childFrames", List.of(child)))) {
+            try {
+                frames.children(invalid, "main", "commit", 2);
+                expect("invalid tree accepted", true, false);
+            } catch (java.io.IOException expected) {
+                // An incomplete or ambiguous tree is not a partial success.
+            }
+        }
     }
 
     // ------------------------------------------------------------------

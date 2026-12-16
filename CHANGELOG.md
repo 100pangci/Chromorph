@@ -7,6 +7,22 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-17　普通网页中的隔离脚本和双向消息
+
+- 通过 Chrome 实际提交、主框架和一次性随机值核验文档，为不同扩展创建各自的隔离执行环境。由 Chromium 的清单、权限、资源加载器及消息服务处理匹配、读取和投递。
+- 支持同进程框架树的只读查询。同文档导航沿用原执行环境，刷新重新匹配。卸载后旧消息通道失效。
+- 原版 Stylus 2.4.18 在两类受控 HTTP 网页上通过生产版冷启动、刷新、停用和再启用检查。另验证未匹配路径保持原样。测试用保存和删除通过验收版中的原版弹窗接口完成，未覆盖完整编辑器。
+
+[网页样式实测](artifacts/official-chrome-stylus-styles.json) · [制品与静态检查](artifacts/phase8-extension-content-static.json)
+
+### 2026-12-16　Phase 8.2 真机通过与首个原版第三方弹窗
+
+- 官方 Chrome 159 真机通过管理页导航 15 项、交互和权限 68 项、签名 CRX3 回归 20 项。修复 release 构建缺失 AX 测试接口、资源加载、选择控制器初始化和运行时销毁顺序问题。
+- 加入按鉴权会话隔离的分块 CRX3 传输，保留原生签名校验。接入上游离线 sync 存储、标签消息绑定，以及基于 Chrome 真实对象的只读标签、窗口和单框架查询。
+- 原版 Stylus 2.4.18 已验证安装、重启恢复、弹窗复选框状态往返和卸载。该轮未覆盖普通网页效果和扩展上下文菜单。
+
+[真机检查明细](artifacts/official-chrome-g82-159-device.json) · [制品与静态检查](artifacts/phase8-extension-g82-159-static.json) · [Stylus 实测](artifacts/official-chrome-third-party-stylus.json)
+
 ### Phase 8.2 — RemotePage 交互边界与宿主合同收口（2026-12-13/14）
 
 - 统一 RemotePage 交互边界：新增 loader 侧 `RemotePageBridge` /

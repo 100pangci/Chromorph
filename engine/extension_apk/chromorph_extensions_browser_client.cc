@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "engine/extension_apk/chromorph_extensions_browser_client.h"
+#include "ui/base/ui_base_switches.h"
 
 #include <memory>
 #include <optional>
@@ -13,6 +14,8 @@
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
+#include "chrome/browser/extensions/api/storage/sync_value_store_cache.h"
+#include "components/value_store/value_store_factory.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
@@ -21,6 +24,8 @@
 #include "engine/extension_apk/chromorph_extension_system.h"
 #include "engine/extension_apk/chromorph_extension_web_contents_observer.h"
 #include "engine/extension_apk/chromorph_management_api_delegate.h"
+#include "engine/extension_apk/chromorph_tabs_query.h"
+#include "engine/extension_apk/chromorph_content_world.h"
 #include "engine/extension_apk/extension_action_api.h"
 #include "extensions/browser/api/core_extensions_browser_api_provider.h"
 #include "extensions/browser/blocklist.h"
@@ -422,6 +427,13 @@ class ChromorphWebstorePrivateAPIDelegate
 // MessageService away from product-only delegate paths.
 class ChromorphMessagingDelegate : public extensions::MessagingDelegate {
  public:
+  std::unique_ptr<extensions::MessagePort> CreateRemoteTabReceiver(
+      content::BrowserContext* context, const extensions::ExtensionId& id,
+      const extensions::PortId& port, int tab, int frame,
+      const std::string& document, extensions::mojom::ChannelType type) override {
+    return HostContentReceiver(context, id, port, tab, frame, document, type);
+  }
+
   ChromorphMessagingDelegate() = default;
   ~ChromorphMessagingDelegate() override = default;
 
@@ -485,6 +497,7 @@ class ChromorphDeveloperPrivateAPIProvider
 
   void RegisterExtensionFunctions(ExtensionFunctionRegistry* registry) override {
     RegisterDeveloperPrivateFunctions(registry);
+    RegisterTabsQuery(registry);
   }
 };
 
@@ -507,24 +520,29 @@ class ChromorphExtensionsAPIClient : public extensions::ExtensionsAPIClient {
     return messaging_delegate_.get();
   }
 
-  // ManagementAPI's constructor unconditionally dereferences the delegate
-  // returned here; the base-class default is nullptr and crashes on the first
-  // chrome.management call from the extensions page.
+  void AddAdditionalValueStoreCaches(
+      content::BrowserContext* context,
+      const scoped_refptr<value_store::ValueStoreFactory>& factory,
+      extensions::SettingsChangedCallback observer,
+      std::map<extensions::settings_namespace::Namespace,
+               raw_ptr<extensions::ValueStoreCache, CtnExperimental>>* caches)
+      override {
+    (*caches)[extensions::settings_namespace::SYNC] =
+        new extensions::SyncValueStoreCache(factory, std::move(observer),
+                                            context->GetPath());
+  }
+
+  // ManagementAPI takes unique ownership of this factory result. Each new
+  // BrowserContext needs its own delegate, even on same-process rebind.
   extensions::ManagementAPIDelegate* CreateManagementAPIDelegate()
       const override {
-    if (!management_api_delegate_) {
-      management_api_delegate_ =
-          std::make_unique<ChromorphManagementAPIDelegate>();
-    }
-    return management_api_delegate_.get();
+    return new ChromorphManagementAPIDelegate();
   }
 
  private:
   std::unique_ptr<ChromorphWebstorePrivateAPIDelegate>
       webstore_private_api_delegate_;
   std::unique_ptr<extensions::MessagingDelegate> messaging_delegate_;
-  mutable std::unique_ptr<ChromorphManagementAPIDelegate>
-      management_api_delegate_;
 };
 
 // The standalone runtime has no enterprise policy or extension management
@@ -672,7 +690,7 @@ void ChromorphExtensionsBrowserClient::SetMainContext(
   main_context_ = context;
 }
 
-void ChromorphExtensionsBrowserClient::ClearMainContext() {
+void ChromorphExtensionsBrowserClient::DetachContextObservers() {
   // The router observes keyed services owned by the context; it must go first.
   developer_private_event_router_.reset();
   // The trackers observe the ExtensionRegistry and the blocklist keeps a raw
@@ -680,6 +698,9 @@ void ChromorphExtensionsBrowserClient::ClearMainContext() {
   install_stage_tracker_.reset();
   install_tracker_.reset();
   blocklist_.reset();
+}
+
+void ChromorphExtensionsBrowserClient::ClearMainContext() {
   main_context_ = nullptr;
 }
 
@@ -987,7 +1008,9 @@ ChromorphExtensionsBrowserClient::GetInstallStageTracker(
 }
 
 std::string ChromorphExtensionsBrowserClient::GetApplicationLocale() {
-  return "en-US";
+  auto locale = base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
+      switches::kLang);
+  return locale.empty() ? "en-US" : locale;
 }
 
 }  // namespace chromorph

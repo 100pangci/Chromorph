@@ -21,8 +21,11 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import io
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -77,6 +80,7 @@ DRIVER_SOURCES = [
     HERE / "RestoreCheckActivity.java",
     HERE / "CrxInstallActivity.java",
     HERE / "CrxRestoreActivity.java",
+    HERE / "PackageProbeActivity.java",
     HERE / "ActionBadgeActivity.java",
     HERE / "ActionBadgeCleanupActivity.java",
     HERE / "ActionPopupActivity.java",
@@ -202,8 +206,33 @@ def write_crx_fixture_java(out: Path) -> Path:
     return target
 
 
+def package_assets(path: Path, expected_id: str) -> tuple[bytes, str]:
+    """Keep the vendor's signed file byte-for-byte, including the CRX header."""
+    if not re.fullmatch("[a-p]{32}", expected_id):
+        raise cc.CemError("--expected-id must be the published extension id")
+    if not path.is_file() or not 12 < path.stat().st_size <= 32 * 1024 * 1024:
+        raise cc.CemError("missing or oversized CRX3 package")
+    data = path.read_bytes()
+    if not data.startswith(b"Cr24\x03\x00\x00\x00"):
+        raise cc.CemError("expected a signed CRX3 file")
+    # Only extract metadata for assertions. Chromium verifies the signature,
+    # unpacks the archive and parses the actual manifest at install time.
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            if zf.getinfo("manifest.json").file_size > 1024 * 1024:
+                raise cc.CemError("oversized manifest")
+            manifest = json.loads(zf.read("manifest.json").decode("utf-8-sig"))
+            version = manifest["version"]
+    except (KeyError, ValueError, TypeError, zipfile.BadZipFile) as error:
+        raise cc.CemError("cannot read CRX version") from error
+    worker = bool((manifest.get("background") or {}).get("service_worker"))
+    return data, json.dumps({"id": expected_id, "version": version, "size": len(data),
+                             "declares_worker": worker,
+                             "sha256": hashlib.sha256(data).hexdigest()})
+
+
 def build(debug: bool, engine_package: str, engine_action: str,
-          engine_build_id: str) -> Path:
+          engine_build_id: str, crx: Path | None = None, expected_id: str = "") -> Path:
     del debug  # Only a debug-signed test build exists.
     out = OUT_ROOT
     if out.exists():
@@ -254,6 +283,10 @@ def build(debug: bool, engine_package: str, engine_action: str,
     with zipfile.ZipFile(unsigned, "a") as zf:
         for entry in sorted(dex.glob("classes*.dex")):
             zf.write(entry, entry.name)
+        if crx is not None:
+            data, metadata = package_assets(crx, expected_id)
+            zf.writestr("assets/probe.crx", data)
+            zf.writestr("assets/probe.json", metadata)
 
     aligned = bm.step_align(tc, out, unsigned)
     final = OUT_ROOT / "ipc-driver-debug.apk"
@@ -265,6 +298,8 @@ def build(debug: bool, engine_package: str, engine_action: str,
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Build the M3 IPC driver APK")
     parser.add_argument("--debug", action="store_true")
+    parser.add_argument("--crx", type=Path, help="embed an unmodified CRX3 for the package probe")
+    parser.add_argument("--expected-id", default="", help="published ID of the optional CRX3")
     parser.add_argument("--engine-package",
                         default=read_runtime_const("PACKAGE"))
     parser.add_argument("--engine-action",
@@ -272,9 +307,11 @@ def main(argv=None) -> int:
     parser.add_argument("--engine-build-id",
                         default=read_runtime_const("ENGINE_BUILD_ID"))
     args = parser.parse_args(argv)
+    if bool(args.crx) != bool(args.expected_id):
+        parser.error("--crx and --expected-id must be specified together")
     try:
         final = build(True, args.engine_package, args.engine_action,
-                      args.engine_build_id)
+                      args.engine_build_id, args.crx, args.expected_id)
         cc.ok(f"APK ready: {cc.rel(final)} ({cc.human_size(final.stat().st_size)})")
         return 0
     except cc.CemError as exc:

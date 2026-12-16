@@ -179,7 +179,9 @@ final class RemoteAccessibilityProvider extends AccessibilityNodeProvider {
         info.setBoundsInScreen(screenBounds(node.bounds[0], node.bounds[1],
                 node.bounds[2], node.bounds[3]));
         for (int action : node.actions) {
-            info.addAction(action);
+            // addAction(int) takes a legacy bit mask. Chromium also exposes
+            // framework resource IDs (e.g. ACTION_SHOW_ON_SCREEN).
+            info.addAction(new AccessibilityNodeInfo.AccessibilityAction(action, null));
         }
         info.setClickable((node.flags & FLAG_CLICKABLE) != 0);
         info.setLongClickable((node.flags & FLAG_LONG_CLICKABLE) != 0);
@@ -210,6 +212,10 @@ final class RemoteAccessibilityProvider extends AccessibilityNodeProvider {
         Node node = mNodes.get(virtualViewId);
         if (node == null) {
             return false;
+        }
+        if (action == AccessibilityNodeInfo.ACTION_CLICK) {
+            Log.i(TAG, "CEM remote page AX click: page=" + mBridge.pageId()
+                    + " node=" + virtualViewId);
         }
         if (action == AccessibilityNodeInfo.ACTION_CLICK
                 || action == AccessibilityNodeInfo.ACTION_FOCUS
@@ -451,8 +457,17 @@ final class RemoteAccessibilityProvider extends AccessibilityNodeProvider {
         mGeneration = mBridge.documentGeneration();
         if (changed) {
             mContentHash = hash;
+            int clicks = 0;
+            for (Node node : next.values()) {
+                for (int action : node.actions) {
+                    if (action == AccessibilityNodeInfo.ACTION_CLICK) {
+                        clicks++;
+                        break;
+                    }
+                }
+            }
             Log.i(TAG, "CEM remote page AX snapshot: page=" + mBridge.pageId()
-                    + " nodes=" + next.size() + " roots=" + roots.size());
+                    + " nodes=" + next.size() + " roots=" + roots.size() + " clicks=" + clicks);
             mBridge.sendAccessibilityContentChanged();
         }
     }

@@ -14,6 +14,7 @@ import org.cem.loader.annotations.Nullable;
 import org.cem.loader.capability.CapabilityIds;
 import org.cem.loader.capability.HostObjectRegistry;
 import org.cem.loader.ipc.IpcPeer;
+import org.cem.loader.ipc.IpcException;
 import org.cem.loader.ipc.Json;
 
 import java.lang.ref.WeakReference;
@@ -30,7 +31,9 @@ import java.util.WeakHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import de.robv.android.xposed.XC_MethodHook;
@@ -82,9 +85,18 @@ public final class HostTabBridge {
         public final int entryCount;
         public final int transitionType;
         public final String url;
+        private final WeakReference<Object> contents;
+        final String documentId;
 
         CommitInfo(long navigationGeneration, long documentGeneration, int entryIndex,
-                   int entryCount, int transitionType, String url) {
+                   int entryCount, int transitionType, String url, Object webContents,
+                   @Nullable CommitInfo sameDocument) {
+            contents = new WeakReference<>(webContents);
+            // The independent runtime cannot own DocumentUserData on Chrome's
+            // RenderFrameHost. Allocate an opaque ID on the observed commit.
+            documentId = sameDocument != null && sameDocument.contents.get() == webContents
+                    ? sameDocument.documentId
+                    : java.util.UUID.randomUUID().toString().replace("-", "");
             this.navigationGeneration = navigationGeneration;
             this.documentGeneration = documentGeneration;
             this.entryIndex = entryIndex;
@@ -298,6 +310,8 @@ public final class HostTabBridge {
             }
             sGurlAccessors = stringAccessors(gurl);
             sLoader = loader;
+            HostTabQuery.install(loader, tabImpl);
+            HostFrameQuery.install(loader);
             resolveHostNavigation(tabImpl, loader);
             // Chrome 158's post-commit Java surface is the content library's
             // NavigationHandle/WebContentsObserverProxy pair, both kept under
@@ -353,6 +367,7 @@ public final class HostTabBridge {
     /** Called by the attachment when a live engine session becomes active. */
     public static void onEngineAttached(@NonNull IpcPeer peer) {
         sPeer = peer;
+        ContentScriptHost.attached(peer);
         Log.i(TAG, "CEM tab bridge attached to engine session " + peer.sessionId());
         // Tabs observed before the engine attached were never delivered. Resend
         // their current state as created events; HostObjectRegistry has already
@@ -371,7 +386,33 @@ public final class HostTabBridge {
     /** Called when the engine session is gone; events stop instead of queuing. */
     public static void onEngineDetached(String reason) {
         sPeer = null;
+        ContentScriptHost.detached();
         Log.i(TAG, "CEM tab bridge detached from engine: " + reason);
+    }
+
+    /** Only the current, authenticated engine can request a fresh tab-model read. */
+    public static Map<String, Object> queryTabs(IpcPeer peer, IpcPeer.CancelToken token,
+                                                Map<String, Object> params)
+            throws IpcException {
+        if (peer != sPeer || !peer.isActive() || token.isCancelled()) {
+            throw new IpcException(IpcException.Code.SESSION_INVALID, "inactive tab session");
+        }
+        FutureTask<Map<String, Object>> snapshot = new FutureTask<>(() -> HostTabQuery.read(params));
+        MAIN.post(snapshot);
+        try {
+            Map<String, Object> result = snapshot.get(1500, TimeUnit.MILLISECONDS);
+            if (params.containsKey("framesFor")) ContentScriptHost.completeFrames(peer, result);
+            if (peer != sPeer || !peer.isActive() || token.isCancelled()) {
+                throw new IpcException(IpcException.Code.SESSION_INVALID, "stale tab session");
+            }
+            return result;
+        } catch (IpcException error) {
+            throw error;
+        } catch (Exception e) {
+            snapshot.cancel(false);
+            if (e.getCause() instanceof IpcException) throw (IpcException) e.getCause();
+            throw new IpcException(IpcException.Code.NOT_AVAILABLE, "unverified host frame tree");
+        }
     }
 
     /** Latest snapshot of the live tabs; used by the page bridge. */
@@ -736,7 +777,8 @@ public final class HostTabBridge {
                     : previous.documentGeneration + (sameDocument ? 0L : 1L);
             int entryIndex = entry == null ? HostTabContext.UNKNOWN_INDEX : entry.index;
             int entryCount = entry == null ? 0 : entry.count;
-            commit = new CommitInfo(navGen, docGen, entryIndex, entryCount, transition, url);
+            commit = new CommitInfo(navGen, docGen, entryIndex, entryCount, transition, url,
+                    info.webContents, sameDocument ? previous : null);
             COMMITS.put(tab, commit);
             state.navigationGeneration = navGen;
             state.documentGeneration = docGen;
@@ -747,41 +789,42 @@ public final class HostTabBridge {
             state.webContents = info.webContents;
         }
         validateGoToResult(tab, commit, entry);
+        if (info.sawStart && info.sameDocument) {
+            ContentScriptHost.sameDocument(tab, commit);
+        } else {
+            ContentScriptHost.committed(tab, commit);
+        }
         Log.d(TAG, "CEM host commit " + commit + " sameDocument="
                 + (info.sawStart && info.sameDocument)
                 + (entry == null ? " entry=unavailable" : ""));
     }
 
-    /** Finds the tracked tab state whose current WebContents is {@code webContents}. */
+    /** Resolve a finish against a live WebContents, including before the first poll. */
     @Nullable
     private static TabState stateForWebContents(@Nullable Object webContents) {
-        if (webContents == null) {
-            return null;
+        if (webContents == null) return null;
+        List<Object> tracked;
+        synchronized (TABS) {
+            tracked = new ArrayList<>(TABS.keySet());
         }
+        Object match = null;
+        for (Object tab : tracked) {
+            if (tab == null || invoke(sGetWebContents, tab) != webContents) continue;
+            if (match != null) return null;
+            match = tab;
+        }
+        if (match == null || !Boolean.FALSE.equals(invoke(sIsIncognito, match))) return null;
+        // A fast first load can commit between the TabImpl constructor and
+        // the first poll. Use the normal registration path for this tab only.
+        if (TABS.get(match) == null) pollTabs(Collections.singletonList(match));
         synchronized (LOCK) {
-            for (TabState state : STATES.values()) {
-                if (state.removed) {
-                    continue;
-                }
-                if (state.webContents == webContents) {
-                    return state;
-                }
-                Object tab = state.tab.get();
-                if (tab == null) {
-                    continue;
-                }
-                try {
-                    Object current = invoke(sGetWebContents, tab);
-                    if (current == webContents) {
-                        state.webContents = webContents;
-                        return state;
-                    }
-                } catch (Throwable ignored) {
-                    // The tab is being torn down; its state is not a match.
-                }
+            TabState state = TABS.get(match);
+            if (state == null || state.removed || state.logicalId == 0L
+                    || state.tab.get() != match || invoke(sGetWebContents, match) != webContents) {
+                return null;
             }
+            return state;
         }
-        return null;
     }
 
     /**
@@ -1302,7 +1345,7 @@ public final class HostTabBridge {
             // unknown commit as a new document is the fail-closed direction:
             // it can only revoke authority, never preserve it across a commit.
             long docGen = previous == null ? 1L : previous.documentGeneration + 1;
-            commit = new CommitInfo(navGen, docGen, index, count, transition, url);
+            commit = new CommitInfo(navGen, docGen, index, count, transition, url, webContents, null);
             COMMITS.put(tab, commit);
             if (state != null) {
                 state.navigationGeneration = navGen;
@@ -1321,6 +1364,38 @@ public final class HostTabBridge {
     @Nullable
     public static CommitInfo commitOf(@Nullable Object tab) {
         return tab == null ? null : COMMITS.get(tab);
+    }
+
+    /** Sensitive API fields require the original tab, document and current entry. */
+    @Nullable
+    static CommitInfo verifiedCommit(Object tab) {
+        CommitInfo commit = commitOf(tab);
+        if (commit == null || commit.entryIndex < 0 || commit.documentGeneration <= 0) return null;
+        Object contents = commit.contents.get();
+        if (contents == null || contents != invoke(sGetWebContents, tab)) return null;
+        EntrySnapshot entry = readCommittedEntry(tab, commit.url);
+        return entry != null && entry.index == commit.entryIndex && commitOf(tab) == commit
+                ? commit : null;
+    }
+
+    @Nullable
+    static Integer primaryFrameProcess(Object tab, CommitInfo commit, Map<String, Object> tree)
+            throws ReflectiveOperationException {
+        Object contents = commit.contents.get();
+        if (contents == null || contents != invoke(sGetWebContents, tab)) return null;
+        Integer process = HostFrameQuery.primaryProcess(contents, tree);
+        return verifiedCommit(tab) == commit ? process : null;
+    }
+
+    static int regularTabId(Object tab) {
+        if (!Boolean.FALSE.equals(invoke(sIsIncognito, tab))) return -1;
+        Object id = invoke(sGetId, tab);
+        return id instanceof Integer ? (int) id : -1;
+    }
+
+    static boolean markContentFrame(Object tab, CommitInfo commit, String key, String value) {
+        if (regularTabId(tab) < 0 || verifiedCommit(tab) != commit) return false;
+        return HostFrameQuery.mark(commit.contents.get(), key, value);
     }
 
     /**
@@ -1408,6 +1483,10 @@ public final class HostTabBridge {
         synchronized (TABS) {
             tabs = new ArrayList<>(TABS.keySet());
         }
+        pollTabs(tabs);
+    }
+
+    private static void pollTabs(List<Object> tabs) {
         for (Object tab : tabs) {
             TabState state;
             int hostId;
@@ -1514,6 +1593,7 @@ public final class HostTabBridge {
                         // TabImpl; release the page-bridge record now instead
                         // of waiting for a later poll.
                         HostPageBridge.onTabRemoved(state.logicalId, state.generation);
+                        ContentScriptHost.removed(hostId);
                         emit("tabs.onRemoved", removedArgs(hostId, state.logicalId));
                         // The generation history lives in HostObjectRegistry;
                         // the snapshot row itself must not accumulate for every

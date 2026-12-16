@@ -32,6 +32,7 @@
 #include "extensions/browser/extensions_browser_client.h"
 #include "extensions/common/extensions_client.h"
 #include "ui/base/resource/resource_bundle.h"
+#include "ui/base/ui_base_switches.h"
 
 namespace chromorph {
 
@@ -139,8 +140,29 @@ void ExtensionMainDelegate::InitializeResourceBundle() {
   }
 
   base::File android_pak_file(pak_fd);
-  ui::ResourceBundle::InitSharedInstanceWithPakFileRegion(
-      android_pak_file.Duplicate(), pak_region);
+  int locale_fd = global_descriptors->MaybeGet(kExtensionLocalePakDescriptor);
+  const auto* command = base::CommandLine::ForCurrentProcess();
+  if (locale_fd < 0 && !command->HasSwitch(switches::kProcessType)) {
+    const auto locale = command->GetSwitchValueASCII(switches::kLang);
+    if (locale == "zh-CN" || locale == "zh-TW") {
+      base::MemoryMappedFile::Region region;
+      locale_fd = base::android::OpenApkAsset(
+          "assets/chromorph_strings_" + locale + ".pak", &region);
+      CHECK_GE(locale_fd, 0) << "Missing runtime language pack " << locale;
+      global_descriptors->Set(kExtensionLocalePakDescriptor, locale_fd, region);
+    }
+  }
+  if (locale_fd >= 0) {
+    ui::ResourceBundle::InitSharedInstanceWithPakFileRegion(
+        base::File(locale_fd),
+        global_descriptors->GetRegion(kExtensionLocalePakDescriptor));
+    ui::ResourceBundle::GetSharedInstance()
+        .LoadAdditionalLocaleDataWithPakFileRegion(android_pak_file.Duplicate(),
+                                                   pak_region);
+  } else {
+    ui::ResourceBundle::InitSharedInstanceWithPakFileRegion(
+        android_pak_file.Duplicate(), pak_region);
+  }
   ui::ResourceBundle::GetSharedInstance().AddDataPackFromFileRegion(
       std::move(android_pak_file), pak_region, ui::k100Percent);
 }

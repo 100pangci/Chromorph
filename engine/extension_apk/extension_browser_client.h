@@ -29,6 +29,10 @@ class ExtensionBrowserClient : public content::ContentBrowserClient {
   ExtensionBrowserClient& operator=(const ExtensionBrowserClient&) = delete;
 
   // content::ContentBrowserClient:
+#if defined(CHROMORPH_TEST_DEVTOOLS)
+  std::unique_ptr<content::DevToolsManagerDelegate>
+  CreateDevToolsManagerDelegate() override;
+#endif
   std::unique_ptr<content::BrowserMainParts> CreateBrowserMainParts(
       bool is_integration_test) override;
   bool IsHandledURL(const GURL& url) override;
