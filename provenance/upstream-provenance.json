@@ -20,9 +20,9 @@
           "sha256": "4d2330eb8e0b1efec144807cabd7dc7dca7dc144673bf0f937f3acc3af43ce88"
         },
         {
-          "bytes": 29220,
+          "bytes": 30214,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
-          "sha256": "0e5d964c1a4844b8b2a6c5fa103d81652dd911147416fc0a78be3b76cca8d31b"
+          "sha256": "52536fb21884882ae6ef23104698a538fa524ec45f11d071eb2176803ff030f7"
         },
         {
           "bytes": 51523,
@@ -30,9 +30,14 @@
           "sha256": "91fd329e75c8cffce9eaed685aa45f18c710428f151455b1986fb647422990a1"
         },
         {
-          "bytes": 18886,
+          "bytes": 19426,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
-          "sha256": "9967f80fcb0730fe121c8c9077fd7e6fccd393244b76331d42b62689e8a11e6d"
+          "sha256": "f7e1f6872b6977498198629e287421397b1e1a8dcdf85e17f34d006cd7cec04c"
+        },
+        {
+          "bytes": 25684,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrFetchExecutor.java",
+          "sha256": "2dcc27a0b1c0983c7340def09934e7c010ac3cb27b18fb139e6c008609b7bf95"
         },
         {
           "bytes": 5055,
@@ -41,7 +46,7 @@
         }
       ],
       "notes": [
-        "Use manifest, UserScript and PermissionsData decisions from the enabled extension. Load signed files through Chromium. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests."
+        "Use manifest, UserScript and PermissionsData decisions from the enabled extension. Load signed files through Chromium. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
       ],
       "upstream": [
         {
@@ -139,19 +144,19 @@
       "id": "debug_extension_target_inspection",
       "local": [
         {
-          "bytes": 13930,
+          "bytes": 14447,
           "path": "engine/extension_apk/extension_browser_client.cc",
-          "sha256": "2ed6c36420084d9754df354f698621a1dae0b70264230f78e0237b0c0664cb99"
+          "sha256": "fc7eccde9ad455dcde23650d61b1f2baf417e02452c8ac12ed7cf48faed0432b"
         },
         {
-          "bytes": 3570,
+          "bytes": 3775,
           "path": "engine/extension_apk/extension_browser_client.h",
-          "sha256": "8b0c02d38082471d8456d47a8172e58721f7d23cee87f563fb49143f72d398c6"
+          "sha256": "dd33fd1771dd3e1824820f906a880bac4907f84d44254c5bc640630828b50c28"
         },
         {
-          "bytes": 125540,
+          "bytes": 125954,
           "path": "engine/extension_apk/extension_runtime_jni.cc",
-          "sha256": "f20c3c73a16bf259a23126012a022d7af2d1f5a4345d8bc43d817245f91cf9bd"
+          "sha256": "ad8ef16a419bbb02c3cab6a1b1645d038789b62ff32400e54ea195472a07c553"
         },
         {
           "bytes": 18768,
@@ -194,19 +199,74 @@
       "id": "host_tabs_query",
       "local": [
         {
-          "bytes": 13936,
+          "bytes": 21642,
           "path": "engine/extension_apk/chromorph_tabs_query.cc",
-          "sha256": "d56962c1d47b8694b028b0910a5b60d04d8538f64ef815558c92e160203745e6"
+          "sha256": "c590166a4fc2f8383f64125304704b2f5026ce9a51cab92f8b8a14fa521d737c"
         },
         {
-          "bytes": 587,
+          "bytes": 1238,
           "path": "engine/extension_apk/chromorph_tabs_query.h",
-          "sha256": "aac9111e286e9aa0b52ff72b2475bafd0bcfa918670ca50e4b3eef40c8ca13d2"
+          "sha256": "26b163201717f5d59f5fece983531ae4e2671cba0909c9784826548b27a610a9"
         },
         {
-          "bytes": 11761,
+          "bytes": 3856,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/host/ExtensionsUrl.java",
+          "sha256": "807a413a7edd1da64493ac3755f35787a5110462bd5b0abf6b9e0531ea70f8c6"
+        },
+        {
+          "bytes": 51313,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabPage.java",
+          "sha256": "734902b91f979d3f84d418f4ee6cd06a641c041bae3e766866fb4914c57f7200"
+        },
+        {
+          "bytes": 59960,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/IpcExtensionsDataSource.java",
+          "sha256": "a468cf62d8ad929e2a71b9db2d97e888fd96c157cf2cf47781f6caef7d37369a"
+        },
+        {
+          "bytes": 18236,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsDataSource.java",
+          "sha256": "55f1b7a4ca7e8432832eda48f9d73b5fe30cae480d3a0208d6a9426b251f5eb7"
+        },
+        {
+          "bytes": 6770,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/capability/CapabilityIds.java",
+          "sha256": "540647548cd4da6e2a2da98f2eee1bfea34503d8fabe2e66bb7f3fdadd5fadb6"
+        },
+        {
+          "bytes": 59183,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ipc/IpcPeer.java",
+          "sha256": "31344127c9a1fb58b3a4fce65a74764a25d44f39d130a4a3671f49949a316e2f"
+        },
+        {
+          "bytes": 30214,
+          "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
+          "sha256": "52536fb21884882ae6ef23104698a538fa524ec45f11d071eb2176803ff030f7"
+        },
+        {
+          "bytes": 125954,
+          "path": "engine/extension_apk/extension_runtime_jni.cc",
+          "sha256": "ad8ef16a419bbb02c3cab6a1b1645d038789b62ff32400e54ea195472a07c553"
+        },
+        {
+          "bytes": 14447,
+          "path": "engine/extension_apk/extension_browser_client.cc",
+          "sha256": "fc7eccde9ad455dcde23650d61b1f2baf417e02452c8ac12ed7cf48faed0432b"
+        },
+        {
+          "bytes": 3775,
+          "path": "engine/extension_apk/extension_browser_client.h",
+          "sha256": "dd33fd1771dd3e1824820f906a880bac4907f84d44254c5bc640630828b50c28"
+        },
+        {
+          "bytes": 22260,
+          "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionPopupController.java",
+          "sha256": "59369210011e716c38716c5aee03cd1a634c98da1a368c85de35405f48512dc3"
+        },
+        {
+          "bytes": 15238,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostTabQuery.java",
-          "sha256": "f509a4d58db820bcd7ac92a6b7ff300287ca9b45b68eca46f491c3ade3b5ccdc"
+          "sha256": "ea9efc809142ffdbef1bb7900f83dbc830de3507f0512e2cb326add8d0471cda"
         },
         {
           "bytes": 7333,
@@ -219,20 +279,52 @@
           "sha256": "a084bdb34a557c835f1412874eb1ea55102734086639fbbd12686ee886dd1e1c"
         },
         {
-          "bytes": 13743,
+          "bytes": 13924,
           "path": "loader/lsposed/src/main/java/org/cem/loader/engine/EngineBridge.java",
-          "sha256": "7a44b1d1c36688429665f9c07f0e07437defa4e895f143f4261617488bb67ff2"
+          "sha256": "a2cea98ede63138e5be457ab738ecb4ac4f9229bbc24a90df53a809697696c73"
         },
         {
-          "bytes": 123808,
+          "bytes": 125038,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
-          "sha256": "03232068a03cc189eb103574e39468b062d8c9bf64b734256107713a98786531"
+          "sha256": "9677a687755ef1d26e9ca69ba26fca02699f67fd48a43e89c80050df36db027d"
         }
       ],
       "notes": [
-        "Use generated tabs.query and windows parameters, URLPatternSet and PermissionsData. Replace browser-window enumeration with a fresh authenticated Android TabModel read. Only one unambiguous regular window is supported. Require a verified single-process RenderFrameHost tree for webNavigation, resolve child edges via the authenticated primary document's Page.getFrameTree and use an opaque document token scoped to the host commit, never a native pointer."
+        "Use generated tabs.create, tabs.query and windows parameters, URLPatternSet and PermissionsData. Allow only the caller's own foreground document in a new regular tab. Bind a one-use ticket to the authenticated host and TabCreator result. Restrict navigation and resolve tabs.getCurrent with the bound WebContents, enabled extension instance and a fresh host tab snapshot. Replace browser-window enumeration with a fresh authenticated Android TabModel read. Only one unambiguous regular window is supported. Require a verified single-process RenderFrameHost tree for webNavigation, resolve child edges via the authenticated primary document's Page.getFrameTree and use an opaque document token scoped to the host commit, never a native pointer."
       ],
       "upstream": [
+        {
+          "blob": "740df2c882e72702ad0fa3c537413be3a01437a1",
+          "bytes": 11766,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/public/browser/navigation_throttle.h",
+          "sha256": "df38f03fd97e783475c02dd1ac2037c328fdee5def52bbf49c88f0e8f6428a79"
+        },
+        {
+          "blob": "50aa101a5c9bbc16392541918a1e0c3687af0ddc",
+          "bytes": 95415,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/public/browser/web_contents.h",
+          "sha256": "02cefd2a9a2a84894f4cfdc976f4bb0982af4d87f750e841561defd6e3aca9e9"
+        },
+        {
+          "blob": "545b651edba6aff5d80588f7603b06c527ad3af8",
+          "bytes": 2143,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/view_type_utils.cc",
+          "sha256": "1482687ccc05247e3f3f11674a6599e761044c86f6e4b56830814b03a287a660"
+        },
+        {
+          "blob": "e8dd485f6d446b43c79be8de01004fdb57a9d58e",
+          "bytes": 39818,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/android/java/src/org/chromium/chrome/browser/tabmodel/ChromeTabCreator.java",
+          "sha256": "67cdd7c21c49fdb28f32311838911d4486f7bc729bae92c7127805304cc889de"
+        },
         {
           "blob": "aabe403010d1b27e3d7f44e472ef948cafd41123",
           "bytes": 121494,
@@ -870,9 +962,9 @@
           "sha256": "a507796efeb85ee566dba6b9db5c6d23fb2b6c808d08df743ad9e212b8f22bff"
         },
         {
-          "bytes": 22196,
+          "bytes": 22260,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionPopupController.java",
-          "sha256": "2383337314d41fc4736fe25f913b4a840129c8bd6deddabbdce0bfdc498a3bf8"
+          "sha256": "59369210011e716c38716c5aee03cd1a634c98da1a368c85de35405f48512dc3"
         },
         {
           "bytes": 20588,

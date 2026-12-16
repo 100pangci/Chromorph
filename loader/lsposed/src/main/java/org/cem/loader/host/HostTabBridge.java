@@ -415,6 +415,29 @@ public final class HostTabBridge {
         }
     }
 
+    public static Map<String, Object> createExtensionTab(IpcPeer peer, IpcPeer.CancelToken token,
+                                                         Map<String, Object> params)
+            throws IpcException {
+        FutureTask<Map<String, Object>> open = new FutureTask<>(() -> {
+            if (peer != sPeer || !peer.isActive() || token.isCancelled()) {
+                throw new IpcException(IpcException.Code.SESSION_INVALID, "stale create request");
+            }
+            return HostTabQuery.createDocument(peer, params);
+        });
+        MAIN.post(open);
+        try {
+            return open.get(2000, TimeUnit.MILLISECONDS);
+        } catch (Exception error) {
+            open.cancel(false);
+            throw new IpcException(IpcException.Code.NOT_AVAILABLE, "cannot create an extension tab");
+        }
+    }
+
+    public static String documentTicket(Object tab, String url, IpcPeer peer) {
+        return peer == null || peer != sPeer || !peer.isActive() ? null
+                : HostTabQuery.documentTicket(tab, url, peer);
+    }
+
     /** Latest snapshot of the live tabs; used by the page bridge. */
     @NonNull
     public static List<TabView> snapshot() {
@@ -2259,12 +2282,16 @@ public final class HostTabBridge {
             MAIN.post(() -> openNewTab(activity, url, useCurrentTabAsParent));
             return true;
         }
+        return createTab(activity, url, useCurrentTabAsParent) != null;
+    }
+
+    static Object createTab(Activity activity, String url, boolean useCurrentTabAsParent) {
         try {
             resolveTabCreator(activity);
             if (sCreator == null) {
                 Log.i(TAG, "CEM host tab creation unavailable: no TabCreator-shaped getter on "
                         + activity.getClass().getName());
-                return false;
+                return null;
             }
             Object params = newLoadUrlParams(url, PAGE_TRANSITION_AUTO_TOPLEVEL);
             Object parent = useCurrentTabAsParent ? parentTabForNewTab() : null;
@@ -2280,7 +2307,7 @@ public final class HostTabBridge {
                         TAB_LAUNCH_TYPE_FROM_CHROME_UI, parent);
             } else {
                 Log.i(TAG, "CEM host tab creation unavailable: creator has no createNewTab shape");
-                return false;
+                return null;
             }
             Log.i(TAG, "CEM host tab created via TabCreator: url=" + url
                     + " parent=" + (parent != null)
@@ -2293,10 +2320,10 @@ public final class HostTabBridge {
                 }
                 notifyActiveUrls();
             }, 120);
-            return true;
+            return created;
         } catch (Throwable t) {
             Log.w(TAG, "CEM host tab creation failed: " + url, t);
-            return false;
+            return null;
         }
     }
 

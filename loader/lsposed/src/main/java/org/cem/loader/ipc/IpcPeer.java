@@ -152,7 +152,7 @@ public final class IpcPeer {
 
     private Authenticator authenticator;
     private Handler handler;
-    private String reverseMethod;
+    private final Map<String, Handler> hostHandlers = new HashMap<>();
     private SubscriptionPolicy subscriptionPolicy;
     private CapabilitiesSupplier capabilitiesSupplier;
     private Executor dispatchExecutor = new Executor() {
@@ -377,15 +377,14 @@ public final class IpcPeer {
         return this;
     }
 
-    /** Explicit opt-in for one host method. All other clients remain receive-only. */
+    /** Only explicitly registered methods may run on the host, sealed at handshake. */
     public IpcPeer allowHostRequest(String method, Handler value) {
         synchronized (lock) {
-            if (role != Role.CLIENT || state != State.NEW || reverseMethod != null || method == null
+            if (role != Role.CLIENT || state != State.NEW || hostHandlers.containsKey(method) || method == null
                     || method.isEmpty() || value == null) {
                 throw new IllegalStateException("invalid host request registration");
             }
-            reverseMethod = method;
-            handler = value;
+            hostHandlers.put(method, value);
         }
         return this;
     }
@@ -768,14 +767,14 @@ public final class IpcPeer {
 
     private void onRequest(Wire.Frame frame) throws IpcException {
         synchronized (lock) {
-            if (state != State.ACTIVE || (role != Role.SERVER && reverseMethod == null)) {
+            if (state != State.ACTIVE || (role != Role.SERVER && hostHandlers.isEmpty())) {
                 logWarn( "request rejected thread="
                         + Thread.currentThread().getName() + " role=" + role
                         + " state=" + state);
                 throw new IpcException(IpcException.Code.NOT_HANDSHAKEN,
                         "request before handshake");
             }
-            if (handler == null) {
+            if (role == Role.SERVER && handler == null) {
                 throw new IpcException(IpcException.Code.UNKNOWN_METHOD,
                         "server has no handler");
             }
@@ -785,7 +784,8 @@ public final class IpcPeer {
                 ? (String) body.get("method") : "";
         Map<String, Object> params = body.get("params") instanceof Map
                 ? mapOf(body.get("params")) : Collections.<String, Object>emptyMap();
-        if (role == Role.CLIENT && !method.equals(reverseMethod)) {
+        final Handler dispatch = role == Role.CLIENT ? hostHandlers.get(method) : handler;
+        if (dispatch == null) {
             sendError(frame.requestId, new IpcException(IpcException.Code.UNKNOWN_METHOD,
                     "host method not registered"));
             return;
@@ -819,7 +819,7 @@ public final class IpcPeer {
                 Map<String, Object> result = null;
                 IpcException failure = null;
                 try {
-                    result = handler.handle(method, params, cancel);
+                    result = dispatch.handle(method, params, cancel);
                 } catch (IpcException e) {
                     failure = e;
                 } catch (Throwable t) {

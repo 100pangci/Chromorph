@@ -758,7 +758,7 @@ final class DriverCore {
     }
 
     /** Send the exact APK asset, with one outstanding chunk at a time. */
-    private Map<String, Object> sendPackage(Map<String, Object> metadata,
+    private Map<String, Object> sendPackage(String asset, Map<String, Object> metadata,
                                             Map<String, Object> report) throws IOException {
         String method = "engine.extension.install";
         Map<String, Object> request = new LinkedHashMap<>();
@@ -775,7 +775,7 @@ final class DriverCore {
         String id = (String) begin.get("upload_id");
         byte[] buffer = new byte[chunk];
         int chunks = 0;
-        try (DataInputStream in = new DataInputStream(context.getAssets().open("probe.crx"))) {
+        try (DataInputStream in = new DataInputStream(context.getAssets().open(asset))) {
             for (int offset = 0; offset < size;) {
                 int count = Math.min(chunk, size - offset);
                 in.readFully(buffer, 0, count);
@@ -820,12 +820,37 @@ final class DriverCore {
                         || !((List<?>) initial.get("extensions")).isEmpty()) {
                     throw new IOException("probe needs an empty test profile");
                 }
-                Map<String, Object> installed = sendPackage(metadata, report);
+                Map<String, Object> installed = sendPackage("probe.crx", metadata, report);
                 boolean matched = id.equals(installed.get("id"))
                         && id.equals(installed.get("expected_id"))
                         && "crx".equals(installed.get("format"));
                 report.put("verified_id", matched);
                 if (!matched) throw new IOException("signed package identity mismatch");
+            }
+            if (metadata.get("companions") instanceof List) {
+                List<?> companions = (List<?>) metadata.get("companions");
+                if (companions.size() != 2) throw new IOException("invalid fixture count");
+                for (int i = 0; i < companions.size(); i++) {
+                    Map<String, Object> fixture = dict(companions.get(i));
+                    String fixtureId = (String) fixture.get("id");
+                    if ("install".equals(phase)) {
+                        Map<String, Object> item = sendPackage("companion" + i + ".crx", fixture,
+                                new LinkedHashMap<>());
+                        if (!fixtureId.equals(item.get("id")) || !fixtureId.equals(item.get("expected_id"))
+                                || !"crx".equals(item.get("format"))) {
+                            throw new IOException("companion package mismatch");
+                        }
+                    }
+                    Map<String, Object> current = dict(checkedCall("engine.extension.get",
+                            idParams(fixtureId)).get("extension"));
+                    if (!Boolean.TRUE.equals(current.get("enabled"))
+                            || !fixture.get("version").equals(current.get("version"))) {
+                        throw new IOException("companion absent or disabled");
+                    }
+                    if ("cleanup".equals(phase)) {
+                        checkedCall("engine.extension.uninstall", idParams(fixtureId));
+                    }
+                }
             }
             Map<String, Object> list = call("engine.extension.list", new LinkedHashMap<>());
             if (!listedId(list, id)) throw new IOException("package absent from registry");

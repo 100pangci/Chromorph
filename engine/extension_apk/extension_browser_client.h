@@ -29,6 +29,9 @@ class ExtensionBrowserClient : public content::ContentBrowserClient {
   ExtensionBrowserClient& operator=(const ExtensionBrowserClient&) = delete;
 
   // content::ContentBrowserClient:
+  void CreateThrottlesForNavigation(content::NavigationThrottleRegistry& registry) override;
+  void CreateThrottlesForCommitWithoutUrlLoader(
+      content::NavigationThrottleRegistry& registry) override;
 #if defined(CHROMORPH_TEST_DEVTOOLS)
   std::unique_ptr<content::DevToolsManagerDelegate>
   CreateDevToolsManagerDelegate() override;

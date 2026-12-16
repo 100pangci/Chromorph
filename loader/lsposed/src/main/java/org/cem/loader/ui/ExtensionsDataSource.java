@@ -6,6 +6,7 @@ package org.cem.loader.ui;
 import android.graphics.Bitmap;
 
 import org.cem.loader.annotations.NonNull;
+import org.cem.loader.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -183,7 +184,8 @@ public interface ExtensionsDataSource {
      * (extensions.js GetCurrentPage) owns those views, so the loader never
      * draws a second management UI. Never blocks the calling thread.
      */
-    void openExtensionsPage(@NonNull String pageUrl, @NonNull PageCallback callback);
+    void openExtensionsPage(@NonNull String pageUrl, @Nullable String ticket,
+                            @NonNull PageCallback callback);
 
     /**
      * Navigates the live management page to another chrome://extensions URL

@@ -7,6 +7,12 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-17　Phase 8.4 阶段进展
+
+- 官方 Chrome 可用真实标签打开调用扩展自身的前台页面。新增受限的 `tabs.create` 和 `tabs.getCurrent`，保留原生页面、权限检查和发送方校验。
+- 原版 Stylus 在公网 HTTPS 主文档完成样式应用与撤销。验收版中用原版编辑器完成新建、保存、重开修改和弹窗删除。
+- 分离 CDP 目标附加与已暂停请求的处理。最终构建通过 Stylus 和两份独立签名测试扩展的并发复验。公网与编辑器用例待在最终构建重跑。[分组记录](artifacts/official-chrome-phase84-checkpoint.json)
+
 ### 2026-12-17　普通网页中的隔离脚本和双向消息
 
 - 通过 Chrome 实际提交、主框架和一次性随机值核验文档，为不同扩展创建各自的隔离执行环境。由 Chromium 的清单、权限、资源加载器及消息服务处理匹配、读取和投递。

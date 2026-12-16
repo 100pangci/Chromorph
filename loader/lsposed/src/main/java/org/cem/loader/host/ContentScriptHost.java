@@ -184,6 +184,19 @@ final class ContentScriptHost {
                 return;
             }
             Log.i("CEM", "CEM content plans=" + worlds.size());
+            step = "host connection";
+            // The first commit can precede startup of the Android debugging
+            // socket. Retry only the transport, never a failed identity check.
+            for (int attempt = 0; ; attempt++) {
+                if (!live()) throw new IOException();
+                try {
+                    client = CdpClient.connect();
+                    break;
+                } catch (IOException unavailable) {
+                    if (attempt >= 10) throw unavailable;
+                    Thread.sleep(200);
+                }
+            }
             step = "frame proof";
             CountDownLatch marked = new CountDownLatch(1);
             UI.post(() -> {
@@ -250,7 +263,6 @@ final class ContentScriptHost {
     // context is used only for the random, short-lived document challenge.
     // An origin/URL or a CDP target ID by itself never authorizes execution.
     private String identify() throws Exception {
-        client = CdpClient.connect();
         client.addListener((method, params, sid) -> {
             if (sid == null || !sid.equals(session)) return;
             if ("Runtime.executionContextCreated".equals(method)) {

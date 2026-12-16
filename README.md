@@ -4,7 +4,7 @@
 
 Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩展框架，而是把上游 Chromium、Thorium 的扩展组件接进宿主进程。上游扩展源码保持完整，本仓库只维护嫁接层。
 
-> **研究原型。** 在 Android 17 真机的官方 Chrome 159.0.8154.107 上，原版 Stylus 2.4.18 已能给普通 HTTP 网页应用样式。生产版冷启动和刷新后均能恢复样式，弹窗可停用和重新启用。验收版负责安装原包，通过原版弹窗接口保存和删除测试样式。用户安装确认界面和商店更新流程仍待实现。[样式实测](artifacts/official-chrome-stylus-styles.json)
+> **研究原型。** 在 Android 17 真机的官方 Chrome 159.0.8154.107 上，原版 Stylus 2.4.18 已验证受控 HTTP 网页和公网 example.com 的样式应用与撤销。验收版通过原版编辑器完成新建、重开修改和删除。另已验证 Stylus 与两份独立签名测试扩展并发运行。各组使用的构建不同，用户安装确认界面和商店更新流程仍待实现。[阶段实测](artifacts/official-chrome-phase84-checkpoint.json)
 >
 > [项目状态](docs/STATUS.md) · [兼容性矩阵](docs/COMPATIBILITY.md) · [真机证据](artifacts/official-chrome-g82-159-device.json)
 

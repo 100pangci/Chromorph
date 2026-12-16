@@ -195,7 +195,9 @@ public final class EngineBridge {
         // Only the Java model read runs on the UI thread.
         peer.setDispatchExecutor(HOST_READS)
                 .allowHostRequest(CapabilityIds.HOST_TAB_SNAPSHOT,
-                        (method, params, token) -> HostTabBridge.queryTabs(peer, token, params));
+                        (method, params, token) -> HostTabBridge.queryTabs(peer, token, params))
+                .allowHostRequest(CapabilityIds.HOST_EXTENSION_TAB_CREATE,
+                        (method, params, token) -> HostTabBridge.createExtensionTab(peer, token, params));
         // A session that completed its handshake has no pending request to
         // notice the engine's death; without this the bridge would report a
         // live session forever. The listener turns peer closure into the same

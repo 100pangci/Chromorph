@@ -31,6 +31,7 @@ public final class ExtensionsUrl {
 
     /** The management URL as the host's NativePage navigation addresses it. */
     public static final String NATIVE_PREFIX = "chrome-native://extensions";
+    public static final String DOCUMENT_PREFIX = NATIVE_PREFIX + "/document/";
 
     private ExtensionsUrl() {}
 

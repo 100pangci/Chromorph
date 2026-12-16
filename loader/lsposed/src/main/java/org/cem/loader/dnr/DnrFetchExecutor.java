@@ -18,7 +18,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadFactory;
 
 /**
  * Applies the engine's DNR decisions to requests in the official browser.
@@ -46,9 +45,9 @@ import java.util.concurrent.ThreadFactory;
  * the engine's, made by the real matcher over the extension's static rulesets.
  *
  * <p>Threading: CDP events arrive on the client's reader thread; calling the
- * client from there would deadlock on its own response. Every CDP call and
- * every blocking engine request therefore runs on this class's single worker
- * thread. The browser UI thread is never involved.
+ * client from there would deadlock on its own response. Keep paused requests
+ * ordered on a separate worker. Fetch.enable on a different (e.g. frozen)
+ * target can wait for seconds and must never stall a live page's requests.
  */
 public final class DnrFetchExecutor {
 
@@ -57,15 +56,16 @@ public final class DnrFetchExecutor {
     private static final long EXTENSION_CACHE_MS = 3000;
     private static final int MAX_REDIRECTS_PER_URL = 5;
 
-    private static final ExecutorService WORK =
-            Executors.newSingleThreadExecutor(new ThreadFactory() {
-                @Override
-                public Thread newThread(Runnable r) {
-                    Thread thread = new Thread(r, "cem-dnr-fetch");
-                    thread.setDaemon(true);
-                    return thread;
-                }
-            });
+    private static final ExecutorService WORK = worker("cem-dnr-targets");
+    private static final ExecutorService REQUESTS = worker("cem-dnr-fetch");
+
+    private static ExecutorService worker(String name) {
+        return Executors.newSingleThreadExecutor(task -> {
+            Thread thread = new Thread(task, name);
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
 
     private static final Map<String, String> TARGET_SESSIONS = new ConcurrentHashMap<>();
     private static final Map<String, Long> REDIRECT_HOPS = new ConcurrentHashMap<>();
@@ -114,7 +114,7 @@ public final class DnrFetchExecutor {
                 @Override
                 public void onEvent(String method, Map<String, Object> params,
                                     String sessionId) {
-                    onCdpEvent(method, params, sessionId);
+                    onCdpEvent(client, method, params, sessionId);
                 }
             });
             sClient = client;
@@ -204,8 +204,9 @@ public final class DnrFetchExecutor {
         warmUp.start();
     }
 
-    private static void onCdpEvent(String method, Map<String, Object> params,
+    private static void onCdpEvent(CdpClient source, String method, Map<String, Object> params,
                                    String sessionId) {
+        if (source != sClient) return;
         if (!"Fetch.requestPaused".equals(method)) {
             Log.d(TAG, "CEM DNR cdp event: " + method
                     + (sessionId == null ? "" : " session=" + sessionId));
@@ -251,11 +252,8 @@ public final class DnrFetchExecutor {
         final Map<String, Object> paused =
                 new LinkedHashMap<String, Object>(params);
         final String session = sessionId;
-        WORK.execute(new Runnable() {
-            @Override
-            public void run() {
-                handlePaused(session, paused);
-            }
+        REQUESTS.execute(() -> {
+            if (source == sClient) handlePaused(source, session, paused);
         });
     }
 
@@ -363,9 +361,8 @@ public final class DnrFetchExecutor {
         }
     }
 
-    private static void handlePaused(String sessionId,
+    private static void handlePaused(CdpClient client, String sessionId,
                                      Map<String, Object> params) {
-        CdpClient client = sClient;
         Object rawRequestId = params.get("requestId");
         if (client == null || sessionId == null || !(rawRequestId instanceof String)) {
             return;

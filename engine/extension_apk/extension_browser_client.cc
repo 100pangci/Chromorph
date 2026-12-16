@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "engine/extension_apk/extension_browser_client.h"
+#include "engine/extension_apk/chromorph_tabs_query.h"
 
 #include <utility>
 
@@ -56,6 +57,18 @@ ExtensionBrowserClient::CreateDevToolsManagerDelegate() {
 ExtensionBrowserClient::ExtensionBrowserClient() = default;
 
 ExtensionBrowserClient::~ExtensionBrowserClient() = default;
+
+void ExtensionBrowserClient::CreateThrottlesForNavigation(
+    content::NavigationThrottleRegistry& registry) {
+  ContentBrowserClient::CreateThrottlesForNavigation(registry);
+  RestrictDocumentNavigation(registry);
+}
+
+void ExtensionBrowserClient::CreateThrottlesForCommitWithoutUrlLoader(
+    content::NavigationThrottleRegistry& registry) {
+  ContentBrowserClient::CreateThrottlesForCommitWithoutUrlLoader(registry);
+  RestrictDocumentNavigation(registry);
+}
 
 std::unique_ptr<content::BrowserMainParts>
 ExtensionBrowserClient::CreateBrowserMainParts(bool is_integration_test) {

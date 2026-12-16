@@ -1062,6 +1062,7 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
 
     @Override
     public void openExtensionsPage(@NonNull final String pageUrl,
+                                   @Nullable final String ticket,
                                    @NonNull final PageCallback callback) {
         // Runtime boundary: the host tab navigates the registered
         // chrome-native://extensions URL, while the upstream ExtensionsUI
@@ -1081,6 +1082,7 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                         Map<String, Object> params = new LinkedHashMap<>();
                         params.put("op", "open");
                         params.put("url", requestedUrl);
+                        if (ticket != null) params.put("document_ticket", ticket);
                         Map<String, Object> response = peer.requestBlocking(
                                 CapabilityIds.ENGINE_EXTENSIONS_PAGE,
                                 params, REQUEST_TIMEOUT_MS);

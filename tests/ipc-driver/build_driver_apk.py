@@ -232,7 +232,8 @@ def package_assets(path: Path, expected_id: str) -> tuple[bytes, str]:
 
 
 def build(debug: bool, engine_package: str, engine_action: str,
-          engine_build_id: str, crx: Path | None = None, expected_id: str = "") -> Path:
+          engine_build_id: str, crx: Path | None = None, expected_id: str = "",
+          isolation_pair: bool = False) -> Path:
     del debug  # Only a debug-signed test build exists.
     out = OUT_ROOT
     if out.exists():
@@ -285,6 +286,22 @@ def build(debug: bool, engine_package: str, engine_action: str,
             zf.write(entry, entry.name)
         if crx is not None:
             data, metadata = package_assets(crx, expected_id)
+            if isolation_pair:
+                # The same sources signed twice give two distinct real origins.
+                source = REPO_ROOT / "tests/fixtures/extensions/isolated-messaging"
+                companions = []
+                for i in range(2):
+                    directory = out / f"probe-{i}"
+                    subprocess.run([sys.executable, str(CRX_GENERATOR), "--source", str(source),
+                                    "--out", str(directory)], check=True, capture_output=True)
+                    info = cc.load_json(directory / "cem-crx-fixture.json")
+                    body, companion = package_assets(directory / info["crx"]["file"],
+                                                     info["extension"]["id"])
+                    companions.append(json.loads(companion))
+                    zf.writestr(f"assets/companion{i}.crx", body)
+                if len({expected_id, *(item['id'] for item in companions)}) != 3:
+                    raise cc.CemError("CRX origins must be distinct")
+                metadata = json.dumps(dict(json.loads(metadata), companions=companions))
             zf.writestr("assets/probe.crx", data)
             zf.writestr("assets/probe.json", metadata)
 
@@ -300,6 +317,8 @@ def main(argv=None) -> int:
     parser.add_argument("--debug", action="store_true")
     parser.add_argument("--crx", type=Path, help="embed an unmodified CRX3 for the package probe")
     parser.add_argument("--expected-id", default="", help="published ID of the optional CRX3")
+    parser.add_argument("--isolation-pair", action="store_true",
+                        help="also package two independent signed messaging fixtures")
     parser.add_argument("--engine-package",
                         default=read_runtime_const("PACKAGE"))
     parser.add_argument("--engine-action",
@@ -307,11 +326,13 @@ def main(argv=None) -> int:
     parser.add_argument("--engine-build-id",
                         default=read_runtime_const("ENGINE_BUILD_ID"))
     args = parser.parse_args(argv)
+    if args.isolation_pair and not args.crx:
+        parser.error("--isolation-pair requires an original --crx")
     if bool(args.crx) != bool(args.expected_id):
         parser.error("--crx and --expected-id must be specified together")
     try:
         final = build(True, args.engine_package, args.engine_action,
-                      args.engine_build_id, args.crx, args.expected_id)
+                      args.engine_build_id, args.crx, args.expected_id, args.isolation_pair)
         cc.ok(f"APK ready: {cc.rel(final)} ({cc.human_size(final.stat().st_size)})")
         return 0
     except cc.CemError as exc:

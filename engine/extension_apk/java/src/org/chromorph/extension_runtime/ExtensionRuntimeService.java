@@ -121,6 +121,10 @@ public class ExtensionRuntimeService extends EngineIpcService {
     protected IpcPeer.Handler createSessionHandler(IpcPeer peer) {
         IpcPeer.Handler next = mExtensionRuntime.withCrxUpload(peer, super.createSessionHandler(peer));
         return (method, params, token) -> {
+            if (params.containsKey("document_ticket")
+                    && (peer != authenticatedPeer("com.android.chrome") || token.isCancelled())) {
+                throw new IpcException(IpcException.Code.SESSION_INVALID, "no document host");
+            }
             if (!"engine.content.exchange".equals(method)) return next.handle(method, params, token);
             if (peer != authenticatedPeer("com.android.chrome") || token.isCancelled()) {
                 throw new IpcException(IpcException.Code.SESSION_INVALID, "no signed host session");
@@ -515,6 +519,23 @@ public class ExtensionRuntimeService extends EngineIpcService {
     /** The acceptance driver is never a source of Chrome tab data. */
     @CalledByNative
     private static boolean requestHostTabs(long requestId, int framesFor) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        if (framesFor >= 0) params.put("framesFor", framesFor);
+        return requestTabOperation(requestId, CapabilityIds.HOST_TAB_SNAPSHOT, params);
+    }
+
+    @CalledByNative
+    private static boolean createHostTab(long requestId, @JniType("std::string") String ticket,
+                                         int opener, int window) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("ticket", ticket);
+        params.put("opener", opener);
+        params.put("window", window);
+        return requestTabOperation(requestId, CapabilityIds.HOST_EXTENSION_TAB_CREATE, params);
+    }
+
+    private static boolean requestTabOperation(long requestId, String method,
+                                               Map<String, Object> params) {
         ExtensionRuntimeService owner = sInstance;
         if (owner == null) return false;
         IpcPeer host = owner.authenticatedPeer("com.android.chrome");
@@ -522,9 +543,7 @@ public class ExtensionRuntimeService extends EngineIpcService {
         long generation = host.generation();
         android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
         try {
-            Map<String, Object> params = new LinkedHashMap<>();
-            if (framesFor >= 0) params.put("framesFor", framesFor);
-            host.request(CapabilityIds.HOST_TAB_SNAPSHOT, params, 2500,
+            host.request(method, params, 2500,
                     new IpcPeer.Callback() {
                         @Override
                         public void onResponse(Map<String, Object> result) {
@@ -626,7 +645,8 @@ public class ExtensionRuntimeService extends EngineIpcService {
         String nativePopupCreatePage(
                 @JniType("std::string") String popupId,
                 @JniType("ui::WindowAndroid*") WindowAndroid windowAndroid,
-                @JniType("std::string") String url);
+                @JniType("std::string") String url,
+                @JniType("std::string") String ticket);
 
         @JniType("content::WebContents*")
         WebContents nativePopupWebContents(@JniType("std::string") String popupId);

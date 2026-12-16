@@ -252,6 +252,16 @@ G8 把安装路径从 unpacked 目录扩展到真实 CRX3：运行时经上游 `
 
 `tools/analysis/architecture_gates.py` 新增并永久执行五项检查（AGENTS.md 11–15）：管理页必须保持宿主 `NativePage`；导航不得使用固定时间窗口猜测；发现失败不得采用未验证候选；身份不得是 URL；权限与授权保持 fail-closed。`tests/run_tests.py` 同时运行宿主集成合同测试（重复 URL 多条目、pushState/replaceState、乱序/迟到提交、标签 ID 复用、文档隔离）。
 
+## 2026-12-17　Phase 8.4 扩展文档与并发消息
+
+`tabs.create` 使用上游生成的参数类型。目前只接受当前扩展自身的前台 `chrome-extension://` 页面。运行时检查调用扩展实例和 Origin，通过鉴权会话请求宿主。宿主在 UI 线程核对唯一普通窗口、活动 TabModel 和 opener，通过 Chrome 的 TabCreator 建立真实标签并复查对象、位置与选中状态。新反向方法与查询方法分别注册，握手后禁止修改。
+
+地址栏中的随机路由和运行时签发的一次性票据相互独立。宿主同时校验 Tab 对象、路由、会话与代次。运行时只接受官方 Chrome 兑换，票据 15 秒后失效，消费时再次检查启用的扩展实例。NativePage 承载扩展 WebContents。主框架导航、重定向和无加载器提交均检查目标归属。`tabs.getCurrent` 结合调用方 WebContents 的绑定和实时宿主快照返回当前标签。
+
+并发实验曾出现页面已变蓝而测试端未收到回报的情况。另一个标签的 `Fetch.enable` 超时阻塞了处理 `Fetch.requestPaused` 的工作线程。目标附加和已暂停请求现分开调度，后者仍串行走原有规则求值。复验验证了回传、刷新、开关和未匹配路径。刷新时还观察到三个无权限的空命名上下文。探针单独统计它们，检查其中没有 runtime、脚本标记或测试变量，并要求三个具有扩展身份的上下文各自独立。
+
+公网与编辑器实验使用较早构建。最终构建只完成上述并发复验。[阶段证据](../../artifacts/official-chrome-phase84-checkpoint.json)
+
 ## 2026-12-17　官方 Chrome 主文档中的隔离内容脚本
 
 ### 从提交到执行

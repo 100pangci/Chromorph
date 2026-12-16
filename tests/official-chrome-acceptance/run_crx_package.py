@@ -183,7 +183,8 @@ def popup(serial: str, title: str, test_page: bool, toggle: bool, trial=None) ->
         elif toggle:
             toggle_checkbox(serial, pid, before)
         cd.press_back(serial)
-        return dict(stats, checkbox_roundtrip=toggle, loopback_document=test_page)
+        return dict(stats, checkbox_roundtrip=toggle,
+                    loopback_document=test_page and not getattr(trial, "public_https", False))
     finally:
         interaction.restore_setting(serial, "enabled_accessibility_services", original)
         interaction.restore_setting(serial, "accessibility_enabled", enabled)
@@ -236,6 +237,9 @@ def main(trial_factory=None) -> int:
             trial = None
             if trial_factory:
                 report["document_trial"] = {}
+                if install["package"].get("companions"):
+                    report["document_trial"]["companion_ids"] = [
+                        item["id"] for item in install["package"]["companions"]]
                 trial = trial_factory(serial, install["package"]["id"], report["document_trial"])
             try:
                 report["popup"] = popup(serial, args.popup_title, args.test_page,

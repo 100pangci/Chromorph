@@ -13,7 +13,8 @@
 | 传输、签名与安装 | 1,244,188 字节分 13 块传入。原生安装器核验包身份，注册表显示已启用 | 尚无面向用户的安装确认和商店更新流程 |
 | 后台与持久化 | 安装时观察到真实 Worker，强停运行时后恢复相同 ID 和版本，卸载完成 | 仅恢复注册表时未观察到 Worker 常驻。离线 sync 未连接账号同步 |
 | 普通标签与弹窗 | 从工具栏打开生产版弹窗。单框架页面出现 48 个 AX 节点，11 个可点击。带一个 srcdoc 子框架时为 49 个，12 个可点击 | 仅验证单窗口、非隐身普通标签。跨进程框架树查询仍不可用 |
-| 样式管理与网页效果 | 受控 HTTP 网页上保存、冷启动、刷新、停用、重新启用和删除均得到预期颜色。同域未匹配路径保持原样 | 样式由验收版弹窗接口录入。未验收编辑器、子框架内注入或公网 HTTPS。仍缺 `contextMenus.create/remove` |
+| 样式管理与网页效果 | 受控 HTTP 网页和公网 example.com 均验证样式应用与撤销。原版编辑器可新建、保存、重开、修改，再从弹窗停用、启用和确认删除 | 编辑器在验收版上以浏览器输入事件驱动。未覆盖所有站点、子框架内注入和 `contextMenus.create/remove` |
+| 并发运行 | 原版 Stylus 与两份独立签名的 MV3 测试扩展共同运行，验证三个隔离环境、同扩展双向消息及长连接 | 受控 HTTP 主文档。两份测试扩展使用相同源码。仅此组已在本次最终构建上复验 |
 
 ### 复验原包
 
@@ -44,6 +45,26 @@ python tests/official-chrome-acceptance/stylus_roundtrip.py \
 ```
 
 脚本会强停 Chrome 和运行时，用 `adb install -r` 切换运行时，最后切回验收版以卸载扩展。完成后应恢复生产版及原配置。调试连接只访问已核验扩展的原版弹窗。测试数据通过该弹窗的保存和删除接口提交，不写扩展数据库。生产版只通过真实工具栏和无障碍节点操作。网页自身读取计算样式，页面脚本不设置测试颜色。扩展专用的测试步骤只存在于测试目录。
+
+### 复验公网编辑器和并发消息
+
+沿用上文的空配置、原包、测试驱动和 APK 变量。每次单独运行前安装验收版并解锁。前两条命令使用仅含原版 Stylus 的驱动。脚本通过 adb 访问官方 Chrome 的调试接口，核对随机测试 URL、主文档加载标识、TLS 响应和计算样式。编辑器用例还使用验收版扩展调试接口操作原版控件，并通过 Chrome 重新选中网页标签。
+
+```sh
+python tests/official-chrome-acceptance/stylus_https.py \
+  --crx "$CRX" --popup-title Stylus --test-page --toggle-checkbox \
+  --acceptance-apk "$ACCEPTANCE" --production-apk "$PRODUCTION" --json builds/https.json
+python tests/official-chrome-acceptance/stylus_editor.py \
+  --crx "$CRX" --popup-title Stylus --test-page --toggle-checkbox --json builds/editor.json
+
+python tests/ipc-driver/build_driver_apk.py --crx "$CRX" --expected-id "$EXTENSION_ID" --isolation-pair
+adb install -r builds/tests/ipc-driver/ipc-driver-debug.apk
+python tests/official-chrome-acceptance/run_isolated_messaging.py \
+  --crx "$CRX" --popup-title Stylus --test-page --toggle-checkbox \
+  --acceptance-apk "$ACCEPTANCE" --production-apk "$PRODUCTION" --json builds/concurrent.json
+```
+
+并发驱动在构建时分别签署两个测试包。各自的内容脚本与 Worker 核对随机挑战、发送方、文档 ID 和三次有序端口应答。使用完毕后恢复原驱动、配置和生产版。[各组实际构建与读数](../artifacts/official-chrome-phase84-checkpoint.json)
 
 ## Phase 8 独立原生核心
 

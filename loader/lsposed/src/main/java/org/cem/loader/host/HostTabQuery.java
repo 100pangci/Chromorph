@@ -10,6 +10,7 @@ import android.os.Looper;
 import android.util.Log;
 
 import org.cem.loader.ipc.IpcException;
+import org.cem.loader.ipc.IpcPeer;
 import org.cem.loader.ipc.Json;
 import org.cem.loader.ipc.Wire;
 
@@ -24,12 +25,53 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
 
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 
 /** Read the ordered regular TabModel on Chrome's UI thread, without cached tab events. */
 final class HostTabQuery {
+    // The navigation entry carries an unrelated public handle. The one-use
+    // runtime ticket never appears in the address bar, history or logs.
+    private static final Map<Object, Grant> GRANTS = new WeakHashMap<>();
+
+    private static final class Grant {
+        final String route = ExtensionsUrl.DOCUMENT_PREFIX + UUID.randomUUID();
+        final String ticket;
+        final String session;
+        final long generation;
+        WeakReference<Object> tab;
+        final int opener, window;
+
+        Grant(IpcPeer peer, Map<String, Object> request) throws IpcException {
+            session = peer.sessionId();
+            generation = peer.generation();
+            Object raw = request.get("ticket");
+            if (request.size() != 3 || !(raw instanceof String)
+                    || !((String) raw).matches("[0-9a-fA-F]{32}")) throw unavailable("invalid grant");
+            ticket = (String) raw;
+            opener = Integer.parseInt(String.valueOf(request.get("opener")));
+            window = Integer.parseInt(String.valueOf(request.get("window")));
+        }
+    }
+
+    static Map<String, Object> createDocument(IpcPeer peer, Map<String, Object> request)
+            throws ReflectiveOperationException, IpcException {
+        if (binding == null || Looper.myLooper() != Looper.getMainLooper())
+            throw unavailable("no tab model binding");
+        return binding.snapshot(-1, false, new Grant(peer, request));
+    }
+
+    static String documentTicket(Object tab, String url, IpcPeer peer) {
+        Grant grant = GRANTS.get(tab);
+        if (grant == null || grant.tab.get() != tab || !grant.route.equals(url)
+                || !grant.session.equals(peer.sessionId()) || grant.generation != peer.generation()
+                || HostTabBridge.regularTabId(tab) < 0) return null;
+        GRANTS.remove(tab);
+        return grant.ticket;
+    }
     private static final List<WeakReference<Object>> MODELS = new ArrayList<>();
     private static volatile HostTabQuery binding;
     private final Method nativePtr, activeModel, privateModel, restoring, count, index, at, indexOf;
@@ -139,13 +181,13 @@ final class HostTabQuery {
                 }
                 framesFor = ((Number) value).intValue();
             }
-            return live.snapshot(framesFor, primaryOnly);
+            return live.snapshot(framesFor, primaryOnly, null);
         } catch (ReflectiveOperationException | RuntimeException e) {
             throw unavailable("tab model read failed " + e.getClass().getSimpleName());
         }
     }
 
-    private Map<String, Object> snapshot(int framesFor, boolean primaryOnly)
+    private Map<String, Object> snapshot(int framesFor, boolean primaryOnly, Grant grant)
             throws ReflectiveOperationException, IpcException {
         List<Object> candidates = new ArrayList<>();
         synchronized (MODELS) {
@@ -195,6 +237,30 @@ final class HostTabQuery {
             throw unavailable("unsupported or detached host window");
         }
         int window = activity.getTaskId();
+        if (grant != null) {
+            if (window < 0 || (grant.window >= 0 && grant.window != window)
+                    || (grant.opener >= 0 && grant.opener != (int) id.invoke(active))
+                    || (boolean) custom.invoke(active) || (boolean) destroyed.invoke(active)
+                    || (boolean) closing.invoke(active)) throw unavailable("invalid parent tab");
+            Object created = HostTabBridge.createTab(activity, grant.route, true);
+            if (created == null || created == active || (boolean) privateTab.invoke(created)
+                    || (boolean) custom.invoke(created) || (boolean) destroyed.invoke(created)
+                    || (boolean) closing.invoke(created)) throw unavailable("invalid new tab");
+            int position = (int) indexOf.invoke(selected, created);
+            int tabId = (int) id.invoke(created);
+            if (position < 0 || tabId < 0 || at.invoke(selected, position) != created
+                    || position != (int) index.invoke(selected)) throw unavailable("new tab not active");
+            grant.tab = new WeakReference<>(created);
+            GRANTS.put(created, grant);
+            Map<String, Object> tab = new LinkedHashMap<>();
+            tab.put("id", tabId);
+            tab.put("windowId", window);
+            tab.put("index", position);
+            tab.put("incognito", false);
+            tab.put("active", true);
+            tab.put("pinned", pinned.invoke(created));
+            return tab;
+        }
         List<Object> rows = new ArrayList<>(length);
         Set<Integer> seen = new HashSet<>();
         for (int i = 0; i < length; i++) {

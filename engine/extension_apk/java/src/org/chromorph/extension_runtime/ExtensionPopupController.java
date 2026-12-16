@@ -223,7 +223,7 @@ final class ExtensionPopupController {
             Object rawUrl = request.get("url");
             String url = rawUrl instanceof String ? (String) rawUrl
                     : "chrome://extensions/";
-            return openPage(url);
+            return openPage(url, stringField(request, "document_ticket"));
         }
         if ("reload".equals(op)) {
             String popupId = stringField(request, "popup_id");
@@ -268,13 +268,13 @@ final class ExtensionPopupController {
         return handle(requestJson);
     }
 
-    private String openPage(String url) {
+    private String openPage(String url, String ticket) {
         String pageId = UUID.randomUUID().toString();
         WindowAndroid windowAndroid = null;
         try {
             windowAndroid = new WindowAndroid(mContext, /* occlusionTrackingAllowed= */ false);
             String created = ExtensionRuntimeServiceJni.get()
-                    .nativePopupCreatePage(pageId, windowAndroid, url);
+                    .nativePopupCreatePage(pageId, windowAndroid, url, ticket);
             Map<String, Object> answer;
             try {
                 answer = Json.parseObject(created);

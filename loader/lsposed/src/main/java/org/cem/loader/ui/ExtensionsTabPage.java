@@ -221,7 +221,10 @@ final class ExtensionsTabPage {
                 interfaces, new NativePageHandler());
         buildView();
         ensureRemoteBridge();
-        openWhenReady();
+        // TabCreator must return a concrete TabImpl before a document grant
+        // can be associated with it. Never resolve a grant by URL alone.
+        if (mSession.url.startsWith(ExtensionsUrl.DOCUMENT_PREFIX)) MAIN.post(this::openWhenReady);
+        else openWhenReady();
     }
 
     /**
@@ -612,7 +615,16 @@ final class ExtensionsTabPage {
         // what Chrome's navigation stack and the NativePage contract see);
         // the upstream ExtensionsUI only ever receives chrome://extensions.
         final String url = ExtensionsUrl.toRuntimeUrl(mSession.url);
-        mSession.source.openExtensionsPage(url, new ExtensionsDataSource.PageCallback() {
+        String ticket = null;
+        if (mSession.url.startsWith(ExtensionsUrl.DOCUMENT_PREFIX)) {
+            ticket = HostTabBridge.documentTicket(tabForDocument, mSession.url, openingPeer);
+            if (ticket == null) {
+                mSession.opening = false;
+                showFailure("Extension page authorization expired");
+                return;
+            }
+        }
+        mSession.source.openExtensionsPage(url, ticket, new ExtensionsDataSource.PageCallback() {
             @Override
             public void onResult(ExtensionsDataSource.Page page, String error) {
                 mSession.opening = false;

@@ -1,0 +1,259 @@
+{
+  "schema": "chromorph.phase84.checkpoint/1",
+  "date": "2026-12-17",
+  "base_revision": "24acdb1b2e9eb19785be217cd5b590ebdb1ece0a",
+  "host": {
+    "package": "com.android.chrome",
+    "version": "159.0.8154.107",
+    "android": 17,
+    "sdk": 37,
+    "abi": "arm64-v8a"
+  },
+  "original_crx": {
+    "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+    "version": "2.4.18",
+    "size": 1244188,
+    "declares_worker": true,
+    "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+  },
+  "public_https": {
+    "method": "Original popup API for save and deletion on acceptance. Cold load and AX toggles on production. Read computed styles on a verified HTTPS document.",
+    "release_loader_sha256": "e8802fb68edd7e024751da3f046a38e044c407cec7ab79ec3fc5f6094f700a95",
+    "acceptance_sha256": "888c0c4243efb60363f23ee7e0b9168d1630a7df7bca905fbda953fe1c42b003",
+    "production_sha256": "f8aa2600684f06745228ac47c38820bbed9fc58886e9d4b5096cae6ff078fd92",
+    "package_lifecycle_ok": true,
+    "document": {
+      "site": "https://example.com/",
+      "samples": [
+        {
+          "step": "initial",
+          "background": "rgba(0, 0, 0, 0)"
+        },
+        {
+          "step": "saved",
+          "background": "rgb(17, 93, 181)"
+        },
+        {
+          "step": "production_reloaded",
+          "background": "rgb(17, 93, 181)"
+        },
+        {
+          "step": "disabled",
+          "background": "rgba(0, 0, 0, 0)"
+        },
+        {
+          "step": "enabled",
+          "background": "rgb(17, 93, 181)"
+        },
+        {
+          "step": "restored",
+          "background": "rgb(17, 93, 181)"
+        },
+        {
+          "step": "deleted",
+          "background": "rgba(0, 0, 0, 0)"
+        }
+      ],
+      "tls": "TLS 1.3",
+      "security_state": "secure",
+      "status": 200,
+      "action": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 42,
+        "clickable_nodes": 9
+      },
+      "main_world_clean": true
+    }
+  },
+  "editor": {
+    "method": "Acceptance only. Popup links, editor and CodeMirror via browser input, AX toggles and popup delete confirmation. Return via Back and Page.bringToFront.",
+    "release_loader_sha256": "16d934139b7de7a2d7628664b62ad93938356ce42ea18474f49644e67ab592c2",
+    "acceptance_sha256": "f5be669286dfdd4461715b828bed588d0fc7b81a304ae7ab64c7f994a3c844f7",
+    "package_lifecycle_ok": true,
+    "document": {
+      "site": "https://example.com/",
+      "samples": [
+        {
+          "step": "initial",
+          "background": "rgba(0, 0, 0, 0)"
+        },
+        {
+          "step": "editor_save",
+          "background": "rgb(17, 93, 181)"
+        },
+        {
+          "step": "editor_update",
+          "background": "rgb(37, 153, 92)"
+        },
+        {
+          "step": "disabled",
+          "background": "rgba(0, 0, 0, 0)"
+        },
+        {
+          "step": "enabled",
+          "background": "rgb(37, 153, 92)"
+        },
+        {
+          "step": "editor_deleted",
+          "background": "rgba(0, 0, 0, 0)"
+        }
+      ],
+      "tls": "TLS 1.3",
+      "security_state": "secure",
+      "status": 200,
+      "popup": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 42,
+        "clickable_nodes": 9
+      },
+      "deleted_by_popup": true,
+      "saved_and_edited": true
+    }
+  },
+  "concurrent": {
+    "method": "Original CRX plus two independently signed test CRXs on one loopback main frame. Private challenges, document-addressed replies and three ordered port echoes per companion.",
+    "release_loader_sha256": "1116bd0c751dd65d6df4d05d5d6e640a3678d42d209d30edba39be3ff4a91037",
+    "acceptance_sha256": "3dde0d87b50bc09cba4b9b597e4d6cfc85ea0113079c8c5058a6c5dc0429b957",
+    "production_sha256": "fc380f90d28a39636817d2caec88af1922dd9e992f3d27e243d86935923514ea",
+    "package_lifecycle_ok": true,
+    "document": {
+      "companion_ids": [
+        "jnolpleiajladgnkcgdddpaejagfaajm",
+        "ncehdjbehogcdkacgglgkmcpepfmohcd"
+      ],
+      "observed": [
+        "rgba(0, 0, 0, 0)",
+        "rgb(17, 93, 181)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(17, 93, 181)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(17, 93, 181)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(17, 93, 181)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(17, 93, 181)",
+        "rgba(0, 0, 0, 0)"
+      ],
+      "child_frame": false,
+      "worlds": [
+        {
+          "reload": false,
+          "distinct_contexts": 3,
+          "empty_named_contexts": 0,
+          "page_sentinel_preserved": true,
+          "distinct_globals": true,
+          "one_shared_document": true,
+          "send_message_echos": 2,
+          "tab_replies_by_document": 2,
+          "port_echos": 6
+        },
+        {
+          "reload": false,
+          "distinct_contexts": 3,
+          "empty_named_contexts": 0,
+          "page_sentinel_preserved": true,
+          "distinct_globals": true,
+          "one_shared_document": true,
+          "send_message_echos": 2,
+          "tab_replies_by_document": 2,
+          "port_echos": 6
+        },
+        {
+          "reload": true,
+          "distinct_contexts": 3,
+          "empty_named_contexts": 3,
+          "page_sentinel_preserved": true,
+          "distinct_globals": true,
+          "one_shared_document": true,
+          "send_message_echos": 2,
+          "tab_replies_by_document": 2,
+          "port_echos": 6
+        },
+        {
+          "reload": false,
+          "distinct_contexts": 3,
+          "empty_named_contexts": 0,
+          "page_sentinel_preserved": true,
+          "distinct_globals": true,
+          "one_shared_document": true,
+          "send_message_echos": 2,
+          "tab_replies_by_document": 2,
+          "port_echos": 6
+        }
+      ],
+      "saved": true,
+      "applied_after_reload": true,
+      "action": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 48,
+        "clickable_nodes": 11
+      },
+      "history_without_reinjection": true,
+      "checkbox_roundtrip": true,
+      "unmatched_path_unchanged": true,
+      "removed": true
+    },
+    "companions": [
+      {
+        "id": "jnolpleiajladgnkcgdddpaejagfaajm",
+        "version": "1.0",
+        "size": 2276,
+        "declares_worker": true,
+        "sha256": "54532da28a7c1202be7a893f7a276f7ab115800e1a2eb4493a67dd5db6ae34bf"
+      },
+      {
+        "id": "ncehdjbehogcdkacgglgkmcpepfmohcd",
+        "version": "1.0",
+        "size": 2276,
+        "declares_worker": true,
+        "sha256": "5e52472138948d307b7c362b625750b3c957010e1ab9383a6a101e388af78ab4"
+      }
+    ],
+    "document_order": [
+      "acceptance",
+      "production_cold",
+      "production_reload",
+      "acceptance_restored"
+    ]
+  },
+  "production_static": {
+    "chromium": "dddaafb376caed960222ec039fe068737c3bb2db",
+    "sha256": "fc380f90d28a39636817d2caec88af1922dd9e992f3d27e243d86935923514ea",
+    "debuggable": false,
+    "acceptance_acl": false,
+    "checks": {
+      "package": true,
+      "no_launchable_activity": true,
+      "service_manifest": true,
+      "single_arm64_library": true,
+      "assets": true,
+      "java_classes": true,
+      "signature_v2": true,
+      "elf_identity": true,
+      "sixteen_kb_aligned": true,
+      "jni_onload": true,
+      "jni_service_methods": true,
+      "no_chrome_product_symbols": true,
+      "runtime_symbols_present": true,
+      "no_browser_product_targets": true,
+      "key_targets": true
+    },
+    "gn": {
+      "root": "//engine/extension_apk:chromorph_extension_runtime_apk",
+      "dependency_edges": 17833,
+      "unique_targets": 16027,
+      "browser_product_targets": []
+    },
+    "strict_architecture_gates": true
+  },
+  "limits": [
+    "Separate builds. Only the concurrent trial was completed on the final pair.",
+    "Pending rerun of editor with added tabs.create rejection and tabs.getCurrent assertions.",
+    "Single public HTTPS site. No cross-process subframes or exact document_start timing.",
+    "The two companion fixtures are not third-party products."
+  ]
+}

@@ -2898,7 +2898,8 @@ std::string JNI_ExtensionRuntimeService_NativePopupCreatePage(
     JNIEnv* env,
     const std::string& popup_id,
     ui::WindowAndroid* window_android,
-    const std::string& url) {
+    const std::string& url,
+    const std::string& ticket) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   if (popup_id.empty()) {
     return ErrorJson("page create needs a page id");
@@ -2924,16 +2925,23 @@ std::string JNI_ExtensionRuntimeService_NativePopupCreatePage(
       page_url.host() != "extensions") {
     return ErrorJson("page url must be a chrome://extensions/ URL");
   }
+  std::unique_ptr<::chromorph::ExtensionDocument> document;
+  if (!ticket.empty()) {
+    document = ::chromorph::TakeDocument(state->context.get(), ticket);
+    if (!document) return ErrorJson("invalid or expired extension document");
+    page_url = document->url;
+  }
   state->popups.erase(popup_id);
   auto page = std::make_unique<::chromorph::ChromorphPopup>(
-      state->context.get(), popup_id, /*extension=*/nullptr, page_url,
+      state->context.get(), popup_id, document ? document->owner.get() : nullptr, page_url,
       window_android, /*auto_resize=*/false);
+  if (document) ::chromorph::BindDocument(page->web_contents(), *document);
   state->popups.emplace(popup_id, std::move(page));
 
   base::DictValue dict;
   dict.Set("ok", true);
   dict.Set("popup_id", popup_id);
-  dict.Set("url", page_url.spec());
+  dict.Set("url", document ? url : page_url.spec());
   return StatusJson(std::move(dict));
 }
 

@@ -282,7 +282,7 @@ class StyleTrial:
             self.switch(self.acceptance)
 
 
-def main():
+def main(trial_class=StyleTrial):
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument('--production-apk', type=Path)
     parser.add_argument('--acceptance-apk', type=Path)
@@ -292,7 +292,7 @@ def main():
         if not all(f and f.is_file() for f in [args.production_apk, args.acceptance_apk]):
             parser.error('paired mode requires both runtime APKs')
     sys.argv[1:] = remaining
-    return package.main(partial(StyleTrial, production=args.production_apk,
+    return package.main(partial(trial_class, production=args.production_apk,
                                 acceptance=args.acceptance_apk, with_frame=args.with_frame))
 
 

@@ -71,6 +71,7 @@ COMPONENTS = [
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
+            "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrFetchExecutor.java",
             "loader/lsposed/src/main/assets/engine/content-transport.js",
         ],
         "notes": [
@@ -78,7 +79,8 @@ COMPONENTS = [
             "Load signed files through Chromium. Bind each host isolated context to a fresh "
             "frame challenge and an authenticated Chrome session. Transport same-extension "
             "JSON messages through native MessagePort and MessageService, retaining sender "
-            "checks on ordinary renderer requests.",
+            "checks on ordinary renderer requests. Keep handling paused loopback requests "
+            "independent of target discovery and attachment.",
         ],
     },
     {
@@ -104,6 +106,10 @@ COMPONENTS = [
         "id": "host_tabs_query",
         "derivation": "adapted-copy",
         "upstream": [
+            "content/public/browser/navigation_throttle.h",
+            "content/public/browser/web_contents.h",
+            "extensions/browser/view_type_utils.cc",
+            "chrome/android/java/src/org/chromium/chrome/browser/tabmodel/ChromeTabCreator.java",
             "chrome/browser/extensions/api/tabs/tabs_api.cc",
             "chrome/browser/extensions/api/tabs/tabs_api.h",
             "chrome/browser/extensions/api/tabs/windows_api.cc",
@@ -120,6 +126,17 @@ COMPONENTS = [
         "local": [
             "engine/extension_apk/chromorph_tabs_query.cc",
             "engine/extension_apk/chromorph_tabs_query.h",
+            "loader/lsposed/src/main/java/org/cem/loader/host/ExtensionsUrl.java",
+            "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabPage.java",
+            "loader/lsposed/src/main/java/org/cem/loader/ui/IpcExtensionsDataSource.java",
+            "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsDataSource.java",
+            "loader/lsposed/src/main/java/org/cem/loader/capability/CapabilityIds.java",
+            "loader/lsposed/src/main/java/org/cem/loader/ipc/IpcPeer.java",
+            "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
+            "engine/extension_apk/extension_runtime_jni.cc",
+            "engine/extension_apk/extension_browser_client.cc",
+            "engine/extension_apk/extension_browser_client.h",
+            "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionPopupController.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabQuery.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameQuery.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameTree.java",
@@ -127,7 +144,11 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
         ],
         "notes": [
-            "Use generated tabs.query and windows parameters, URLPatternSet and PermissionsData. "
+            "Use generated tabs.create, tabs.query and windows parameters, URLPatternSet "
+            "and PermissionsData. Allow only the caller's own foreground document in a new "
+            "regular tab. Bind a one-use ticket to the authenticated host and TabCreator "
+            "result. Restrict navigation and resolve tabs.getCurrent with the bound "
+            "WebContents, enabled extension instance and a fresh host tab snapshot. "
             "Replace browser-window enumeration with a fresh authenticated Android "
             "TabModel read. Only one unambiguous regular window is supported. "
             "Require a verified single-process RenderFrameHost tree for webNavigation, "

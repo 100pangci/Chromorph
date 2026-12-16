@@ -6,11 +6,32 @@
 #define ENGINE_EXTENSION_APK_CHROMORPH_TABS_QUERY_H_
 
 #include <cstdint>
+#include <memory>
 #include <string>
 
+#include "base/memory/scoped_refptr.h"
+#include "url/gurl.h"
+
 class ExtensionFunctionRegistry;
+namespace content {
+class BrowserContext;
+class NavigationThrottleRegistry;
+class WebContents;
+}
+namespace extensions {
+class Extension;
+}
 
 namespace chromorph {
+struct ExtensionDocument {
+  scoped_refptr<const extensions::Extension> owner;
+  GURL url;
+  int tab_id;
+};
+std::unique_ptr<ExtensionDocument> TakeDocument(content::BrowserContext* context,
+                                                const std::string& ticket);
+void BindDocument(content::WebContents* contents, const ExtensionDocument& document);
+void RestrictDocumentNavigation(content::NavigationThrottleRegistry& registry);
 void RegisterTabsQuery(ExtensionFunctionRegistry* registry);
 void CompleteTabsQuery(int64_t request_id, const std::string& result);
 void CancelTabsQueries();
