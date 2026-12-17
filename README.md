@@ -1,5 +1,11 @@
 # Chromorph
 
+<a name="project-top"></a>
+
+<p align="center"><img src=".github/readme-banner.svg" width="100%" alt="Android / Research — Extensions in mobile Chrome"></p>
+
+<p align="center"><a href="#guide-1">这个项目证明了什么</a> &nbsp; · &nbsp; <a href="#guide-3">快速开始</a> &nbsp; · &nbsp; <a href="#guide-5">已知限制</a></p>
+
 **在官方 Chrome for Android 上嫁接 Chromium 扩展系统。**
 
 Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩展框架，而是把上游 Chromium、Thorium 的扩展组件接进宿主进程。上游扩展源码保持完整，本仓库只维护嫁接层。
@@ -7,6 +13,8 @@ Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩�
 > **研究原型。** 在 Android 17 真机的官方 Chrome 159.0.8154.107 上，原版 Stylus 2.4.18 已验证受控 HTTP 网页和公网 example.com 的样式应用与撤销。验收版通过原版编辑器完成新建、重开修改和删除。另已验证 Stylus 与两份独立签名测试扩展并发运行。各组使用的构建不同，用户安装确认界面和商店更新流程仍待实现。[阶段实测](artifacts/official-chrome-phase84-checkpoint.json)
 >
 > [项目状态](docs/STATUS.md) · [兼容性矩阵](docs/COMPATIBILITY.md) · [真机证据](artifacts/official-chrome-g82-159-device.json)
+
+<a name="guide-1"></a>
 
 ## 这个项目证明了什么
 
@@ -50,6 +58,8 @@ tests/                测试入口
 
 `artifacts/` 下只有少量人工整理的结论文件（`*.json` / `*.md`）在仓库里；分析中间产物（APK、dex 反汇编、`libchrome.so`）、`builds/`（APK 与签名密钥）、`upstream/`（上游检出）都不入库，按需生成。
 
+<a name="guide-3"></a>
+
 ## 快速开始
 
 需要 Python 3.11+，无第三方依赖。
@@ -89,6 +99,8 @@ python tools/sync/gen_provenance.py --check
 - [`docs/architecture/engine-host-graft.md`](docs/architecture/engine-host-graft.md) — 方案 B：扩展运行时与官方 Chrome 的边界与分工
 - [扩展兼容性矩阵与原包复验步骤](docs/COMPATIBILITY.md)
 
+<a name="guide-5"></a>
+
 ## 已知限制
 
 - 扩展系统在官方手机 Chrome 中不存在；生产路线是独立扩展运行时 + 鉴权 IPC（Phase 8；Phase 7 的 EngineHost 方案 B 为历史基线），不是把引擎 `.so` 塞进 Chrome。官方 Chrome 不导出引擎所需的 C++ 符号，独立 .so 接入已被实测否决；
@@ -111,3 +123,7 @@ python tools/sync/gen_provenance.py --check
 [GPL-3.0-or-later](LICENSE)。第三方归属见 [NOTICE](NOTICE) 与 [`licenses/SOURCES.json`](licenses/SOURCES.json)。
 
 Chromium 是 Chromium Authors 的商标；Google Chrome、Android 是 Google LLC 的商标。本项目独立开发，与 Google 及 Chromium 项目无隶属关系，不重分发 Chrome 或 Chromium 二进制。
+
+---
+
+<p align="center"><a href="https://github.com/100pangci">100pangci</a> &nbsp; · &nbsp; <a href="#project-top">↑ Chromorph</a></p>
