@@ -601,6 +601,19 @@ public final class ExtensionsTabGraft {
         }
     }
 
+    static ExtensionsTabPage visibleManager() {
+        ExtensionsTabPage result = null;
+        synchronized (LOCK) {
+            for (ExtensionsTabPage.Session session : SESSIONS.values()) {
+                ExtensionsTabPage page = session.page;
+                if (page == null || !page.visibleForPrompt()) continue;
+                if (result != null) return null;
+                result = page;
+            }
+        }
+        return result;
+    }
+
     private static boolean isOurProxy(@Nullable Object page) {
         if (page == null) {
             return false;

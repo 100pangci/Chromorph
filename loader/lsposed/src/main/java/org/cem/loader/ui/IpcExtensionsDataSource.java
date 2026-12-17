@@ -150,6 +150,8 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
             sPageEventPeer = peer;
         }
         try {
+            peer.subscribe(CapabilityIds.EVENT_EXTENSION_PROMPT,
+                    (event, data) -> ExtensionPackageInstaller.prompt(peer, data));
             peer.subscribe(CapabilityIds.EVENT_EXTENSIONS_PAGE_NAVIGATION,
                     new IpcPeer.EventListener() {
                         @Override

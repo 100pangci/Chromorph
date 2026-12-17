@@ -55,4 +55,19 @@
     <string name="cem_extensions_menu_cancel">Cancel</string>
     <string name="cem_extensions_menu_uninstall_confirm">Remove “%1$s” from Chrome?</string>
     <string name="cem_extensions_menu_action_failed">%1$s failed: %2$s</string>
+    <string name="extension_package_choose">Install or update from CRX</string>
+    <string name="extension_package_install_title">Install extension</string>
+    <string name="extension_package_update_title">Update installed extension</string>
+    <string name="extension_package_remove_title">Remove extension</string>
+    <string name="extension_package_reenable_title">Accept new permissions and enable</string>
+    <string name="extension_package_install">Install</string>
+    <string name="extension_package_update">Update</string>
+    <string name="extension_package_remove">Remove</string>
+    <string name="extension_package_reenable">Enable</string>
+    <string name="extension_package_permissions">This extension can</string>
+    <string name="extension_package_update_warning">Update this extension using the selected local file. Only continue if you trust its source.</string>
+    <string name="extension_package_done">Installed or updated to %1$s</string>
+    <string name="extension_package_error">Could not install or update extension</string>
+    <string name="extension_package_cancelled">Cancelled</string>
+    <string name="extension_package_wait">Verifying extension…</string>
 </resources>

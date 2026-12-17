@@ -14,16 +14,21 @@ from darkreader_roundtrip import LIGHT, ThemeTrial
 
 
 class DualTrial(ThemeTrial):
-    def open(self, serial):
+    selector = '#sample'
+
+    def prepare(self):
         self.target = None
         self.ids = set(self.report.get('companion_ids', [])) | {self.extension_id}
-        if len(self.ids) != 2 or not self.production:
-            raise cd.ProbeError('two signed extensions and both runtime APKs required')
+        if len(self.ids) != 2:
+            raise cd.ProbeError('two signed extensions required')
         self.body = LIGHT
         self.spacing = 'normal'
         self.report['samples'] = []
         self.report['isolated_documents'] = 0
         self.worlds = set()
+
+    def open(self, serial):
+        self.prepare()
         stylus_roundtrip.StyleTrial.open(self, serial)
 
     def verify_worlds(self):
@@ -52,10 +57,13 @@ class DualTrial(ThemeTrial):
     def sample(self, step, enabled, timeout):
         if not super().sample(step, enabled, timeout):
             return False
+        return self.verify_spacing(step)
+
+    def verify_spacing(self, step):
         end = time.monotonic() + 8
         while time.monotonic() < end:
-            value = self.target.evaluate("""getComputedStyle(
-                document.getElementById('sample')).letterSpacing""")
+            value = self.target.evaluate("getComputedStyle(document.querySelector(" +
+                                         json.dumps(self.selector) + ")).letterSpacing")
             if value == self.spacing:
                 break
             time.sleep(.2)
@@ -69,9 +77,11 @@ class DualTrial(ThemeTrial):
         return True
 
     def exercise(self, serial, page, before, title):
+        if not self.production:
+            raise cd.ProbeError('both runtime APKs required')
         self.connect()
         style = dict(name='Spacing probe', enabled=True, sections=[
-            dict(urls=[self.url], code='#sample { letter-spacing: 7px !important; }')])
+            dict(urls=[self.url], code=self.selector + ' { letter-spacing: 7px !important; }')])
         saved = self.popup_eval('(async()=> (await API.styles.editSave(' + json.dumps(style) + ')).id)()')
         if type(saved) is not int or saved < 1:
             raise cd.ProbeError('unable to save test style')
@@ -86,6 +96,9 @@ class DualTrial(ThemeTrial):
         self.report['production_sha256'] = hashlib.sha256(self.production.read_bytes()).hexdigest()
         self.navigate()
         self.attach('production')
+        self.switch_effects(serial, title)
+
+    def switch_effects(self, serial, title):
         theme = 'Dark Reader'
         page, before, self.report['theme_popup'] = package.open_action(serial, theme)
         super().exercise(serial, page, before, theme)

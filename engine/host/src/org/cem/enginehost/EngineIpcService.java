@@ -237,7 +237,7 @@ public class EngineIpcService extends Service {
                 .setResumeStore(resumeStore)
                 .setHandshakeTimeoutMs(10000);
         peer.setHandler(createSessionHandler(peer));
-        // Default deny for events. Host-facing events are the uninstall
+        // Default deny for events. Host-facing events are the package
         // confirmation request (the runtime cannot draw a dialog itself, so
         // the decision is made by official Chrome and returned through
         // ENGINE_EXTENSIONS_CONFIRM on the authenticated session), the
@@ -248,7 +248,8 @@ public class EngineIpcService extends Service {
         peer.setSubscriptionPolicy(new IpcPeer.SubscriptionPolicy() {
             @Override
             public boolean canSubscribe(String event) {
-                return CapabilityIds.EVENT_EXTENSION_UNINSTALL_CONFIRM.equals(event)
+                return CapabilityIds.EVENT_EXTENSION_PROMPT.equals(event)
+                        || CapabilityIds.EVENT_EXTENSION_UNINSTALL_CONFIRM.equals(event)
                         || CapabilityIds.EVENT_EXTENSIONS_PAGE_NAVIGATION.equals(event)
                         || CapabilityIds.EVENT_EXTENSIONS_PAGE_INTERACTION.equals(event);
             }

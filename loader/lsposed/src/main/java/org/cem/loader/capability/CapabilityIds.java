@@ -70,6 +70,7 @@ public final class CapabilityIds {
     // Resolves a hosting dialog decision back to the engine: the upstream
     // uninstall paths require a user confirmation owned by the browser UI.
     public static final String ENGINE_EXTENSIONS_CONFIRM = "engine.extensions.confirm";
+    public static final String EVENT_EXTENSION_PROMPT = "engine.extensions.prompt";
     // Event published by the engine to the attached host when the management
     // page asks to uninstall and official Chrome must show the dialog.
     public static final String EVENT_EXTENSION_UNINSTALL_CONFIRM =

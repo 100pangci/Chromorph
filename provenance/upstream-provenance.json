@@ -20,14 +20,14 @@
           "sha256": "9e676d0c66c34b3787b3acdff1eb8b906cc6eddb3822bdee30ed2db7e1714858"
         },
         {
-          "bytes": 32391,
+          "bytes": 34626,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
-          "sha256": "91757d175b3a518040c4dc07ab888407b457c4f2bd2f762326ba5c4ae10b8467"
+          "sha256": "be469d83131fcf409496d4af07c8d64017d47cc3df3699459f5ce716365665bc"
         },
         {
-          "bytes": 51523,
+          "bytes": 51650,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
-          "sha256": "91fd329e75c8cffce9eaed685aa45f18c710428f151455b1986fb647422990a1"
+          "sha256": "5ff5bed1b4b8e08811851028f90e02de998ced318416fd40b57d0d08034e6a31"
         },
         {
           "bytes": 19408,
@@ -159,9 +159,9 @@
           "sha256": "dd33fd1771dd3e1824820f906a880bac4907f84d44254c5bc640630828b50c28"
         },
         {
-          "bytes": 125954,
+          "bytes": 133977,
           "path": "engine/extension_apk/extension_runtime_jni.cc",
-          "sha256": "ad8ef16a419bbb02c3cab6a1b1645d038789b62ff32400e54ea195472a07c553"
+          "sha256": "67e6e3e5acd3211f84ec37b842d0373fbbf0082bb97af126dbd8d3d6595a8247"
         },
         {
           "bytes": 18768,
@@ -196,6 +196,198 @@
           "patches": [],
           "path": "content/public/browser/devtools_manager_delegate.h",
           "sha256": "d70f885dfe6eccd0209fbdbd9971a67068ba8565d5c8c6deb72ee6d51e5a9ed6"
+        }
+      ]
+    },
+    {
+      "derivation": "adapted-copy",
+      "id": "android_extension_package_prompts",
+      "local": [
+        {
+          "bytes": 61255,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/IpcExtensionsDataSource.java",
+          "sha256": "cc37003301a1aa8df8d1140f5f16df1f5676a41b2217a7b8fd849febcbf8ed88"
+        },
+        {
+          "bytes": 24726,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuCoordinator.java",
+          "sha256": "95686c9671f17b59611143ef4ce6b29da49be6728742c5136cd76f48fc4ec98f"
+        },
+        {
+          "bytes": 3202,
+          "path": "loader/lsposed/src/main/res/layout/extensions_menu_footer.xml",
+          "sha256": "85d0fae61d3dd216dbe87062df829a80d414bca2f4efaa7f92a03cb1ac2aafeb"
+        },
+        {
+          "bytes": 17865,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPackageInstaller.java",
+          "sha256": "edc05d24e725dd3743c2a8b5336be19d914ffc8c4d3f0db469e0a2b5f0caa29d"
+        },
+        {
+          "bytes": 6854,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/capability/CapabilityIds.java",
+          "sha256": "eadb5f6c839abdb2f6e83d9c826b4ebc6e69c8dc6f0d7741c0ee0bae1b9ef1f6"
+        },
+        {
+          "bytes": 67064,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabGraft.java",
+          "sha256": "cffb62486cf9ce6b02cd2fe59a58ded203f04c217e6a6f30eb2c978f7cec0a5b"
+        },
+        {
+          "bytes": 51507,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabPage.java",
+          "sha256": "5b12ac6eb1554c4656736a0e4677d4ea9181058707e57e6ae5ec8f1a120dd768"
+        },
+        {
+          "bytes": 5545,
+          "path": "loader/lsposed/src/main/res/values/strings.xml",
+          "sha256": "b31d680003c2073b01e33d8e86a37bdfa70459ff785eca77a8bdfbf711582c95"
+        },
+        {
+          "bytes": 5048,
+          "path": "loader/lsposed/src/main/res/values-zh-rCN/strings.xml",
+          "sha256": "42d42779a460a080896be0a49095b782147a5d44dab77b0e97a0ab6ccc59e2c0"
+        },
+        {
+          "bytes": 896,
+          "path": "loader/lsposed/src/main/res/layout/extension_install_dialog.xml",
+          "sha256": "1fbae5eb8e4205109d0bbf5a1de97b1f42f5ddf398983046808be1bbb523f6a2"
+        },
+        {
+          "bytes": 658,
+          "path": "loader/lsposed/src/main/res/layout/extension_install_dialog_permission_item.xml",
+          "sha256": "9b5907a5b48106c7c0333eecbec7c70a7fd5507a9ce5a23ed393077d4041df6d"
+        },
+        {
+          "bytes": 133977,
+          "path": "engine/extension_apk/extension_runtime_jni.cc",
+          "sha256": "67e6e3e5acd3211f84ec37b842d0373fbbf0082bb97af126dbd8d3d6595a8247"
+        },
+        {
+          "bytes": 51650,
+          "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
+          "sha256": "5ff5bed1b4b8e08811851028f90e02de998ced318416fd40b57d0d08034e6a31"
+        },
+        {
+          "bytes": 34626,
+          "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
+          "sha256": "be469d83131fcf409496d4af07c8d64017d47cc3df3699459f5ce716365665bc"
+        },
+        {
+          "bytes": 1319,
+          "path": "engine/extension_apk/chromorph_uninstall_confirmation.cc",
+          "sha256": "d698e50551d6e783be52fd148613b71da04b5475a81ad79b55c3e327dff1cb93"
+        },
+        {
+          "bytes": 1585,
+          "path": "engine/extension_apk/chromorph_uninstall_confirmation.h",
+          "sha256": "49d5d339fdfa70ced584a0946a84f59cce2f06188c33f7df30d70e510eaeaf37"
+        },
+        {
+          "bytes": 9092,
+          "path": "engine/extension_apk/chromorph_management_api_delegate.cc",
+          "sha256": "623f62d9201a85d86dcf1ead1959d006963c5d09aa17a35fb6419ad82b5262dd"
+        },
+        {
+          "bytes": 15000,
+          "path": "engine/host/src/org/cem/enginehost/EngineIpcService.java",
+          "sha256": "cbb66b9989c2e610c9e45b8cbb45aced2dba6a5688c507731e7c9b88cc7ce3fd"
+        },
+        {
+          "bytes": 10903,
+          "path": "engine/extension_apk/chromorph_extension_loader.cc",
+          "sha256": "b6d03e6ff9898b569fe390387a6dfc791430a5bc6d5fb20600a84fc24803a0b3"
+        }
+      ],
+      "notes": [
+        "Adapt the upstream footer row and Android permission container and item views to the Chrome-owned Android modal window. Show all warning details. Local archives have no store metadata, rating, link or enterprise justification.",
+        "Use the native CrxInstaller prompt client and PermissionMessageProvider. Route a one-shot decision to the originating signed Chrome session and check registry instance identity before updates, removal or re-enable."
+      ],
+      "upstream": [
+        {
+          "blob": "861c8197a0d63c07ae03b30b30e9f58c580854bf",
+          "bytes": 2853,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-support.patch",
+              "sha256": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+            }
+          ],
+          "path": "chrome/browser/ui/android/extensions/java/res/layout/extensions_menu_footer.xml",
+          "sha256": "df365c435c40d57b8e6e104ea6eadaaa11be996ad6f09eda4d85fe4e770fc758"
+        },
+        {
+          "blob": "22b1acd7facc33275d9329d941512d0e8f30a2f2",
+          "bytes": 5426,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/android/extensions/java/res/layout/extension_install_dialog.xml",
+          "sha256": "92b007217e3e9155bbe26740f44b794077662d6f4965d89b40254e7f87a51052"
+        },
+        {
+          "blob": "5c7448ab3198c1153abc0286bc0ae50d7e377e5f",
+          "bytes": 1869,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/android/extensions/java/res/layout/extension_install_dialog_permission_item.xml",
+          "sha256": "766bc6215ede3fbffdc0c4ac2639ab2d44ab81db8653d2bc7fabdade0c4536e3"
+        },
+        {
+          "blob": "d034064eb5cfc8ac7dfbc5f4406927d8bbd8ea50",
+          "bytes": 18130,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionInstallDialogBridge.java",
+          "sha256": "a22171689a104bb321eb5b8e484edaa5e1eea9e60aa583b36f2383f28355e463"
+        },
+        {
+          "blob": "7b3d42da52d6b42f2398dc82a0947cede5f784a4",
+          "bytes": 3576,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/extension_install_prompt_client.h",
+          "sha256": "f4edbac594318f6cc6b0a6ff71b5f71a9d01f2f33a5d90a3ecd1427b566cb04a"
+        },
+        {
+          "blob": "9b74f8f0b9e87901f6168b5bc2aac4f565a3f906",
+          "bytes": 54396,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/crx_installer.cc",
+          "sha256": "4d1f3181aa07a0181b8b60617cf557bacab38e1a2d0d6362a94db8dcebb713ea"
+        },
+        {
+          "blob": "857d0f2c681655f3f49f7c0b2be97633af37ddb2",
+          "bytes": 2966,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/install_prompt_permissions.cc",
+          "sha256": "5fc7b26d98cf00c60201f116b91bca46545c0519a6ba0c29f7487587d4966d70"
+        },
+        {
+          "blob": "b021abf0f46924f6c9aa8b2f4286ff294d9c1089",
+          "bytes": 28155,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/chrome_extension_registrar_delegate.cc",
+          "sha256": "626df67c118664c876ce086440ea4afa9ca00153c11d7e433e266d844c4f80e9"
+        },
+        {
+          "blob": "11f8947534ced065d19838c67b91b4c85e9bb2c5",
+          "bytes": 10309,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/management/chrome_management_api_delegate.cc",
+          "sha256": "946eecd91bd88db59cdf11fc3e177ce51f8d9205474f5e68fc516e7441946962"
+        },
+        {
+          "blob": "07e7e01fb5a20fd402183023023acbf9ab2d3a38",
+          "bytes": 46547,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/api/management/management_api.cc",
+          "sha256": "4660fc867d45e2f0352548274eb445466eea5547972058a9bdb31794af98867c"
         }
       ]
     },
@@ -251,14 +443,14 @@
           "sha256": "807a413a7edd1da64493ac3755f35787a5110462bd5b0abf6b9e0531ea70f8c6"
         },
         {
-          "bytes": 51313,
+          "bytes": 51507,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabPage.java",
-          "sha256": "734902b91f979d3f84d418f4ee6cd06a641c041bae3e766866fb4914c57f7200"
+          "sha256": "5b12ac6eb1554c4656736a0e4677d4ea9181058707e57e6ae5ec8f1a120dd768"
         },
         {
-          "bytes": 61106,
+          "bytes": 61255,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/IpcExtensionsDataSource.java",
-          "sha256": "c145e5711f6b74fd7cd96c13914a19033866d9b8de3d6e5180999c15eef9e088"
+          "sha256": "cc37003301a1aa8df8d1140f5f16df1f5676a41b2217a7b8fd849febcbf8ed88"
         },
         {
           "bytes": 18236,
@@ -266,9 +458,9 @@
           "sha256": "55f1b7a4ca7e8432832eda48f9d73b5fe30cae480d3a0208d6a9426b251f5eb7"
         },
         {
-          "bytes": 6770,
+          "bytes": 6854,
           "path": "loader/lsposed/src/main/java/org/cem/loader/capability/CapabilityIds.java",
-          "sha256": "540647548cd4da6e2a2da98f2eee1bfea34503d8fabe2e66bb7f3fdadd5fadb6"
+          "sha256": "eadb5f6c839abdb2f6e83d9c826b4ebc6e69c8dc6f0d7741c0ee0bae1b9ef1f6"
         },
         {
           "bytes": 59183,
@@ -276,14 +468,14 @@
           "sha256": "31344127c9a1fb58b3a4fce65a74764a25d44f39d130a4a3671f49949a316e2f"
         },
         {
-          "bytes": 32391,
+          "bytes": 34626,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
-          "sha256": "91757d175b3a518040c4dc07ab888407b457c4f2bd2f762326ba5c4ae10b8467"
+          "sha256": "be469d83131fcf409496d4af07c8d64017d47cc3df3699459f5ce716365665bc"
         },
         {
-          "bytes": 125954,
+          "bytes": 133977,
           "path": "engine/extension_apk/extension_runtime_jni.cc",
-          "sha256": "ad8ef16a419bbb02c3cab6a1b1645d038789b62ff32400e54ea195472a07c553"
+          "sha256": "67e6e3e5acd3211f84ec37b842d0373fbbf0082bb97af126dbd8d3d6595a8247"
         },
         {
           "bytes": 14447,
@@ -1111,9 +1303,9 @@
           "sha256": "6ec264c254474f79547db7ff4728216c1c730e67358ece61e1a6e757ebbca388"
         },
         {
-          "bytes": 24478,
+          "bytes": 24726,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuCoordinator.java",
-          "sha256": "cd321bd2325505349df68f3a71017bdfc283ebd00c321a015a603af8ba214ac1"
+          "sha256": "95686c9671f17b59611143ef4ce6b29da49be6728742c5136cd76f48fc4ec98f"
         },
         {
           "bytes": 4221,

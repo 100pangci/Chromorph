@@ -68,4 +68,16 @@
 
     </LinearLayout>
 
+    <LinearLayout
+        android:id="@+id/extensions_menu_install_package"
+        style="@style/ExtensionsMenuControlRow"
+        android:paddingHorizontal="@dimen/extensions_menu_horizontal_padding">
+        <ImageView
+            style="@style/ExtensionsMenuControlIcon"
+            android:src="@android:drawable/ic_input_add"
+            android:importantForAccessibility="no" />
+        <TextView
+            style="@style/ExtensionsMenuControlText"
+            android:text="@string/extension_package_choose" />
+    </LinearLayout>
 </LinearLayout>

@@ -15,7 +15,11 @@
 #include "content/public/browser/browser_context.h"
 #include "extensions/browser/api/declarative_net_request/install_index_helper.h"
 #include "extensions/browser/disable_reason.h"
+#include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/common/permissions/permission_message_provider.h"
+#include "extensions/common/permissions/permission_set.h"
+#include "extensions/common/permissions/permissions_data.h"
 #include "extensions/browser/install_flag.h"
 #include "extensions/browser/permissions/permissions_updater.h"
 #include "extensions/browser/ruleset_parse_result.h"
@@ -110,7 +114,34 @@ ChromorphExtensionLoader::LoadUnpacked(const base::FilePath& directory) {
 
 void ChromorphExtensionLoader::PreAddExtension(
     const extensions::Extension* extension,
-    const extensions::Extension* old_extension) {}
+    const extensions::Extension* old_extension) {
+  // ChromeExtensionRegistrarDelegate::CheckPermissionsIncrease, restricted
+  // to the internal CRX location. The registry calls this before activation.
+  if (extension->location() != extensions::mojom::ManifestLocation::kInternal)
+    return;
+  auto* prefs = extensions::ExtensionPrefs::Get(context_);
+  const auto& id = extension->id();
+  extensions::PermissionsUpdater updater(context_);
+  updater.InitializePermissions(extension);
+  auto granted = prefs->GetGrantedPermissions(id);
+  auto runtime = prefs->GetRuntimeGrantedPermissions(id);
+  bool increase = true;
+  if (granted && runtime) {
+    auto total = extensions::PermissionSet::CreateUnion(*granted, *runtime);
+    increase = extensions::PermissionMessageProvider::Get()->IsPrivilegeIncrease(
+        *total, extension->permissions_data()->active_permissions(),
+        extension->GetType());
+  }
+  const auto reasons = prefs->GetDisableReasons(id);
+  using extensions::disable_reason::DISABLE_PERMISSIONS_INCREASE;
+  if (!increase) {
+    updater.GrantActivePermissions(extension);
+    if (reasons.contains(DISABLE_PERMISSIONS_INCREASE))
+      prefs->RemoveDisableReason(id, DISABLE_PERMISSIONS_INCREASE);
+  } else if (!reasons.contains(extensions::disable_reason::DISABLE_REMOTE_INSTALL)) {
+    prefs->AddDisableReason(id, DISABLE_PERMISSIONS_INCREASE);
+  }
+}
 
 void ChromorphExtensionLoader::OnAddNewOrUpdatedExtension(
     const extensions::Extension* extension) {}
@@ -191,7 +222,9 @@ bool ChromorphExtensionLoader::CanDisableExtension(
 }
 
 void ChromorphExtensionLoader::GrantActivePermissions(
-    const extensions::Extension* extension) {}
+    const extensions::Extension* extension) {
+  extensions::PermissionsUpdater(context_).GrantActivePermissions(extension);
+}
 
 void ChromorphExtensionLoader::UpdateExternalExtensionAlert() {}
 

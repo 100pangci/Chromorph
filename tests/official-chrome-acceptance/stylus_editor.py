@@ -79,6 +79,9 @@ class EditorTrial:
     def open(self, serial):
         self.doc.open()
         self.baseline = self.doc.sample('initial')
+        self.prepare_input(serial)
+
+    def prepare_input(self, serial):
         if self.android_ime:
             current = interaction.secure_get(serial, 'default_input_method')
             enabled = interaction.secure_get(serial, 'enabled_input_methods')

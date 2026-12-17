@@ -448,7 +448,7 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
             throws IpcException {
         Object crx = params.get("crx");
         if (crx instanceof String && !((String) crx).isEmpty()) {
-            return installCrxFile(writeCrxFile((String) crx));
+            return installCrxFile(writeCrxFile((String) crx), "");
         }
         final String path;
         Object zip = params.get("zip");
@@ -506,14 +506,14 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
      * extension id from the embedded public key. A tampered archive fails here
      * exactly as it would in Chrome.
      */
-    private Map<String, Object> installCrxFile(final String path)
+    private Map<String, Object> installCrxFile(final String path, final String session)
             throws IpcException {
         final Map<String, Object> accepted;
         try {
             accepted = readNativeMap(new Callable<String>() {
                 @Override
                 public String call() {
-                    return ExtensionRuntimeServiceJni.get().nativeInstallCrx(path);
+                    return ExtensionRuntimeServiceJni.get().nativeInstallCrx(path, session);
                 }
             }, "engine.extension.install");
         } catch (IpcException e) {
@@ -583,7 +583,8 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
             checkCancelled(method, token);
             File root = stagingRoot();
             if ("begin".equals(params.get("crx_upload"))) deleteStaleStagedCrx(root);
-            return upload.handle(root, params, token, this::installCrxFile);
+            String session = ExtensionRuntimeService.installSession(peer);
+            return upload.handle(root, params, token, path -> installCrxFile(path, session));
         };
     }
 

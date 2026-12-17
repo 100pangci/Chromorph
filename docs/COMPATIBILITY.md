@@ -6,6 +6,32 @@
 
 ## 第三方原包实测
 
+### Phase 8.6 公网双扩展与本地安装
+
+**公网同页初测**　官方 Chrome 159.0.8154.107、Android 17、arm64-v8a。使用 8.5 末版 loader 和配对运行时，按下方 8.5 的两个原包驱动配置运行以下测试。目标为 [IANA 的示例域名说明页](https://www.iana.org/help/example-domains)。每次导航都检查主文档的 URL、来源、加载器标识和网络响应。四个文档都验证两个隔离环境各自的真实扩展 ID，网页主环境未暴露扩展 ID。
+
+```sh
+python tests/official-chrome-acceptance/run_dual_https.py \
+  --crx "$STYLUS" --popup-title Stylus --test-page --toggle-checkbox \
+  --acceptance-apk "$ACCEPTANCE" --production-apk "$PRODUCTION" --json builds/dual-https.json
+```
+
+验收版用原版弹窗接口录入测试规则。切换至生产版后，Dark Reader 关闭和重新开启分别让标题变成黑色和浅灰色，刷新后效果保留，字间距始终为 7px。停用再启用 Stylus 样式时，字间距恢复默认再变成 7px，深色背景不变。最初选择的 example.com 在此次响应中没有目标标题，未计为通过。未验证两个扩展之间的外部消息。
+
+**生产版直接安装复测**　最终构建全程只安装生产运行时和 release loader，测试驱动只提供 Android 输入法与无障碍操作。系统文件选择器依次选择 Stylus 和 Dark Reader，核对两个原包的 SHA-256、签名派生 ID 和权限提示。冷启动后在原版 Stylus 编辑器通过 Android 输入法提交样式名称和 CSS，系统返回原文档。随后重新验证两份原包独立切换及刷新，三个文档分别核对隔离环境。网页调试连接仅用于只读核对、重载和关闭测试标签。初次编辑探测误把含路径的默认名称当作纯域名，修正测试定位后重跑。
+
+**手动更新与管理**　在文件选择器可访问的下载目录准备本地 CRX3。打开 Chrome 工具栏扩展菜单，选择“安装或更新 CRX 扩展程序”，选中文件。核对新装包的 ID、权限，或核对待更新扩展的当前 ID 和版本。使用同一密钥签出的新版本更新。若权限增加，拒绝授权会保留已更新但停用的扩展。可在“管理扩展程序”重新授权、停用、启用或移除。暂不支持从商店一键安装或自动更新。
+
+在独立测试配置、已安装 IME 验收工具且下载目录可见的真机上，分别运行以下命令。脚本只清除自己放入下载目录的文件，测试扩展状态应在独立配置中处置。管理测试依赖上游开发者模式显示 ID 和版本。测试签名私钥只在内存中生成。
+
+```sh
+python tests/official-chrome-acceptance/run_package_ui.py --json builds/package-ui.json
+python tests/official-chrome-acceptance/run_package_ui.py --originals "$STYLUS" "$DARK" --json builds/direct-dual.json
+python tests/official-chrome-acceptance/run_package_ui.py --rejections --json builds/rejections.json
+```
+
+同密钥更新与卸载使用独立签名测试包。篡改签名、取消安装、降级的拒绝结果分别为 `sandbox_failure_detail=18`、`error_detail=22` 和 `error_detail=19`。下方验收驱动的历史结果限于对应版本，权限检查调整后未复验其静默安装路径。[分构建验收记录](../artifacts/official-chrome-phase86.json)
+
 ### Phase 8.5 生产版交互与两个商店原包
 
 官方 Chrome 159.0.8154.107、Android 17、arm64-v8a。测试驱动通过验收版安装、核对签名和重启恢复，随后用同签名的生产版运行时替换验收版。最后切回验收版卸载扩展。生产版全程不开放扩展调试套接字。普通网页的调试连接用于只读观察、重载和关闭测试标签。

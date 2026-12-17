@@ -5,13 +5,26 @@
 #ifndef ENGINE_EXTENSION_APK_CHROMORPH_UNINSTALL_CONFIRMATION_H_
 #define ENGINE_EXTENSION_APK_CHROMORPH_UNINSTALL_CONFIRMATION_H_
 
+#include <string>
 #include <vector>
+
+#include "base/memory/scoped_refptr.h"
+#include "extensions/common/extension.h"
 
 #include "base/functional/callback.h"
 #include "extensions/common/extension_id.h"
 
 namespace content {
 class BrowserContext;
+}
+
+namespace org::chromorph::extension_runtime {
+void RequestExtensionConfirmation(
+    content::BrowserContext* context,
+    std::string session,
+    std::string kind,
+    std::vector<scoped_refptr<const extensions::Extension>> targets,
+    base::OnceCallback<void(bool)> callback);
 }
 
 namespace chromorph {
@@ -22,11 +35,8 @@ namespace chromorph {
 // runtime must not link the chrome/browser UI stack, so confirmation is routed
 // through this middle-layer seam instead.
 //
-// The confirmation must be rendered inside official Chrome by the host
-// (loader) over the authenticated Binder/Mojo channel. That host dialog is not
-// wired yet; until it is, this fails closed: the callback receives false and
-// nothing is uninstalled. Failing closed (rather than treating the page click
-// as consent) keeps the native "user confirmed uninstall" guarantee intact.
+// Keep the verified extension instances alive until the host answers. A
+// replacement with the same ID must never inherit an earlier decision.
 void ConfirmExtensionUninstall(
     content::BrowserContext* browser_context,
     std::vector<extensions::ExtensionId> extension_ids,

@@ -8,7 +8,7 @@
 
 #include "base/functional/bind.h"
 #include "base/location.h"
-#include "base/logging.h"
+#include "extensions/browser/extension_registry.h"
 #include "base/task/single_thread_task_runner.h"
 
 namespace chromorph {
@@ -17,14 +17,19 @@ void ConfirmExtensionUninstall(
     content::BrowserContext* browser_context,
     std::vector<extensions::ExtensionId> extension_ids,
     base::OnceCallback<void(bool)> callback) {
-  // Never auto-confirm an uninstall: without the host-owned confirmation UI
-  // the request is reported as cancelled. The ids are logged only as a count
-  // so no installed-extension data leaks into logs.
-  LOG(WARNING) << "Chromorph uninstall confirmation UI is not connected; "
-               << "failing closed for " << extension_ids.size()
-               << " extension(s)";
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), false));
+  auto* registry = extensions::ExtensionRegistry::Get(browser_context);
+  std::vector<scoped_refptr<const extensions::Extension>> targets;
+  for (const auto& id : extension_ids) {
+    const auto* target = registry ? registry->GetInstalledExtension(id) : nullptr;
+    if (!target || target->location() != extensions::mojom::ManifestLocation::kInternal) {
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(std::move(callback), false));
+      return;
+    }
+    targets.emplace_back(target);
+  }
+  org::chromorph::extension_runtime::RequestExtensionConfirmation(
+      browser_context, {}, "remove", std::move(targets), std::move(callback));
 }
 
 }  // namespace chromorph

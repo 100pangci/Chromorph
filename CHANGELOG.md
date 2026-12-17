@@ -7,6 +7,12 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-17　Phase 8.6 公网双扩展与本地 CRX 管理
+
+- 在官方 Chrome 公网 HTTPS 主文档上验证原版 Stylus 和 Dark Reader 的样式与动态主题独立切换。
+- 扩展菜单接入 Android 系统文件选择器、上游 CRX3 安装器和 Chrome 内权限确认。支持手动选择同一扩展的新版本，按 Chromium 的权限提升检查决定是否需要重新授权。
+- 通过上游管理页实测冷启动、授权、停用、启用、取消移除和确认移除。商店安装和自动更新尚未接入。[真机证据](artifacts/official-chrome-phase86.json)
+
 ### 2026-12-17　Phase 8.5 生产版样式编辑与双原包复验
 
 - 在官方 Chrome 生产版交互路径上完成 Stylus 新建、重开修改、停用、启用和删除。Dark Reader 的动态主题在受控浅色页即时切换并通过刷新检查。两份原包同时运行时，样式字间距和动态配色可独立改变。

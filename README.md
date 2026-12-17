@@ -10,7 +10,7 @@
 
 Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩展框架，而是把上游 Chromium、Thorium 的扩展组件接进宿主进程。上游扩展源码保持完整，本仓库只维护嫁接层。
 
-> **研究原型。** 在 Android 17 真机的官方 Chrome 159.0.8154.107 上，生产版已用原版 Stylus 2.4.18 在公网 example.com 完成样式新建、修改和删除。原版 Dark Reader 4.9.135 在受控浅色页上可即时切换动态主题。两个扩展在同一页面运行时，样式字间距和动态配色可独立切换。原包安装、卸载仍使用验收版，用户安装确认界面和商店更新流程尚未完成。[真机复验](artifacts/official-chrome-phase85.json)
+> **研究原型。** 在 Android 17 真机的官方 Chrome 159.0.8154.107 上，生产版已通过扩展菜单直接安装原版 Stylus 2.4.18 和 Dark Reader 4.9.135。在 IANA 公网 HTTPS 页面用原版编辑器保存样式后，字间距和深色主题可独立切换。另用同密钥签名的测试包验证了手动更新、权限增加后的重新授权、停用、启用和移除。暂不支持商店一键安装和自动更新。[真机复验](artifacts/official-chrome-phase86.json) · [操作与兼容性](docs/COMPATIBILITY.md#phase-86-公网双扩展与本地安装)
 >
 > [项目状态](docs/STATUS.md) · [兼容性矩阵](docs/COMPATIBILITY.md) · [真机证据](artifacts/official-chrome-g82-159-device.json)
 

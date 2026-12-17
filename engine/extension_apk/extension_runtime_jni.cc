@@ -32,6 +32,13 @@
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/unguessable_token.h"
+#include "engine/extension_apk/chromorph_uninstall_confirmation.h"
+#include "extensions/browser/extension_install_prompt_client.h"
+#include "extensions/common/manifest_handlers/permissions_parser.h"
+#include "extensions/common/permissions/permission_message_provider.h"
+#include "extensions/common/permissions/permission_set.h"
 #include "base/path_service.h"
 #include "base/process/process_handle.h"
 #include "base/strings/string_split.h"
@@ -1801,6 +1808,157 @@ std::string JNI_ExtensionRuntimeService_NativeInstallUnpacked(
   return StatusJson(std::move(dict));
 }
 
+namespace {
+
+struct PendingConfirmation {
+  std::string id;
+  base::OnceCallback<void(bool)> reply;
+  base::OneShotTimer timer;
+};
+
+PendingConfirmation& CurrentPrompt() {
+  static base::NoDestructor<PendingConfirmation> pending;
+  return *pending;
+}
+
+void ResolveConfirmation(std::string id, bool accepted) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  auto& pending = CurrentPrompt();
+  if (!pending.reply || id != pending.id) return;
+  pending.timer.Stop();
+  pending.id.clear();
+  std::move(pending.reply).Run(accepted);
+}
+
+class HostInstallPrompt final : public extensions::ExtensionInstallPromptClient {
+ public:
+  explicit HostInstallPrompt(std::string session) : session_(std::move(session)) {}
+
+  void OnInstallSuccess(scoped_refptr<const extensions::Extension>, SkBitmap*) override {}
+  void OnInstallFailure(const extensions::CrxInstallError&) override {}
+  void SetUseAppInstalledBubble(bool) override {}
+  void SetSkipPostInstallUI(bool) override {}
+
+  void ConfirmInstall(DoneCallback callback,
+                      const extensions::Extension* extension) override {
+    Show("install", std::move(callback), extension);
+  }
+
+  void ConfirmReEnable(DoneCallback callback,
+                       const extensions::Extension* extension,
+                       content::BrowserContext* context) override {
+    Show("reenable", std::move(callback), extension);
+  }
+
+  void ShowInstallDialog(DoneCallback callback,
+                         const extensions::Extension* extension,
+                         const SkBitmap*) override {
+    ConfirmInstall(std::move(callback), extension);
+  }
+
+  void ConfirmPermissions(DoneCallback callback,
+                          const extensions::Extension*,
+                          std::unique_ptr<const extensions::PermissionSet>) override {
+    // chrome.permissions.request is a separate flow.
+    std::move(callback).Run(DoneCallbackPayload(Result::ABORTED));
+  }
+
+ private:
+  void Show(const char* kind, DoneCallback callback,
+            const extensions::Extension* extension) {
+    RequestExtensionConfirmation(
+        GetRuntimeState()->context.get(), session_, kind, {extension},
+        base::BindOnce([](DoneCallback done, bool accepted) {
+          std::move(done).Run(DoneCallbackPayload(
+              accepted ? Result::ACCEPTED : Result::USER_CANCELED));
+        }, std::move(callback)));
+  }
+  const std::string session_;
+};
+
+}  // namespace
+
+void JNI_ExtensionRuntimeService_NativeResolvePrompt(
+    JNIEnv*, const std::string& id, bool accepted) {
+  ResolveConfirmation(id, accepted);
+}
+
+void RequestExtensionConfirmation(
+    content::BrowserContext* context,
+    std::string session,
+    std::string kind,
+    std::vector<scoped_refptr<const extensions::Extension>> targets,
+    base::OnceCallback<void(bool)> callback) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  auto& pending = CurrentPrompt();
+  auto reject = [&]() {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), false));
+  };
+  if (pending.reply || !context || GetRuntimeState()->context.get() != context ||
+      targets.empty() || targets.size() > 32) {
+    reject();
+    return;
+  }
+  base::ListValue items;
+  for (const auto& target : targets) {
+    if (!target || !target->is_extension()) {
+      reject();
+      return;
+    }
+    base::DictValue item;
+    item.Set("id", target->id());
+    item.Set("name", target->name());
+    item.Set("version", target->VersionString());
+    base::ListValue warnings;
+    if (kind == "install" || kind == "reenable" || kind == "grant") {
+      const auto* provider = extensions::PermissionMessageProvider::Get();
+      if (!provider) {
+        reject();
+        return;
+      }
+      const auto& permissions =
+          extensions::PermissionsParser::GetRequiredPermissions(target.get());
+      for (const auto& message : provider->GetPermissionMessages(
+               provider->GetAllPermissionIDs(permissions, target->GetType()))) {
+        warnings.Append(base::UTF16ToUTF8(message.message()));
+        for (const auto& detail : message.submessages())
+          warnings.Append(base::UTF16ToUTF8(detail));
+      }
+    }
+    item.Set("warnings", std::move(warnings));
+    items.Append(std::move(item));
+  }
+  base::DictValue payload;
+  payload.Set("kind", kind);
+  payload.Set("items", std::move(items));
+  auto json = base::WriteJson(std::move(payload));
+  std::string id = base::UnguessableToken::Create().ToString();
+  if (!json || json->size() > 48 * 1024 ||
+      !Java_ExtensionRuntimeService_onExtensionPrompt(
+          base::android::AttachCurrentThread(), session, id, *json)) {
+    reject();
+    return;
+  }
+  pending.id = id;
+  pending.reply = base::BindOnce(
+      [](uint64_t generation, bool installing,
+         std::vector<scoped_refptr<const extensions::Extension>> originals,
+         base::OnceCallback<void(bool)> done, bool accepted) {
+        if (!IsCurrentGeneration(generation)) return;
+        auto* registry = GetRegistry(GetRuntimeState()->context.get());
+        for (const auto& original : originals) {
+          if (!registry || registry->GetInstalledExtension(original->id()) !=
+                               (installing ? nullptr : original.get())) {
+            accepted = false;
+          }
+        }
+        std::move(done).Run(accepted);
+      }, CurrentGeneration(), kind == "install", std::move(targets), std::move(callback));
+  pending.timer.Start(FROM_HERE, base::Seconds(22),
+                      base::BindOnce(&ResolveConfirmation, id, false));
+}
+
 // Installs one CRX3 archive through Chromium's real CrxInstaller. The file was
 // written by the runtime's own Java layer inside its private staging
 // directory; this entry point accepts only a real CRX3, the verifier checks
@@ -1808,7 +1966,8 @@ std::string JNI_ExtensionRuntimeService_NativeInstallUnpacked(
 // the completion callback to the extension it may look up.
 std::string JNI_ExtensionRuntimeService_NativeInstallCrx(
     JNIEnv* env,
-    const std::string& path) {
+    const std::string& path,
+    const std::string& session) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   RuntimeState* state = GetRuntimeState();
   if (!state->context) {
@@ -1840,8 +1999,16 @@ std::string JNI_ExtensionRuntimeService_NativeInstallCrx(
   // runtime already supports: the caller supplied a local file. The verifier
   // format stays CRX3, so the signature over the embedded key is mandatory;
   // no webstore publisher-key check is bypassed.
-  scoped_refptr<extensions::CrxInstaller> installer =
-      extensions::CrxInstaller::CreateSilent(state->context.get());
+  scoped_refptr<extensions::CrxInstaller> installer;
+  if (session.empty()) {
+    // Only the separately authorized acceptance driver has this route.
+    installer = extensions::CrxInstaller::CreateSilent(state->context.get());
+  } else {
+    installer = extensions::CrxInstaller::Create(
+        state->context.get(), std::make_unique<HostInstallPrompt>(session));
+    installer->set_was_triggered_by_user_download();
+    installer->set_expected_id(expected_id);
+  }
   installer->set_off_store_install_allow_reason(
       extensions::CrxInstaller::OffStoreInstallAllowedFromSettingsPage);
   installer->AddInstallerCallback(base::BindOnce(
@@ -1919,7 +2086,36 @@ std::string JNI_ExtensionRuntimeService_NativeInstallCrx(
                                             std::move(result));
       },
       generation, operation_id, expected_id, file));
-  installer->InstallCrx(file);
+  const auto* installed = GetRegistry(state->context.get())->GetInstalledExtension(expected_id);
+  if (!session.empty() && installed) {
+    // Chromium treats a settings-page update as already requested by the
+    // user. Bind that decision to the current installed instance first.
+    // The header only selects the candidate. CrxInstaller verifies its proof,
+    // blocks downgrades and handles increased permissions via ConfirmReEnable.
+    auto start = base::BindOnce(
+        [](uint64_t gen, int operation, scoped_refptr<extensions::CrxInstaller> crx,
+           base::FilePath source, bool allowed) {
+          if (!IsCurrentGeneration(gen)) return;
+          if (allowed) {
+            crx->InstallCrx(source);
+            return;
+          }
+          GetRuntimeState()->install_in_progress = false;
+          base::DictValue result;
+          result.Set("ok", false);
+          result.Set("state", "failed");
+          result.Set("detail", "Update declined or unavailable");
+          RecordOperationResultAfterPrefsFlush(gen, operation, std::move(result));
+        }, generation, operation_id, installer, file);
+    if (installed->location() != extensions::mojom::ManifestLocation::kInternal) {
+      std::move(start).Run(false);
+    } else {
+      RequestExtensionConfirmation(state->context.get(), session, "update",
+                                   {installed}, std::move(start));
+    }
+  } else {
+    installer->InstallCrx(file);
+  }
 
   base::DictValue dict;
   dict.Set("ok", true);
@@ -2010,6 +2206,10 @@ std::string JNI_ExtensionRuntimeService_NativeSetEnabled(
     return ErrorJson("no extension registrar exists for the runtime context");
   }
   if (enabled) {
+    if (extensions::ExtensionPrefs::Get(state->context.get())
+            ->DidExtensionEscalatePermissions(id)) {
+      return ErrorJson("permission increase requires a management page prompt");
+    }
     registrar->EnableExtension(id);
   } else {
     registrar->DisableExtension(
@@ -3073,6 +3273,7 @@ void JNI_ExtensionRuntimeService_NativeHostTabs(JNIEnv* env,
 
 void JNI_ExtensionRuntimeService_NativeStop(JNIEnv* env) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  ResolveConfirmation(CurrentPrompt().id, false);
   RuntimeState* state = GetRuntimeState();
   // A pending prefs-write reply or probe callback from this run must not
   // republish "ready" after the profile has been torn down.

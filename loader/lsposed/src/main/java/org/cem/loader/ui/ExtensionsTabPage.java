@@ -270,6 +270,11 @@ final class ExtensionsTabPage {
         return candidate == mProxy;
     }
 
+    boolean visibleForPrompt() {
+        return !mProxyDestroyed && mSession.loaded && !mSession.closed
+                && mRoot != null && mRoot.isAttachedToWindow() && mRoot.isShown();
+    }
+
     boolean isProxyDestroyed() {
         return mProxyDestroyed;
     }

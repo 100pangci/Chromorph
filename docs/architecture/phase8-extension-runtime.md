@@ -252,6 +252,14 @@ G8 把安装路径从 unpacked 目录扩展到真实 CRX3：运行时经上游 `
 
 `tools/analysis/architecture_gates.py` 新增并永久执行五项检查（AGENTS.md 11–15）：管理页必须保持宿主 `NativePage`；导航不得使用固定时间窗口猜测；发现失败不得采用未验证候选；身份不得是 URL；权限与授权保持 fail-closed。`tests/run_tests.py` 同时运行宿主集成合同测试（重复 URL 多条目、pushState/replaceState、乱序/迟到提交、标签 ID 复用、文档隔离）。
 
+## 2026-12-17　Phase 8.6 用户选择本地签名包
+
+**入口和传输**　官方 Chrome 的上游扩展菜单页脚增加一个同布局的文件选择入口。Android 的 `ACTION_OPEN_DOCUMENT` 返回单个 `content:` URI。宿主只接管发起选择的 Activity 和本次随机请求码的结果。文件只读取一次，大小上限 32 MiB，在 Chrome 私有缓存计算 SHA-256。通过已鉴权的同一连接和代次按 96 KiB 分块交给运行时，收端核对偏移、总大小和摘要。运行时不接收 Android URI，宿主不接收运行时对象。Chrome 调用方不能走验收驱动的静默安装路径。
+
+**安装和更新**　`CrxInstaller` 验证 CRX3 的签名和扩展 ID。首次安装使用 `ExtensionInstallPromptClient`，上游 `PermissionsParser` 和 `PermissionMessageProvider` 生成权限消息与细节，宿主复用 Android 安装对话框的权限容器和条目。文件头的 ID 只用于查找更新候选。上游设置页对已有包不重复询问安装意图，因此宿主在开始更新前先展示已安装实例的名称、ID、当前版本，并要求明确确认。更新只允许内部安装位置，降级检查和权限提升后的重新启用由 Chromium 处理。
+
+**确认通道**　一次只挂起一个决定。确认事件只发布到按 Binder 调用方签名选出的官方 Chrome 会话。回复必须匹配连接、代次和一次性随机标识，原生侧在消费时核对运行时代次与 Registry 中的原实例。宿主 20 秒关闭未操作的对话框，运行时 22 秒后取消未决请求。管理页移除还要求当前可见的管理页保持不变。对话框失焦、断连、身份不匹配或未收到肯定答复都不授权操作。上游派生记录见 `android_extension_package_prompts`。
+
 ## 2026-12-17　Phase 8.5 大型内容脚本与宿主就绪
 
 原版 Dark Reader 的两个隔离脚本大小分别为 2,181 和 371,054 字节。最初安装与 Worker 启动成功，脚本加载却因原先每组 80 KiB 限制而失败。放宽整组资源上限后，仍需区分临时兜底样式与动态主题。验收同时核对两个元素的计算背景色、动态主题标记、变量样式表、关闭后的原色以及刷新后的状态。

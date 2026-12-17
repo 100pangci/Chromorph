@@ -12,7 +12,11 @@
 #include "chrome/common/extensions/manifest_handlers/app_launch_info.h"
 #include "engine/extension_apk/chromorph_uninstall_confirmation.h"
 #include "extensions/browser/api/management/management_api.h"
+#include "content/public/browser/web_contents.h"
+#include "components/prefs/pref_service.h"
+#include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registrar.h"
+#include "extensions/browser/extension_registry.h"
 #include "extensions/browser/uninstall_reason.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
@@ -30,6 +34,16 @@ class ChromorphInstallPromptDelegate
 
 class ChromorphUninstallDialogDelegate
     : public extensions::UninstallDialogDelegate {};
+
+bool IsManagementPage(content::WebContents* contents) {
+  return contents && contents->GetWebUI() &&
+         contents->GetLastCommittedURL().SchemeIs("chrome") &&
+         contents->GetLastCommittedURL().host() == "extensions";
+}
+
+void FlushPreferences(content::BrowserContext* context) {
+  extensions::ExtensionPrefs::Get(context)->pref_service()->CommitPendingWrite();
+}
 
 }  // namespace
 
@@ -64,11 +78,13 @@ ChromorphManagementAPIDelegate::SetEnabledFunctionDelegate(
     content::BrowserContext* browser_context,
     const extensions::Extension* extension,
     base::OnceCallback<void(bool)> callback) const {
-  // Enabling an extension whose permissions increased requires user consent.
-  // The runtime has no browser-owned prompt to collect it, so fail closed:
-  // management.setEnabled reports that the user did not re-enable.
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), false));
+  if (IsManagementPage(web_contents)) {
+    org::chromorph::extension_runtime::RequestExtensionConfirmation(
+        browser_context, {}, "grant", {extension}, std::move(callback));
+  } else {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), false));
+  }
   return std::make_unique<ChromorphInstallPromptDelegate>();
 }
 
@@ -77,7 +93,13 @@ void ChromorphManagementAPIDelegate::EnableExtension(
     const extensions::ExtensionId& extension_id) const {
   if (extensions::ExtensionRegistrar* registrar =
           extensions::ExtensionRegistrar::Get(context)) {
-    registrar->EnableExtension(extension_id);
+    // ManagementSetEnabledFunction has already enforced the user gesture
+    // and permission-increase dialog before invoking the delegate.
+    const auto* installed = extensions::ExtensionRegistry::Get(context)
+                                ->GetInstalledExtension(extension_id);
+    if (!installed) return;
+    registrar->GrantPermissionsAndEnableExtension(*installed);
+    FlushPreferences(context);
   }
 }
 
@@ -90,6 +112,7 @@ void ChromorphManagementAPIDelegate::DisableExtension(
           extensions::ExtensionRegistrar::Get(context)) {
     registrar->DisableExtensionWithSource(source_extension, extension_id,
                                           disable_reason);
+    FlushPreferences(context);
   }
 }
 
@@ -98,6 +121,17 @@ ChromorphManagementAPIDelegate::UninstallFunctionDelegate(
     extensions::ManagementUninstallFunctionBase* function,
     const extensions::Extension* target_extension,
     bool show_programmatic_uninstall_ui) const {
+  // Only the upstream management WebUI owns this dialog. A third-party
+  // extension cannot trigger it by asking to remove another extension.
+  auto* sender = function->GetSenderWebContents();
+  if (function->extension() || !IsManagementPage(sender)) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(
+            [](extensions::ManagementUninstallFunctionBase* source) {
+              source->OnExtensionUninstallDialogClosed(false, std::u16string());
+            }, base::Unretained(function)));
+    return std::make_unique<ChromorphUninstallDialogDelegate>();
+  }
   content::BrowserContext* context = function->browser_context();
   std::string extension_id = target_extension->id();
   ConfirmExtensionUninstall(
@@ -119,6 +153,7 @@ ChromorphManagementAPIDelegate::UninstallFunctionDelegate(
                 registrar->UninstallExtension(
                     extension_id, extensions::UNINSTALL_REASON_MANAGEMENT_API,
                     &error);
+            if (success) FlushPreferences(function->browser_context());
             function->OnExtensionUninstallDialogClosed(success, error);
           },
           base::Unretained(function), std::move(extension_id)));

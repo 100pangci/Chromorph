@@ -88,13 +88,16 @@ class ProductionTrial(EditorTrial):
             raise cd.ProbeError('input method rejected edit')
         self.report['ime_commits'] = self.report.get('ime_commits', 0) + 1
 
-    def edit(self, popup, new):
+    def edit(self, popup, new, *, initial_rule=None, verify_saved=None):
         url = urlsplit(self.doc.url)
         label = self.doc.url.split(url.netloc, 1)[1] if new else '✏'
         start = len(interaction.log_text(self.serial))
         self.click('View', label, popup)
         interaction.wait_log_after(self.serial, 'CEM extensions page opened:', start, 14)
-        old_name = url.hostname if new else 'Production trial'
+        # For a URL prefix, the editor appends a non-root document path.
+        old_name = 'Production trial'
+        if new:
+            old_name = url.hostname + (url.path if url.path != '/' else '')
         name = 'Production trial' if new else 'Production edited'
         css = lambda color: 'body { background-color: ' + color + ' !important; }'
         field = self.wait(lambda ns: find(ns, 'EditText', old_name), 'name')
@@ -124,9 +127,12 @@ class ProductionTrial(EditorTrial):
         start = len(interaction.log_text(self.serial))
         cd.adb(self.serial, ['shell', 'input', 'tap', str(x), str(y)])
         self.wait(lambda ns: find(ns, 'EditText', self.doc.url), 'style URL')
-        self.input(start, '' if new else css(COLOR), css(COLOR if new else SECOND))
+        self.input(start, '' if new else css(COLOR), initial_rule or css(COLOR if new else SECOND))
         self.click('Button', 'Save')
-        self.doc.sample('editor_save' if new else 'editor_update', COLOR if new else SECOND)
+        if verify_saved:
+            verify_saved()
+        else:
+            self.doc.sample('editor_save' if new else 'editor_update', COLOR if new else SECOND)
         self.back()
 
     def exercise(self, serial, page, before, title):

@@ -47,4 +47,19 @@
     <string name="cem_extensions_menu_cancel">取消</string>
     <string name="cem_extensions_menu_uninstall_confirm">要从 Chrome 中移除“%1$s”吗？</string>
     <string name="cem_extensions_menu_action_failed">%1$s 失败：%2$s</string>
+    <string name="extension_package_choose">安装或更新 CRX 扩展程序</string>
+    <string name="extension_package_install_title">安装扩展程序</string>
+    <string name="extension_package_update_title">更新已安装的扩展程序</string>
+    <string name="extension_package_remove_title">移除扩展程序</string>
+    <string name="extension_package_reenable_title">接受新权限并启用</string>
+    <string name="extension_package_install">安装</string>
+    <string name="extension_package_update">更新</string>
+    <string name="extension_package_remove">移除</string>
+    <string name="extension_package_reenable">启用</string>
+    <string name="extension_package_permissions">此扩展程序可以执行以下操作</string>
+    <string name="extension_package_update_warning">将使用所选本地文件更新以下扩展程序。请确认来源可信。</string>
+    <string name="extension_package_done">扩展程序已安装或更新至 %1$s</string>
+    <string name="extension_package_error">无法完成安装或更新</string>
+    <string name="extension_package_cancelled">已取消</string>
+    <string name="extension_package_wait">正在验证扩展程序…</string>
 </resources>

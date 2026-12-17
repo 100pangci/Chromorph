@@ -105,6 +105,51 @@ COMPONENTS = [
         ],
     },
     {
+        "id": "android_extension_package_prompts",
+        "derivation": "adapted-copy",
+        "upstream": [
+            "chrome/browser/ui/android/extensions/java/res/layout/extensions_menu_footer.xml",
+            "chrome/browser/ui/android/extensions/java/res/layout/extension_install_dialog.xml",
+            "chrome/browser/ui/android/extensions/java/res/layout/extension_install_dialog_permission_item.xml",
+            "chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionInstallDialogBridge.java",
+            "extensions/browser/extension_install_prompt_client.h",
+            "extensions/browser/crx_installer.cc",
+            "extensions/browser/install_prompt_permissions.cc",
+            "chrome/browser/extensions/chrome_extension_registrar_delegate.cc",
+            "chrome/browser/extensions/api/management/chrome_management_api_delegate.cc",
+            "extensions/browser/api/management/management_api.cc",
+        ],
+        "local": [
+            "loader/lsposed/src/main/java/org/cem/loader/ui/IpcExtensionsDataSource.java",
+            "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuCoordinator.java",
+            "loader/lsposed/src/main/res/layout/extensions_menu_footer.xml",
+            "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPackageInstaller.java",
+            "loader/lsposed/src/main/java/org/cem/loader/capability/CapabilityIds.java",
+            "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabGraft.java",
+            "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabPage.java",
+            "loader/lsposed/src/main/res/values/strings.xml",
+            "loader/lsposed/src/main/res/values-zh-rCN/strings.xml",
+            "loader/lsposed/src/main/res/layout/extension_install_dialog.xml",
+            "loader/lsposed/src/main/res/layout/extension_install_dialog_permission_item.xml",
+            "engine/extension_apk/extension_runtime_jni.cc",
+            "engine/extension_apk/java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
+            "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
+            "engine/extension_apk/chromorph_uninstall_confirmation.cc",
+            "engine/extension_apk/chromorph_uninstall_confirmation.h",
+            "engine/extension_apk/chromorph_management_api_delegate.cc",
+            "engine/host/src/org/cem/enginehost/EngineIpcService.java",
+            "engine/extension_apk/chromorph_extension_loader.cc",
+        ],
+        "notes": [
+            "Adapt the upstream footer row and Android permission container and item views "
+            "to the Chrome-owned Android modal window. Show all warning details. Local "
+            "archives have no store metadata, rating, link or enterprise justification.",
+            "Use the native CrxInstaller prompt client and PermissionMessageProvider. "
+            "Route a one-shot decision to the originating signed Chrome session and "
+            "check registry instance identity before updates, removal or re-enable.",
+        ],
+    },
+    {
         "id": "android_extension_font_list",
         "derivation": "adapted-copy",
         "upstream": [

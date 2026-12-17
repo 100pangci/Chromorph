@@ -119,6 +119,11 @@ final class ExtensionsMenuCoordinator {
         mContentView = ModuleResourceContext.inflater(mContext)
                 .inflate(R.layout.extensions_menu, null, false);
         logThemeDiagnostics(mActivity, mContext, mContentView);
+        mContentView.findViewById(R.id.extensions_menu_install_package)
+                .setOnClickListener(view -> {
+                    dismissMenu();
+                    ExtensionPackageInstaller.choose(mActivity, mContext);
+                });
 
         // Upstream: mExtensionsMenuButton.setOnClickListener(... createMediator()).
         mExtensionsMenuButton.setOnClickListener(new View.OnClickListener() {

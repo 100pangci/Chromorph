@@ -1,0 +1,523 @@
+{
+  "schema": "chromorph.official-chrome.phase86/1",
+  "date": "2026-12-17",
+  "base_revision": "7eba90fb53f9d809cf5ea14d06566ee38e91129d",
+  "host": {
+    "package": "com.android.chrome",
+    "version": "159.0.8154.107",
+    "android": 17,
+    "sdk": 37,
+    "abi": "arm64-v8a"
+  },
+  "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+  "public_dual": {
+    "release_loader_sha256": "e51b3e795128924752f0ff5e267eb77e6f633a3ce7d2baf2fb119ee02e929e69",
+    "acceptance_sha256": "edfc6f02ec41b6aaf5d06c823c11ec6d22b7f256d800d61d3b06c4488b9bddba",
+    "packages": {
+      "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+      "version": "2.4.18",
+      "size": 1244188,
+      "declares_worker": true,
+      "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea",
+      "companions": [
+        {
+          "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+          "version": "4.9.135",
+          "size": 858730,
+          "declares_worker": true,
+          "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+        }
+      ]
+    },
+    "lifecycle": {
+      "install": true,
+      "restore": true,
+      "popup": true,
+      "cleanup": true
+    },
+    "measurements": {
+      "companion_ids": [
+        "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+      ],
+      "child_frame": false,
+      "samples": [
+        {
+          "step": "initial",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "normal"
+        },
+        {
+          "step": "saved",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "production",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "off",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(0, 0, 0)",
+          "background": "oklch(0.95 0.005 220)",
+          "dynamic": false,
+          "styles": 0,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "off_reload",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(0, 0, 0)",
+          "background": "oklch(0.95 0.005 220)",
+          "dynamic": false,
+          "styles": 0,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "on",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "on_reload",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "style_off",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "normal"
+        },
+        {
+          "step": "style_on",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        }
+      ],
+      "isolated_documents": 4,
+      "site": "https://www.iana.org/help/example-domains",
+      "tls": "TLS 1.3",
+      "security_state": "secure",
+      "status": 200,
+      "production_sha256": "350b32b201467b97fa4694c412019241b3bac71cd185d16fbb9d9720f842a0c0",
+      "theme_popup": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 159,
+        "clickable_nodes": 63
+      },
+      "off_live": true,
+      "popup": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 159,
+        "clickable_nodes": 63
+      },
+      "on_live": true,
+      "style_popup": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 45,
+        "clickable_nodes": 10
+      }
+    },
+    "scope": [
+      "Signed packages installed by acceptance driver. The original popup saves the test rule in acceptance. All toggles use the production runtime with the actual popup controls.",
+      "The initial site example.com returned a page without the heading selected by this trial. No success claim for that site.",
+      "Four main documents. Runtime IDs are checked in the isolated contexts. No external extension messaging claim."
+    ]
+  },
+  "production_build": {
+    "runtime_sha256": "84f24049b33ae45b244ea70d779ed61f8c1981cc4d81a44adf66b9e14d097565",
+    "release_loader_sha256": "0d73f643dc6b548390e5965c6731cb1c6cff38e7bee39cb2a3d9b710e6f8e53a",
+    "debuggable": false,
+    "acceptance_acl": false,
+    "acl_packages": [
+      "com.android.chrome"
+    ],
+    "static_checks": {
+      "package": true,
+      "no_launchable_activity": true,
+      "service_manifest": true,
+      "single_arm64_library": true,
+      "assets": true,
+      "java_classes": true,
+      "signature_v2": true,
+      "elf_identity": true,
+      "sixteen_kb_aligned": true,
+      "jni_onload": true,
+      "jni_service_methods": true,
+      "no_chrome_product_symbols": true,
+      "runtime_symbols_present": true,
+      "no_browser_product_targets": true,
+      "key_targets": true
+    },
+    "gn_closure": {
+      "root": "//engine/extension_apk:chromorph_extension_runtime_apk",
+      "unique_targets": 16027,
+      "dependency_edges": 17833,
+      "browser_product_targets": []
+    },
+    "strict_architecture_gates": true
+  },
+  "manual_update": {
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 1.0 enabled",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "confirmed identity",
+      "approved",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "cancelled",
+      "persisted 2.0 disabled",
+      "cold start",
+      "persisted 2.0 disabled",
+      "management",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2.0 enabled",
+      "increase approved from manager",
+      "persisted 2.0 disabled",
+      "disabled",
+      "persisted 2.0 enabled",
+      "enabled",
+      "prompt",
+      "confirmed identity",
+      "cancelled",
+      "persisted 2.0 enabled",
+      "removal cancelled",
+      "prompt",
+      "confirmed identity",
+      "approved",
+      "absent",
+      "removed from manager and toolbar"
+    ],
+    "id": "pielcjdaholbbcahmbemjjpkilhpcneg",
+    "signed_packages": {
+      "1.0": "db0003ed58604a4e63064e0c4017260bfc7ce744a683da588d4b174e91fbf35d",
+      "2.0": "0b992f1e87ffc7ef93df4ff91f27250a0ff44d8bc8281c249170dc7b21dccf1b"
+    },
+    "ok": true,
+    "source": "Chrome extension menu and Android ACTION_OPEN_DOCUMENT. Two CRX3 packages signed by the same ephemeral test key.",
+    "permissions": {
+      "1.0": [
+        "tabs",
+        "storage"
+      ],
+      "2.0": [
+        "tabs",
+        "storage",
+        "https://example.com/*"
+      ]
+    },
+    "management": "Upstream extensions WebUI in an official Chrome NativePage. Signed package ID, version, settings and enablement checked on device. No acceptance runtime or IPC driver installation."
+  },
+  "direct_install_public_dual": {
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2.4.18 enabled",
+      "Stylus installed",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 4.9.135 enabled",
+      "Dark Reader installed",
+      "style saved in original editor",
+      "independent live effects and reloads"
+    ],
+    "signed_packages": {
+      "Stylus": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea",
+      "Dark Reader": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+    },
+    "public": {
+      "companion_ids": [
+        "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+      ],
+      "child_frame": false,
+      "samples": [
+        {
+          "step": "initial",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "normal"
+        },
+        {
+          "step": "saved",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "off",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(0, 0, 0)",
+          "background": "oklch(0.95 0.005 220)",
+          "dynamic": false,
+          "styles": 0,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "off_reload",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(0, 0, 0)",
+          "background": "oklch(0.95 0.005 220)",
+          "dynamic": false,
+          "styles": 0,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "on",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "on_reload",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "style_off",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "normal"
+        },
+        {
+          "step": "style_on",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        }
+      ],
+      "isolated_documents": 3,
+      "site": "https://www.iana.org/help/example-domains",
+      "tls": "TLS 1.3",
+      "security_state": "secure",
+      "status": 200,
+      "theme_popup": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 159,
+        "clickable_nodes": 63
+      },
+      "off_live": true,
+      "popup": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 159,
+        "clickable_nodes": 63
+      },
+      "on_live": true,
+      "style_popup": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 45,
+        "clickable_nodes": 10
+      }
+    },
+    "ime_commits": 2,
+    "ime_restored": true,
+    "back_to_original": 1,
+    "ok": true,
+    "scope": [
+      "Production APK throughout, both original signed packages selected in Android DocumentsUI and approved in official Chrome.",
+      "After a cold restart, IME entered name and CSS in original editor. Public site and every sample are taken from the observed document. Three distinct main documents, two distinct extension identities per document.",
+      "A first editor probe expected the host name alone. On this non-root path the extension included the path in the default style name. Corrected the test selector and reran.",
+      "One late accessibility action was rejected after popup teardown; the live page effects and both reloads were verified independently."
+    ]
+  },
+  "rejections": {
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "rejected sandbox_failure_detail=",
+      "absent",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "cancelled",
+      "rejected error_detail=22",
+      "absent",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2.0 enabled",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "confirmed identity",
+      "approved",
+      "rejected error_detail=19",
+      "persisted 2.0 enabled"
+    ],
+    "id": "ldpjcfobmkjfpdbfbbhcfkdbahndelmc",
+    "signed_packages": {
+      "1.0": "9e4c6429dae78b860962dc6b65cb6f601ad718b8568599a7264483042aee6f13",
+      "2.0": "85e2e062966edaded9fc01b9ea26bff1a60c1e93d1bdb93c1816eeeffa1cfbe2",
+      "tampered": "d756d0c5dc28e29a27328c00da2aa598649e4bb9ef851c9bcfb8d9fe12179e00"
+    },
+    "ok": true,
+    "results": {
+      "tampered_signature": {
+        "error_type": 2,
+        "sandbox_failure_detail": 18,
+        "installed": false
+      },
+      "cancelled_install": {
+        "error_type": 3,
+        "error_detail": 22,
+        "installed": false
+      },
+      "downgrade_to_1_0": {
+        "error_type": 1,
+        "error_detail": 19,
+        "retained": "2.0",
+        "enabled": true
+      }
+    }
+  },
+  "limitations": [
+    "Manual signed CRX updates only. No Chrome Web Store install UI or automatic updates. Update and removal tests used signed fixtures. No claim for arbitrary sites, other Chrome versions or other devices.",
+    "Earlier paired-runtime and final production-only tests used different builds. The older acceptance-driver package path was not retested after enabling permission-increase checks.",
+    "The first install prompt was not delivered because its IPC subscription was denied. The native operation cancelled. Subsequent builds registered the event and targeted the authenticated Chrome connection."
+  ],
+  "cleanup": {
+    "original_runtime_profile_restored": true,
+    "driver_apks_restored": true,
+    "device_locked": true
+  }
+}

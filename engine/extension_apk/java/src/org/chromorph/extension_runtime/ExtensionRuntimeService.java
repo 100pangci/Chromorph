@@ -125,6 +125,34 @@ public class ExtensionRuntimeService extends EngineIpcService {
     protected IpcPeer.Handler createSessionHandler(IpcPeer peer) {
         IpcPeer.Handler next = mExtensionRuntime.withCrxUpload(peer, super.createSessionHandler(peer));
         return (method, params, token) -> {
+            if (CapabilityIds.ENGINE_EXTENSIONS_CONFIRM.equals(method)) {
+                Object id = params.get("request_id");
+                if (!(id instanceof String) || !(params.get("accepted") instanceof Boolean)
+                        || peer != authenticatedPeer("com.android.chrome") || token.isCancelled()) {
+                    throw new IpcException(IpcException.Code.AUTH_DENIED, "invalid prompt reply");
+                }
+                long generation = peer.generation();
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                    if (sInstance != this || peer != mPromptPeer || generation != mPromptGeneration
+                            || peer != authenticatedPeer("com.android.chrome")
+                            || !id.equals(mPromptId)) return;
+                    mPromptPeer = null;
+                    mPromptId = null;
+                    ExtensionRuntimeServiceJni.get().nativeResolvePrompt((String) id,
+                            Boolean.TRUE.equals(params.get("accepted")));
+                });
+                return java.util.Collections.singletonMap("queued", true);
+            }
+            if (CapabilityIds.ENGINE_EXTENSION_INSTALL.equals(method)) {
+                if (peer == authenticatedPeer("com.android.chrome")) {
+                    if (!params.containsKey("crx_upload")) {
+                        throw new IpcException(IpcException.Code.AUTH_DENIED,
+                                "user installation requires a signed CRX upload");
+                    }
+                } else if (peer != authenticatedPeer("dev.cem.ipcdriver")) {
+                    throw new IpcException(IpcException.Code.AUTH_DENIED, "invalid installer");
+                }
+            }
             if (params.containsKey("document_ticket")
                     && (peer != authenticatedPeer("com.android.chrome") || token.isCancelled())) {
                 throw new IpcException(IpcException.Code.SESSION_INVALID, "no document host");
@@ -289,32 +317,40 @@ public class ExtensionRuntimeService extends EngineIpcService {
         super.onDestroy();
     }
 
-    /**
-     * Native half of the uninstall confirmation seam. The upstream page asks
-     * for an uninstall; the runtime cannot draw the browser-owned dialog, so
-     * the request is published to official Chrome, which answers through
-     * {@code engine.extensions.confirm op=resolve}. Returns whether a host
-     * session received the request; when no host is subscribed the native
-     * path fails closed to "cancelled".
-     */
+    // UI thread only. A replacement Chrome session cannot answer an old request.
+    private IpcPeer mPromptPeer;
+    private long mPromptGeneration;
+    private String mPromptId;
+
+    static String installSession(IpcPeer peer) throws IpcException {
+        ExtensionRuntimeService owner = sInstance;
+        if (owner != null && peer == owner.authenticatedPeer("com.android.chrome")) {
+            return peer.sessionId();
+        }
+        if (owner != null && peer == owner.authenticatedPeer("dev.cem.ipcdriver")) return "";
+        throw new IpcException(IpcException.Code.SESSION_INVALID, "installer disconnected");
+    }
+
     @CalledByNative
-    private static boolean onUninstallConfirmRequest(
-            @JniType("std::string") String requestId,
-            @JniType("std::string") String itemsJson) {
-        ExtensionRuntimeService service = sInstance;
-        if (service == null || requestId == null || requestId.isEmpty()) {
+    private static boolean onExtensionPrompt(@JniType("std::string") String session,
+            @JniType("std::string") String id, @JniType("std::string") String payload) {
+        ExtensionRuntimeService owner = sInstance;
+        if (owner == null || id.isEmpty()) return false;
+        IpcPeer peer = owner.authenticatedPeer("com.android.chrome");
+        if (peer == null || (!session.isEmpty() && !session.equals(peer.sessionId()))) {
             return false;
         }
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("request_id", requestId);
         try {
-            data.put("items", Json.parse(itemsJson == null ? "[]" : itemsJson));
-        } catch (Throwable t) {
-            Log.w(TAG, "uninstall confirm request carried unparseable items", t);
-            data.put("items", Json.parseArray("[]"));
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("request_id", id);
+            data.put("prompt", Json.parse(payload));
+            owner.mPromptPeer = peer;
+            owner.mPromptGeneration = peer.generation();
+            owner.mPromptId = id;
+            return peer.publishEvent(CapabilityIds.EVENT_EXTENSION_PROMPT, data);
+        } catch (RuntimeException error) {
+            return false;
         }
-        return service.publishEvent(
-                CapabilityIds.EVENT_EXTENSION_UNINSTALL_CONFIRM, data);
     }
 
     /**
@@ -630,7 +666,10 @@ public class ExtensionRuntimeService extends EngineIpcService {
         String nativeInstallUnpacked(@JniType("std::string") String path);
 
         @JniType("std::string")
-        String nativeInstallCrx(@JniType("std::string") String path);
+        String nativeInstallCrx(@JniType("std::string") String path,
+                                @JniType("std::string") String session);
+
+        void nativeResolvePrompt(@JniType("std::string") String id, boolean accepted);
 
         @JniType("std::string")
         String nativeUninstall(@JniType("std::string") String id);
