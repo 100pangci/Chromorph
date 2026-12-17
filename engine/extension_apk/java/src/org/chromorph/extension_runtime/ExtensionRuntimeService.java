@@ -77,6 +77,10 @@ public class ExtensionRuntimeService extends EngineIpcService {
     // Native enters the service process through @CalledByNative statics, which
     // cannot receive `this`; the service is a singleton in its process.
     private static volatile ExtensionRuntimeService sInstance;
+    // The extension registry can wake a worker during onBind, before
+    // Chrome has completed the first authenticated IPC handshake.
+    private final long mInitialTabDeadline = android.os.SystemClock.uptimeMillis() + 5000;
+    private boolean mTabHostSeen;
 
     @Override
     public void onCreate() {
@@ -538,8 +542,26 @@ public class ExtensionRuntimeService extends EngineIpcService {
                                                Map<String, Object> params) {
         ExtensionRuntimeService owner = sInstance;
         if (owner == null) return false;
-        IpcPeer host = owner.authenticatedPeer("com.android.chrome");
-        if (host == null) return false;
+        return owner.issueTabOperation(requestId, method, params, null, 0);
+    }
+
+    private boolean issueTabOperation(long requestId, String method, Map<String, Object> params,
+                                      IpcPeer original, long originalGeneration) {
+        IpcPeer host = authenticatedPeer("com.android.chrome");
+        if (original != null && (host != original || host.generation() != originalGeneration)) {
+            return false;
+        }
+        boolean startupRead = CapabilityIds.HOST_TAB_SNAPSHOT.equals(method) && params.isEmpty()
+                && android.os.SystemClock.uptimeMillis() < mInitialTabDeadline;
+        if (host == null) {
+            if (!startupRead || mTabHostSeen) {
+                Log.w(TAG, "No authenticated Chrome for tab operation");
+                return false;
+            }
+            return retryInitialSnapshot(requestId, method, params, null, 0);
+        }
+        mTabHostSeen = true;
+        ExtensionRuntimeService owner = this;
         long generation = host.generation();
         android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
         try {
@@ -558,13 +580,29 @@ public class ExtensionRuntimeService extends EngineIpcService {
 
                         @Override
                         public void onFailure(IpcException error) {
+                            Log.w(TAG, "Host tab operation unavailable: " + error.code);
+                            if (startupRead && error.code == IpcException.Code.NOT_AVAILABLE
+                                    && retryInitialSnapshot(requestId, method, params,
+                                                            host, generation)) return;
                             onResponse(null);
                         }
                     });
             return true;
         } catch (IpcException error) {
+            Log.w(TAG, "Cannot issue host tab operation: " + error.code);
             return false;
         }
+    }
+
+    private boolean retryInitialSnapshot(long requestId, String method, Map<String, Object> params,
+                                         IpcPeer original, long generation) {
+        return new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            if (sInstance != this) return;
+            if (android.os.SystemClock.uptimeMillis() >= mInitialTabDeadline
+                    || !issueTabOperation(requestId, method, params, original, generation)) {
+                ExtensionRuntimeServiceJni.get().nativeHostTabs(requestId, "");
+            }
+        }, 100);
     }
 
     @NativeMethods

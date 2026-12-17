@@ -4,12 +4,14 @@
 
 #include "engine/extension_apk/chromorph_content_world.h"
 
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include "base/base64.h"
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
@@ -44,7 +46,9 @@ using extensions::MessageService;
 using extensions::PortId;
 using extensions::mojom::ChannelType;
 
-constexpr size_t kScriptBudget = 80 * 1024;
+constexpr size_t kScriptBudget = 1024 * 1024;
+constexpr size_t kInlineScriptBytes = 80 * 1024;
+constexpr size_t kScriptPartBytes = 60 * 1024;
 constexpr size_t kMessageBudget = 48 * 1024;
 constexpr auto kLease = base::Seconds(20);
 constexpr auto kReplyTimeout = base::Seconds(10);
@@ -93,6 +97,8 @@ struct World {
   bool failed = false;
   base::TimeTicks seen = base::TimeTicks::Now();
   base::ListValue scripts;
+  std::string script_stream;
+  size_t script_offset = 0;
   base::ListValue events;
   std::map<std::string, Channel> channels;
   base::WeakPtrFactory<World> weak{this};
@@ -203,6 +209,10 @@ void DidLoad(base::WeakPtr<World> world, std::vector<std::string> contents,
   if (!world) {
     return;
   }
+  if (error || contents.empty() || contents.size() > 32) {
+    world->failed = true;
+    return;
+  }
   size_t bytes = 0;
   for (auto& script : contents) {
     bytes += script.size();
@@ -212,8 +222,18 @@ void DidLoad(base::WeakPtr<World> world, std::vector<std::string> contents,
     }
     world->scripts.Append(std::move(script));
   }
-  world->loaded = !error && !world->scripts.empty();
-  world->failed = !world->loaded;
+  // Keep the original inline reply for small scripts. For larger resources
+  // freeze the complete, ordered JSON array before the first host read.
+  auto json = base::WriteJson(world->scripts);
+  if (!json || json->size() > 2 * kScriptBudget) {
+    world->failed = true;
+    return;
+  }
+  if (json->size() > kInlineScriptBytes) {
+    world->script_stream = std::move(*json);
+    world->scripts = base::ListValue();
+  }
+  world->loaded = true;
 }
 
 base::DictValue Prepare(content::BrowserContext* context,
@@ -386,8 +406,34 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
     world.source.tab.Set("url", current.spec());
   }
   world.seen = base::TimeTicks::Now();
+  const bool continuation = request.contains("scriptOffset");
+  if (continuation != (world.script_offset != 0) ||
+      (continuation && (world.script_stream.empty() ||
+                        request.FindInt("scriptOffset") !=
+                            static_cast<int>(world.script_offset)))) {
+    Drop(context, key);
+    return Failure("stale script offset");
+  }
   if (!world.loaded) {
     result.Set("pending", true);
+    return result;
+  }
+  if (!world.script_stream.empty()) {
+    if (request.contains("events") || request.contains("url")) {
+      Drop(context, key);
+      return Failure("script transfer cannot contain messages");
+    }
+    const auto total = world.script_stream.size();
+    const auto size = std::min(kScriptPartBytes, total - world.script_offset);
+    result.Set("scriptOffset", static_cast<int>(world.script_offset));
+    result.Set("scriptBytes", static_cast<int>(total));
+    result.Set("scriptPart", base::Base64Encode(
+        std::string_view(world.script_stream).substr(world.script_offset, size)));
+    world.script_offset += size;
+    if (world.script_offset == total) {
+      std::string().swap(world.script_stream);
+      world.script_offset = 0;
+    }
     return result;
   }
   if (!world.scripts.empty()) {

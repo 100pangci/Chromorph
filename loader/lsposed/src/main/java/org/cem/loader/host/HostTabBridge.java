@@ -394,6 +394,11 @@ public final class HostTabBridge {
     public static Map<String, Object> queryTabs(IpcPeer peer, IpcPeer.CancelToken token,
                                                 Map<String, Object> params)
             throws IpcException {
+        if (sPeer == null && peer.isActive() && !token.isCancelled() && params.isEmpty()) {
+            // The handshake can finish before onEngineAttached runs. No
+            // snapshot may be read yet. The same peer can retry after attach.
+            throw new IpcException(IpcException.Code.NOT_AVAILABLE, "tab bridge not attached");
+        }
         if (peer != sPeer || !peer.isActive() || token.isCancelled()) {
             throw new IpcException(IpcException.Code.SESSION_INVALID, "inactive tab session");
         }

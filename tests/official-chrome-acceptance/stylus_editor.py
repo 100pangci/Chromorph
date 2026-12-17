@@ -2,7 +2,11 @@
 # Copyright 2026 The Chromorph Authors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Drive an unmodified extension's popup and editor through browser input events."""
+import argparse
+from functools import partial
 import json
+import shlex
+import sys
 import time
 from urllib.parse import parse_qs, urlsplit
 
@@ -54,26 +58,35 @@ class Surface(Target):
         for event in ('mousePressed', 'mouseReleased'):
             self.call('Input.dispatchMouseEvent', type=event, button='left', clickCount=1, **box)
 
-    def replace(self, text):
+    def select_all(self):
         for kind in ('rawKeyDown', 'keyUp'):
             self.call('Input.dispatchKeyEvent', type=kind, key='a', code='KeyA',
                       windowsVirtualKeyCode=65, modifiers=2,
                       commands=['selectAll'] if kind == 'rawKeyDown' else [])
-        self.call('Input.insertText', text=text)
 
 
 class EditorTrial:
     public_https = True
 
-    def __init__(self, serial, extension_id, report):
+    def __init__(self, serial, extension_id, report, *, android_ime=False):
         self.serial, self.report = serial, report
         self.origin = f'chrome-extension://{extension_id}/'
         self.doc = PublicDocument(serial, report)
         self.surface = None
+        self.android_ime = android_ime
+        self.original_ime = None
 
     def open(self, serial):
         self.doc.open()
         self.baseline = self.doc.sample('initial')
+        if self.android_ime:
+            current = interaction.secure_get(serial, 'default_input_method')
+            enabled = interaction.secure_get(serial, 'enabled_input_methods')
+            if current in ('', 'null') or enabled in ('', 'null'):
+                raise cd.ProbeError('cannot snapshot Android input methods')
+            self.original_ime = current, enabled
+            if interaction.set_ime(serial, interaction.IME_ID) != interaction.IME_ID:
+                raise cd.ProbeError('cannot select the scripted IME')
 
     def connect(self, predicate):
         if self.surface:
@@ -124,16 +137,34 @@ class EditorTrial:
             return tab?.active && !tab.incognito && tab.url === location.href &&
                    tab.id >= 0 && tab.id === active?.id && tab.windowId === active.windowId;
         })()""")
+        if self.doc.target.evaluate('document.visibilityState') != 'hidden':
+            raise cd.ProbeError('original document was not hidden by the editor tab')
         self.report['confirmed_editor_tabs'] = self.report.get('confirmed_editor_tabs', 0) + 1
         return editor
 
+    def enter(self, editor, selector, text):
+        before = len(interaction.log_text(self.serial))
+        editor.click(selector)
+        if self.android_ime:
+            log = interaction.wait_log_after(self.serial, 'CEMIME startInput ', before, 6)
+            binding = [line for line in log.splitlines() if 'CEMIME startInput ' in line][-1]
+            if 'pkg=com.android.chrome ' not in binding:
+                raise cd.ProbeError('input connection does not belong to Chrome')
+        editor.select_all()
+        if self.android_ime:
+            result = interaction.ime_exec(self.serial, 'commit', text=shlex.quote(text))
+            if 'ok=true' not in result:
+                raise cd.ProbeError('Android IME commitText failed')
+            self.report['ime_commits'] = self.report.get('ime_commits', 0) + 1
+        else:
+            editor.call('Input.insertText', text=text)
+
     def fill(self, editor, color, name):
-        editor.click('#name')
-        editor.replace(name)
+        self.enter(editor, '#name', name)
         editor.wait('document.querySelector("#name").value === ' + json.dumps(name))
         print('name entered', flush=True)
-        editor.click('#sections .CodeMirror-lines')
-        editor.replace('body { background-color: ' + color + ' !important; }')
+        self.enter(editor, '#sections .CodeMirror-lines',
+                   'body { background-color: ' + color + ' !important; }')
         editor.wait('document.querySelector("#sections .CodeMirror-code").textContent.includes(' +
                     json.dumps(color) + ')')
         print('CSS entered', flush=True)
@@ -145,8 +176,16 @@ class EditorTrial:
             self.surface.close()
             self.surface = None
         cd.press_back(self.serial)
-        self.doc.target.call('Page.bringToFront')
-        time.sleep(1)
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            if self.doc.target.evaluate("document.visibilityState === 'visible' && document.hasFocus()"):
+                frame = self.doc.target.call('Page.getFrameTree')['frameTree']['frame']
+                if frame['loaderId'] != self.doc.loader or frame['url'] != self.doc.url:
+                    raise cd.ProbeError('back navigated to a different document')
+                self.report['back_to_original'] = self.report.get('back_to_original', 0) + 1
+                return
+            time.sleep(.2)
+        raise cd.ProbeError('system back did not restore the original page')
 
     def exercise(self, serial, page, before, title):
         editor = self.open_editor(True)
@@ -173,10 +212,31 @@ class EditorTrial:
         self.report['saved_and_edited'] = True
 
     def close(self):
-        if self.surface:
-            self.surface.close()
-        self.doc.close()
+        try:
+            if self.surface:
+                self.surface.close()
+            self.doc.close()
+        finally:
+            if self.original_ime:
+                current, enabled = self.original_ime
+                cd.adb(self.serial, ['shell', 'ime', 'set', current], check=False)
+                if interaction.IME_ID not in {v.split(';')[0] for v in enabled.split(':')}:
+                    cd.adb(self.serial, ['shell', 'ime', 'disable', interaction.IME_ID], check=False)
+                for key, value in [('enabled_input_methods', enabled), ('default_input_method', current)]:
+                    if interaction.secure_get(self.serial, key) != value:
+                        interaction.restore_setting(self.serial, key, value)
+                    if interaction.secure_get(self.serial, key) != value:
+                        raise cd.ProbeError('failed to restore input methods')
+                self.report['ime_restored'] = True
+
+
+def main():
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument('--android-ime', action='store_true')
+    args, remaining = parser.parse_known_args()
+    sys.argv[1:] = remaining
+    return package.main(partial(EditorTrial, android_ime=args.android_ime))
 
 
 if __name__ == '__main__':
-    raise SystemExit(package.main(EditorTrial))
+    raise SystemExit(main())

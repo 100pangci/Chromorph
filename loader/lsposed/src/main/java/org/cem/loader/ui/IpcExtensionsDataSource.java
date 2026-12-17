@@ -17,6 +17,7 @@ import org.cem.loader.annotations.Nullable;
 import org.cem.loader.capability.CapabilityIds;
 import org.cem.loader.engine.HostAttachment;
 import org.cem.loader.host.ExtensionsUrl;
+import org.cem.loader.ipc.IpcException;
 import org.cem.loader.ipc.IpcPeer;
 
 import java.util.ArrayList;
@@ -867,6 +868,33 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
         });
     }
 
+    // A burst of content-script traffic can exhaust the receiver's request
+    // slots before dispatch. Retry only this read on the original connection.
+    private static Map<String, Object> readPopupState(
+            IpcPeer peer, Map<String, Object> params) throws IpcException {
+        final long generation = peer.generation();
+        for (int attempt = 0; ; attempt++) {
+            try {
+                return peer.requestBlocking(CapabilityIds.ENGINE_EXTENSION_POPUP,
+                        params, REQUEST_TIMEOUT_MS);
+            } catch (IpcException failure) {
+                if (failure.code != IpcException.Code.BACKPRESSURE || attempt >= 2) {
+                    throw failure;
+                }
+                try {
+                    Thread.sleep(40L << attempt);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IpcException(IpcException.Code.CANCELLED, "interrupted");
+                }
+                if (peer != HostAttachment.peer() || peer.isClosed()
+                        || generation != peer.generation()) {
+                    throw failure;
+                }
+            }
+        }
+    }
+
     @Override
     public void popupState(@NonNull final String popupId,
                            @NonNull final PopupStateCallback callback) {
@@ -887,9 +915,7 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                         Map<String, Object> params = new LinkedHashMap<>();
                         params.put("op", "state");
                         params.put("popup_id", popupId);
-                        Map<String, Object> response = peer.requestBlocking(
-                                CapabilityIds.ENGINE_EXTENSION_POPUP,
-                                params, REQUEST_TIMEOUT_MS);
+                        Map<String, Object> response = readPopupState(peer, params);
                         if (Boolean.FALSE.equals(response.get("ok"))) {
                             Object value = response.get("detail");
                             error = value instanceof String ? (String) value

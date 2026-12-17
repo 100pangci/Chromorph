@@ -829,7 +829,8 @@ final class DriverCore {
             }
             if (metadata.get("companions") instanceof List) {
                 List<?> companions = (List<?>) metadata.get("companions");
-                if (companions.size() != 2) throw new IOException("invalid fixture count");
+                if (companions.isEmpty() || companions.size() > 2)
+                    throw new IOException("invalid companion count");
                 for (int i = 0; i < companions.size(); i++) {
                     Map<String, Object> fixture = dict(companions.get(i));
                     String fixtureId = (String) fixture.get("id");

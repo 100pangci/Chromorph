@@ -80,14 +80,18 @@ def open_test_page(serial: str) -> None:
             cd.adb(serial, ["reverse", "--remove", f"tcp:{port}"])
 
 
-def checkboxes(serial, page, before):
+def popup_bounds(serial, page, before):
     tail = interaction.log_text(serial)[before:]
     layouts = re.findall("CEM popup surface layout: " + re.escape(page)
                          + r" size=(\d+)x(\d+) at=(\d+),(\d+)", tail)
     if not layouts or "CEM popup surface detached: " + page in tail:
         raise cd.ProbeError("missing live popup bounds")
     width, height, x, y = map(int, layouts[-1])
-    area = (x, y, x + width, y + height)
+    return x, y, x + width, y + height
+
+
+def checkboxes(serial, page, before):
+    area = popup_bounds(serial, page, before)
     nodes = [n for n in cd._nodes(interaction.chrome_nodes(serial))
              if n["checkable"] == "true" and n["checked"] in ("false", "true")
              and interaction._inside(n["bounds"], area)]
@@ -182,7 +186,8 @@ def popup(serial: str, title: str, test_page: bool, toggle: bool, trial=None) ->
             trial.exercise(serial, pid, before, title)
         elif toggle:
             toggle_checkbox(serial, pid, before)
-        cd.press_back(serial)
+        if not getattr(trial, 'popup_closed', False):
+            cd.press_back(serial)
         return dict(stats, checkbox_roundtrip=toggle,
                     loopback_document=test_page and not getattr(trial, "public_https", False))
     finally:
@@ -228,6 +233,13 @@ def main(trial_factory=None) -> int:
         cd.force_stop(serial, cd.ENGINE_PACKAGE)
         if cd.adb(serial, ["shell", "pidof", cd.ENGINE_PACKAGE], check=False).stdout.strip():
             raise cd.ProbeError("runtime process did not stop")
+        # A restored worker may query tabs as soon as its registry is ready.
+        # Keep the browser as the real host throughout both startup paths.
+        if args.popup_title:
+            before = len(interaction.log_text(serial))
+            cd.start_chrome(serial)
+            interaction.wait_log_after(serial, "CEM tab bridge attached to engine session",
+                                       before, 30)
         restored = report["restore"] = phase(serial, "restore", digest)
         if not restored.get("ok"):
             raise cd.ProbeError("registry restore failed")

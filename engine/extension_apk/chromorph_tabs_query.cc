@@ -28,6 +28,7 @@
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/view_type_utils.h"
+#include "extensions/buildflags/buildflags.h"
 #include "extensions/common/mojom/view_type.mojom.h"
 #include "base/strings/pattern.h"
 #include "base/strings/utf_string_conversions.h"
@@ -184,16 +185,30 @@ class HostSnapshotFunction : public ExtensionFunction {
     return Request();
   }
 
+  ResponseAction GetTab() {
+    auto params = tabs::Get::Params::Create(args());
+    EXTENSION_FUNCTION_VALIDATE(params);
+    if (params->tab_id < 0) return RespondNow(Error(kUnavailable));
+    requested_tab_ = params->tab_id;
+    return Request();
+  }
+
   ResponseAction QueryTabs() {
     auto params = tabs::Query::Params::Create(args());
     EXTENSION_FUNCTION_VALIDATE(params);
     query_ = std::move(params->query_info);
-    // No guess for state that the host binding cannot establish.
+    // Match TabsQueryFunction::MatchesTab at the pinned revision. Android
+    // builds ENABLE_EXTENSIONS_CORE without TabLifecycleUnitExternal. Upstream
+    // omits all three lifecycle predicates there. Do not invent values for
+    // discarded, frozen or autoDiscardable in the returned tab.
     if (!extension() || query_.audible || query_.muted || query_.highlighted ||
+#if BUILDFLAG(ENABLE_EXTENSIONS)
         query_.frozen || query_.discarded || query_.auto_discardable ||
+#endif
         query_.group_id || query_.split_view_id ||
         query_.status != tabs::TabStatus::kNone ||
-        query_.window_type != tabs::WindowType::kNone) {
+        (query_.window_type != tabs::WindowType::kNone &&
+         query_.window_type != tabs::WindowType::kNormal)) {
       return RespondNow(Error("Chrome cannot verify the requested tab filter."));
     }
     if (query_.url) {
@@ -287,6 +302,7 @@ class HostSnapshotFunction : public ExtensionFunction {
         return;
       }
       if (current_tab_ >= 0 && row->FindInt("id") != current_tab_) continue;
+      if (requested_tab_ >= 0 && row->FindInt("id") != requested_tab_) continue;
       // The host admits exactly one unambiguous regular window.
       if (!query_.current_window.value_or(true) ||
           !query_.last_focused_window.value_or(true) ||
@@ -344,6 +360,14 @@ class HostSnapshotFunction : public ExtensionFunction {
     }
     if (current_tab_ >= 0) {
       Respond(Error(kUnavailable));
+      return;
+    }
+    if (requested_tab_ >= 0) {
+      if (result.size() != 1) {
+        Respond(Error(kUnavailable));
+        return;
+      }
+      Respond(WithArguments(std::move(result[0])));
       return;
     }
     if (return_window_) {
@@ -445,6 +469,7 @@ class HostSnapshotFunction : public ExtensionFunction {
   bool return_window_ = false;
   bool populate_ = false;
   int frame_tab_ = -1;
+  int requested_tab_ = -1;
   int current_tab_ = -1;
 };
 
@@ -452,6 +477,12 @@ class GetCurrentTabFunction final : public HostSnapshotFunction {
  public:
   DECLARE_EXTENSION_FUNCTION("tabs.getCurrent", TABS_GETCURRENT)
   ResponseAction Run() override { return QueryCurrent(); }
+};
+
+class ChromorphTabsGetFunction final : public HostSnapshotFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("tabs.get", TABS_GET)
+  ResponseAction Run() override { return GetTab(); }
 };
 
 class ChromorphTabsQueryFunction final : public HostSnapshotFunction {
@@ -487,6 +518,7 @@ void RegisterTabsQuery(ExtensionFunctionRegistry* registry) {
   registry->RegisterFunction<CreateDocumentFunction>();
   registry->RegisterFunction<GetCurrentTabFunction>();
   registry->RegisterFunction<ChromorphTabsQueryFunction>();
+  registry->RegisterFunction<ChromorphTabsGetFunction>();
   registry->RegisterFunction<ChromorphWindowsGetCurrentFunction>();
   registry->RegisterFunction<ChromorphWindowsGetLastFocusedFunction>();
   registry->RegisterFunction<ChromorphGetAllFramesFunction>();

@@ -1,0 +1,269 @@
+{
+  "schema": "chromorph.phase84.recheck/1",
+  "date": "2026-12-17",
+  "base_revision": "f89b872d12458f65a555d6657c38ab15396d549c",
+  "host": {
+    "package": "com.android.chrome",
+    "version": "159.0.8154.107",
+    "android": 17,
+    "sdk": 37,
+    "abi": "arm64-v8a"
+  },
+  "builds": {
+    "release_loader_sha256": "1116bd0c751dd65d6df4d05d5d6e640a3678d42d209d30edba39be3ff4a91037",
+    "production_sha256": "fc380f90d28a39636817d2caec88af1922dd9e992f3d27e243d86935923514ea",
+    "acceptance_sha256": "3dde0d87b50bc09cba4b9b597e4d6cfc85ea0113079c8c5058a6c5dc0429b957"
+  },
+  "static_evidence": "official-chrome-phase84-checkpoint.json#production_static",
+  "original_crx": {
+    "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+    "version": "2.4.18",
+    "size": 1244188,
+    "declares_worker": true,
+    "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+  },
+  "companions": [
+    {
+      "id": "jnolpleiajladgnkcgdddpaejagfaajm",
+      "version": "1.0",
+      "size": 2276,
+      "declares_worker": true,
+      "sha256": "54532da28a7c1202be7a893f7a276f7ab115800e1a2eb4493a67dd5db6ae34bf"
+    },
+    {
+      "id": "ncehdjbehogcdkacgglgkmcpepfmohcd",
+      "version": "1.0",
+      "size": 2276,
+      "declares_worker": true,
+      "sha256": "5e52472138948d307b7c362b625750b3c957010e1ab9383a6a101e388af78ab4"
+    }
+  ],
+  "package_lifecycle": "Install, restore and cleanup succeeded on each disposable profile.",
+  "public_https": {
+    "method": "Original popup API on acceptance for save and deletion. Production cold load and popup AX toggles. Read computed background on verified HTTPS main document.",
+    "site": "https://example.com/",
+    "samples": [
+      {
+        "step": "initial",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      {
+        "step": "saved",
+        "background": "rgb(17, 93, 181)"
+      },
+      {
+        "step": "production_reloaded",
+        "background": "rgb(17, 93, 181)"
+      },
+      {
+        "step": "disabled",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      {
+        "step": "enabled",
+        "background": "rgb(17, 93, 181)"
+      },
+      {
+        "step": "restored",
+        "background": "rgb(17, 93, 181)"
+      },
+      {
+        "step": "deleted",
+        "background": "rgba(0, 0, 0, 0)"
+      }
+    ],
+    "tls": "TLS 1.3",
+    "security_state": "secure",
+    "status": 200,
+    "action": {
+      "ok": true,
+      "surface": true,
+      "ax_nodes": 42,
+      "clickable_nodes": 9
+    },
+    "main_world_clean": true
+  },
+  "editor": {
+    "method": "Acceptance build. Browser clicks and select-all, Android IME commitText, system Back, popup AX toggles and menu deletion.",
+    "site": "https://example.com/",
+    "samples": [
+      {
+        "step": "initial",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      {
+        "step": "editor_save",
+        "background": "rgb(17, 93, 181)"
+      },
+      {
+        "step": "editor_update",
+        "background": "rgb(37, 153, 92)"
+      },
+      {
+        "step": "disabled",
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      {
+        "step": "enabled",
+        "background": "rgb(37, 153, 92)"
+      },
+      {
+        "step": "editor_deleted",
+        "background": "rgba(0, 0, 0, 0)"
+      }
+    ],
+    "tls": "TLS 1.3",
+    "security_state": "secure",
+    "status": 200,
+    "denied_destinations": [
+      "https",
+      "other_extension",
+      "background"
+    ],
+    "confirmed_editor_tabs": 2,
+    "ime_commits": 4,
+    "back_to_original": 2,
+    "popup": {
+      "ok": true,
+      "surface": true,
+      "ax_nodes": 42,
+      "clickable_nodes": 9
+    },
+    "deleted_by_popup": true,
+    "saved_and_edited": true,
+    "ime_restored": true
+  },
+  "concurrent": {
+    "method": "Loopback main frame. Original Stylus plus two signed MV3 test packages. Check same-name ports and directed responses.",
+    "document_order": [
+      "acceptance",
+      "production_cold",
+      "production_reload",
+      "acceptance_restored"
+    ],
+    "observed": [
+      "rgba(0, 0, 0, 0)",
+      "rgb(17, 93, 181)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(17, 93, 181)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(17, 93, 181)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(17, 93, 181)",
+      "rgba(0, 0, 0, 0)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(17, 93, 181)",
+      "rgba(0, 0, 0, 0)"
+    ],
+    "worlds": [
+      {
+        "reload": false,
+        "distinct_contexts": 3,
+        "empty_named_contexts": 0,
+        "page_sentinel_preserved": true,
+        "distinct_globals": true,
+        "one_shared_document": true,
+        "send_message_echos": 2,
+        "tab_replies_by_document": 2,
+        "port_echos": 6
+      },
+      {
+        "reload": false,
+        "distinct_contexts": 3,
+        "empty_named_contexts": 0,
+        "page_sentinel_preserved": true,
+        "distinct_globals": true,
+        "one_shared_document": true,
+        "send_message_echos": 2,
+        "tab_replies_by_document": 2,
+        "port_echos": 6
+      },
+      {
+        "reload": true,
+        "distinct_contexts": 3,
+        "empty_named_contexts": 3,
+        "page_sentinel_preserved": true,
+        "distinct_globals": true,
+        "one_shared_document": true,
+        "send_message_echos": 2,
+        "tab_replies_by_document": 2,
+        "port_echos": 6
+      },
+      {
+        "reload": false,
+        "distinct_contexts": 3,
+        "empty_named_contexts": 0,
+        "page_sentinel_preserved": true,
+        "distinct_globals": true,
+        "one_shared_document": true,
+        "send_message_echos": 2,
+        "tab_replies_by_document": 2,
+        "port_echos": 6
+      }
+    ],
+    "saved": true,
+    "applied_after_reload": true,
+    "action": {
+      "ok": true,
+      "surface": true,
+      "ax_nodes": 48,
+      "clickable_nodes": 11
+    },
+    "history_without_reinjection": true,
+    "checkbox_roundtrip": true,
+    "unmatched_path_unchanged": true,
+    "removed": true
+  },
+  "stale_document": {
+    "method": "Acceptance only. Both signed test workers addressed the previous document after same-tab reload. Both reported no receiving end.",
+    "observed": [
+      "rgba(0, 0, 0, 0)",
+      "rgb(17, 93, 181)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(17, 93, 181)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(17, 93, 181)",
+      "rgba(0, 0, 0, 0)"
+    ],
+    "worlds": [
+      {
+        "reload": false,
+        "distinct_contexts": 3,
+        "empty_named_contexts": 0,
+        "page_sentinel_preserved": true,
+        "distinct_globals": true,
+        "one_shared_document": true,
+        "send_message_echos": 2,
+        "tab_replies_by_document": 2,
+        "port_echos": 6
+      },
+      {
+        "reload": true,
+        "distinct_contexts": 3,
+        "empty_named_contexts": 3,
+        "page_sentinel_preserved": true,
+        "distinct_globals": true,
+        "one_shared_document": true,
+        "send_message_echos": 2,
+        "tab_replies_by_document": 2,
+        "port_echos": 6
+      }
+    ],
+    "saved": true,
+    "previous_document_rejections": 2,
+    "applied_after_reload": true,
+    "action": {
+      "ok": true,
+      "surface": true,
+      "ax_nodes": 48,
+      "clickable_nodes": 11
+    },
+    "history_without_reinjection": true,
+    "checkbox_roundtrip": true,
+    "removed": true
+  },
+  "observations": [
+    "First editor attempt reached the expected disabled page color but the AX checkbox assertion timed out. Cause undetermined. Three subsequent full editor runs passed, including two with system Back only and one with Android IME.",
+    "No production-only editing claim. One public HTTPS site. Two companion fixtures share source. No cross-process subframes or document_start timing guarantee."
+  ]
+}

@@ -252,6 +252,28 @@ G8 把安装路径从 unpacked 目录扩展到真实 CRX3：运行时经上游 `
 
 `tools/analysis/architecture_gates.py` 新增并永久执行五项检查（AGENTS.md 11–15）：管理页必须保持宿主 `NativePage`；导航不得使用固定时间窗口猜测；发现失败不得采用未验证候选；身份不得是 URL；权限与授权保持 fail-closed。`tests/run_tests.py` 同时运行宿主集成合同测试（重复 URL 多条目、pushState/replaceState、乱序/迟到提交、标签 ID 复用、文档隔离）。
 
+## 2026-12-17　Phase 8.5 大型内容脚本与宿主就绪
+
+原版 Dark Reader 的两个隔离脚本大小分别为 2,181 和 371,054 字节。最初安装与 Worker 启动成功，脚本加载却因原先每组 80 KiB 限制而失败。放宽整组资源上限后，仍需区分临时兜底样式与动态主题。验收同时核对两个元素的计算背景色、动态主题标记、变量样式表、关闭后的原色以及刷新后的状态。
+
+### 有界传输
+
+上游资源加载器按清单顺序读取每组最多 32 个文件，原始内容合计不超过 1 MiB。JSON 数组最多 2 MiB。编码后不超过 80 KiB 的数组沿用原协议。大数组固定为不可变的 UTF-8 字节流，每次只将至多 60 KiB 编为 Base64。每次续读校验已鉴权的宿主会话、环境令牌、扩展实例、访问权限和精确的下一字节偏移。发送最后一块后释放字节流。租约、单次消息、Binder 帧上限均保持原值。
+
+宿主逐块检查偏移、总量与长度，收齐后严格解码 UTF-8、解析完整数组、复查文件数量和原始字节上限，最后按顺序对已经过文档证明的隔离上下文执行脚本。跨块的多字节字符、错序、重复、截断和总长度变化由主机合同测试覆盖。
+
+### 扩展 API 与冷启动
+
+恢复的 Worker 可在握手完成、宿主绑定标签桥之前请求标签。服务启动后的前 5 秒，仅无参数的只读快照允许等待宿主就绪，首次选中已鉴权的 Chrome 后，重试必须仍是同一个 peer 和代次。创建标签和框架查询不重放。宿主不可用、代次改变或超时均返回错误。
+
+`tabs.get` 从同一真实普通窗口快照中按 ID 取唯一标签，与 `tabs.query` 共用 URL、标题的权限检查。普通窗口可以匹配 `windowType: "normal"`。锁定版 Chromium 的 `TabsQueryFunction::MatchesTab` 将 `discarded`、`frozen`、`autoDiscardable` 三个过滤条件放在 `ENABLE_EXTENSIONS` 内。实际 Android 制品仅开 `ENABLE_EXTENSIONS_CORE`，按上游不应用这三个条件，也不返回猜测的生命周期值。调用方不能依赖这三个条件筛选标签。
+
+`fontSettings.getFontList` 采用锁定版 Chromium 的 Android 分支，保留扩展分发器的功能和权限检查。返回上游通用字体族列表。来源见 `android_extension_font_list`。首次点击探测中见到的 `startsWith` 报错仍未定位。原包名称、ID、页面选择器与样式断言仅用于测试和记录。
+
+### 弹窗状态与并发
+
+三个扩展同时运行时，接收端曾在分发前因并发请求过多拒绝弹窗状态查询，导致宿主提前关闭弹窗。宿主仅为只读的 `state` 查询处理显式 `BACKPRESSURE`，在后台线程分别等待 40 和 80 毫秒，复核原连接及代次后重试，沿用同一弹窗 ID。断连、超时、鉴权错误及有副作用的请求均不重试。没有更改并发上限。新版 loader 通过三扩展回归，未确认复测期间是否再次触达上限。
+
 ## 2026-12-17　Phase 8.4 扩展文档与并发消息
 
 `tabs.create` 使用上游生成的参数类型。目前只接受当前扩展自身的前台 `chrome-extension://` 页面。运行时检查调用扩展实例和 Origin，通过鉴权会话请求宿主。宿主在 UI 线程核对唯一普通窗口、活动 TabModel 和 opener，通过 Chrome 的 TabCreator 建立真实标签并复查对象、位置与选中状态。新反向方法与查询方法分别注册，握手后禁止修改。
@@ -260,14 +282,16 @@ G8 把安装路径从 unpacked 目录扩展到真实 CRX3：运行时经上游 `
 
 并发实验曾出现页面已变蓝而测试端未收到回报的情况。另一个标签的 `Fetch.enable` 超时阻塞了处理 `Fetch.requestPaused` 的工作线程。目标附加和已暂停请求现分开调度，后者仍串行走原有规则求值。复验验证了回传、刷新、开关和未匹配路径。刷新时还观察到三个无权限的空命名上下文。探针单独统计它们，检查其中没有 runtime、脚本标记或测试变量，并要求三个具有扩展身份的上下文各自独立。
 
-公网与编辑器实验使用较早构建。最终构建只完成上述并发复验。[阶段证据](../../artifacts/official-chrome-phase84-checkpoint.json)
+同一组制品已完成公网、编辑器和并发复验。编辑器检查要求 `tabs.getCurrent` 与活动标签查询的标签、窗口一致，原网页在编辑期间隐藏。系统返回后，原调试目标必须重新可见、获得焦点且主文档加载标识不变。使用 Android 输入法时，通过真实输入连接提交文本，并核对名称、CodeMirror 内容与网页计算样式。
+
+在单独的验收版用例中，探针连接两份签名测试扩展各自的 Service Worker，记录活动标签。重新加载同一 URL 后要求标签 ID 保持、文档 ID 更新、执行环境不复用，并从每个 Worker 向先前记录的文档 ID 调用 `tabs.sendMessage`。两次都得到接收端不存在的错误。生产版不开放扩展调试端口。[复验记录](../../artifacts/official-chrome-phase84-recheck.json)
 
 ## 2026-12-17　官方 Chrome 主文档中的隔离内容脚本
 
 ### 从提交到执行
 
 1. `HostTabBridge` 观察实际导航提交。只有能核对当前普通标签、WebContents、提交条目和主 RenderFrameHost 的 HTTP(S) 文档可以发起准备请求。Chrome 的反向查询读取真实 TabModel。受信任会话来自签名校验，验收驱动不能调用 `engine.content.exchange`。不从 URL 或工具栏点击推断授权。
-2. `chromorph_content_world.cc` 在运行时 UI 线程读取已启用的 ExtensionRegistry 项，调用 `PermissionsData::CanRunContentScriptOnPage` 和 `UserScript::MatchesDocument`。只处理清单中声明为 ISOLATED、document_start 的 JavaScript，通过 `LoadAndLocalizeResources` 读取扩展文件。脚本按扩展分组，资源总量每组 80 KiB，最多 32 个文件。
+2. `chromorph_content_world.cc` 在运行时 UI 线程读取已启用的 ExtensionRegistry 项，调用 `PermissionsData::CanRunContentScriptOnPage` 和 `UserScript::MatchesDocument`。只处理清单中声明为 ISOLATED、document_start 的 JavaScript，通过 `LoadAndLocalizeResources` 读取扩展文件。每组最多 32 个文件，大小与传输规则见上方 Phase 8.5。
 3. Android 发布构建可能把 Java 隔离环境参数折叠成常量。HostFrameQuery 只在主框架的该隔离环境放置一次性随机值。ContentScriptHost 用 Chrome 自身的 CDP 接口筛选目标并在非默认主框架环境查验随机值。URL 只用于缩小候选范围。每个扩展使用独立的 `Page.createIsolatedWorld`，不授予通用访问权限。在交付绑定和源文件前重新核实原 `uniqueContextId` 并删除随机值。后续求值始终指定独立环境的唯一 ID。
 4. `content-transport.js` 在隔离环境内把同扩展 JSON 消息、回调和连接操作送至宿主。宿主使用签名会话、运行时代次和独立端口令牌进行有界交换。扩展身份、源 URL、标签、文档及接收范围来自受信任的原生记录。没有通过普通网页的 DOM 事件或主世界公开转发接口。
 5. 生产补丁 `0005-authenticated-remote-content-ports.patch` 为 Chromium MessageService 增加原生远端主框架来源和接收端。发送方必须是绑定扩展的内容脚本，普通 renderer 的来源校验保持原样。Worker 唤醒、路由、投递和断开仍走 MessageService 与 MessagePort。反向 `tabs.sendMessage` 只允许同扩展和唯一匹配的标签、框架和可选文档。单条数据上限 48 KiB，一次最多 32 条。单次响应超时 10 秒，未续期的环境 20 秒后失效。

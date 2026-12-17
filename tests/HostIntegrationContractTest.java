@@ -5,6 +5,10 @@
 // types with no Android dependencies, so the whole test runs on a plain JVM.
 package org.cem.loader.host;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -24,6 +28,7 @@ public final class HostIntegrationContractTest {
     private static int failures;
 
     public static void main(String[] args) throws Exception {
+        scriptTransfer();
         frameTreeIdentity();
         navigationMirrorIdentity();
         navigationMirrorPendingCorrelation();
@@ -381,6 +386,34 @@ public final class HostIntegrationContractTest {
     }
 
     // ------------------------------------------------------------------
+
+    private static Map<String, Object> part(byte[] data, int offset) {
+        byte[] chunk = Arrays.copyOfRange(data, offset, Math.min(data.length, offset + 60 * 1024));
+        return Map.of("scriptOffset", offset, "scriptBytes", data.length,
+                "scriptPart", Base64.getEncoder().encodeToString(chunk));
+    }
+
+    private static void scriptTransfer() throws Exception {
+        String text = "a".repeat(60 * 1024 - 3) + "网页";
+        byte[] data = ("[\"" + text + "\",\"second\"]").getBytes(StandardCharsets.UTF_8);
+        List<?> files = ContentScriptBundle.read(part(data, 0), offset -> part(data, offset));
+        expect("UTF-8 character crossing a part boundary", true, files.equals(List.of(text, "second")));
+        expect("inline scripts", List.of("one"), ContentScriptBundle.read(
+                Map.of("scripts", List.of("one")), offset -> { throw new AssertionError(); }));
+        for (Map<String, Object> invalid : List.<Map<String, Object>>of(
+                part(data, 0), part(data, 60 * 1024 + 1),
+                part(Arrays.copyOf(data, data.length - 1), 60 * 1024),
+                Map.of("scriptBytes", 2097153, "scriptOffset", 61440, "scriptPart", "AA=="),
+                Map.of("scriptBytes", data.length, "scriptOffset", 61440, "scriptPart", ""),
+                Map.of("scripts", List.of("bad")))) {
+            try {
+                ContentScriptBundle.read(part(data, 0), offset -> invalid);
+                fail("script transfer", "accepted inconsistent continuation");
+            } catch (IOException expected) {
+                // No partial source returned to the executor.
+            }
+        }
+    }
 
     private static void expect(String what, Object want, Object got) {
         if (want == null ? got == null : want.equals(got)) {

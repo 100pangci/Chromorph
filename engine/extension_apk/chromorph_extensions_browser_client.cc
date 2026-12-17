@@ -484,6 +484,34 @@ class ChromorphMessagingDelegate : public extensions::MessagingDelegate {
   }
 };
 
+// Android-only extraction from chrome/browser/extensions/api/font_settings/
+// font_settings_api.cc. The normal extension dispatcher enforces the API
+// feature, context and fontSettings permission before Run().
+class FontSettingsGetFontListFunction final : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("fontSettings.getFontList", FONTSETTINGS_GETFONTLIST)
+
+  ResponseAction Run() override {
+    return RespondNow(WithArguments(GetAndroidFontFamilyList()));
+  }
+
+ private:
+  ~FontSettingsGetFontListFunction() override = default;
+
+  static base::ListValue GetAndroidFontFamilyList() {
+    base::ListValue result;
+    static constexpr std::string_view kFamilyNames[] = {
+        "sans-serif", "serif", "monospace", "cursive"};
+    for (const auto& name : kFamilyNames) {
+      base::DictValue font_entry;
+      font_entry.Set("fontId", name);
+      font_entry.Set("displayName", name);
+      result.Append(std::move(font_entry));
+    }
+    return result;
+  }
+};
+
 // Registers the chrome.developerPrivate functions the upstream
 // chrome://extensions page calls. The implementations are the middle-layer
 // port in chromorph_developer_private.cc; the feature matches
@@ -498,6 +526,7 @@ class ChromorphDeveloperPrivateAPIProvider
   void RegisterExtensionFunctions(ExtensionFunctionRegistry* registry) override {
     RegisterDeveloperPrivateFunctions(registry);
     RegisterTabsQuery(registry);
+    registry->RegisterFunction<FontSettingsGetFontListFunction>();
   }
 };
 

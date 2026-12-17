@@ -71,12 +71,14 @@ COMPONENTS = [
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptBundle.java",
             "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrFetchExecutor.java",
             "loader/lsposed/src/main/assets/engine/content-transport.js",
         ],
         "notes": [
             "Use manifest, UserScript and PermissionsData decisions from the enabled extension. "
-            "Load signed files through Chromium. Bind each host isolated context to a fresh "
+            "Load signed files through Chromium. Transfer large ordered file lists in bounded "
+            "parts and validate the entire list before execution. Bind each host isolated context to a fresh "
             "frame challenge and an authenticated Chrome session. Transport same-extension "
             "JSON messages through native MessagePort and MessageService, retaining sender "
             "checks on ordinary renderer requests. Keep handling paused loopback requests "
@@ -103,9 +105,26 @@ COMPONENTS = [
         ],
     },
     {
+        "id": "android_extension_font_list",
+        "derivation": "adapted-copy",
+        "upstream": [
+            "chrome/browser/extensions/api/font_settings/font_settings_api.h",
+            "chrome/browser/extensions/api/font_settings/font_settings_api.cc",
+        ],
+        "local": [
+            "engine/extension_apk/chromorph_extensions_browser_client.cc",
+        ],
+        "notes": [
+            "Extract only the Android branch of FontSettingsGetFontListFunction and its "
+            "GetAndroidFontFamilyList helper. Inline the upstream dictionary keys. Register "
+            "through the extension dispatcher without linking browser settings or Profile.",
+        ],
+    },
+    {
         "id": "host_tabs_query",
         "derivation": "adapted-copy",
         "upstream": [
+            "extensions/buildflags/buildflags.gni",
             "content/public/browser/navigation_throttle.h",
             "content/public/browser/web_contents.h",
             "extensions/browser/view_type_utils.cc",
@@ -144,8 +163,9 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
         ],
         "notes": [
-            "Use generated tabs.create, tabs.query and windows parameters, URLPatternSet "
-            "and PermissionsData. Allow only the caller's own foreground document in a new "
+            "Use generated tabs.get, tabs.create, tabs.query and windows parameters, URLPatternSet "
+            "and PermissionsData. Match the ENABLE_EXTENSIONS guard in MatchesTab for the "
+            "three TabLifecycleUnitExternal predicates. Allow only the caller's own foreground document in a new "
             "regular tab. Bind a one-use ticket to the authenticated host and TabCreator "
             "result. Restrict navigation and resolve tabs.getCurrent with the bound "
             "WebContents, enabled extension instance and a fresh host tab snapshot. "

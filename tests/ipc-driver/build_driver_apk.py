@@ -233,7 +233,8 @@ def package_assets(path: Path, expected_id: str) -> tuple[bytes, str]:
 
 def build(debug: bool, engine_package: str, engine_action: str,
           engine_build_id: str, crx: Path | None = None, expected_id: str = "",
-          isolation_pair: bool = False) -> Path:
+          isolation_pair: bool = False, companion_crx: Path | None = None,
+          companion_id: str = "") -> Path:
     del debug  # Only a debug-signed test build exists.
     out = OUT_ROOT
     if out.exists():
@@ -269,12 +270,17 @@ def build(debug: bool, engine_package: str, engine_action: str,
     if not result.ok:
         raise cc.CemError(f"javac failed:\n{result.tail()}")
 
+    # Keep d8.bat below the Windows command-line length limit.
+    archive = out / "driver.jar"
+    with zipfile.ZipFile(archive, "w") as jar:
+        for item in sorted(classes.rglob("*.class")):
+            jar.write(item, item.relative_to(classes).as_posix())
     dex = out / "dex"
     dex.mkdir()
     result = jrun.run_java([
         str(tc.d8), "--release", "--min-api", str(MIN_API),
         "--lib", str(tc.platform_jar), "--output", str(dex),
-        *[str(p) for p in sorted(classes.rglob("*.class"))],
+        str(archive),
     ])
     if not result.ok:
         raise cc.CemError(f"d8 failed:\n{result.tail()}")
@@ -286,10 +292,10 @@ def build(debug: bool, engine_package: str, engine_action: str,
             zf.write(entry, entry.name)
         if crx is not None:
             data, metadata = package_assets(crx, expected_id)
+            companions = []
             if isolation_pair:
                 # The same sources signed twice give two distinct real origins.
                 source = REPO_ROOT / "tests/fixtures/extensions/isolated-messaging"
-                companions = []
                 for i in range(2):
                     directory = out / f"probe-{i}"
                     subprocess.run([sys.executable, str(CRX_GENERATOR), "--source", str(source),
@@ -299,7 +305,12 @@ def build(debug: bool, engine_package: str, engine_action: str,
                                                      info["extension"]["id"])
                     companions.append(json.loads(companion))
                     zf.writestr(f"assets/companion{i}.crx", body)
-                if len({expected_id, *(item['id'] for item in companions)}) != 3:
+            elif companion_crx:
+                body, companion = package_assets(companion_crx, companion_id)
+                companions.append(json.loads(companion))
+                zf.writestr("assets/companion0.crx", body)
+            if companions:
+                if len({expected_id, *(item['id'] for item in companions)}) != 1 + len(companions):
                     raise cc.CemError("CRX origins must be distinct")
                 metadata = json.dumps(dict(json.loads(metadata), companions=companions))
             zf.writestr("assets/probe.crx", data)
@@ -317,8 +328,11 @@ def main(argv=None) -> int:
     parser.add_argument("--debug", action="store_true")
     parser.add_argument("--crx", type=Path, help="embed an unmodified CRX3 for the package probe")
     parser.add_argument("--expected-id", default="", help="published ID of the optional CRX3")
-    parser.add_argument("--isolation-pair", action="store_true",
-                        help="also package two independent signed messaging fixtures")
+    extra = parser.add_mutually_exclusive_group()
+    extra.add_argument("--isolation-pair", action="store_true",
+                       help="also package two independent signed messaging fixtures")
+    extra.add_argument("--companion-crx", type=Path, help="another unmodified CRX3")
+    parser.add_argument("--companion-id", default="", help="published ID of the second package")
     parser.add_argument("--engine-package",
                         default=read_runtime_const("PACKAGE"))
     parser.add_argument("--engine-action",
@@ -326,13 +340,16 @@ def main(argv=None) -> int:
     parser.add_argument("--engine-build-id",
                         default=read_runtime_const("ENGINE_BUILD_ID"))
     args = parser.parse_args(argv)
-    if args.isolation_pair and not args.crx:
-        parser.error("--isolation-pair requires an original --crx")
+    if (args.isolation_pair or args.companion_crx) and not args.crx:
+        parser.error("companions require an original --crx")
+    if bool(args.companion_crx) != bool(args.companion_id):
+        parser.error("--companion-crx and --companion-id must be specified together")
     if bool(args.crx) != bool(args.expected_id):
         parser.error("--crx and --expected-id must be specified together")
     try:
         final = build(True, args.engine_package, args.engine_action,
-                      args.engine_build_id, args.crx, args.expected_id, args.isolation_pair)
+                      args.engine_build_id, args.crx, args.expected_id, args.isolation_pair,
+                      args.companion_crx, args.companion_id)
         cc.ok(f"APK ready: {cc.rel(final)} ({cc.human_size(final.stat().st_size)})")
         return 0
     except cc.CemError as exc:

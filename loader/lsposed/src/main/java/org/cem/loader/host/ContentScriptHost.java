@@ -250,10 +250,9 @@ final class ContentScriptHost {
             packet = exchange(map("op", "exchange", "key", world.key));
             if (Boolean.TRUE.equals(packet.get("pending"))) Thread.sleep(60);
         } while (Boolean.TRUE.equals(packet.get("pending")));
-        List<?> scripts = list(packet.get("scripts"));
-        if (scripts.isEmpty()) throw new IOException();
+        List<?> scripts = ContentScriptBundle.read(packet, offset ->
+                exchange(map("op", "exchange", "key", world.key, "scriptOffset", offset)));
         for (Object file : scripts) {
-            if (!(file instanceof String)) throw new IOException();
             evaluate(world.context, (String) file, false);
         }
         Log.i("CEM", "CEM isolated content scripts executed=" + scripts.size());

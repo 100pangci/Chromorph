@@ -2,6 +2,7 @@
 # Copyright 2026 The Chromorph Authors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check distinct, concurrent signed extensions on a controlled regular document."""
+import json
 import time
 
 import cem_device as cd
@@ -16,7 +17,8 @@ class IsolationTrial(stylus_roundtrip.StyleTrial):
             raise cd.ProbeError('three distinct signed identities required')
         self.path = '/worlds' + self.path
         self.body = self.body.replace(b'<script>', b'<script>window.__worldOwner="page";', 1)
-        self.previous_doc = None
+        self.documents = []
+        self.worker_tabs = {}
         self.previous_worlds = set()
         self.live_document = False
         self.report['worlds'] = []
@@ -58,6 +60,41 @@ class IsolationTrial(stylus_roundtrip.StyleTrial):
         finally:
             super().close()
 
+    def check_workers(self, reload):
+        # Only acceptance exposes worker debugging. Match the worker to its
+        # signed package, then use the worker's own real tabs API.
+        rejected = 0
+        for extension in sorted(self.pair):
+            worker = Target(self.serial, 'chromorph_test_devtools_remote')
+            try:
+                worker.connect(lambda url: url == f'chrome-extension://{extension}/worker.js',
+                               kind='service_worker')
+                actual, tab, match = worker.evaluate("""(async () => {
+                    const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+                    return [chrome.runtime.id, tab?.id, tab?.url === %s];
+                })()""" % json.dumps(self.url))
+                if actual != extension or type(tab) is not int or tab < 0 or not match:
+                    raise cd.ProbeError('cannot identify active tab from signed worker')
+                if reload:
+                    if tab != self.worker_tabs.get(extension) or not self.documents:
+                        raise cd.ProbeError('reload did not preserve tab identity')
+                    result = worker.evaluate("""(async () => {
+                        try {
+                            await chrome.tabs.sendMessage(%s, {probe:'previous'},
+                                                          {documentId:%s});
+                            return 'delivered';
+                        } catch (e) { return e.message; }
+                    })()""" % (tab, json.dumps(self.documents[-1])))
+                    if result != 'Could not establish connection. Receiving end does not exist.':
+                        raise cd.ProbeError('unexpected previous-document result: ' + str(result)[:96])
+                    rejected += 1
+                self.worker_tabs[extension] = tab
+            finally:
+                worker.close()
+        if len(set(self.worker_tabs.values())) != 1:
+            raise cd.ProbeError('workers observed different active tabs')
+        return rejected
+
     def check_document(self, target, reload):
         target.call('Runtime.enable')
         frame = target.call('Page.getFrameTree')['frameTree']['frame']
@@ -77,9 +114,13 @@ class IsolationTrial(stylus_roundtrip.StyleTrial):
             if missing:
                 raise cd.ProbeError('failed world checks: ' + ','.join(missing))
         documents = {r.get('documentId') for r in replies}
-        if len(documents) != 1 or not all(documents) or self.previous_doc in documents:
+        if len(documents) != 1 or not all(documents) or documents.intersection(self.documents):
             raise cd.ProbeError('invalid document identity')
-        self.previous_doc = documents.pop()
+        if not self.production:
+            rejected = self.check_workers(reload)
+            if reload:
+                self.report['previous_document_rejections'] = rejected
+        self.documents.append(documents.pop())
         if not target.evaluate("""window.__worldOwner === 'page' &&
                 !window.chrome?.runtime?.id && !window.API && !window['apply.js']"""):
             raise cd.ProbeError('main-world contamination')

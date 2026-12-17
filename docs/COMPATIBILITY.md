@@ -6,6 +6,40 @@
 
 ## 第三方原包实测
 
+### Phase 8.5 生产版交互与两个商店原包
+
+官方 Chrome 159.0.8154.107、Android 17、arm64-v8a。测试驱动通过验收版安装、核对签名和重启恢复，随后用同签名的生产版运行时替换验收版。最后切回验收版卸载扩展。生产版全程不开放扩展调试套接字。普通网页的调试连接用于只读观察、重载和关闭测试标签。
+
+| 原包与范围 | 已实测 | 尚未覆盖 |
+| --- | --- | --- |
+| [Stylus 2.4.18](https://chromewebstore.google.com/detail/stylus/clngdbkpkpeebahjckkjfobafhncgmne) 单独运行 | 公网 example.com 上用生产版弹窗新建、编辑和确认删除。真实输入法四次提交，系统返回两次，样式开关分别重开弹窗核实 | 用户自行安装、其他语言和编辑器全部选项 |
+| [Dark Reader 4.9.135](https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh) 单独运行 | 受控 HTTP 浅色页面上动态主题生效。用生产版弹窗关闭、开启，无需刷新，两次刷新后状态仍正确 | MAIN 世界代理、document_idle、子框架和复杂网站 |
+| 两个原包同时运行 | 同一测试主文档上的配色和字间距可独立切换。分别核对两个包的实际隔离环境和四个文档的身份变化 | 同时运行时的样式由验收版原版弹窗接口录入。未验证跨扩展外部消息 |
+
+单个原包仍只记作部分兼容。另用加入弹窗状态有限重试的 loader、验收版运行时和两个签名消息夹具复测 Stylus 同页运行。刷新前后每次均核对两个消息应答、两个文档定向回复和六个 Port 回声，旧文档定向发送两次均被拒绝。[制品哈希、操作与实测读数](../artifacts/official-chrome-phase85.json)
+
+在空白测试配置中，按下文方法逐次安装与验收版 ACL 对应的单包驱动、IME 驱动和验收版。以下测试使用扩展英文标签。每次独立运行后会锁屏。双包模式需重新构建、安装包含两个原始 CRX3 的测试驱动，不应分发驱动或验收 APK。
+
+```sh
+python tests/official-chrome-acceptance/stylus_production.py \
+  --crx "$STYLUS" --popup-title Stylus --test-page --toggle-checkbox \
+  --acceptance-apk "$ACCEPTANCE" --production-apk "$PRODUCTION" --json builds/editor-production.json
+
+python tests/official-chrome-acceptance/darkreader_roundtrip.py \
+  --crx "$DARK" --popup-title "Dark Reader" --test-page \
+  --acceptance-apk "$ACCEPTANCE" --production-apk "$PRODUCTION" --json builds/theme-production.json
+
+python tests/ipc-driver/build_driver_apk.py \
+  --crx "$STYLUS" --expected-id clngdbkpkpeebahjckkjfobafhncgmne \
+  --companion-crx "$DARK" --companion-id eimadpbcbfnmbkopoojfekhnkhdbieeh
+adb install -r builds/tests/ipc-driver/ipc-driver-debug.apk
+python tests/official-chrome-acceptance/run_dual_styles.py \
+  --crx "$STYLUS" --popup-title Stylus --test-page --toggle-checkbox \
+  --acceptance-apk "$ACCEPTANCE" --production-apk "$PRODUCTION" --json builds/two-originals.json
+```
+
+### Phase 8.4 原包基线
+
 2026-12-16 至 17 日在官方 Chrome 159.0.8154.107、Android 17 上测试了 [Stylus 2.4.18](https://chromewebstore.google.com/detail/stylus/clngdbkpkpeebahjckkjfobafhncgmne)。使用商店分发的原始 CRX3。完整 ID、版本和摘要见[原包证据](../artifacts/official-chrome-third-party-stylus.json)，网页读数见[应用和撤销实测](../artifacts/official-chrome-stylus-styles.json)。
 
 | 能力 | 真机结果 | 限制 |
@@ -14,7 +48,7 @@
 | 后台与持久化 | 安装时观察到真实 Worker，强停运行时后恢复相同 ID 和版本，卸载完成 | 仅恢复注册表时未观察到 Worker 常驻。离线 sync 未连接账号同步 |
 | 普通标签与弹窗 | 从工具栏打开生产版弹窗。单框架页面出现 48 个 AX 节点，11 个可点击。带一个 srcdoc 子框架时为 49 个，12 个可点击 | 仅验证单窗口、非隐身普通标签。跨进程框架树查询仍不可用 |
 | 样式管理与网页效果 | 受控 HTTP 网页和公网 example.com 均验证样式应用与撤销。原版编辑器可新建、保存、重开、修改，再从弹窗停用、启用和确认删除 | 编辑器在验收版上以浏览器输入事件驱动。未覆盖所有站点、子框架内注入和 `contextMenus.create/remove` |
-| 并发运行 | 原版 Stylus 与两份独立签名的 MV3 测试扩展共同运行，验证三个隔离环境、同扩展双向消息及长连接 | 受控 HTTP 主文档。两份测试扩展使用相同源码。仅此组已在本次最终构建上复验 |
+| 并发运行 | 原版 Stylus 与两份独立签名的 MV3 测试扩展共同运行，验证三个隔离环境、同扩展双向消息及长连接 | 受控 HTTP 主文档。两份测试扩展使用相同源码。发送给刷新前文档的消息在验收版上均被拒绝 |
 
 ### 复验原包
 
@@ -48,23 +82,25 @@ python tests/official-chrome-acceptance/stylus_roundtrip.py \
 
 ### 复验公网编辑器和并发消息
 
-沿用上文的空配置、原包、测试驱动和 APK 变量。每次单独运行前安装验收版并解锁。前两条命令使用仅含原版 Stylus 的驱动。脚本通过 adb 访问官方 Chrome 的调试接口，核对随机测试 URL、主文档加载标识、TLS 响应和计算样式。编辑器用例还使用验收版扩展调试接口操作原版控件，并通过 Chrome 重新选中网页标签。
+沿用上文的空配置、原包、测试驱动和 APK 变量。测试驱动的签名须与验收版 ACL 相符。每次单独运行前安装验收版并解锁。前两条命令使用仅含原版 Stylus 的驱动。脚本通过 adb 访问官方 Chrome 的调试接口，核对随机测试 URL、主文档加载标识、TLS 响应和计算样式。编辑器用例使用验收版调试接口定位原版控件并发送点击和全选操作。带 `--android-ime` 时临时选用测试 IME 输入名称和 CSS，结束时恢复原输入法。省略该参数可复验浏览器输入事件。两种模式均只按系统返回键退出编辑器。
 
 ```sh
 python tests/official-chrome-acceptance/stylus_https.py \
   --crx "$CRX" --popup-title Stylus --test-page --toggle-checkbox \
   --acceptance-apk "$ACCEPTANCE" --production-apk "$PRODUCTION" --json builds/https.json
-python tests/official-chrome-acceptance/stylus_editor.py \
+python tests/official-chrome-acceptance/stylus_editor.py --android-ime \
   --crx "$CRX" --popup-title Stylus --test-page --toggle-checkbox --json builds/editor.json
 
 python tests/ipc-driver/build_driver_apk.py --crx "$CRX" --expected-id "$EXTENSION_ID" --isolation-pair
 adb install -r builds/tests/ipc-driver/ipc-driver-debug.apk
 python tests/official-chrome-acceptance/run_isolated_messaging.py \
+  --crx "$CRX" --popup-title Stylus --test-page --toggle-checkbox --json builds/stale.json
+python tests/official-chrome-acceptance/run_isolated_messaging.py \
   --crx "$CRX" --popup-title Stylus --test-page --toggle-checkbox \
   --acceptance-apk "$ACCEPTANCE" --production-apk "$PRODUCTION" --json builds/concurrent.json
 ```
 
-并发驱动在构建时分别签署两个测试包。各自的内容脚本与 Worker 核对随机挑战、发送方、文档 ID 和三次有序端口应答。使用完毕后恢复原驱动、配置和生产版。[各组实际构建与读数](../artifacts/official-chrome-phase84-checkpoint.json)
+并发驱动在构建时分别签署两个测试包。各自的内容脚本与 Worker 核对随机挑战、发送方、文档 ID 和三次有序端口应答。仅验收版的命令还连接两个真实 Worker，检查旧文档定向消息被拒绝。带两个 APK 参数的命令检查生产版冷启动和刷新。使用完毕后恢复原驱动、配置和生产版。[各组实际构建与读数](../artifacts/official-chrome-phase84-recheck.json)
 
 ## Phase 8 独立原生核心
 

@@ -7,11 +7,18 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-17　Phase 8.5 生产版样式编辑与双原包复验
+
+- 在官方 Chrome 生产版交互路径上完成 Stylus 新建、重开修改、停用、启用和删除。Dark Reader 的动态主题在受控浅色页即时切换并通过刷新检查。两份原包同时运行时，样式字间距和动态配色可独立改变。
+- 将大脚本分块传输，限制每组原始脚本合计 1 MiB，完整校验后执行。新增 Android 字体列表、普通窗口筛选及按 ID 查询标签，处理宿主连接早于标签桥就绪的情况。
+- 增加通用双 CRX3 测试驱动参数、跨块 UTF-8 和异常分块检查。仅对遇到并发上限的弹窗状态读取做有限重试，复测三扩展隔离和旧文档消息拒绝。[真机证据](artifacts/official-chrome-phase85.json)
+
 ### 2026-12-17　Phase 8.4 阶段进展
 
 - 官方 Chrome 可用真实标签打开调用扩展自身的前台页面。新增受限的 `tabs.create` 和 `tabs.getCurrent`，保留原生页面、权限检查和发送方校验。
 - 原版 Stylus 在公网 HTTPS 主文档完成样式应用与撤销。验收版中用原版编辑器完成新建、保存、重开修改和弹窗删除。
-- 分离 CDP 目标附加与已暂停请求的处理。最终构建通过 Stylus 和两份独立签名测试扩展的并发复验。公网与编辑器用例待在最终构建重跑。[分组记录](artifacts/official-chrome-phase84-checkpoint.json)
+- 分离 CDP 目标附加与已暂停请求的处理。最终构建通过公网、编辑器及三扩展并发复验。新增系统返回、Android 输入法、标签身份与旧文档消息拒绝检查。[复验记录](artifacts/official-chrome-phase84-recheck.json)
+- IPC 测试驱动改用单个 JAR 作为 D8 输入，避免 Windows 批处理命令行过长。
 
 ### 2026-12-17　普通网页中的隔离脚本和双向消息
 

@@ -18,10 +18,18 @@ from stylus_roundtrip import COLOR, StyleTrial
 
 
 def toggle_style(serial, page, before, observe):
-    checked = [n for n in package.checkboxes(serial, page, before) if n['checked'] == 'true']
+    controls = package.checkboxes(serial, page, before)
+    checked = [n for n in controls if n['checked'] == 'true']
     if len(checked) != 1:
         raise cd.ProbeError('expected exactly one enabled style')
     selected = checked[0]
+    # A popup can reflow after toggling a style. Reacquire the same AX
+    # control by its unique label or by uniqueness within this live surface.
+    def identity(node):
+        return tuple(node[key] for key in ('class', 'text', 'content-desc', 'resource-id'))
+
+    key = identity(selected)
+    unique = sum(identity(n) == key for n in controls) == 1
     for enabled in (False, True):
         offset = len(interaction.log_text(serial))
         interaction.activate_node(serial, selected)
@@ -29,10 +37,15 @@ def toggle_style(serial, page, before, observe):
         observe(enabled)
         deadline = time.monotonic() + 6
         while time.monotonic() < deadline:
-            candidates = [n for n in package.checkboxes(serial, page, before)
-                          if n['bounds'] == selected['bounds'] and n['class'] == selected['class']
-                          and n['checked'] == str(enabled).lower()]
-            if len(candidates) == 1:
+            current = package.checkboxes(serial, page, before)
+            if unique and (any(key[1:]) or len(controls) == len(current) == 1):
+                candidates = [n for n in current if identity(n) == key]
+            else:
+                candidates = [n for n in current if n['bounds'] == selected['bounds']
+                              and n['class'] == selected['class']]
+            if len(candidates) == 1 and candidates[0]['checked'] == str(enabled).lower():
+                if candidates[0]['bounds'] != selected['bounds']:
+                    print('style control moved during popup layout', flush=True)
                 selected = candidates[0]
                 break
             time.sleep(.2)
