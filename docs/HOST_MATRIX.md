@@ -1,15 +1,16 @@
 # 官方 Chrome 宿主能力矩阵
 
-**实测宿主**：`com.android.chrome` **158.0.8127.107**（versionCode 812710704，arm64-v8a，Android 17/SDK 37，实测设备，2026-12-06 实测）
+**历史实测宿主（2026-12-06 基线）**：`com.android.chrome` **158.0.8127.107**（versionCode 812710704，arm64-v8a，Android 17/SDK 37，实测设备）
+**当前实测宿主（2026-12-17/18 文档整理）**：官方 Google Chrome **159.0.8154.107**，Android 17 / SDK 37 / arm64-v8a；生产栈为 release Loader + `org.chromorph.extension_runtime`。安装与配对见[安装指南](INSTALLATION.md)。
 **锁定目标**：`159.0.8154.58`（Chromium `dddaafb376caed960222ec039fe068737c3bb2db`）
 
-> **版本差异说明**：设备实际安装的是 158.0.8127.107，而 `upstream.lock` 固定的是 159.0.8154.58。本文所有实测数据来自 158；源码分析基于 159 checkout。两者在扩展编译开关上结论一致（同一 `buildflags.gni`），但具体类名/方法名的保留情况以 158 实测为准。**这是已记录的不一致，不是遗忘。**
+> **版本差异说明**：本文正文的类/符号/可行性实测数据来自 2026-12-06 的 **158.0.8127.107**，属于历史基线；源码分析基于 159 checkout。当前真机运行 159.0.8154.107，与锁定源码补丁号 159.0.8154.58 不同。实际适配中 `Chrome159StableAdapter` 仅声明同 tag 且 `verified=false`，159.0.8154.107 使用 `GenericChromeAdapter`，能力探测 fail-closed；宿主版本/APK 摘要没有硬门禁。158 的扩展编译开关结论和具体类名/方法名保留情况应结合对应版本证据阅读，不能直接当作 159 二进制事实。
 
 ---
 
-## 1. 结论先行（已由真机数据证实）
+## 1. 结论先行（158 历史真机数据；159 当前适配见顶部）
 
-官方 Chrome for Android 的手机形态**不编译扩展系统**。以下全部为实测，不是推断：
+官方 Chrome for Android 的手机形态**不编译扩展系统**。以下表格保留 158 历史实测，不是推断：
 
 | 判据 | 实测结果 | 证据 |
 |---|---|---|
@@ -123,7 +124,7 @@ T1 触发时 split 类仍不可解析；`finishNativeInitialization` 是启动�
 
 ---
 
-## 5. 真机取证流程（可复现）
+## 5. 真机取证流程（2026-12-06 历史复现命令）
 
 ```bash
 # 1. 设备与宿主事实
@@ -147,7 +148,7 @@ adb logcat -c && adb shell am start -n com.android.chrome/org.chromium.chrome.br
 adb logcat -d | grep "CEM"
 ```
 
-LSPosed 启用模块并授予 `com.android.chrome` 作用域后，必须让 `lspd` 重新读取配置（重启 Chrome 进程即可，无需重启设备）。
+LSPosed 启用模块并授予 `com.android.chrome` 作用域后，必须让 `lspd` 重新读取配置（重启 Chrome 进程即可，无需重启设备）。上述 `cem-loader-*-debug.apk` 与 `artifacts/chrome-apks` 是历史取证路径；当前生产安装、配对核对与排查以[安装指南](INSTALLATION.md)为准，不要在真实设备上把 debug 模块当作发布物。
 
 填表规则：
 
@@ -157,9 +158,9 @@ LSPosed 启用模块并授予 `com.android.chrome` 作用域后，必须让 `lsp
 
 ---
 
-## 6. 当前状态（2026-12-06 实测）
+## 6. 历史快照（2026-12-06 实测，非当前状态）
 
-| 项目 | 状态 |
+| 项目 | 状态（2026-12-06 当时） |
 |---|---|
 | 上游版本对应关系 | **已验证**（`verify_upstream` 15/15，零 SKIP） |
 | 扩展编译开关分析 | **已验证**（对照真实 Chromium 159 源码树） |
@@ -170,10 +171,12 @@ LSPosed 启用模块并授予 `com.android.chrome` 作用域后，必须让 `lsp
 | 模块 APK | **已构建**（348,851 B，2026-12-06；含两个 ABI 的 `libcem_loader.so`，apksigner 验签通过） |
 | 引擎注入官方 Chrome | **不可能**（宿主 0 个 C++ 导出；适配器明确拒绝，不是失败而是判定） |
 
+**当前状态（2026-12-18 文档整理）**：生产形态是官方 Chrome 159.0.8154.107 + release Loader + 独立运行时 `org.chromorph.extension_runtime`。宿主仍不含扩展系统；扩展通过鉴权 IPC、工具栏/菜单/action 嫁接、真实上游 Popup/管理页标签内容区和隔离内容脚本接入。当前真机通过范围、第三方部分兼容边界与已知未验证项见[兼容性矩阵](COMPATIBILITY.md)；运行时错配边界见[Phase 8 架构](architecture/phase8-extension-runtime.md#运行时错配与身份边界)；完整真机记录见[STATUS](STATUS.md)。
+
 ---
 
 ## 7. 对 CEM 形态的含义
 
 条件 A 不成立意味着"引擎作为 `libcem_engine.so` 被 `dlopen` 进官方 Chrome"这条路线**被实测否决**。这不是可以绕过的问题：静态链接的 `bm4`、PLT、`stack_chk_guard` 之所以能工作，是因为 Android 多 `.so` 共享同一套静态 libc 符号；一旦跨越不同版本构建到不同 APK，`.so` 之间的 libc 地址就不再一致（不同版本链接到不同的 libc.so 时，PLT/scratch 地址按各自 libc 布局固定）。强行 `dlsym` 未导出地址属于被明确禁止的方案 D。
 
-剩下可走的形态在 `docs/NATIVE_FEASIBILITY.md` §4 中列出，需要基于这条实测结论做取舍，而不是在数据不足时实现"表面可运行"的模拟。
+剩下可走的形态在 `docs/NATIVE_FEASIBILITY.md` §4 中列出，需要基于这条实测结论做取舍，而不是在数据不足时实现"表面可运行"的模拟。Phase 5 之后已采纳方案 B 的独立扩展运行时 + IPC，并在 Phase 8 收敛为 `org.chromorph.extension_runtime`；本节的 `.so` 路线判定仍有效，但“生产 IPC 未实现”等 Phase 5 当时状态已由 Phase 6–8 取代，见[Phase 8 架构](architecture/phase8-extension-runtime.md)与[STATUS](STATUS.md)。

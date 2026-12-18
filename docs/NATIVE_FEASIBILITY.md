@@ -1,5 +1,7 @@
 # Native 可行性判定
 
+> **历史基线（2026-12-18 标注）**：本文主要是 Phase 2–5（2026-12-06 至 12-09）的路线判定与实测记录；除明确标注为后续更新的句子外，关于“生产 IPC/宿主嫁接尚未实现”“官方 Chrome 尚无扩展能力”等表述均指当时状态。当前生产形态是独立扩展运行时 `org.chromorph.extension_runtime` + 鉴权 IPC，Phase 8 的真机结论见[STATUS](STATUS.md)、[兼容性矩阵](COMPATIBILITY.md)与[Phase 8 架构](architecture/phase8-extension-runtime.md)。本文对独立 `.so` / C++ 导出 / JNI 面的否决与边界仍然有效。
+
 本文回答项目最关键的问题：**原生扩展引擎能否作为独立共享库接入官方 Chrome？**
 
 结论必须由证据支撑，而不是由愿望支撑。下面先给出判定方法，再列出当前已知的证据与缺口。
@@ -195,14 +197,14 @@ python tools/build/verify_exports.py --check-so builds/engine/arm64-release/libc
 |---|---|---|---|
 | **A. 复用宿主 C++ 组件** | 引擎 `dlsym` 宿主的 `base::`/`extensions::` 符号并直接构造 | 无 C++ 导出，实测 0 个；不可行 | **实测否决**（2.1） |
 | **A2. 版本化 JNI 接口移植** | 只经 `J/N` mux 入口调用宿主的 JNI 层；对象句柄由宿主产生，函数指针从 VM 注册表读取 | 受限于宿主已经暴露的 JNI 方法；纯 C++ 能力（扩展注册、Mojo、Profile 内部）无法触及；每版本需重新核对 mux 名、switch 号与描述符 | **已验证到对象访问 + 双极性一致**（2.2.1）；覆盖面受 JNI 面限制 |
-| **B. 独立扩展运行时 + IPC + 宿主嫁接** | 扩展系统在独立运行时（参考 APK / 引擎）内完整运行；官方 Chrome 只提供浏览、账户、同步与宿主执行面；两者之间只传序列化数据与逻辑 id | 需实现生产 IPC、宿主状态同步与 CDP/宿主 UI 执行层；工作量大，但不重写扩展 API 语义 | **Phase 5.0 已采纳为正式架构**；参考运行时真机跑到 Running 级；官方 Chrome 侧 IPC 与嫁接层尚未实现（`docs/architecture/engine-host-graft.md`） |
+| **B. 独立扩展运行时 + IPC + 宿主嫁接** | 扩展系统在独立运行时（参考 APK / 引擎）内完整运行；官方 Chrome 只提供浏览、账户、同步与宿主执行面；两者之间只传序列化数据与逻辑 id | 需实现生产 IPC、宿主状态同步与 CDP/宿主 UI 执行层；工作量大，但不重写扩展 API 语义 | **Phase 5.0 已采纳为正式架构**；参考运行时真机跑到 Running 级。Phase 6–8 后续已实现生产 IPC 与宿主嫁接（Phase 8 生产运行时、Loader、扩展菜单/Popup/管理页、隔离内容脚本与本地 CRX 安装）；早期 Phase 5 的“尚未实现”保留为历史。当前边界与限制见[Phase 8 架构](architecture/phase8-extension-runtime.md) |
 | **C. 仅 Java 层嫁接** | 不注入 C++，把扩展 UI 指向独立扩展宿主进程 | 扩展 API 大量不适用；能力残缺 | 中，但达不到验收标准 |
 | **D. 依赖未导出符号** | `dlsym` 失败后按偏移调用 | 每次更新失效；UB；破坏 CFI | **禁止** |
 | **E. 宿主侧 shim 注入** | 用 LSPosed 改写宿主 PLT/GOT 指向引擎实现 | 需要精确的宿主导出表；R8/LTO 下不稳定 | 高风险，且接近方案 D 的边界 |
 
 **A2 的准确含义**（避免被读成"40% 的 B"）：A2 不是"移植入口点"，扩展系统若真正运行，仍需要 browser 侧的实现。宿主 JNI 面里恰好包含扩展相关的入口吗？目前实测的答案是**没有**——`ExtensionUi` 系列类在 158 产物中被 R8 剥离（见 2.3）。所以 A2 能支撑的是"读取与操作宿主已经存在的对象"，不能凭空造出扩展系统。它的正确用途是**嫁接层的对象访问与状态同步**，不是替代路线 B 的引擎内核。
 
-当前代码的行为是正确的：记录缺口、拒绝注入、不伪造。选择 B 需要一次架构决策，且工作量远大于已完成的宿主集成层。
+当前代码的行为是正确的：记录缺口、拒绝注入、不伪造。选择 B 需要一次架构决策，且工作量远大于已完成的宿主集成层。**这是 Phase 5 当时的结论；Phase 5–8 已完成该架构决策并实现独立扩展运行时、鉴权 IPC 与宿主嫁接，当前缺口不再是“未实现 IPC”，而是 Phase 8 文档记录的第三方兼容、跨进程框架、DNR 范围与运行时错配边界。**
 
 **已具备的证据基础**：`docs/HOST_MATRIX.md` 记录了全部实测数值；`artifacts/elf-evidence.json` 与 `artifacts/hook-points.md` 是可复现的原始证据。在这些基础上做方案取舍，是数据驱动，不是猜测。
 
@@ -215,10 +217,10 @@ python tools/build/verify_exports.py --check-so builds/engine/arm64-release/libc
 | 状态 | 判定方式 | 当前 |
 |---|---|---|
 | 已构建 | 产物存在且 hash 记录 | 模块 APK：**是**；宿主原生探针 `.so`：**是**；引擎：**是**（`libcem_engine.so`，120,719,944 B，sha256 `dd0177ca…577ba`，27 个导出，见 STATUS §7） |
-| 已加载 | `dlopen` 返回非空 | 探针 `.so`：**是**（`System.load` 成功，进程内调用）；引擎：**是，但仅在独立的冒烟宿主进程中**——`dev.cem.smoke` 通过 `System.loadLibrary` 加载并把引擎放入同一 nativeLibraryDir，`dlopen` 成功、27/27 导出可解析；**官方 Chrome 进程内仍为否**（独立 .so 路线被否决，方案 B 的宿主嫁接未实现） |
-| 已初始化 | `cem_engine_init` 返回 `CEM_OK` 且宿主对象绑定成功 | 引擎：**冒烟宿主中为是**（`cem_engine_init=0`，二次调用=3，`shutdown=0`，见 `artifacts/engine-smoke-logcat.txt`）；**扩展宿主中为否**（无 `ExtensionsBrowserClient`，`cem_profile_create` fail-closed）；**宿主对象访问**：**是**（`J/N.ZJ` 对存活 `WebContentsImpl` 双极性读，与 Java API 一致） |
-| 已运行 | 至少一个扩展在宿主中执行 content script 并回传消息 | **参考运行时：是**（2026-12-09；isolated world 执行 + `sendMessage` echo + `chrome.storage.local` 往返 + SW target，见 `docs/STATUS.md` §8.2）；**官方 Chrome：否**（无扩展系统） |
-| 已验收 | Web Store 安装、popup、SW、DNR 全链路 | **否**。参考运行时只完成了内置夹具的 Running 验收与 DNR/tabs PoC；CWS 安装、popup、菜单、通知与第三方扩展均未验收 |
+| 已加载 | `dlopen` 返回非空 | 探针 `.so`：**是**（`System.load` 成功，进程内调用）；引擎：**是，但仅在独立的冒烟宿主进程中**——`dev.cem.smoke` 通过 `System.loadLibrary` 加载并把引擎放入同一 nativeLibraryDir，`dlopen` 成功、27/27 导出可解析；**官方 Chrome 进程内仍为否**（独立 .so 路线被否决；Phase 8 的独立运行时通过 IPC，不把 `.so` 装入 Chrome） |
+| 已初始化 | `cem_engine_init` 返回 `CEM_OK` 且宿主对象绑定成功 | 引擎：**冒烟宿主中为是**（`cem_engine_init=0`，二次调用=3，`shutdown=0`，见 `artifacts/engine-smoke-logcat.txt`）；**扩展宿主中为否**（无 `ExtensionsBrowserClient`，`cem_profile_create` fail-closed；这是 Phase 7 历史 EngineHost 路径的限制）；**宿主对象访问**：**是**（`J/N.ZJ` 对存活 `WebContentsImpl` 双极性读，与 Java API 一致） |
+| 已运行 | 至少一个扩展在宿主中执行 content script 并回传消息 | **参考运行时：是**（2026-12-09；isolated world 执行 + `sendMessage` echo + `chrome.storage.local` 往返 + SW target，见 `docs/STATUS.md` §8.2）；**官方 Chrome 的早期无扩展系统状态**：Phase 8 生产栈现已通过独立运行时在官方 Chrome 主文档运行隔离内容脚本并回传消息（G5/G8、Phase 8.3），详见[STATUS](STATUS.md)与[兼容性矩阵](COMPATIBILITY.md) |
+| 已验收 | Web Store 安装、popup、SW、DNR 全链路 | **历史结论：否**。Phase 8 已完成签名 CRX3 本地安装/更新、扩展菜单/Popup/管理页、SW/storage、隔离内容脚本与主文档第三方部分兼容验收；仍**未**完成 CWS 商店一键安装/自动更新、完整全部能力、通知/上下文菜单、动态 DNR 与完整第三方验收。详见[兼容性矩阵](COMPATIBILITY.md) |
 
 注意"宿主对象访问 = 是"只覆盖 A2 的对象层，不要把这一行读成"引擎已初始化"。
 

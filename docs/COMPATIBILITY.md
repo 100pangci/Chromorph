@@ -2,7 +2,7 @@
 
 本文只记录**实际发生并被验证**的兼容性事实。安装成功不等于兼容；进入 registry 不等于可运行；夹具通过不等于第三方扩展可用。
 
-**基线**：参考运行时 `org.cem.reference`（Chromium `159.0.8154.58` 与 `android-extensions-support` 最小补丁栈），2026-12-09 真机验收。官方 Chrome M158 和完整 EngineHost 的嫁接验证单独记录在 §4–§5。
+**当前基线（2026-12-18 文档整理）**：生产环境为官方 Chrome `159.0.8154.107`（Android 17 / SDK 37 / arm64-v8a）+ release Loader + 生产扩展运行时 `org.chromorph.extension_runtime`；源码锁定 Chromium `159.0.8154.58`。第三方的当前结论只覆盖 Stylus 2.4.18 与 Dark Reader 4.9.135，均记作部分兼容。下文 Phase 8.4 之前及 §4–§5 的 M158/EngineHost/参考运行时内容保留为当时的历史基线，不表示当前生产栈的形态。安装与运行时配对见[安装指南](INSTALLATION.md)。
 
 ## 第三方原包实测
 
@@ -70,7 +70,7 @@ python tests/official-chrome-acceptance/run_dual_styles.py \
 
 | 能力 | 真机结果 | 限制 |
 |---|---|---|
-| 传输、签名与安装 | 1,244,188 字节分 13 块传入。原生安装器核验包身份，注册表显示已启用 | 尚无面向用户的安装确认和商店更新流程 |
+| 传输、签名与安装 | 1,244,188 字节分 13 块传入。原生安装器核验包身份，注册表显示已启用 | 当时尚无面向用户的安装确认和商店更新流程（Phase 8.6 已补本地安装确认、权限确认与手动更新；商店流程仍未接入） |
 | 后台与持久化 | 安装时观察到真实 Worker，强停运行时后恢复相同 ID 和版本，卸载完成 | 仅恢复注册表时未观察到 Worker 常驻。离线 sync 未连接账号同步 |
 | 普通标签与弹窗 | 从工具栏打开生产版弹窗。单框架页面出现 48 个 AX 节点，11 个可点击。带一个 srcdoc 子框架时为 49 个，12 个可点击 | 仅验证单窗口、非隐身普通标签。跨进程框架树查询仍不可用 |
 | 样式管理与网页效果 | 受控 HTTP 网页和公网 example.com 均验证样式应用与撤销。原版编辑器可新建、保存、重开、修改，再从弹窗停用、启用和确认删除 | 编辑器在验收版上以浏览器输入事件驱动。未覆盖所有站点、子框架内注入和 `contextMenus.create/remove` |
@@ -135,10 +135,10 @@ python tests/official-chrome-acceptance/run_isolated_messaging.py \
 | manifest、固定扩展 ID、storage 声明和显式 host 权限 | Chromium `159.0.8154.58` 原生核心，Android SDK 37／ARM64 shell 进程 | 真机通过 |
 | 无效版本、非对象及缺失 manifest、超出当前 Chrome 版本、无效路径和缺失或损坏资源 | 同一原生核心制品 | 真机按预期拒绝 |
 | unpacked 扩展安装路径、真实 `ExtensionRegistry` 注册与 `Preferences` 写入 | `ChromorphExtensionRuntime.apk`（G3，Service-only，Chromium `159.0.8154.58`，Android 16／SDK 37 ARM64） | 真机 14/14 通过；静态 15/15。累计 G4 APK 上同一路径复跑仍为 14/14 |
-| MV3 Service Worker 执行、`storage.local` 持久化与 declarativeNetRequest 静态规则 | `ChromorphExtensionRuntime.apk`（G4，同一 Service-only 制品） | 真机 19/19 通过：worker 被 `ProcessManager` 跟踪，storage nonce 跨 force-stop 重启稳定，`g4_static_rules` 加载 2 条规则且重启后保持；静态 15/15。多扩展隔离与扩展 frame 的 `LocalFrameHost` 已按上游接线，`webstorePrivate` 整体在无身份/无安装后端时显式拒绝；前两项待 G5 多扩展／页面夹具 |
+| MV3 Service Worker 执行、`storage.local` 持久化与 declarativeNetRequest 静态规则 | `ChromorphExtensionRuntime.apk`（G4，同一 Service-only 制品） | 真机 19/19 通过：worker 被 `ProcessManager` 跟踪，storage nonce 跨 force-stop 重启稳定，`g4_static_rules` 加载 2 条规则且重启后保持；静态 15/15。多扩展隔离与扩展 frame 的 `LocalFrameHost` 已按上游接线，`webstorePrivate` 整体在无身份/无安装后端时显式拒绝；当时列出的“前两项待 G5”已在 G5 多扩展与页面夹具中完成 |
 | 扩展上下文间消息、事件唤醒调度 | `ChromorphExtensionRuntime.apk`（G5，同一 Service-only 制品） | 真机通过：M9 官方 Chrome 页面经 Loader 的 `engine.runtime.message` 打开真实 `MessageService` native-app 通道，MV3 SW 收到 `runtime.onMessageExternal` 并回包（nonce/身份/hasTab=false）；M4 的 `event.dispatch`/`event.broadcast` 唤醒 SW 并写入 storage。取消、TTL 过期、容量淘汰与 `timeout_ms` 超时均在 UI 线程调用 `MessageService::CloseChannel` 释放真实通道。协议 1，`runtime.message` AVAILABLE |
 | 动态 DNR | 新生产运行时 | 未验证；G5 仅验证静态规则集求值与真实 block/allow/redirect，G8 未涉及动态规则 |
-| 官方 Chrome 兼容、扩展工具栏入口、原生 Popup、管理页和第三方 CRX | 新生产运行时与 Loader | 官方 Chrome 宿主兼容已通过 G5 M2–M9（102/102）与 M3b 禁用跨重启 5/5，生产 ACL 驱动拒绝 4/4；G6 工具栏入口与移植后的上游扩展菜单在官方 Chrome `toolbar_buttons` 内真实呈现，菜单行数与 engine registry 一致且全程无第二 Activity（Phase 8.1 最终制品真机 9/9，[证据](../artifacts/official-chrome-g6-extensions-ui.json)）；上游菜单没有行内启用开关，启用/禁用/重载/卸载仍由 `engine.extension.*` 管理接口验收（见 M3）。真实 action 按钮、图标与 badge 由移植的上游 action API 经 `engine.extension.action` 供给，点击闭环到 `action.onClicked`（真机 17/17，[证据](../artifacts/official-chrome-g6-action-badge.json)）；G7 的 manifest popup 由运行时真实 `WebContents` 渲染到宿主 Surface，触摸/auto-resize/`window.close` 与页面 storage 自证贯通（真机 9/9，[证据](../artifacts/phase8-extension-g7-popup.json)）；G7 工具栏 action 按宿主实测宽度动态内联，溢出 action 留在扩展菜单行并可执行真实 popup/`action.onClicked`，4 action 夹具下 URL 栏保持 345 px 且无宿主按钮重叠（[证据](../artifacts/phase8-extension-g7-toolbar-overflow.json)）；G8 经上游 `CrxInstaller` 安装签名 CRX3，MV3 SW 外部消息与 storage、typed 签名拒绝、重启恢复、卸载全部通过（真机 19/19，[证据](../artifacts/phase8-extension-g8-crx-install.json)）；安装确认 UI、CWS 后端与真实第三方扩展仍待 G9；`chrome://extensions` 管理页已在 G7 以真实上游页面承载，并在 2026-12-13 重构为同一活动标签内容区（透明 `FrameLayout` + `SurfaceView`，非 PopupWindow）后用生产制品真机复验 10/10（[证据](../artifacts/phase8-chrome-extensions-tabhost/README.md)）。Popup 内链接打开当前被显式拒绝 |
+| 官方 Chrome 兼容、扩展工具栏入口、原生 Popup、管理页和第三方 CRX | 新生产运行时与 Loader | 官方 Chrome 宿主兼容已通过 G5 M2–M9（102/102）与 M3b 禁用跨重启 5/5，生产 ACL 驱动拒绝 4/4；G6 工具栏入口与移植后的上游扩展菜单在官方 Chrome `toolbar_buttons` 内真实呈现，菜单行数与 engine registry 一致且全程无第二 Activity（Phase 8.1 最终制品真机 9/9，[证据](../artifacts/official-chrome-g6-extensions-ui.json)）；上游菜单没有行内启用开关，启用/禁用/重载/卸载仍由 `engine.extension.*` 管理接口验收（见 M3）。真实 action 按钮、图标与 badge 由移植的上游 action API 经 `engine.extension.action` 供给，点击闭环到 `action.onClicked`（真机 17/17，[证据](../artifacts/official-chrome-g6-action-badge.json)）；G7 的 manifest popup 由运行时真实 `WebContents` 渲染到宿主 Surface，触摸/auto-resize/`window.close` 与页面 storage 自证贯通（真机 9/9，[证据](../artifacts/phase8-extension-g7-popup.json)）；G7 工具栏 action 按宿主实测宽度动态内联，溢出 action 留在扩展菜单行并可执行真实 popup/`action.onClicked`，4 action 夹具下 URL 栏保持 345 px 且无宿主按钮重叠（[证据](../artifacts/phase8-extension-g7-toolbar-overflow.json)）；G8 经上游 `CrxInstaller` 安装签名 CRX3，MV3 SW 外部消息与 storage、typed 签名拒绝、重启恢复、卸载全部通过（真机 19/19，[证据](../artifacts/phase8-extension-g8-crx-install.json)）；Phase 8.6 已补本地文件选择、上游权限/更新确认与手动更新，CWS 后端、商店一键安装与后台自动更新仍未接入；第三方原包已有 Stylus 2.4.18 与 Dark Reader 4.9.135 部分兼容证据，其余扩展未验收；`chrome://extensions` 管理页已在 G7 以真实上游页面承载，并在 2026-12-13 重构为同一活动标签内容区（透明 `FrameLayout` + `SurfaceView`，非 PopupWindow）后用生产制品真机复验 10/10（[证据](../artifacts/phase8-chrome-extensions-tabhost/README.md)）。Popup 内链接打开当前被显式拒绝 |
 
 下方关于参考运行时及 M1–M9 的记录沿用各自验证时的制品。Phase 8 基础冒烟复用现有 MV3 夹具做解析输入。 [新运行时证据](../artifacts/phase8-extension-runtime-smoke.json) · [G3 构建清单](../artifacts/phase8-extension-apk-build.json) · [G3 静态证据](../artifacts/phase8-extension-apk-static.json) · [G3 真机证据](../artifacts/phase8-extension-apk-smoke.json) · [G4 构建清单](../artifacts/phase8-extension-g4-build.json) · [G4 静态证据](../artifacts/phase8-extension-g4-static.json) · [G4 真机证据](../artifacts/phase8-extension-g4-smoke.json) · [G5 构建清单](../artifacts/phase8-extension-g5-build.json) · [G5 静态证据](../artifacts/phase8-extension-g5-static.json) · [G5 生产构建](../artifacts/phase8-extension-g5-production-build.json) · [G5 生产静态](../artifacts/phase8-extension-g5-production-static.json) · [M2–M9 真机证据](../artifacts/official-chrome-m2.json) · [M3b 禁用跨重启](../artifacts/official-chrome-m3-disable-restore.json) · [生产 ACL 复验](../artifacts/official-chrome-acl-production.json) · [G6 验收](../artifacts/official-chrome-g6-extensions-ui.json) · [G6 action 验收](../artifacts/official-chrome-g6-action-badge.json) · [G7 popup 验收](../artifacts/phase8-extension-g7-popup.json) · [G7 popup 静态](../artifacts/phase8-extension-g7-popup-static.json) · [G8 构建清单](../artifacts/phase8-extension-g8-build.json) · [G8 静态证据](../artifacts/phase8-extension-g8-static.json) · [G8 真机证据](../artifacts/phase8-extension-g8-crx-install.json) · [G8 生产静态](../artifacts/phase8-extension-g8-production-static.json) · [G8 生产 M9](../artifacts/phase8-extension-g8-production-m9.json) · [架构与门禁](architecture/phase8-extension-runtime.md)
 
@@ -173,13 +173,14 @@ python tests/official-chrome-acceptance/run_isolated_messaging.py \
 |---|---|---|---|---|---|---|---|
 | 1 | 简单 Content Script 扩展 | ❌ | ❌ | ❌ | ❌ | ❌ | 内置夹具覆盖了同类机制，但不等同第三方包 |
 | 2 | 简单 Popup 扩展 | ❌ | ❌ | ❌ | ❌ | ❌ | 尚未单独选取该类别的原包。第三方弹窗交互见下行 |
-| 3 | Stylus 2.4.18 | ✅ | ✅ | 部分核实 | ✅ | 样式往返通过 | 真机验证普通网页应用、撤销、刷新恢复和排除未匹配路径。未逐项核实监听器和完整编辑器 |
+| 3 | Stylus 2.4.18 | ✅ | ✅ | 部分核实 | ✅ | 部分兼容 | 真机验证安装、弹窗、公网 HTTPS 主文档样式应用、撤销、刷新恢复、原版编辑器保存与删除；未逐项核实监听器、全部编辑器选项和所有网站 |
+| 3b | Dark Reader 4.9.135 | ✅ | ✅ | 部分核实 | ✅ | 部分兼容 | 真机验证安装、弹窗、受控 HTTP 与 IANA 公网 HTTPS 主文档动态主题独立切换、关闭/开启与刷新保持；未验证 MAIN world、`document_idle`、子框架、复杂网站和跨扩展外部消息 |
 | 4 | Tampermonkey / Violentmonkey | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收 |
 | 5 | AdGuard | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收；DNR PoC 只证明机制，不证明该扩展 |
 | 6 | uBlock Origin Lite | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收；静态 DNR 机制已验证，扩展本身未验证 |
 | 7 | Bitwarden | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收 |
 
-截至 2026-12-17，已验证 Stylus 的主文档样式功能。其他第三方扩展仍需独立验收。
+截至 2026-12-18，已验证 Stylus 2.4.18 与 Dark Reader 4.9.135 的上述部分兼容范围；两者都不得记为完整兼容。uBlock Origin Lite、AdGuard、Tampermonkey、Violentmonkey 和 Bitwarden 等其他第三方扩展仍需独立验收。
 
 早期 G8 使用测试密钥签名的 CRX3 夹具完成 19 项回归。[2026-12-12 证据](../artifacts/phase8-extension-g8-crx-install.json) 记录了当时的夹具结果，本轮新增离线 sync 隔离检查。
 
@@ -222,10 +223,10 @@ python tests/official-chrome-acceptance/run_isolated_messaging.py \
 | 页面 ↔ SW 双向消息 | ✅ `runtime.onMessageExternal`，13–116 ms | `artifacts/official-chrome-m9-page-bridge.json` |
 | 扩展菜单 / popup / chrome://extensions UI | Phase 7 时 ❌（`extensions.menu` UNSUPPORTED）；Phase 8 G6 已补工具栏入口、扩展菜单与 action 按钮/badge（菜单 12/12、action 17/17）；G7 已补 action popup 真实渲染、触摸、auto-resize 与 `window.close`（9/9），以及工具栏 action 动态内联与菜单溢出执行；`chrome://extensions` 管理页已由真实上游页面承载，2026-12-13 改为标签内容区承载并真机复验 10/10 | `artifacts/official-chrome-g6-extensions-ui.json` · `artifacts/official-chrome-g6-action-badge.json` · `artifacts/phase8-extension-g7-popup.json` · `artifacts/phase8-extension-g7-toolbar-overflow.json` · `artifacts/phase8-chrome-extensions-tabhost/README.md` |
 | 签名 CRX3 安装与运行（Phase 8 G8） | ✅ 上游 `CrxInstaller` 安装、真实 SW 外部消息/storage、typed 签名拒绝、重启恢复、卸载；夹具密钥非 CWS | `artifacts/phase8-extension-g8-crx-install.json` |
-| 第三方扩展 | Stylus 原包安装、弹窗交互、主文档样式应用和撤销通过 | [原包](../artifacts/official-chrome-third-party-stylus.json) · [网页效果](../artifacts/official-chrome-stylus-styles.json) |
+| 第三方扩展 | Stylus 2.4.18 与 Dark Reader 4.9.135 的安装、弹窗、主文档样式/动态主题与刷新保持通过（均为部分兼容）；Phase 8.6 通过生产版菜单、系统文件选择器、确认框和管理页直接安装与更新 | [Stylus 原包](../artifacts/official-chrome-third-party-stylus.json) · [Stylus 网页效果](../artifacts/official-chrome-stylus-styles.json) · [Phase 8.6 双扩展与安装](../artifacts/official-chrome-phase86.json) |
 
-**早期标签事件桥的限制**　事件中的 `windowId` 恒为 `-1`，`isWindowClosing` 恒为 `false`。本轮只读查询单独读取活动窗口的任务 ID。页面桥只在新
-文档注入（已打开页面需 reload）；DNR 执行范围目前为 loopback URL；多扩展
-同时匹配时取首个动作；无痕 withheld 的自动化验收需人工打开无痕标签。G8 的
-CRX 安装由鉴权 IPC 触发上游 settings-page silent 路径，安装确认 UI 尚未移植；
-夹具密钥签名的 CRX 不是 CWS 包。
+**标签事件桥与当前限制（2026-12-18 更新）**　标签事件中的 `windowId` 仍恒为 `-1`，`isWindowClosing` 仍恒为 `false`；只读标签和窗口查询另行读取活动窗口/标签的真实 Android 任务 ID，不以事件字段替代。页面桥只对新文档注入（已打开页面需 reload）；DNR 执行范围目前为 loopback URL；多扩展同时匹配时取首个动作；无痕 withheld 的自动化验收需人工打开无痕标签。
+
+**安装与更新现状**　Phase 8.6 已把 G8 的历史 silent 安装路径替换为用户入口：扩展菜单“安装或更新 CRX 扩展程序”经系统文件选择器读取本地 CRX3，由上游 `CrxInstaller` 校验签名后展示上游权限/更新确认框。商店一键安装、后台自动检查和批量更新仍未实现。历史验收脚本的 G8 silent 路径只保留为对应旧构建的证据，不代表当前生产入口；夹具签名包不是 CWS 包。
+
+**运行时配对边界**　运行期 Loader 仍只按包名、签名、`engine_build_id` 和协议版本 1 校验扩展运行时，不读取 `host.properties` 中的 APK 摘要、`versionCode` 或生产/验收风味；同签名的验收版或同一 build id 的不同构建仍可能通过握手。`0.1.0-alpha.1` 的发行构建脚本准备在 staged `ENGINE_BUILD_ID` 追加产品版本（形式为 `chromorph-extension-runtime-g5-159-0.1.0-alpha.1`），并在 `host.properties` 写入 `runtime_sha256` 供发行静态校验绑定最终运行时 APK；**尚未完成正式构建与静态配对，尚未创建 tag 或下载包，真机未测**，且静态校验不等于运行期校验。安装、更新或排查前必须按[安装指南](INSTALLATION.md)核对同一次构建的配对产物，并在任一侧变更后 force-stop Chrome。完整审查见[Phase 8 架构：运行时错配与身份边界](architecture/phase8-extension-runtime.md#运行时错配与身份边界)。

@@ -1,5 +1,9 @@
 # Security Policy
 
+## Release integrity
+
+Only trust paired APKs from [GitHub Releases](https://github.com/100pangci/Chromorph/releases). Verify both APK certificates against the independently reviewed `release-certificates.json`; null means no trusted release identity yet. A checksum downloaded beside a binary is not proof of origin. Stop installation on a mismatch and report privately. Do not attach keystores, passwords or raw device logs. See [signing and recovery](docs/SIGNING.md).
+
 ## What this project does to a browser process
 
 Chromorph attaches to the Chrome browser process through LSPosed and installs

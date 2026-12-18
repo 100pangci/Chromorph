@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "date": "2026-12-18",
+  "base_commit": "83cecadc536d91e7fe5474c1c9f3100efc2dcad0",
+  "working_tree_changes": true,
+  "target": {
+    "schema_version": 1,
+    "version_name": "0.1.0-alpha.1",
+    "version_code": 524289
+  },
+  "distribution_ready": false,
+  "candidate_apks": [],
+  "device_acceptance": "untested",
+  "checks": {
+    "tests_passed": 33,
+    "tests_skipped": 3,
+    "signing_test_groups": 5,
+    "temporary_test_keys_only": true,
+    "upstream_verified": true,
+    "gn_existing_graph": "17833 targets, 0 browser product targets",
+    "notices_existing_graph": 290
+  },
+  "local_loader_only": {
+    "mode": "release-code-development-signature-no-runtime-pin",
+    "sha256": "b3d4f71d6c4941a7b5b622cfda7482bc82ce58ce5c0a49938c196155281a202b",
+    "certificate_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+    "elf_build_ids": [
+      "548e53a689a92dba3156ee87742e353fe440b488",
+      "c156dc9f2f8f863c77013e6ecf4048ef9701b390"
+    ],
+    "bytes": 552127
+  },
+  "blocked": [
+    "production signing environment and offline backup verification pending",
+    "builder resource minimum and JDK pin unmet",
+    "release workflow not installed",
+    "binary redistribution review incomplete",
+    "no attached test device"
+  ],
+  "registered_certificates": {
+    "runtime": "1ba9baf189cb2536d35b97e94a751ec22c1c654b4e5893b8096732b5870d71aa",
+    "loader": "1ba9baf189cb2536d35b97e94a751ec22c1c654b4e5893b8096732b5870d71aa"
+  }
+}

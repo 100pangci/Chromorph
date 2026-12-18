@@ -1,10 +1,10 @@
 # Phase 7 历史基线：EngineHost 与官方 Chrome 宿主嫁接
 
-本文记录完整 Chromium EngineHost 的 M1–M9 验收路径。后续生产扩展运行时采用独立 GN 构建目标：原生 manifest 核心已在 Android 真机验证，G3 Service-only APK 已真实构建，静态 15/15、真机 14/14 通过。 [Phase 8 生产方向、迁移门禁与复现](phase8-extension-runtime.md)
+本文记录完整 Chromium EngineHost 的 M1–M9 验收路径，属于 **Phase 7 历史基线**。当前生产扩展运行时采用独立 GN 构建目标并已推进到 Phase 8.6：G3–G8 真机通过，Phase 8.2–8.6 补齐 RemotePage 交互、隔离内容脚本、扩展自有标签、大脚本分块、本地 CRX3 安装/更新与权限确认；运行时、Loader 与宿主错配边界见[Phase 8 架构与复现](phase8-extension-runtime.md)，安装见[安装指南](../INSTALLATION.md)。
 
-**状态**：架构方向已确定；参考运行时侧已在真机跑到 Running 级验收。Phase 6 已实现官方 Chrome 侧的能力框架、带鉴权的生产 IPC 传输、宿主挂载流水线与独立引擎宿主 App（`org.cem.enginehost`）；M1–M9 已在官方 Chrome 158 真机闭环：Binder 握手与真实 Chromium 浏览器进程/扩展系统、扩展管理与持久恢复、storage/action/event/DNR 求值、六项宿主能力、官方 Chrome tabs 事件进入 MV3 SW、进程内 CDP、官方 Chrome 流量上的真实 DNR block/allow/redirect、页面 ↔ SW 双向消息。详细证据与限制见 `docs/STATUS.md` §12.4–§12.12。
+**状态（Phase 7 当时）**：架构方向已确定；参考运行时侧已在真机跑到 Running 级验收。Phase 6 已实现官方 Chrome 侧的能力框架、带鉴权的生产 IPC 传输、宿主挂载流水线与独立引擎宿主 App（`org.cem.enginehost`）；M1–M9 已在官方 Chrome 158 真机闭环：Binder 握手与真实 Chromium 浏览器进程/扩展系统、扩展管理与持久恢复、storage/action/event/DNR 求值、六项宿主能力、官方 Chrome tabs 事件进入 MV3 SW、进程内 CDP、官方 Chrome 流量上的真实 DNR block/allow/redirect、页面 ↔ SW 双向消息。详细证据与限制见 `docs/STATUS.md` §12.4–§12.12。**Phase 8 起生产栈已切换为 `org.chromorph.extension_runtime`，本文的 EngineHost 形态不再是当前生产制品；文中“未实现/未覆盖”条目均已在下文注明后续状态。**
 **证据基线**：Chromium `159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`（本仓库 `upstream/chromium/src`）。
-**相关文档**：`docs/ENGINE_CAPABILITY_MATRIX.md`（逐能力分类与源码行号）、`docs/NATIVE_FEASIBILITY.md`（为什么独立 .so 路线被否决）、`docs/STATUS.md`（实测记录）。
+**相关文档**：`docs/ENGINE_CAPABILITY_MATRIX.md`（逐能力分类与源码行号）、`docs/COMPATIBILITY.md`（当前兼容范围）、`docs/NATIVE_FEASIBILITY.md`（为什么独立 .so 路线被否决）、`docs/STATUS.md`（实测记录）。
 
 本文只规定边界与分工，不把设计写成已实现。每一节的“状态”都按实际到达的等级标注。
 
@@ -91,7 +91,7 @@ JNI 面（`J/N` mux、`ArtMethod` 函数指针、`BrowserContextHandle` 的 `()J
 | Seeded | bootstrap 向已 resumed 的浏览器窗口追加 `--load-extension` 且无 `Extensions are disabled` | 参考运行时真机通过 |
 | Registered | `chrome://extensions-internals/` 的 registry JSON 含夹具 id、ENABLED、MV3、storage 权限 | 参考运行时真机通过 |
 | Running | content script 在 isolated world 执行、与 MV3 SW 完成 `sendMessage` echo、storage 往返、导航 nonce、SW target 存在；冷/热启动、禁用/启用、卸载均有独立检查 | 参考运行时真机通过（45/45 required checks + 1 informational） |
-| 官方 Chrome 接入 | 引擎/嫁接层在官方 Chrome 进程内提供扩展能力 | **未实现** |
+| 官方 Chrome 接入 | 引擎/嫁接层在官方 Chrome 进程内提供扩展能力 | Phase 7 时为**未实现**（EngineHost 形态）；Phase 8 已通过独立运行时 `org.chromorph.extension_runtime` + 鉴权 IPC 接入官方 Chrome，见[Phase 8 架构](phase8-extension-runtime.md) |
 
 引擎 C ABI 自己的 `cem_engine_state` 阶梯（`library_loaded → … → extension_registered → extension_running`）与验收等级是两套观测：前者由 `libcem_engine.so` 导出函数推进，后者由浏览器的 registry/页面/存储实证。`extension_running` 尚未由 C ABI 观测过；不得因为参考运行时的 Running 验收就声称引擎阶梯已到该级。
 
@@ -203,13 +203,10 @@ M2 起由 `org.cem.enginehost.NativeEngineRuntime` 实现（旧的
   `engine_build_id` 且 `session=null`。现在写入握手得到的真实 `HostSession`
   （session id/generation 来自 HELLO_ACK，engine build id/protocol 来自 pin）。
 
-### 9.3 未实现（不冒充完成）
+### 9.3 Phase 7 未实现项（2026-12-18 更新状态）
 
-- 扩展菜单 / popup / chrome://extensions UI：`extensions.menu` 在官方 Chrome
-  上仍为 UNSUPPORTED；
-- DNR 执行范围仍限定 loopback；多扩展同时匹配时取首个动作，未实现 Chromium
-  的全局规则优先级合并；
-- renderer 侧 content script 生命周期与 `chrome.scripting` 的完整宿主同步；
-- 第三方扩展验收、跨版本发现矩阵（M10–M12）；
-- `cem_profile_create` 仍接收宿主 `BrowserContext*`：彻底改为引擎自有 Profile
-  需要独立引擎进程的真实构建与设备验证，当前只修正了就绪判定与线程约束。
+- 扩展菜单 / popup / chrome://extensions UI：`extensions.menu` 在 Phase 7 官方 Chrome 上为 UNSUPPORTED；**Phase 8 G6 已补工具栏入口、扩展菜单、action 按钮/badge，G7 已补 action Popup 与 `chrome://extensions` 管理页标签内容区**，Phase 8.2 补 IME/无障碍/文本选择；
+- DNR 执行范围仍限定 loopback；多扩展同时匹配时取首个动作，未实现 Chromium 的全局规则优先级合并——**仍是当前真实限制**；
+- renderer 侧 content script 生命周期与 `chrome.scripting` 的完整宿主同步：Phase 8.3 已实现主文档、静态声明的隔离内容脚本、同扩展消息与受限框架树查询；**子框架注入、其他 `run_at`、MAIN world、动态注册、`chrome.scripting.executeScript` 与完整 API 仍未验收**；
+- 第三方扩展验收、跨版本发现矩阵（M10–M12）：Phase 8.2–8.6 已对 Stylus 2.4.18 与 Dark Reader 4.9.135 完成部分兼容真机验收；**两者均非完整兼容**，其他原包与完整跨版本矩阵仍未完成；
+- `cem_profile_create` 仍接收宿主 `BrowserContext*`：这是 Phase 7 完整 EngineHost 路径的历史限制；Phase 8 独立运行时使用自己的 BrowserContext/Profile，不再走该 C ABI 路径。当前运行时错配与身份边界见[Phase 8 架构](phase8-extension-runtime.md#运行时错配与身份边界)。

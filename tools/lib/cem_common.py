@@ -318,6 +318,9 @@ def android_ndk_root() -> Path:
     if locked and Path(locked).exists():
         return Path(locked)
     ndk = sdk / "ndk"
+    pinned = lock_toolchain().get("android_ndk", {}).get("version")
+    if pinned and (ndk / pinned).is_dir():
+        return ndk / pinned
     if ndk.exists():
         dirs = sorted((p for p in ndk.iterdir() if p.is_dir()), reverse=True)
         if dirs:

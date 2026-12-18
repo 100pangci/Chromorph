@@ -4,7 +4,7 @@
 
 <p align="center"><img src=".github/readme-banner.svg" width="100%" alt="Android / Research — Extensions in mobile Chrome"></p>
 
-<p align="center"><a href="#guide-1">这个项目证明了什么</a> &nbsp; · &nbsp; <a href="#guide-3">快速开始</a> &nbsp; · &nbsp; <a href="#guide-5">已知限制</a></p>
+<p align="center"><a href="https://github.com/100pangci/Chromorph/releases">GitHub Releases</a> &nbsp; · &nbsp; <a href="#guide-1">这个项目证明了什么</a> &nbsp; · &nbsp; <a href="#guide-3">快速开始</a> &nbsp; · &nbsp; <a href="#guide-5">已知限制</a></p>
 
 **在官方 Chrome for Android 上嫁接 Chromium 扩展系统。**
 
@@ -12,7 +12,9 @@ Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩�
 
 > **研究原型。** 在 Android 17 真机的官方 Chrome 159.0.8154.107 上，生产版已通过扩展菜单直接安装原版 Stylus 2.4.18 和 Dark Reader 4.9.135。在 IANA 公网 HTTPS 页面用原版编辑器保存样式后，字间距和深色主题可独立切换。另用同密钥签名的测试包验证了手动更新、权限增加后的重新授权、停用、启用和移除。暂不支持商店一键安装和自动更新。[真机复验](artifacts/official-chrome-phase86.json) · [操作与兼容性](docs/COMPATIBILITY.md#phase-86-公网双扩展与本地安装)
 >
-> [项目状态](docs/STATUS.md) · [兼容性矩阵](docs/COMPATIBILITY.md) · [真机证据](artifacts/official-chrome-g82-159-device.json)
+> [安装指南](docs/INSTALLATION.md) · [项目状态](docs/STATUS.md) · [兼容性矩阵](docs/COMPATIBILITY.md) · [真机证据](artifacts/official-chrome-g82-159-device.json)
+>
+> **发布入口（待发布）：** 目标版本 **`0.1.0-alpha.1`**。正式发布后将通过 [GitHub Releases](https://github.com/100pangci/Chromorph/releases) 提供带 `SHA256SUMS` 的发布包和发布说明；发布流程见 [docs/RELEASE.md](docs/RELEASE.md)，签名与校验见 [docs/SIGNING.md](docs/SIGNING.md)，安装步骤见 [docs/INSTALLATION.md](docs/INSTALLATION.md)。**当前尚未完成正式构建与发行静态配对校验，尚未创建 `v0.1.0-alpha.1` tag，也尚无 GitHub Releases 可下载包；该版本真机未测。** 下面的真机证据对应此前的 Phase 8.6 构建；目前请按安装指南自行构建。
 
 <a name="guide-1"></a>
 
@@ -89,27 +91,32 @@ python tools/sync/gen_provenance.py --check
 
 ## 文档
 
-- [`docs/STATUS.md`](docs/STATUS.md) — 各阶段完成度、真机实测原始输出、明确的未完成项
-- [`docs/NATIVE_FEASIBILITY.md`](docs/NATIVE_FEASIBILITY.md) — 原生接入可行性，路线 A/A2/B/C/D/E 对比
+- [`docs/INSTALLATION.md`](docs/INSTALLATION.md) — 构建、配对、安装、验证、卸载与运行时错配排查
+- [`docs/RELEASE.md`](docs/RELEASE.md) — 版本、GitHub Releases 发布与制品校验流程
+- [`docs/SIGNING.md`](docs/SIGNING.md) — 签名、证书与发布校验说明
+- [`docs/STATUS.md`](docs/STATUS.md) — 各阶段完成度、真机实测原始输出、明确的未完成项（含历史基线与当前状态区分）
+- [`docs/NATIVE_FEASIBILITY.md`](docs/NATIVE_FEASIBILITY.md) — 原生接入可行性，路线 A/A2/B/C/D/E 对比（Phase 2–5 历史基线）
 - [`docs/NATIVE_GRAFT.md`](docs/NATIVE_GRAFT.md) — 原生嫁接的规范性规则（允许的调用机制、禁止项）
-- [`docs/ROUTE_COMPARISON.md`](docs/ROUTE_COMPARISON.md) — 各路线成本与取舍
-- [`docs/HOST_MATRIX.md`](docs/HOST_MATRIX.md) — 宿主能力矩阵
+- [`docs/ROUTE_COMPARISON.md`](docs/ROUTE_COMPARISON.md) — 各路线成本与取舍（Phase 2 历史研究）
+- [`docs/HOST_MATRIX.md`](docs/HOST_MATRIX.md) — 宿主能力矩阵（含 158 历史实测与 159 当前基线说明）
 - [`docs/ARTIFACTS.md`](docs/ARTIFACTS.md) — 预构建制品管理、版本等级规则、同版本二进制差实测、验收证据索引
 - [`docs/ENGINE_CAPABILITY_MATRIX.md`](docs/ENGINE_CAPABILITY_MATRIX.md) — M159 逐能力源码分类与运行时验证状态
-- [`docs/architecture/engine-host-graft.md`](docs/architecture/engine-host-graft.md) — 方案 B：扩展运行时与官方 Chrome 的边界与分工
-- [扩展兼容性矩阵与原包复验步骤](docs/COMPATIBILITY.md)
+- [`docs/architecture/phase8-extension-runtime.md`](docs/architecture/phase8-extension-runtime.md) — Phase 8 独立扩展运行时、门禁、错配边界与复现
+- [`docs/architecture/engine-host-graft.md`](docs/architecture/engine-host-graft.md) — Phase 7 历史基线：EngineHost 与官方 Chrome 的边界与分工
+- [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) — 扩展兼容性矩阵与原包复验步骤
+- [`docs/LICENSE_COMPLIANCE.md`](docs/LICENSE_COMPLIANCE.md) — 许可证分发义务调研与发布前材料清单
 
 <a name="guide-5"></a>
 
 ## 已知限制
 
 - 扩展系统在官方手机 Chrome 中不存在；生产路线是独立扩展运行时 + 鉴权 IPC（Phase 8；Phase 7 的 EngineHost 方案 B 为历史基线），不是把引擎 `.so` 塞进 Chrome。官方 Chrome 不导出引擎所需的 C++ 符号，独立 .so 接入已被实测否决；
-- 官方 Chrome 上已有扩展工具栏入口、扩展菜单与 action 按钮/badge（G6）；action Popup 与 `chrome://extensions` 由独立运行时渲染真实上游页面，像素与输入经 Surface/事件通道接入 Chrome 标签内容区域（G7，真机通过）；Back 键保持 Chrome 自身行为，不额外劫持。安装确认 UI 尚未移植，CRX 安装当前由鉴权 IPC 触发上游 settings-page silent 路径；
-- 内容脚本只覆盖普通标签的主文档和静态声明的隔离脚本。执行发生在提交校验之后，不能保证早于网页首段脚本。已测单框架页面和带同进程子框架的页面，详见[兼容性范围](docs/COMPATIBILITY.md)。尚未验证公网 HTTPS、子框架脚本和完整样式编辑流程。uBlock Origin Lite、AdGuard、Tampermonkey 和 Bitwarden 尚未完成原包验收。
-- 早期标签事件桥的 `windowId` 为 `-1`，`isWindowClosing` 为 `false`。本轮只读标签和窗口查询使用 Chrome 的 Android 任务 ID。页面桥只对新文档注入，已打开的页面需要重载。DNR 执行范围目前限定在回环地址，多扩展同时匹配时取首个动作。
-- 模块 APK 只有在构建前 staging 了引擎产物与清单时才会打包 `libcem_engine.so`（`tools/build/build_module.py --engine-dir` / `builds/engine/asset`）；默认不打包时不冒充已打包。生产扩展能力来自独立扩展运行时 `org.chromorph.extension_runtime` 的鉴权 IPC 会话（Phase 7 的 EngineHost 为历史基线）；
+- 官方 Chrome 上已有扩展工具栏入口、扩展菜单与 action 按钮/badge（G6）；action Popup 与 `chrome://extensions` 由独立运行时渲染真实上游页面，像素与输入经 Surface/事件通道接入 Chrome 标签内容区域（G7，真机通过）；Back 键保持 Chrome 自身行为，不额外劫持。Phase 8.6 已提供扩展菜单内的“安装或更新 CRX 扩展程序”、系统文件选择器、上游权限确认框与本地更新流程；商店一键安装、后台自动检查和批量更新尚未接入；
+- 内容脚本只覆盖普通标签的主文档和静态声明的隔离脚本。执行发生在提交校验之后，不能保证早于网页首段脚本。已测公网 HTTPS 主文档（Stylus）、受控 HTTP 主文档（Dark Reader）和带同进程 `srcdoc` 子框架的页面枚举；Stylus 2.4.18 与 Dark Reader 4.9.135 都只记作**部分兼容**，详见[兼容性矩阵](docs/COMPATIBILITY.md)。尚未验证所有网站、子框架注入、MAIN world、`document_idle`、动态注册、跨扩展外部消息和完整编辑器选项；uBlock Origin Lite、AdGuard、Tampermonkey 和 Bitwarden 尚未完成原包验收；
+- 标签事件中的 `windowId` 仍为 `-1`、`isWindowClosing` 为 `false`（只读标签/窗口查询另行使用 Chrome 的 Android 任务 ID）。页面桥只对新文档注入，已打开页面需要重载。DNR 执行范围目前限定在回环地址，多扩展同时匹配时取首个动作。`0.1.0-alpha.1` 的构建脚本准备在 staged `ENGINE_BUILD_ID` 追加产品版本，并让 `host.properties` 携带 `runtime_sha256` 供发行静态校验绑定最终运行时 APK；**尚未完成正式构建与静态配对，无 tag/下载包，且该版本真机未测**。运行期 Loader 仍只校验证书、包名、`engine_build_id` 与协议，不读取 APK 摘要，因此安装或更新任一侧 APK 后仍需按[安装指南](docs/INSTALLATION.md)核对配对并 force-stop Chrome；
+- 模块 APK 默认不打包 `libcem_engine.so`；只有显式 staging 引擎产物与清单（`tools/build/build_module.py --engine-dir`）的历史路径才会打包，默认不打包时不冒充已打包。生产扩展能力来自独立扩展运行时 `org.chromorph.extension_runtime` 的鉴权 IPC 会话（Phase 7 的 EngineHost 为历史基线）；
 - Windows 上只能构建 LSPosed 模块与原生 loader；
-- 按 GPL-3.0-or-later 分发，**不提供任何担保**。
+- 按 GPL-3.0-or-later 分发，**不提供任何担保**。二进制分发的第三方许可证与对应源码材料尚未补齐；公开发布 APK 前请先完成[许可证与分发义务](docs/LICENSE_COMPLIANCE.md)中的清单。
 
 ## 参与贡献
 
@@ -120,7 +127,7 @@ python tools/sync/gen_provenance.py --check
 
 ## 许可证
 
-[GPL-3.0-or-later](LICENSE)。第三方归属见 [NOTICE](NOTICE) 与 [`licenses/SOURCES.json`](licenses/SOURCES.json)。
+[GPL-3.0-or-later](LICENSE)。第三方归属见 [NOTICE](NOTICE) 与 [`licenses/SOURCES.json`](licenses/SOURCES.json)；二进制分发前还需补齐的第三方组件与源码/许可证材料见[许可证与分发义务调研](docs/LICENSE_COMPLIANCE.md)。
 
 Chromium 是 Chromium Authors 的商标；Google Chrome、Android 是 Google LLC 的商标。本项目独立开发，与 Google 及 Chromium 项目无隶属关系，不重分发 Chrome 或 Chromium 二进制。
 

@@ -6,14 +6,14 @@
 
 | 制品角色 | 构建入口 | 当前验证范围 |
 |---|---|---|
-| `OFFICIAL_CHROME_LOADER` | `tools/build/build_module.py` | Phase 7 官方 Chrome M158 验收基线 |
+| `OFFICIAL_CHROME_LOADER` | `tools/build/build_module.py` | Phase 7 官方 Chrome M158 验收为历史基线；Phase 8.6 在官方 Chrome 159.0.8154.107 上完成生产版本地安装、更新、权限确认与双原包复验 |
 | `PRODUCTION_EXTENSION_RUNTIME` | `//engine/extension_runtime:runtime_artifacts` | Android ARM64 原生 manifest、ID、声明权限和资源初始化 |
-| `REFERENCE_RUNTIME` | 完整 Chromium 的 `chrome_public_apk`，参考 APK 与 Phase 7 EngineHost 分别保留其构建形态 | 参考运行时 45/45 required、DNR 与 Tabs 13/13。Phase 7 官方 Chrome M1–M9 使用完整 EngineHost 验证 |
+| `REFERENCE_RUNTIME` | 完整 Chromium 的 `chrome_public_apk`，参考 APK 与 Phase 7 EngineHost 分别保留其构建形态 | 历史基线：参考运行时 45/45 required、DNR 与 Tabs 13/13；Phase 7 官方 Chrome M1–M9 使用完整 EngineHost 验证 |
 | `NATIVE_SMOKE_HOST` | `//engine/extension_runtime:chromorph_extension_runtime_smoke` | Android shell 进程通过 `dlopen` 调用唯一 C ABI。`libcem_engine.so` 的历史冒烟宿主仍可作对照 |
-| `SERVICE_ONLY_RUNTIME_APK`（NATIVE_SMOKE_HOST 变体） | `//engine/extension_apk:chromorph_extension_runtime_apk` | 无 Activity 的 Service-only APK；真实 BrowserContext、ExtensionSystem、Registry、javaless sandboxed renderer、MV3 Service Worker、storage 与 DNR。G3 真机 14/14，G4 真机 19/19，G5 官方 Chrome M2–M9 102/102 + M3b 5/5，静态 15/15 |
+| `SERVICE_ONLY_RUNTIME_APK`（NATIVE_SMOKE_HOST 变体） | `//engine/extension_apk:chromorph_extension_runtime_apk` | 无 Activity 的 Service-only APK；真实 BrowserContext、ExtensionSystem、Registry、javaless sandboxed renderer、MV3 Service Worker、storage 与 DNR。G3 真机 14/14，G4 真机 19/19，G5 官方 Chrome M2–M9 102/102 + M3b 5/5，静态 15/15；Phase 8.6 生产版在真机完成本地 CRX3 安装、确认、更新、权限重授权与管理 |
 | `TEST_DRIVER` | `tests/run_extension_runtime_smoke.py`、`tests/run_extension_apk_smoke.py`、`tests/run_extension_g4_smoke.py` 及既有 `tests/*-acceptance/` | 新驱动验证当前独立制品，既有驱动保留参考行为合同 |
 
-当前生产目标已完成**原生 manifest 核心**并封装为 Service-only APK（G3），并在 G4 接入真实无 JVM 的 sandboxed extension renderer、MV3 Service Worker、`storage.local` 与 declarativeNetRequest 静态规则：G3 真机 14/14、G4 真机 19/19，静态证据 15/15。官方 Chrome Loader、扩展消息、页面承载与 UI 嫁接已在 G5–G8 完成真机闭环；CWS 与安装确认 UI 仍待后续门禁验证。Phase 7 完整 EngineHost 继续承担历史基线的角色。 [Phase 7 架构与证据](engine-host-graft.md)
+当前生产目标已完成**原生 manifest 核心**并封装为 Service-only APK（G3），并在 G4 接入真实无 JVM 的 sandboxed extension renderer、MV3 Service Worker、`storage.local` 与 declarativeNetRequest 静态规则：G3 真机 14/14、G4 真机 19/19，静态证据 15/15。官方 Chrome Loader、扩展消息、页面承载、UI 嫁接、隔离内容脚本与本地安装/更新已在 G5–G8 及 Phase 8.2–8.6 完成真机闭环；Phase 8.6 已提供文件选择器和上游权限/更新确认 UI，商店一键安装、CWS 下载后端与自动更新仍未接入。目标版本 `0.1.0-alpha.1` 的发行工程尚未完成正式构建与静态配对校验，也未创建 tag 或发布下载包，真机未测。运行时与本机 APK 的配对/错配边界见下方同名章节；Phase 7 完整 EngineHost 继续承担历史基线的角色。 [Phase 7 架构与证据](engine-host-graft.md)
 
 ### 嫁接形态
 
@@ -215,7 +215,7 @@ Popup 采用「宿主窗口 + 运行时 renderer」的分工，保持官方 Chro
 
 G8 把安装路径从 unpacked 目录扩展到真实 CRX3：运行时经上游 `CrxInstaller::CreateSilent`（`OffStoreInstallAllowedFromSettingsPage`）安装，CRX3 头解析、RSA 签名校验、扩展 ID 派生和 `SandboxedUnpacker` 全部由上游完成；unzip 在 utility 进程执行，运行时新增 `ChromorphContentUtilityClient` 注册 `unzip::UnzipperImpl`，并打包 `components_strings` 资源。安装目录为 `Extensions/<id>/<version>`，location 为 `kInternal`；成功回调先 `PrefService::CommitPendingWrite` 再发布 IPC 结果，保证 force-stop 后 `RestoreInstalledCrx` 能从 prefs 重建扩展；manifest 缺失时回退读取安装目录的 `manifest.json`，统一经 `extensions::Extension::Create` 重建（不依赖仅测试可用的 blocking scope）。卸载与启用/禁用成功后同样提交 prefs。sandbox 错误按 `CrxInstallError::type()` 选择 `sandbox_failure_detail()`，不再对 sandbox 错误调用仅适用于非 sandbox 的 `detail()`。
 
-验收（`run_g8_crx_install.py` + `CrxInstallActivity`/`CrxRestoreActivity`，真机 19/19）：签名 CRX3 安装、ID/name/version 与 registry 一致、MV3 worker 经真实 `MessageService` 回应外部消息、worker 写 `storage.local` 并经 `StorageFrontend` 读回、篡改包被 `CRX_SIGNATURE_VERIFICATION_FAILED`（`sandbox_failure_detail=18`）拒绝且不破坏有效安装、重启后从 prefs 恢复为 enabled、卸载后 `NOT_FOUND`。同一构建回归 M2–M9 102/102 + M3b 5/5 + G6 action/badge 17/17；静态 15/15；GN 闭包 17,771 边／15,965 目标／浏览器产品目标 0；生产 ACL 拒绝验收驱动 4/4，生产 APK 上 M9 9/9。边界：夹具由测试密钥签名，不是 CWS 包；安装确认 UI、CWS 下载/更新后端仍未覆盖。Popup 与管理页已在 G7 实现并完成真机复验。 [G8 验收](../../artifacts/phase8-extension-g8-crx-install.json) · [构建清单](../../artifacts/phase8-extension-g8-build.json) · [静态证据](../../artifacts/phase8-extension-g8-static.json) · [生产静态](../../artifacts/phase8-extension-g8-production-static.json) · [生产 M9](../../artifacts/phase8-extension-g8-production-m9.json)
+验收（`run_g8_crx_install.py` + `CrxInstallActivity`/`CrxRestoreActivity`，真机 19/19）：签名 CRX3 安装、ID/name/version 与 registry 一致、MV3 worker 经真实 `MessageService` 回应外部消息、worker 写 `storage.local` 并经 `StorageFrontend` 读回、篡改包被 `CRX_SIGNATURE_VERIFICATION_FAILED`（`sandbox_failure_detail=18`）拒绝且不破坏有效安装、重启后从 prefs 恢复为 enabled、卸载后 `NOT_FOUND`。同一构建回归 M2–M9 102/102 + M3b 5/5 + G6 action/badge 17/17；静态 15/15；GN 闭包 17,771 边／15,965 目标／浏览器产品目标 0；生产 ACL 拒绝验收驱动 4/4，生产 APK 上 M9 9/9。边界：G8 当时的夹具由测试密钥签名，不是 CWS 包；当时安装确认 UI 与 CWS 下载/更新后端未覆盖（安装确认与本地手动更新已在 Phase 8.6 补齐，CWS 后端仍未覆盖）。Popup 与管理页已在 G7 实现并完成真机复验。 [G8 验收](../../artifacts/phase8-extension-g8-crx-install.json) · [构建清单](../../artifacts/phase8-extension-g8-build.json) · [静态证据](../../artifacts/phase8-extension-g8-static.json) · [生产静态](../../artifacts/phase8-extension-g8-production-static.json) · [生产 M9](../../artifacts/phase8-extension-g8-production-m9.json)
 
 ## Phase 8.1 宿主集成合同（2026-12-13）
 
@@ -429,6 +429,43 @@ AGENTS.md 新增永久门禁 16：IME、文本选择与无障碍必须走真实 
 - loader 默认 release：不打包 `assets/acceptance/**`、不编译 `AcceptanceHarness`，并对 APK 做静态门禁。
 - 生产制品不包含 EngineHost 负载；`runtime-build.yml` 会显式检查 APK 条目中无 `enginehost`。
 
+## 运行时错配与身份边界
+
+本节记录 2026-12-18 对 Loader、运行时、宿主适配器和 IPC 代码的只读审查结论。它不改变既有真机记录，也不把尚无自动测试覆盖的缺口写成已完成。
+
+### 当前身份链
+
+1. **Loader pin**：构建时 `build_extension_apk.py` 写入 `host.properties`，并在构建模块时嵌入 `assets/engine/host.properties`。最初审查的 Phase 8.2–8.6 构建中字段只有 `package`、`action`、`signer_sha256`、`engine_build_id`、`protocol_version`，生产值为包名 `org.chromorph.extension_runtime`、action `org.chromorph.extension_runtime.IPC`、build id `chromorph-extension-runtime-g5-159`、协议 1。`0.1.0-alpha.1` 的构建脚本准备将 staged `ENGINE_BUILD_ID` 追加产品版本（形式为 `chromorph-extension-runtime-g5-159-0.1.0-alpha.1`，versionCode `524289`），并在 `host.properties` 追加最终运行时 APK 的 `runtime_sha256`；发行静态校验 `tools/release/apk.py::inspect_pair` 设计为核对最终 APK 摘要与该字段。**当前尚未完成正式构建与静态配对校验，未创建 tag 或发布下载包，真机未测。** 缺少或畸形 pin 拒绝绑定；signer 必须为 64 位十六进制。**运行期 `EngineHostConfig` 当前只解析并比较包名、action/signer、`engine_build_id` 与协议版本，不读取 `runtime_sha256`，也不在 Chrome 进程内重新哈希运行时 APK。**
+2. **客户端绑定**：`EngineBridge.packagePinned()` 只确认运行时包存在且安装包签名证书摘要等于 pin；`connect()` 用显式 action 和包名绑定 Service。没有运行时版本码、APK 文件摘要、ELF Build ID 或构建风味校验。
+3. **服务端鉴权**：运行时 `ExtensionRuntimeService` 与实际 `EngineIpcService`/`AuthPolicy`/`ClientAcl` 要求正确 action；对确认、安装、内容交换、文档票据等方法按 Binder calling UID 做 ACL（生产 ACL 仅 `com.android.chrome` + 签名，uid 0 拒绝，未知 UID/包/证书不符、ACL 缺失或畸形均拒绝）；每事务再次核验 UID，反向回调只接受运行时 UID。透明边界本身是 fail-closed 的。
+4. **握手**：`IpcPeer` 在每帧检查协议版本；服务端依次校验 authenticator、HELLO `protocol`、HELLO `engine_build_id`、宿主 identity 结构完整性（package、version、process ABI、signer、base/split APK 摘要、native build id、versionCode、provider schema、resolver version、splits）和 resume token；客户端校验 ACK 的 `engine_build_id` 与 `session_id`。`required_capabilities` 只随 HELLO 发送，服务端没有据此拒绝；客户端也没有在 `finishAttachment` 因必需能力缺失而中止握手。
+5. **宿主版本**：`HostAdapterRegistry` 对 `159.0.8154.58` 有精确 tag 的 `Chrome159StableAdapter` 声明，但其 `verified()` 为 false 且返回空能力；真机 `159.0.8154.107` 实际走 `GenericChromeAdapter`（匹配 official/beta/dev/canary 包名），hooks 仍安装、能力逐项探测并 fail-closed。宿主 identity 结构不完整会拒绝连接，但运行时不会因为宿主 Chrome 版本或 APK 摘要不在锁定的 159.0.8154.58 范围而拒绝整个 attach。
+
+### 错配行为矩阵
+
+| 错配场景 | 当前行为 | 结果与缺口 |
+|---|---|---|
+| 运行时未安装、包名错或签名与 pin 不符 | 客户端 `packagePinned()`/绑定失败；统一进入 `failed(reason)` | 不会完成握手；但仍按重试策略重复尝试，最终只有日志和 `compatibility.json` |
+| 调用方不在 ACL、ACL 缺失/畸形、uid 0 | 服务端鉴权失败（`AUTH_DENIED` 或更早的绑定拒绝） | fail-closed，不泄露扩展数据；客户端不会区分确定性拒绝与暂时性失败 |
+| 协议帧版本不符 | `IpcPeer` 抛 `VERSION_MISMATCH`，发 ERROR 帧并关闭 | fail-closed，但客户端再次绑定重试；没有专门提示 |
+| 运行时 `engine_build_id` 不同 | 服务端或客户端抛 `BUILD_MISMATCH` | fail-closed；需要重新构建配对 loader 与运行时；当前同样经过盲重试 |
+| 签名相同但运行时 APK 是旧 Phase、验收版或同签名不同构建 | 旧固定 build id 下 pin 只比签名、build id 与协议，**握手通过**；计划中的 `0.1.0-alpha.1` 产品版本化 build id 在正式构建后将让仅含旧后缀的运行时触发 `BUILD_MISMATCH`，但同版本的验收版或同 build id 不同构建仍通过 | **核心缺口仍在运行期**：loader 无法读取 APK 摘要或区分生产/验收风味；发行静态校验（尚未完成正式执行）可拦截被收入发行流程的错误配对，但不替代运行期校验 |
+| 运行时能力表缺少必需项 | HELLO 携带 `required_capabilities`，但服务端不强制；客户端继续完成 attach 并把能力标为 UNSUPPORTED/DEGRADED | 只有 `ENGINE_EVENT_BROADCAST`、`ENGINE_RUNTIME_MESSAGE`、`ENGINE_EXTENSIONS_PAGE`、`ENGINE_DNR_EVALUATE` 四个桥接点按能力显式门控；其余调用方可能只在请求时收到错误 |
+| 官方 Chrome 升级或换构建 | `GenericChromeAdapter` 仍安装 hooks，能力分别探测；identity 完整即可 attach | 无版本硬门禁；不匹配能力 fail-closed，但 UI 可能仅表现为缺少入口或请求失败 |
+| Host identity 不完整 | 客户端仍注册宿主侧已解析能力并报告；但连接阶段因结构不完整被服务端拒绝 | 不连接到猜测的宿主；其余能力按探测结果继续工作或不支持 |
+| 重复/并发连接或会话过旧 | 每 UID Binder session、session id/generation/resume 校验；旧代次请求拒绝 | 鉴权与代次语义成立；跨进程 peer/session 失败仍只通过日志和报告体现 |
+
+### 重试与诊断
+
+- `HostAttachment` 的 `MAX_CONNECT_ATTEMPTS = 4`：首次为 attempt 0；失败后按 `RECONNECT_BACKOFF_MS` 的前三项等待 2 秒、5 秒、15 秒再试，合计最多 4 次。失败原因无论是暂时性的运行时未就绪，还是确定性的签名/ACL/pin/build/protocol 不匹配，都会走同一重试路径。
+- 每次连接/握手有 15 秒超时（`IpcPeer` 握手超时）；尝试耗尽后记录 `CEM engine reconnect exhausted ... engine capabilities remain invalidated`，并把引擎能力标为失效，**直到 Chrome 进程重启**才会重新走完整挂载流程。
+- 没有用户可见的错配对话框或版本提示；诊断只落在 logcat（`CEM`）和 `/data/user/0/com.android.chrome/files/cem/compatibility.json`。
+- 现有 JVM `CapabilityIpcTest` 覆盖了服务端无 authenticator → `AUTH_DENIED`、客户端/服务端 `BUILD_MISMATCH`、协议帧 `VERSION_MISMATCH`、握手能力协商和 identity 不完整拒绝。发行静态配对检查工具 `tools/release/apk.py` 设计为核对 `runtime_sha256` 与 pin 一致性，但**尚未执行正式构建与静态配对校验，无 tag 或下载包，真机未测**。**缺少**针对“同 build id 不同 APK/Phase/验收版”的运行期错配、必需能力缺失必须拒绝、重试耗尽恢复以及设备端生产/验收运行时配对区分的自动测试。
+
+### 使用与后续要求
+
+在当前版本，安装、更新与排障必须按[安装指南](../INSTALLATION.md)核对同一次构建的 loader 与生产运行时，并确认没有安装验收版或测试驱动；任一侧更新后 force-stop Chrome。`0.1.0-alpha.1` 的构建脚本已准备把产品版本写入发行版 build id 并在 pin 中携带供发行静态校验的 `runtime_sha256`，但尚未正式构建或静态配对，且代码层面的运行期加固方向仍未实现：让 Loader 在设备上校验 APK 摘要/版本或独立构建配对 ID、区分可重试与确定性错配、让必需能力缺失 fail-closed，并增加用户可见诊断；这些尚未实现，且 `0.1.0-alpha.1` 真机未测、当前没有可下载发行包，不应在发布说明中暗示已经解决。
+
 ## 构建与复现
 
 使用当前 Chromium checkout 和其固定 GN、Ninja、Clang、Android SDK／NDK。对于新环境，先按项目上游同步流程准备源码和补丁。正式构建入口使用单独输出目录，原有 EngineHost 与 Reference APK 构建入口继续为历史基线服务。
@@ -532,9 +569,9 @@ python tools/analysis/extension_runtime_closure.py \
 | G4 | 安装、存储、MV3 SW、静态 DNR 与重启持久化真机 19/19 通过；多扩展隔离与 `LocalFrameHost` 已按上游接线，待 G5 夹具 | 扩展上下文间消息、动态规则、事件唤醒、多扩展与页面承载在 G5–G7 验收 |
 | G5 | 生产运行时接入完成：官方 Chrome M2–M9 102/102 + M3b 5/5 通过（2026-12-12），生产 ACL 拒绝验收驱动 4/4；管理/storage/action/event、宿主能力、tabs、CDP、DNR 执行与页面↔SW 消息均在 `org.chromorph.extension_runtime` 上重跑 | G6–G9：上游 UI 移植、Popup/管理页、CRX3/CWS、多版本与审计；动态 DNR 与 incognito UI 分支仍待覆盖 |
 | G6 | 工具栏入口与菜单管理切片真机 12/12、action 按钮与 badge 17/17 通过（2026-12-12）：官方 Chrome `toolbar_buttons` 条内呈现上游 `chrome_extension` 图标入口与真实 action 按钮，菜单以 M159 `extensions_menu` 结构移植并经 `engine.extension.list` 读取真实 registry，行内开关经 `engine.extension.enable/disable` 完成禁用→刷新→恢复，action badge/icon/click 经 `engine.extension.action` 贯通 | `ExtensionsMenuMediator`/coordinator 完整移植、管理入口；Popup 与 `chrome://extensions` 归 G7 |
-| G7 | action popup 跨进程承载真机 9/9、工具栏 action 溢出与菜单执行真机通过（2026-12-12）；`chrome://extensions` 入口真机 4/4（2026-12-13），同日承载由 `PopupWindow` 改为同窗口标签内容区 `SurfaceView` 并真机 10/10（焦点保持、Chrome 菜单、入口/返回/深链、横竖屏、重启恢复、菜单开关） | 固定/取消固定与拖拽顺序、popup 内链接、IME/无障碍、页面内部 replaceState 与地址栏同步、Content Script 隔离世界与消息通道 |
-| G8 | 签名 CRX3 安装、运行与重启恢复真机 19/19 通过（2026-12-12）：上游 `CrxInstaller` 校验 CRX3 签名与 ID，MV3 SW 外部消息/storage、typed 签名拒绝、prefs 重建与卸载均通过；同构建 M2–M9 102/102 + M3b 5/5 + G6 action/badge 17/17，生产 ACL 4/4、生产 M9 9/9 | 商店安装确认、下载和更新，以及普通网页中第三方样式效果；动态 DNR 仍待覆盖 |
-| G9 | 当前 manifest 目标已通过生产 GN 产品依赖门禁 | 应用清单、组件、进程、资源及 A/B/C 性能审计 |
+| G7 | action popup 跨进程承载真机 9/9、工具栏 action 溢出与菜单执行真机通过（2026-12-12）；`chrome://extensions` 入口真机 4/4（2026-12-13），同日承载由 `PopupWindow` 改为同窗口标签内容区 `SurfaceView` 并真机 10/10（焦点保持、Chrome 菜单、入口/返回/深链、横竖屏、重启恢复、菜单开关）；后续 Phase 8.2 已补 IME/无障碍/文本选择，Phase 8.3 已补主文档 Content Script 隔离世界与消息通道 | 固定/取消固定与拖拽顺序、popup 内链接、页面内部 replaceState 与地址栏同步；子框架注入、其他 `run_at`、MAIN world、跨扩展消息等仍待覆盖 |
+| G8 | 签名 CRX3 安装、运行与重启恢复真机 19/19 通过（2026-12-12）：上游 `CrxInstaller` 校验 CRX3 签名与 ID，MV3 SW 外部消息/storage、typed 签名拒绝、prefs 重建与卸载均通过；同构建 M2–M9 102/102 + M3b 5/5 + G6 action/badge 17/17，生产 ACL 4/4、生产 M9 9/9；Phase 8.6 已补本地文件选择、上游权限/更新确认与手动更新，并完成 Stylus/Dark Reader 部分兼容验收 | CWS 下载/更新后端与商店一键/自动更新，普通网页第三方样式更多站点与完整编辑器选项；动态 DNR 仍待覆盖 |
+| G9 | 当前 manifest 目标已通过生产 GN 产品依赖门禁；本表不是发布就绪声明 | 应用清单、组件、进程、资源及 A/B/C 性能审计；运行时错配加固与许可证/发布材料另见本章及[许可证与分发义务](../LICENSE_COMPLIANCE.md) |
 
 ### 迁移完成功能的验收约束
 

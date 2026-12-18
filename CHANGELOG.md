@@ -7,6 +7,14 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-18　发行工程准备与文档审查
+
+- 引入目标版本 `0.1.0-alpha.1`（versionCode 524289）的版本单一真源与发行构建/校验流程：构建脚本准备在 staged `ENGINE_BUILD_ID` 追加产品版本，并在 `host.properties` 写入最终运行时 APK 的 `runtime_sha256` 供发行静态配对校验；新增签名、打包与发行文档入口。**截至记录时尚未完成正式构建与静态配对校验，未创建 tag 或 GitHub Releases 下载包，新版本真机未测。**
+- 新增安装指南 `docs/INSTALLATION.md` 并统一文档链接；README 补充待发布状态下的 GitHub Releases、`docs/RELEASE.md` 与 `docs/SIGNING.md` 入口。
+- 完成运行时错配行为只读审查并记录身份边界：运行期 Loader 仍按包名、签名、build id 与协议校验，不读取 `runtime_sha256`、不校验 APK 摘要或风味；确定性失败仍共用盲重试，必需能力未强制，宿主版本无硬门禁，ACL/Binder 鉴权 fail-closed。详见 `docs/architecture/phase8-extension-runtime.md#运行时错配与身份边界`。
+- 完成许可证分发义务调研（`docs/LICENSE_COMPLIANCE.md`），更新 `NOTICE` 与 `licenses/SOURCES.json`，明确公开分发二进制前仍需补齐第三方 BOM、许可证/notices、对应源码与 FFmpeg/LGPL 合规材料。
+- 清理文档中的历史限制上下文，区分 Phase 5/7 历史基线与 Phase 8.2–8.6 当前状态；同步 Stylus 2.4.18 / Dark Reader 4.9.135 仅部分兼容及未验证能力。
+
 ### 2026-12-17　Phase 8.6 公网双扩展与本地 CRX 管理
 
 - 在官方 Chrome 公网 HTTPS 主文档上验证原版 Stylus 和 Dark Reader 的样式与动态主题独立切换。

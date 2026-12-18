@@ -33,7 +33,7 @@ body:
     attributes:
       label: Module version
       description: From the APK filename, or the build output line.
-      placeholder: "2.0.0-alpha1"
+      placeholder: "0.1.0-alpha.1"
   - type: textarea
     id: what-happened
     attributes:
