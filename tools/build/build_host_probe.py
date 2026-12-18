@@ -117,6 +117,7 @@ def build_abi(abi: str) -> Path | None:
         # Only the two diagnostic entries are visible; everything else is local.
         "-Wl,--version-script," + str(_version_script(out_dir)),
         "-Wl,-soname,libcem_host_probe.so",
+        "-Wl,--build-id=sha1",
         "-Wl,-z,max-page-size=16384",
         "-o", str(soname),
         *[str(o) for o in objects],

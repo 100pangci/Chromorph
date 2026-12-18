@@ -1,0 +1,168 @@
+"""无 SDK 的发行门禁测试；真实签名回归另见 test_signing.py。"""
+from pathlib import Path
+import sys
+import os
+import json
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools.build import version
+from tools.release import apk, bundle, check, draft, evidence, package, runner
+
+
+class ReleaseTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.v = version.load_version()
+        self.tag = 'v' + self.v.version_name
+        self.pins = {'runtime': 'a' * 64, 'loader': 'b' * 64}
+        for n in bundle.FILES:
+            (self.folder / n).write_text(n)
+        self.hashes = {n: bundle.digest(self.folder / n) for n in bundle.APKS.values()}
+        self.pair = {role: {'sha256': self.hashes[n]} for role, n in bundle.APKS.items()}
+        self.pair['binding'] = {'protocol_version': '1', 'runtime_sha256': self.pair['runtime']['sha256']}
+        with tempfile.TemporaryDirectory() as gn, patch.object(apk, 'inspect_pair', return_value=self.pair), patch.object(package, 'OUT', Path(gn)):
+            (Path(gn) / 'args.gn').write_text('target_os = "android"')
+            package.metadata(self.folder, self.v, 'c' * 40, {}, self.pins, {}, True)
+
+    def verify(self):
+        return bundle.verify(self.folder, self.tag, self.pins, lambda *args: self.pair)
+
+    def test_pair(self):
+        self.assertEqual(self.verify()['apk_sha256'], self.hashes)
+        self.pair['binding']['runtime_sha256'] = '0' * 64
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_tamper(self):
+        (self.folder / bundle.APKS['runtime']).write_bytes(b'tampered')
+        with self.assertRaises(ValueError):
+            self.verify()
+        (self.folder / 'SHA256SUMS').write_bytes(bundle.sums(self.folder).encode())
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_mixed_and_missing(self):
+        extra = self.folder / 'acceptance.apk'
+        extra.touch()
+        with self.assertRaises(ValueError):
+            self.verify()
+        extra.unlink()
+        (self.folder / bundle.APKS['loader']).unlink()
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_wrong_cert_and_version(self):
+        with self.assertRaises(ValueError):
+            runner.identity(self.tag + '0', self.v, True)
+        self.pins['runtime'] = 'f' * 64
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_evidence(self):
+        data = evidence.template(self.tag, self.hashes)
+        with self.assertRaises(ValueError):
+            evidence.validate(data, self.tag, self.hashes, public=True)
+        data.update(status='device_verified', cases=dict.fromkeys(evidence.CASES, 'device_verified'),
+                    environment={'android': '16', 'abi': 'arm64-v8a', 'chrome': '1.2.3.4', 'chrome_elf_build_id': 'e' * 16},
+                    report='https://github.com/100pangci/Chromorph/blob/' + '0' * 40 + '/artifacts/test.json')
+        evidence.validate(data, self.tag, self.hashes, public=True)
+        with self.assertRaises(ValueError):
+            evidence.validate(data, self.tag, {}, public=True)
+
+    def test_components(self):
+        apk.components('E: application (line=1)', 'loader')
+        with self.assertRaises(ValueError):
+            apk.components('E: application (line=1)\n  E: activity (line=2)', 'loader')
+        with self.assertRaises(ValueError):
+            apk.properties(b'a=b\na=c')
+
+    def test_draft_retry(self):
+        commit = 'c' * 40
+        existing = {'name': 'LICENSE', 'state': 'uploaded', 'digest': 'sha256:' + 'a' * 64}
+        release = dict(draft=True, tag_name=self.tag, target_commitish=commit, prerelease=True, assets=[existing])
+        files = {'LICENSE': 'a' * 64, 'NOTICE': 'b' * 64}
+        self.assertEqual(draft.missing(release, self.tag, commit, True, files), ['NOTICE'])
+        for change in (dict(draft=False), dict(prerelease=False), dict(target_commitish='main'),
+                       dict(assets=[dict(existing, digest=None)]), dict(assets=[dict(existing, name='extra')])):
+            with self.assertRaises(ValueError):
+                draft.missing({**release, **change}, self.tag, commit, True, files)
+
+    def test_draft_upload(self):
+        commit = 'c' * 40
+        manifest = self.folder / 'build-manifest.json'
+        data = json.loads(manifest.read_bytes())
+        data.update(dry_run=False, build={'run': '42', 'gates': {'ok': True}})
+        bundle.write_json(manifest, data)
+        sums = self.folder / 'SHA256SUMS'
+        sums.write_bytes(bundle.sums(self.folder).encode())
+        release = dict(id=1, draft=True, tag_name=self.tag, target_commitish=commit,
+                       prerelease=not self.v.is_stable, assets=[], html_url='mock')
+        def command(*args):
+            self.assertEqual(args[0], 'release')
+            if args[1] == 'create':
+                self.assertIn('--draft', args)
+                self.assertEqual('--prerelease' in args, not self.v.is_stable)
+            else:
+                self.assertEqual(args[1], 'upload')
+                path = Path(args[3])
+                release['assets'].append(dict(name=path.name, state='uploaded', digest='sha256:' + bundle.digest(path)))
+        with patch.dict(os.environ, GITHUB_REPOSITORY=draft.REPO, GITHUB_REF='refs/tags/' + self.tag, GITHUB_RUN_ID='42'), \
+                patch.object(runner, 'identity', return_value=commit), patch.object(package, 'production_pins', return_value=self.pins), \
+                patch.object(draft, 'existing', side_effect=[None, release, release]), patch.object(draft, 'gh', side_effect=command) as gh, \
+                patch.object(draft, 'api', side_effect=lambda path: {'sha': commit} if path.startswith('commits/') else release):
+            draft.upload(self.folder, self.tag, bundle.digest(sums))
+            draft.upload(self.folder, self.tag, bundle.digest(sums))
+            self.assertEqual(gh.call_count, len(bundle.FILES) + 2)
+
+    @unittest.skipUnless(sys.platform.startswith('linux'), '专属 Linux 构建机')
+    def test_cache_recovery(self):
+        src = self.folder / 'src'
+        (src / '.git').mkdir(parents=True)
+        out = self.folder / 'gn'
+        with patch.object(runner, 'SRC', src), patch.object(runner, 'OUT', out), \
+                patch.object(runner.cc, 'load_lock', return_value={'toolchain': {'engine_build_host': {'min_requirements': {}}}}), \
+                patch.object(runner.platform, 'machine', return_value='x86_64'):
+            with self.assertRaises(RuntimeError):
+                with runner.workspace({'cache_key': 'one'}):
+                    (out / 'partial').touch()
+                    raise RuntimeError('模拟中断')
+            with runner.workspace({'cache_key': 'one'}):
+                self.assertFalse((out / 'partial').exists())
+                (out / 'successful').touch()
+            with runner.workspace({'cache_key': 'one'}):
+                self.assertTrue((out / 'successful').exists())
+            with runner.workspace({'cache_key': 'two'}):
+                self.assertFalse((out / 'successful').exists())
+            self.assertEqual(len(list(self.folder.glob('invalid-cache-*'))), 2)
+
+    def test_workflow_permissions(self):
+        text = (runner.ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8')
+        before, publish = text.split('\n  draft:\n')
+        self.assertNotIn('contents: write', before)
+        self.assertEqual(publish.count('contents: write'), 1)
+        self.assertNotIn('CHROMORPH_KEYSTORE_PASSWORD', publish)
+        self.assertNotIn('pull_request', text)
+        self.assertIn('github.ref_protected', before)
+        self.assertIn('!inputs.dry_run', publish)
+        self.assertIn('persist-credentials: false', publish)
+        self.assertLess(publish.index('tools.release.check --verify'), publish.index('GH_TOKEN:'))
+
+    def test_update_channels(self):
+        tag = 'v0.2.0-rc.1'
+        entry = dict(tag_name=tag, draft=False, prerelease=True, assets=[
+            dict(name=n, browser_download_url=f'https://github.com/{check.REPO}/releases/download/{tag}/{n}')
+            for n in bundle.FILES | {'SHA256SUMS'}])
+        old = version.parse_version('0.1.0')
+        self.assertIsNone(check.latest([entry], old))
+        self.assertEqual(check.latest([entry], old, True)['version'], tag[1:])
+        entry['assets'].pop()
+        self.assertIsNone(check.latest([entry], old, True))
+
+
+if __name__ == '__main__':
+    unittest.main()

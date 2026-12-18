@@ -19,6 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.build import build_module as bm  # noqa: E402
 from tools.build import jrun  # noqa: E402
+from tools.build import signing  # noqa: E402
+from tools.build import version as build_version  # noqa: E402
 from tools.build.gn_args import write_args  # noqa: E402
 from tools.build.patch_state import verify_applied, verify_chromium_pin  # noqa: E402
 from tools.lib import cem_common as cc  # noqa: E402
@@ -28,11 +30,13 @@ PRODUCTION_STACK = "chromorph-production"
 TARGET_DIR = "engine/extension_apk"
 APK_TARGET = "chromorph_extension_runtime_apk"
 APK_NAME = "ChromorphExtensionRuntime.apk"
+PRODUCTION_APK_REL = Path("apks") / "production" / APK_NAME
 LIBRARY = "libchromorph_extension_runtime_apk.so"
 LINK_MAP = f"lib.unstripped/{LIBRARY}.map.gz"
 ARGS_TEMPLATE = cc.REPO_ROOT / "engine/configs/cem_extension_runtime.args.gn"
-RUNTIME_INFO = (cc.REPO_ROOT / TARGET_DIR / "java/src/org/chromorph/"
-                "extension_runtime/ExtensionRuntimeInfo.java")
+RUNTIME_INFO_REL = (Path(TARGET_DIR) / "java/src/org/chromorph/"
+                    "extension_runtime/ExtensionRuntimeInfo.java")
+RUNTIME_INFO = cc.REPO_ROOT / RUNTIME_INFO_REL
 PIN_NAME = "host.properties"
 
 
@@ -48,9 +52,70 @@ def sync_tree(origin: Path, destination: Path) -> None:
             shutil.copyfile(path, target)
 
 
-def stage_apk_sources(source: Path) -> None:
+def appended_engine_build_id(base: str, version_name: str) -> str:
+    """Append the product version to a runtime build id (idempotent)."""
+    suffix = f"-{version_name}"
+    return base if base.endswith(suffix) else base + suffix
+
+
+def versioned_runtime_info(text: str, version: build_version.BuildVersion) -> str:
+    """Return staged ExtensionRuntimeInfo.java with version in build id."""
+    pattern = re.compile(
+        r'(String\s+ENGINE_BUILD_ID\s*=\s*")([^"]+)(")')
+
+    def replace(match: re.Match[str]) -> str:
+        return (match.group(1)
+                + appended_engine_build_id(match.group(2), version.version_name)
+                + match.group(3))
+
+    updated, count = pattern.subn(replace, text)
+    if count != 1:
+        raise cc.CemError(
+            "ExtensionRuntimeInfo.java must contain exactly one "
+            "ENGINE_BUILD_ID constant")
+    return updated
+
+
+def versioned_build_gn(text: str, version: build_version.BuildVersion) -> str:
+    """Inject version_code/version_name into the staged runtime BUILD.gn.
+
+    The repository's BUILD.gn is left untouched; only the copy staged into
+    the Chromium checkout is versioned before ``gn gen``.
+    """
+    anchor = 'android_apk("chromorph_extension_runtime_apk") {'
+    if text.count(anchor) != 1:
+        raise cc.CemError(
+            "staged extension_apk/BUILD.gn must define exactly one "
+            "chromorph_extension_runtime_apk target")
+    pattern = re.compile(
+        r'(android_apk\("chromorph_extension_runtime_apk"\)\s*\{\n)'
+        r'(?:  version_code = [^\n]*\n)?'
+        r'(?:  version_name = [^\n]*\n)?')
+    insertion = (f'  version_code = "{version.version_code}"\n'
+                 f'  version_name = "{version.version_name}"\n')
+    updated, count = pattern.subn(
+        lambda match: match.group(1) + insertion, text, count=1)
+    if count != 1:
+        raise cc.CemError("failed to inject version into staged BUILD.gn")
+    return updated
+
+
+def stage_apk_sources(source: Path,
+                      version: build_version.BuildVersion | None = None) -> None:
     """把本 APK 及其共享 Java 依赖同步到 Chromium 源码树。"""
-    sync_tree(cc.REPO_ROOT / TARGET_DIR, source / TARGET_DIR)
+    ver = version or build_version.load_version()
+    destination = source / TARGET_DIR
+    sync_tree(cc.REPO_ROOT / TARGET_DIR, destination)
+    build_gn = destination / "BUILD.gn"
+    build_gn.write_text(
+        versioned_build_gn(build_gn.read_text(encoding="utf-8"), ver),
+        encoding="utf-8")
+    runtime_info = source / RUNTIME_INFO_REL
+    runtime_info.write_text(
+        versioned_runtime_info(runtime_info.read_text(encoding="utf-8"), ver),
+        encoding="utf-8")
+    cc.info(f"staged extension APK version {ver.version_name} "
+            f"({ver.version_code})")
 
 
 def stage_shared_sources(source: Path, acceptance: bool = False) -> None:
@@ -96,37 +161,35 @@ def read_runtime_int(name: str) -> int:
     return int(match.group(1))
 
 
-def apk_signer_sha256(apk: Path) -> str:
+def runtime_build_id(version: build_version.BuildVersion | None = None) -> str:
+    """The staged runtime's ENGINE_BUILD_ID: base id plus product version."""
+    ver = version or build_version.load_version()
+    return appended_engine_build_id(
+        read_runtime_const("ENGINE_BUILD_ID"), ver.version_name)
+
+
+def apk_signer_sha256(apk: Path, tc=None) -> str:
     """Reads the signer digest from the built APK, not from a keystore."""
-    toolchain = bm.Toolchain()
-    result = jrun.run_java(
-        [str(toolchain.apksigner), "verify", "--print-certs", str(apk)],
-        quiet=True,
-    )
-    if not result.ok:
-        raise cc.CemError(f"apksigner verify failed:\n{result.tail()}")
-    match = re.search(
-        r"Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F:]+)",
-        result.stdout)
-    if not match:
-        raise cc.CemError(
-            "apksigner printed no signer certificate digest:\n" + result.stdout)
-    digest = match.group(1).replace(":", "").lower()
-    if not re.fullmatch(r"[0-9a-f]{64}", digest):
-        raise cc.CemError(f"unexpected signer digest {digest!r}")
-    return digest
+    toolchain = tc or bm.Toolchain()
+    return signing.apk_signer_sha256(toolchain, apk)
 
 
-def write_host_pin(out: Path, apk: Path) -> Path:
-    """Writes the loader pin for this APK's package, action and signer."""
+def write_host_pin(out: Path, apk: Path,
+                   version: build_version.BuildVersion | None = None, *,
+                   signer_sha256: str | None = None,
+                   runtime_sha256: str | None = None) -> Path:
+    """Writes the loader pin for this final APK's identity and signer."""
+    ver = version or build_version.load_version()
     pin = out / PIN_NAME
+    pin.parent.mkdir(parents=True, exist_ok=True)
     pin.write_text(
         "# Generated by tools/build/build_extension_apk.py. Do not edit.\n"
         f"package={read_runtime_const('PACKAGE')}\n"
         f"action={read_runtime_const('ACTION')}\n"
-        f"signer_sha256={apk_signer_sha256(apk)}\n"
-        f"engine_build_id={read_runtime_const('ENGINE_BUILD_ID')}\n"
-        f"protocol_version={read_runtime_int('PROTOCOL_VERSION')}\n",
+        f"signer_sha256={signer_sha256 or apk_signer_sha256(apk)}\n"
+        f"engine_build_id={runtime_build_id(ver)}\n"
+        f"protocol_version={read_runtime_int('PROTOCOL_VERSION')}\n"
+        f"runtime_sha256={runtime_sha256 or cc.sha256_file(apk)}\n",
         encoding="utf-8",
     )
     return pin
@@ -172,6 +235,26 @@ def exported_components(manifest_tree: str) -> list[dict]:
     return [entry for entry in found if entry["exported"]]
 
 
+def ipc_service_action(tree: str) -> bool:
+    """只认可声明在目标导出 Service 的 intent-filter 下的 IPC action。"""
+    stack = []
+    for line in tree.splitlines():
+        level = len(line) - len(line.lstrip())
+        node = re.match(r'E: ([\w-]+) ', line.lstrip())
+        if node:
+            while stack and stack[-1][0] >= level:
+                stack.pop()
+            stack.append([level, node[1], None])
+        attr = re.search(r'android:name\(0x01010003\)="([^"]+)"', line)
+        if attr and stack:
+            stack[-1][2] = attr[1]
+            if ([entry[1] for entry in stack[-3:]] == ['service', 'intent-filter', 'action']
+                    and stack[-3][2] == EXPECTED_EXPORTED_COMPONENT
+                    and attr[1] == read_runtime_const('ACTION')):
+                return True
+    return False
+
+
 def contains_test_socket(archive: zipfile.ZipFile, name: str) -> bool:
     """Check the linked ELF as well as the manifest, including split reads."""
     marker = b"chromorph_test_devtools_remote"
@@ -185,12 +268,15 @@ def contains_test_socket(archive: zipfile.ZipFile, name: str) -> bool:
 
 
 def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
-                      allow_debuggable: bool = False) -> dict:
+                      allow_debuggable: bool = False,
+                      version: build_version.BuildVersion | None = None, *,
+                      aapt2: Path | None = None) -> dict:
     """不依赖设备的 APK 结构校验，作为制品证据写入 manifest。
 
     Fail-closed: aapt2 is required. An absent tool used to leave the manifest
     strings empty, which made the debuggable check pass by accident.
     """
+    ver = version or build_version.load_version()
     native_library = f"lib/arm64-v8a/{LIBRARY}"
     with zipfile.ZipFile(apk) as archive:
         names = archive.namelist()
@@ -202,8 +288,8 @@ def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
         "assets/icudtl.dat",
         "assets/snapshot_blob_64.bin",
     )
-    aapt2 = (source / "third_party/android_sdk/public/build-tools/37.0.0"
-             / "aapt2")
+    if aapt2 is None:
+        aapt2 = source / "third_party/android_sdk/public/build-tools/37.0.0/aapt2"
     if not aapt2.is_file():
         raise cc.CemError(f"APK 静态校验缺少 aapt2: {cc.rel(aapt2)}")
     badging = subprocess.run(
@@ -215,16 +301,20 @@ def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
          str(apk)],
         capture_output=True, text=True, timeout=120, check=False
     ).stdout
+    package_match = re.search(
+        r"^package: name='([^']+)' versionCode='([^']*)' "
+        r"versionName='([^']*)'",
+        badging, re.MULTILINE)
+    if not package_match:
+        raise cc.CemError("aapt2 badging 缺少 package/version 信息")
     acl_packages = sorted(set(re.findall(
         r"^allow\.\d+\.package=(.+)$", acl, re.MULTILINE)))
     acl_signers = sorted(set(re.findall(
         r"^allow\.\d+\.signer_sha256=([0-9a-f]{64})$", acl, re.MULTILINE)))
     checks = {
-        "package": next(
-            (line.removeprefix("package: name='").split("'")[0]
-             for line in badging.splitlines() if line.startswith("package:")),
-            None,
-        ),
+        "package": package_match.group(1),
+        "version_code": package_match.group(2),
+        "version_name": package_match.group(3),
         "launchable_activity": "launchable-activity:" in badging,
         "debuggable": bool(re.search(
             r"android:debuggable\(0x[0-9a-f]+\)=true", manifest_tree)),
@@ -235,13 +325,17 @@ def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
         "acl_signer_count": len(acl_signers),
         "test_caller_acl": "dev.cem.ipcdriver" in acl,
         "test_devtools_socket": test_socket,
-        "ipc_action": "org.chromorph.extension_runtime.IPC" in manifest_tree,
+        "ipc_action": ipc_service_action(manifest_tree),
         "exported_components": exported_components(manifest_tree),
         "lib_entries": sorted(name for name in names if name.startswith("lib/")),
     }
     problems = []
     if checks["package"] != "org.chromorph.extension_runtime":
         problems.append("package")
+    if checks["version_code"] != str(ver.version_code):
+        problems.append("version_code")
+    if checks["version_name"] != ver.version_name:
+        problems.append("version_name")
     if checks["launchable_activity"]:
         problems.append("launchable_activity")
     if not checks["native_library"]:
@@ -252,8 +346,7 @@ def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
         problems.append("acl_asset")
     if not checks["ipc_action"]:
         problems.append("ipc_action")
-    exported_names = [entry["name"] for entry in checks["exported_components"]]
-    if exported_names != [EXPECTED_EXPORTED_COMPONENT]:
+    if checks["exported_components"] != [{"tag": "service", "name": EXPECTED_EXPORTED_COMPONENT, "exported": True}]:
         problems.append("unexpected_exported_components")
     if not acceptance:
         if acl_packages != [PRODUCTION_ACL_PACKAGE]:
@@ -281,15 +374,29 @@ def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
 
 def write_artifact_manifest(out: Path, source: Path,
                             acceptance: bool = False,
-                            allow_debuggable: bool = False) -> None:
-    apk = out / "apks" / APK_NAME
+                            allow_debuggable: bool = False,
+                            version: build_version.BuildVersion | None = None,
+                            production_signing: bool = False) -> None:
+    ver = version or build_version.load_version()
+    apk = out / (PRODUCTION_APK_REL if production_signing
+                 else Path("apks") / APK_NAME)
+    if not apk.is_file():
+        raise cc.CemError(f"扩展运行时 APK 不存在: {cc.rel(apk)}")
     readelf = source / "third_party/llvm-build/Release+Asserts/bin/llvm-readelf"
     elf = cc.run([str(readelf), "-n", str(out / LIBRARY)], quiet=True).stdout
     build_id = re.search(r"Build ID:\s*([0-9a-f]+)", elf)
     if build_id is None:
         raise cc.CemError("扩展运行时 APK 原生库缺少 Build ID")
 
-    pin = write_host_pin(out, apk)
+    signer = apk_signer_sha256(apk)
+    if production_signing and signer in signing.DEBUG_CERTIFICATE_SHA256:
+        raise cc.CemError(
+            "生产运行时 APK 仍使用开发/调试证书签名: "
+            f"{cc.rel(apk)}")
+    runtime_sha = cc.sha256_file(apk)
+    checks = apk_static_checks(apk, source, acceptance, allow_debuggable, ver)
+    pin = write_host_pin(out, apk, ver, signer_sha256=signer,
+                         runtime_sha256=runtime_sha)
     artifacts = {}
     for name, path in (
         (LIBRARY, out / LIBRARY),
@@ -307,15 +414,23 @@ def write_artifact_manifest(out: Path, source: Path,
         "chromium_commit": chromium_commit(source),
         "elf_build_id": build_id.group(1),
         "gn_args_sha256": cc.sha256_file(out / "args.gn"),
+        "version_name": ver.version_name,
+        "version_code": ver.version_code,
         "apk_package": "org.chromorph.extension_runtime",
+        "apk_path": apk.relative_to(out).as_posix(),
         "acceptance_acl": acceptance,
         "debuggable": allow_debuggable,
-        "apk_static": apk_static_checks(apk, source, acceptance,
-                                        allow_debuggable),
+        "signing": {
+            "mode": "production" if production_signing else "development",
+            "signer_sha256": signer,
+            "runtime_sha256": runtime_sha,
+        },
+        "apk_static": checks,
         "host_pin": {
             "name": PIN_NAME,
             "sha256": cc.sha256_file(pin),
-            "engine_build_id": read_runtime_const("ENGINE_BUILD_ID"),
+            "engine_build_id": runtime_build_id(ver),
+            "runtime_sha256": runtime_sha,
         },
         "artifacts": artifacts,
     }
@@ -351,6 +466,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="test-only: mark the APK debuggable; production refuses this",
     )
+    parser.add_argument(
+        "--production-signing",
+        action="store_true",
+        help="production-sign the built runtime APK with credentials from "
+             "CHROMORPH_KEYSTORE/CHROMORPH_KEYSTORE_PASSWORD/"
+             "CHROMORPH_KEY_ALIAS into apks/production/ without overwriting "
+             "the Ninja output; fails closed on missing/debug credentials",
+    )
     args = parser.parse_args(argv)
     source, out = args.source.resolve(), args.out.resolve()
     if args.jobs < 1:
@@ -360,14 +483,28 @@ def main(argv: list[str] | None = None) -> int:
     if not gn.is_file() or not ninja.is_file():
         parser.error("需要已同步依赖的 Linux Chromium checkout")
     try:
+        signing_config = signing.consume_environment(args.production_signing)
+        if args.production_signing and (args.manifest_only or args.gen_only or (out / PRODUCTION_APK_REL).exists()):
+            raise cc.CemError('正式签名要求全新输出路径和完整构建，拒绝复用或仅生成清单')
         verify_chromium_pin(source)
         verify_applied(PRODUCTION_STACK)
         test_build = args.acceptance or args.debuggable
+        if args.production_signing and test_build:
+            raise cc.CemError(
+                "--production-signing 不能与 --acceptance/--debuggable 同时使用")
+        ver = build_version.load_version()
+        expected_prod_digest = None
+        tc = None
+        if args.production_signing:
+            tc = bm.Toolchain()
+            expected_prod_digest = signing.validate_production_config(
+                tc, signing_config)
         if args.manifest_only:
-            write_artifact_manifest(out, source, args.acceptance, test_build)
+            write_artifact_manifest(out, source, args.acceptance, test_build,
+                                    ver, args.production_signing)
             cc.ok(f"扩展运行时 APK 清单已重新生成，位置 {cc.rel(out)}")
             return 0
-        stage_apk_sources(source)
+        stage_apk_sources(source, ver)
         stage_shared_sources(source, args.acceptance)
         # The renderer //chrome:resources removal is a declared patch
         # (patches/chromorph/core), not something this build edits in place.
@@ -400,11 +537,34 @@ def main(argv: list[str] | None = None) -> int:
         if result.returncode:
             cc.error(f"Ninja 退出码 {result.returncode}，日志 {cc.rel(build_log)}")
             return result.returncode
-        write_artifact_manifest(out, source, args.acceptance, test_build)
+        if args.production_signing:
+            gn_apk = out / "apks" / APK_NAME
+            if not gn_apk.is_file():
+                raise cc.CemError(f"Ninja 输出 APK 不存在: {cc.rel(gn_apk)}")
+            gn_sha_before = cc.sha256_file(gn_apk)
+            production_apk = out / PRODUCTION_APK_REL
+            signing.resign_apk(
+                tc, gn_apk, production_apk, signing_config,
+                preserve_alignment=True)
+            if cc.sha256_file(gn_apk) != gn_sha_before:
+                raise cc.CemError(
+                    "生产重签修改了 Ninja 输出 APK: " + cc.rel(gn_apk))
+            actual = signing.apk_signer_sha256(tc, production_apk)
+            if actual != expected_prod_digest:
+                raise cc.CemError(
+                    "生产运行时 APK 签名与当前生产证书不匹配: "
+                    f"{actual} != {expected_prod_digest}")
+            cc.ok(f"生产签名 APK（独立输出）: {cc.rel(production_apk)}")
+        write_artifact_manifest(out, source, args.acceptance, test_build,
+                                ver, args.production_signing)
     except (OSError, cc.CemError) as error:
         cc.error(str(error))
         return 1
-    cc.ok(f"扩展运行时 APK 已构建，制品位于 {cc.rel(out)}")
+    if args.production_signing:
+        cc.ok(f"扩展运行时 APK 已构建并生产签名，制品位于 "
+              f"{cc.rel(out / PRODUCTION_APK_REL)}")
+    else:
+        cc.ok(f"扩展运行时 APK 已构建，制品位于 {cc.rel(out)}")
     return 0
 
 

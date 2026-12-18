@@ -20,8 +20,9 @@ android {
         applicationId = "org.cem.loader"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "2.0.0-alpha1"
+        val product = groovy.json.JsonSlurper().parse(project.file("../../version.json")) as Map<*, *>
+        versionCode = product["version_code"] as Int
+        versionName = product["version_name"] as String
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")

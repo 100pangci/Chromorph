@@ -18,16 +18,20 @@ permissions:
   contents: read
 
 concurrency:
-  group: compatibility-matrix
+  group: chromorph-exclusive-builder
   cancel-in-progress: false
 
 jobs:
   matrix:
+    if: github.ref == 'refs/heads/main'
     name: GN closure, ELF, manifest, IPC, host interface
-    runs-on: [self-hosted, linux, x64, chromorph-chromium]
+    runs-on: [self-hosted, linux, x64, chromorph-chromium, chromorph-general]
     timeout-minutes: 720
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          clean: false
 
       - uses: actions/setup-python@v6
         with:
@@ -39,13 +43,13 @@ jobs:
           set -euo pipefail
           python tools/sync/verify_upstream.py
           python tools/sync/apply_patches.py --verify-applied --stack chromorph-production
-          python tools/analysis/architecture_gates.py --strict
 
       - name: Build the artifact the matrix describes
         shell: bash
         run: |
           set -euo pipefail
           python tools/build/build_extension_apk.py --jobs 8
+          python tools/analysis/architecture_gates.py --strict
 
       - name: Produce compatibility matrix
         shell: bash
@@ -82,11 +86,14 @@ jobs:
 
   device:
     name: Optional real-device host probe
-    if: ${{ inputs.device }}
+    if: github.ref == 'refs/heads/main' && inputs.device
     runs-on: [self-hosted, linux, android-device]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          clean: false
 
       - uses: actions/setup-python@v6
         with:

@@ -120,6 +120,7 @@ def build_abi(abi: str) -> Path | None:
         "-static-libstdc++",
         "-Wl,--version-script=" + str(VERSION_SCRIPT),
         "-Wl,-soname,libcem_loader.so",
+        "-Wl,--build-id=sha1",
         "-Wl,-z,max-page-size=16384",  # required for 16 KiB-page Android 15+
         "-o", str(soname),
         *[str(o) for o in objects],

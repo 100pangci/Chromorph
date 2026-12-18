@@ -9,11 +9,18 @@ invokes aapt2 / javac / d8 / zipalign / apksigner directly, each through
 jrun.run_java() so every process tree is reaped.
 
     python tools/build/build_module.py --debug
-    python tools/build/build_module.py --release --sign
+    python tools/build/build_module.py --release
+    python tools/build/build_module.py --release --production-signing
+    python tools/build/build_module.py --release --arm64-only
     python tools/build/build_module.py --clean
 
 Outputs:
     builds/cem-module/cem-loader-<version>-<buildtype>.apk
+
+The version comes from the repository-root version.json.  Release builds use
+the historical development key by default; --production-signing requires
+CHROMORPH_KEYSTORE/CHROMORPH_KEYSTORE_PASSWORD/CHROMORPH_KEY_ALIAS and signs
+with a non-debug production certificate.
 """
 
 from __future__ import annotations
@@ -28,13 +35,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.build import jrun  # noqa: E402
+from tools.build import signing  # noqa: E402
+from tools.build import version as build_version  # noqa: E402
 from tools.lib import cem_common as cc  # noqa: E402
 
 MODULE_DIR = cc.REPO_ROOT / "loader" / "lsposed"
 BUILD_ROOT = cc.BUILDS_DIR / "cem-module"
 XPOSED_JAR = MODULE_DIR / "third_party" / "api-82.jar"
 
-VERSION = "2.0.0-alpha1"
+VERSION = build_version.load_version().version_name
 MIN_SDK = 31
 TARGET_SDK = 36
 
@@ -97,8 +106,10 @@ def classpath() -> str:
 # ---------------------------------------------------------------------------
 
 
-def step_compile_resources(tc: Toolchain, out: Path) -> Path:
+def step_compile_resources(tc: Toolchain, out: Path,
+                           version: build_version.BuildVersion | None = None) -> Path:
     """Compile res/ into a flat zip with aapt2, then link into a base APK."""
+    ver = version or build_version.load_version()
     res_dir = MODULE_DIR / "src" / "main" / "res"
     manifest = MODULE_DIR / "src" / "main" / "AndroidManifest.xml"
     flat_dir = out / "res-flat"
@@ -120,8 +131,8 @@ def step_compile_resources(tc: Toolchain, out: Path) -> Path:
         "--manifest", str(manifest),
         "--min-sdk-version", str(MIN_SDK),
         "--target-sdk-version", str(TARGET_SDK),
-        "--version-code", "1",
-        "--version-name", VERSION,
+        "--version-code", str(ver.version_code),
+        "--version-name", ver.version_name,
         "--java", str(out / "gen"),
     ]
     flat_files = sorted(flat_dir.glob("*.flat"))
@@ -235,7 +246,8 @@ def collect_engine_assets(override: str | None) -> list[tuple[Path, str]]:
 
 def step_package(out: Path, resources_apk: Path, dex_dir: Path, classes: Path,
                  *, debug: bool, engine_dir: str | None = None,
-                 host_pin: str | None = None) -> Path:
+                 host_pin: str | None = None,
+                 arm64_only: bool = False) -> Path:
     """Assemble the APK: resources + dex + java resources + assets + jni libs."""
     unsigned = out / "unsigned.apk"
     if unsigned.exists():
@@ -306,6 +318,8 @@ def step_package(out: Path, resources_apk: Path, dex_dir: Path, classes: Path,
                 continue
             for so in sorted(jni_root.rglob("*.so")):
                 abi = so.parent.name
+                if arm64_only and abi != "arm64-v8a":
+                    continue
                 zf.write(so, f"lib/{abi}/{so.name}")
                 cc.info(f"bundled lib/{abi}/{so.name}")
                 bundled += 1
@@ -326,14 +340,29 @@ def step_package(out: Path, resources_apk: Path, dex_dir: Path, classes: Path,
                 "Packaging without it produces an APK whose native object probe "
                 "returns null at runtime, which reads as a host gap instead of a "
                 "build failure.")
+        if arm64_only:
+            if not any((loader_root / "arm64-v8a").glob("*.so")):
+                raise cc.CemError(
+                    "--arm64-only: libcem_loader.so arm64-v8a is missing")
+            if not any((probe_root / "arm64-v8a").glob("*.so")):
+                raise cc.CemError(
+                    "--arm64-only: libcem_host_probe.so arm64-v8a is missing")
     cc.ok(f"packaged {cc.rel(unsigned)}")
     return unsigned
 
 
-def step_align(tc: Toolchain, out: Path, unsigned: Path) -> Path:
+def step_align(tc: Toolchain, out: Path, unsigned: Path,
+               *, page_size_kb: int | None = None) -> Path:
     aligned = out / "aligned.apk"
+    if page_size_kb is None:
+        align_args = ["-p", "-f", "4"]
+    else:
+        if page_size_kb not in (4, 16, 64):
+            raise cc.CemError(
+                f"unsupported zipalign page size: {page_size_kb} KiB")
+        align_args = ["-P", str(page_size_kb), "-f", "4"]
     result = jrun.run_java([
-        str(tc.zipalign), "-p", "-f", "4", str(unsigned), str(aligned)
+        str(tc.zipalign), *align_args, str(unsigned), str(aligned)
     ])
     if not result.ok:
         raise cc.CemError(f"zipalign failed:\n{result.tail()}")
@@ -341,48 +370,16 @@ def step_align(tc: Toolchain, out: Path, unsigned: Path) -> Path:
 
 
 def keystore_path() -> Path:
-    return cc.REPO_ROOT / "builds" / "keys" / "cem-debug.keystore"
+    return signing.DEBUG_KEYSTORE
 
 
 def ensure_keystore(tc: Toolchain) -> Path:
-    ks = keystore_path()
-    if ks.exists():
-        return ks
-    ks.parent.mkdir(parents=True, exist_ok=True)
-    result = jrun.run_java([
-        str(tc.keytool), "-genkeypair",
-        "-keystore", str(ks),
-        "-alias", "cem",
-        "-keyalg", "RSA",
-        "-keysize", "2048",
-        "-validity", "10000",
-        "-storepass", "cemdebug",
-        "-keypass", "cemdebug",
-        "-dname", "CN=CEM Debug,O=CEM,C=US",
-    ])
-    if not result.ok:
-        raise cc.CemError(f"keytool failed:\n{result.tail()}")
-    cc.ok(f"created debug keystore {cc.rel(ks)}")
-    return ks
+    return signing.ensure_debug_keystore(tc)
 
 
-def step_sign(tc: Toolchain, aligned: Path, final: Path) -> Path:
-    ks = ensure_keystore(tc)
-    result = jrun.run_java([
-        str(tc.apksigner), "sign",
-        "--ks", str(ks),
-        "--ks-pass", "pass:cemdebug",
-        "--key-pass", "pass:cemdebug",
-        "--ks-key-alias", "cem",
-        "--out", str(final),
-        str(aligned),
-    ])
-    if not result.ok:
-        raise cc.CemError(f"apksigner failed:\n{result.tail()}")
-    verify = jrun.run_java([str(tc.apksigner), "verify", "--verbose", str(final)])
-    if not verify.ok:
-        raise cc.CemError(f"signature verification failed:\n{verify.tail()}")
-    cc.ok(f"signed and verified {cc.rel(final)}")
+def step_sign(tc: Toolchain, aligned: Path, final: Path,
+              config: signing.SigningConfig | None = None) -> Path:
+    signing.sign_apk(tc, aligned, final, config or signing.debug_signing())
     return final
 
 
@@ -391,7 +388,9 @@ def step_sign(tc: Toolchain, aligned: Path, final: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
-def verify_apk(tc: Toolchain, apk: Path, *, debug: bool) -> None:
+def verify_apk(tc: Toolchain, apk: Path, *, debug: bool,
+               arm64_only: bool = False,
+               production_signing: bool = False) -> None:
     """Static production gates for the built module APK.
 
     The module runs inside official Chrome. It must never be debuggable, and a
@@ -399,23 +398,57 @@ def verify_apk(tc: Toolchain, apk: Path, *, debug: bool) -> None:
     are checked on the artifact, not on build inputs, so a packaging mistake
     cannot pass silently.
     """
+    ver = build_version.load_version()
     with zipfile.ZipFile(apk) as archive:
         names = archive.namelist()
     if "assets/xposed_init" not in names:
         raise cc.CemError("module APK lacks assets/xposed_init")
     if not debug and any(n.startswith("assets/acceptance/") for n in names):
         raise cc.CemError("release module APK contains the acceptance fixture")
+    if arm64_only:
+        if not any(n.startswith("lib/arm64-v8a/") for n in names):
+            raise cc.CemError("--arm64-only: module APK has no arm64 libraries")
+        foreign = sorted({n.split("/")[1] for n in names
+                          if n.startswith("lib/") and
+                          not n.startswith("lib/arm64-v8a/")})
+        if foreign:
+            raise cc.CemError(
+                f"--arm64-only: module APK contains foreign ABI libraries: "
+                + ", ".join(foreign))
+    meta = signing.inspect_apk(tc, apk)
+    if meta["package"] != "org.cem.loader":
+        raise cc.CemError(
+            f"module APK package is {meta['package']!r}, expected org.cem.loader")
+    if meta["version_name"] != ver.version_name:
+        raise cc.CemError(
+            f"module APK versionName {meta['version_name']!r} does not match "
+            f"version.json {ver.version_name!r}")
+    if meta["version_code"] != str(ver.version_code):
+        raise cc.CemError(
+            f"module APK versionCode {meta['version_code']!r} does not match "
+            f"version.json {ver.version_code}")
+    if meta["debuggable"]:
+        raise cc.CemError("module APK is debuggable; production must not be")
     tree = subprocess.run(
         [str(tc.aapt2), "dump", "xmltree", "--file", "AndroidManifest.xml",
          str(apk)],
         capture_output=True, text=True, timeout=120, check=False).stdout
     if "android:debuggable(0x0101000f)=true" in tree:
         raise cc.CemError("module APK is debuggable; production must not be")
+    if production_signing and meta["signer_sha256"] in signing.DEBUG_CERTIFICATE_SHA256:
+        raise cc.CemError(
+            "--production-signing produced a debug-signed module APK")
     cc.ok("module APK static gates passed")
 
 
 def build(debug: bool, engine_dir: str | None = None,
-          host_pin: str | None = None) -> Path:
+          host_pin: str | None = None, *,
+          production_signing: bool = False,
+          arm64_only: bool = False) -> Path:
+    ver = build_version.load_version()
+    if production_signing and debug:
+        raise cc.CemError("--production-signing requires a release build")
+    config = signing.consume_environment(production_signing) or signing.debug_signing()
     if not XPOSED_JAR.exists():
         raise cc.CemError(
             f"Xposed API jar missing at {XPOSED_JAR}. Download it with:\n"
@@ -427,16 +460,23 @@ def build(debug: bool, engine_dir: str | None = None,
     out.mkdir(parents=True, exist_ok=True)
 
     tc = Toolchain()
-    cc.info(f"building CEM module {VERSION} ({'debug' if debug else 'release'})")
-    resources = step_compile_resources(tc, out)
+    if production_signing:
+        signing.validate_production_config(tc, config)
+    cc.info(f"building CEM module {ver.version_name} "
+            f"({ver.version_code}, {'debug' if debug else 'release'}, "
+            f"signing={config.kind}, arm64_only={arm64_only})")
+    resources = step_compile_resources(tc, out, ver)
     classes = step_compile_java(tc, out, release=not debug)
     dexes = step_dex(tc, out, classes)
     unsigned = step_package(out, resources, dexes, classes, debug=debug,
-                            engine_dir=engine_dir, host_pin=host_pin)
-    aligned = step_align(tc, out, unsigned)
-    final = BUILD_ROOT / f"cem-loader-{VERSION}-{'debug' if debug else 'release'}.apk"
-    step_sign(tc, aligned, final)
-    verify_apk(tc, final, debug=debug)
+                            engine_dir=engine_dir, host_pin=host_pin,
+                            arm64_only=arm64_only)
+    aligned = step_align(tc, out, unsigned, page_size_kb=16)
+    final = (BUILD_ROOT
+             / f"cem-loader-{ver.version_name}-{'debug' if debug else 'release'}.apk")
+    step_sign(tc, aligned, final, config=config)
+    verify_apk(tc, final, debug=debug, arm64_only=arm64_only,
+               production_signing=production_signing)
 
     size = final.stat().st_size
     cc.ok(f"APK ready: {cc.rel(final)} ({cc.human_size(size)})")
@@ -459,6 +499,19 @@ def main(argv=None) -> int:
     mode.add_argument("--release", action="store_true",
                       help="release build (default)")
     parser.add_argument("--clean", action="store_true")
+    parser.add_argument(
+        "--production-signing",
+        action="store_true",
+        help="sign release APK with production credentials from "
+             "CHROMORPH_KEYSTORE/CHROMORPH_KEYSTORE_PASSWORD/"
+             "CHROMORPH_KEY_ALIAS (optional CHROMORPH_KEY_PASSWORD); "
+             "fails closed when missing or pointing at debug credentials",
+    )
+    parser.add_argument(
+        "--arm64-only",
+        action="store_true",
+        help="bundle only arm64-v8a native libraries in the module APK",
+    )
     parser.add_argument("--engine-dir", default=None,
                         help="directory holding manifest.properties and the "
                              "engine .so to bundle (default: builds/engine/asset; "
@@ -476,7 +529,9 @@ def main(argv=None) -> int:
             return 0
         debug = args.debug
         build(debug=debug, engine_dir=args.engine_dir,
-              host_pin=args.engine_host_pin)
+              host_pin=args.engine_host_pin,
+              production_signing=args.production_signing,
+              arm64_only=args.arm64_only)
     except cc.CemError as exc:
         cc.error(str(exc))
         # Delete any APK left from a previous run. Without this, a failed build
@@ -495,10 +550,17 @@ def main(argv=None) -> int:
 
 def _remove_stale_apk(release: bool) -> None:
     kind = "release" if release else "debug"
-    stale = BUILD_ROOT / f"cem-loader-{VERSION}-{kind}.apk"
+    try:
+        ver = build_version.load_version()
+    except cc.CemError:
+        return
+    stale = BUILD_ROOT / f"cem-loader-{ver.version_name}-{kind}.apk"
     if stale.exists():
         try:
             stale.unlink()
+            stale_idsig = stale.with_name(stale.name + ".idsig")
+            if stale_idsig.exists():
+                stale_idsig.unlink()
             cc.error(f"removed stale artifact {cc.rel(stale)} (build failed)")
         except OSError:
             pass

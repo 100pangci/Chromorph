@@ -1,0 +1,2 @@
+self-hosted-runner:
+  labels: [chromorph-chromium, chromorph-general, chromorph-release, chromorph-reference, android-device]

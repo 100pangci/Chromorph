@@ -74,7 +74,8 @@ ENTRY_LABELS = ("扩展程序", "Extensions")
 LOG_TAGS = "CEM CEMEngine CEMDRIVER CEMIME ChromorphExtRuntime"
 
 DEFAULT_MODULE_APK = (REPO_ROOT / "builds" / "cem-module"
-                      / "cem-loader-2.0.0-alpha1-debug.apk")
+                      / "cem-loader-{}-debug.apk".format(json.loads(
+                          (REPO_ROOT / "version.json").read_text(encoding="utf-8"))["version_name"]))
 DEFAULT_ENGINE_APK = (REPO_ROOT / "builds" / "engine" / "extension-apk-arm64"
                       / "apks" / "ChromorphExtensionRuntime.apk")
 DEFAULT_DRIVER_APK = REPO_ROOT / "builds" / "tests" / "ipc-driver" / "ipc-driver-debug.apk"

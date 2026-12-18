@@ -1,5 +1,9 @@
 # Contributing to Chromorph
 
+## Release checks
+
+Read [Release engineering](docs/RELEASE.md) and [Signing](docs/SIGNING.md). Run `python tests/test_release.py` on every platform and `python tests/test_signing.py` on an isolated Android builder. Never send a signing credential to a pull request runner. Upstream sync changes pins through reviewed PRs, not product versions or tags.
+
 Thanks for looking. Chromorph is a research project first; please read the
 constraints below before opening a pull request — several things that would
 be normal in other projects are explicitly out of bounds here.

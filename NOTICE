@@ -58,6 +58,23 @@ Vanadium (GrapheneOS)
   incorporated. See licenses/GPL-2.0.txt.
 
 ------------------------------------------------------------------------------
+Binary distribution status (2026-12-18)
+------------------------------------------------------------------------------
+
+This list is the repository-level attribution record for direct upstream
+sources and patches. Built Chromorph APKs include additional open-source
+components from Chromium and its third-party dependencies (including FFmpeg,
+ICU, Skia, HarfBuzz, FreeType, AndroidX, Kotlin and others) that are not yet
+enumerated in this NOTICE or in licenses/SOURCES.json. Current APKs also do
+not carry the generated third-party license/credits materials required for
+binary distribution.
+
+Do not publicly distribute built APKs as license-compliant releases until a
+per-APK third-party BOM, license texts, notices/credits, GPLv3 corresponding
+source offer and LGPL/FFmpeg materials have been prepared. See
+docs/LICENSE_COMPLIANCE.md for the review and release checklist.
+
+------------------------------------------------------------------------------
 Trademarks
 ------------------------------------------------------------------------------
 

@@ -1,5 +1,7 @@
 # 预构建制品管理（`artifacts.lock`）
 
+> `artifacts.lock` 不管理 Chromorph 产品版本。正式候选包仅按[发行流程](RELEASE.md)从最终签名 APK 提取身份；`artifacts/release-checks/` 下的本地日志、源码缓存和历史参考 APK 均不分发。
+
 本文说明 Chromorph 如何获取、校验、比对和更新宿主/参考构建的预构建制品。核心规则只有一条：
 
 > **只有 `exact` 版本等级相同的制品才可以作为二进制兼容的引擎输入；其余一律只能作为分析样本。**

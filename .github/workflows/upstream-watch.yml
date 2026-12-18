@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v6
         with:
@@ -47,11 +49,13 @@ jobs:
       - name: Open or update one drift issue
         if: steps.report.outputs.status == 'drift'
         env:
+          MILESTONE: ${{ steps.report.outputs.milestone }}
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          title="Upstream drift: Chromium ${{ steps.report.outputs.milestone }} is available"
+          [[ "$MILESTONE" =~ ^[0-9]+$ ]]
+          title="Upstream drift: Chromium $MILESTONE is available"
           existing="$(gh issue list --state open --search "Upstream drift in:title" \
             --json number --jq '.[0].number' )"
           if [ -z "$existing" ] || [ "$existing" = "null" ]; then

@@ -1,6 +1,16 @@
 {
   "generated_at": "2026-12-06",
-  "note": "Machine-checked by tools/sync/verify_upstream.py. Every redistributed source tree and patch must have an entry here. License text files live next to this index.",
+  "note": "Machine-checked by tools/sync/verify_upstream.py. Every redistributed source tree and patch must have an entry here. License text files live next to this index. The sources array tracks repository-level upstream sources and patches; the binary redistribution field below records the separate APK-level compliance gap.",
+  "binary_redistribution": {
+    "checked_at": "2026-12-18",
+    "status": "incomplete",
+    "document": "docs/LICENSE_COMPLIANCE.md",
+    "apk_third_party_bom": false,
+    "bundled_license_notices_verified": false,
+    "corresponding_source_offer": false,
+    "lgpl_ffmpeg_materials": false,
+    "note": "Built runtime and loader APKs contain additional Chromium and third-party components not listed in sources below, and do not yet bundle the required license/credits materials. Do not publish binaries as license-compliant until docs/LICENSE_COMPLIANCE.md checklist is complete."
+  },
   "sources": [
     {
       "name": "Chromium",

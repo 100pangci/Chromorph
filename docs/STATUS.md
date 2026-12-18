@@ -1,6 +1,6 @@
-# CEM 2.0 状态报告
+# Chromorph 状态报告
 
-**日期**　2026-12-17
+**日期**　2026-12-18（最新真机记录：2026-12-17）
 **目标宿主**：`com.android.chrome` 159.0.8154.58（锁定）
 **实测宿主**　官方 Chrome `159.0.8154.107`，Android 17、SDK 37、arm64-v8a
 **Chromium**：`159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`
@@ -9,6 +9,14 @@
 > 本轮宿主与锁定源码同属 M159，补丁号不同。下文的 M158 记录是此前版本的实测结果。
 
 本报告只记录**已经发生并被验证**的事实。未完成项明确标注，不以推测代替。
+
+## 2026-12-18　文档审查、运行时错配与许可证分发义务调研（无新真机）
+
+- [发行准备实测](../artifacts/release-readiness.json)：本机完整演练因内存和磁盘低于锁定要求停止。独立增量实验使用开发签名重建 `0.1.0-alpha.1` 双 APK，最终绑定、证书、16 KiB 对齐、11 项文件集、加密传输及解密后摘要复验均通过。新 GN 图 17,833 个目标中浏览器产品目标为 0。另用一次性证书重签实际 Runtime，按新 pin 重建并重签 Loader 后配对通过；旧 Loader 与重签包混配被拒绝。未使用正式密钥。
+- **2026-12-18 没有新的真机验证。** 最新的真机证据仍是 2026-12-17 的 Phase 8.6 构建（Stylus 2.4.18 与 Dark Reader 4.9.135 部分兼容，本地 CRX3 安装/更新/权限确认）。目标版本 `0.1.0-alpha.1` 尚未完成正式构建或发行静态配对校验，尚未创建 `v0.1.0-alpha.1` tag，也没有 GitHub Releases 可下载包；`version.json`、版本化 staged `ENGINE_BUILD_ID` 与 `host.properties` 的 `runtime_sha256`（发行静态校验用）属于已准备的构建/发行工程，真机未测。发布流程与签名说明见 [RELEASE.md](RELEASE.md) 与 [SIGNING.md](SIGNING.md)（由发布负责人维护）。
+- **运行时错配只读审查结论**：旧 Phase 8.2–8.6 运行期的 pin 只有包名、action、签名证书摘要、固定 `engine_build_id`（`chromorph-extension-runtime-g5-159`）和协议版本；同签名的旧阶段或验收版运行时可能通过握手。`required_capabilities` 只在 HELLO 中发送，服务端不强制，仅四个桥接点显式门控；确定性失败与暂时失败共用最多 4 次盲重试（2s/5s/15s），耗尽后能力失效直到 Chrome 进程重启；宿主 Chrome 版本无硬门禁（`GenericChromeAdapter` 探测并 fail-closed）；诊断仅日志与 `compatibility.json`。ACL/Binder 鉴权本身 fail-closed。目标版本已准备版本化 build id 与 `runtime_sha256` 供发行静态校验，但运行期 `EngineHostConfig` 仍不读 APK 摘要，静态校验不能替代运行期校验。详见 [Phase 8 身份边界](architecture/phase8-extension-runtime.md#运行时错配与身份边界)。
+- **许可证分发义务调研**：项目为 GPL-3.0-or-later；现有 APK 缺少随包许可证/第三方 notices，`NOTICE` 与 `licenses/SOURCES.json` 只覆盖直接上游，未覆盖 APK 内全部 Chromium 第三方组件、FFmpeg/ICU/Skia 等；公开发布二进制前需补齐逐 APK BOM、许可证文本、对应源码与 LGPL/FFmpeg 合规材料。见 [LICENSE_COMPLIANCE.md](LICENSE_COMPLIANCE.md)。
+- **文档整理**：新增安装指南 [INSTALLATION.md](INSTALLATION.md)，统一旧安装链接；在 README 加入待发布状态下的 GitHub Releases 入口与 RELEASE/SIGNING 链接；为历史 Phase 5/7 结论和限制补充历史适用范围，并同步 Phase 8.2–8.6 的当前能力与限制（第三方扩展仅 Stylus/Dark Reader 部分兼容，子框架/MAIN world/`document_idle`/跨扩展消息/完整编辑器选项/商店安装/自动更新仍未验收）。
 
 ## 2026-12-17　Phase 8.6 公网同页与直接安装
 
@@ -187,7 +195,7 @@ Phase 8.2 当日的生产和验收 APK 使用相同的原生库。生产 APK 不
 | Phase 5 | Chrome Integration | **独立 .so 形态不可能；方案 B 已采纳** | 参考运行时扩展验收跑到 Running（§8.2）；官方 Chrome 侧 IPC/宿主嫁接未实现（`docs/architecture/engine-host-graft.md`） |
 | Phase 6 | Upstream Update Verification | **完成（制品侧）+ 工具就绪（源码侧）** | 真实版本切换实验通过（§3.7）；`gen_lock.py` 可执行一次版本迁移 |
 | Phase 7 | 官方 Chrome × 原生扩展引擎（方案 B） | **M1–M9 真机通过（2026-12-10/11）；M10–M12 未开始** | 独立 EngineHost 真正启动 Chromium 浏览器进程与扩展系统；M3 管理、M4 storage/action/event/DNR、M5 宿主能力、M6 tabs、M7 CDP、M8 DNR 执行、M9 页面↔SW 消息均已在官方 Chrome 158 上验收，证据见 `artifacts/official-chrome-m{2..9}*.json` 与 §12.3–§12.11 |
-| Phase 8 | 独立原生扩展运行时（重制） | **G1/G2 真机通过；G3 14/14；G4 19/19；G5 M2–M9 102/102 + M3b 5/5；G6 工具栏入口与菜单管理 12/12、action 按钮与 badge 17/17；G7 action popup 跨进程承载 9/9、工具栏 action 溢出与菜单执行真机通过；G8 签名 CRX3 安装与运行 19/19（2026-12-12）；G7 chrome://extensions 宿主入口真机 4/4、复核回归 2/2、标签内容区承载真机 10/10（2026-12-13）；G7 其余与 G9 未开始** | 独立运行时 `.so` 真机 8/8；Service-only APK 无 Activity，闭包 0 个浏览器产品目标，静态 15/15；G3 验证真实 BrowserContext/Registry/Preferences；G4 验证 javaless renderer、MV3 SW、storage 与静态 DNR；G5 将官方 Chrome 宿主切换到新运行时并重跑管理/storage/action/event/DNR/宿主能力/tabs/CDP/页面消息，生产 ACL 拒绝验收驱动；G6 在官方 Chrome 工具栏内呈现上游扩展入口、菜单与真实 action/badge，菜单行数据与 action 状态均来自真实 registry；G7 将 manifest popup 作为真实 WebContents 在运行时渲染到宿主 Surface，触摸/缩放/关闭与页面 storage 自证贯通；G8 经上游 `CrxInstaller` 安装签名 CRX3，验证 SW 外部消息、storage、typed 签名拒绝、重启恢复与卸载。证据见 `artifacts/phase8-extension-{runtime,apk,g4-,g5-,g7-popup,g7-toolbar-overflow,g8-}*.json`、`artifacts/official-chrome-{m2..m9,acl-production,m*-compatibility,g6-extensions-ui,g6-action-badge}.json` 与 `artifacts/phase8-extension-semantic-review.json` |
+| Phase 8 | 独立原生扩展运行时（重制） | **G1–G4、G5–G8 及 Phase 8.2–8.6 真机通过（2026-12-17 最新证据）；目标版本 `0.1.0-alpha.1` 尚未正式构建/静态配对、无 tag/下载包且真机未测** | 独立运行时 `.so` 真机 8/8；Service-only APK 无 Activity，闭包 0 个浏览器产品目标，静态 15/15；G3 验证真实 BrowserContext/Registry/Preferences；G4 验证 javaless renderer、MV3 SW、storage 与静态 DNR；G5–G8 与 Phase 8.1–8.6 在官方 Chrome 宿主完成工具栏入口/菜单/action/badge、popup、`chrome://extensions` 标签内容区、隔离内容脚本、本地 CRX3 安装/更新/权限确认；第三方原包 Stylus 2.4.18 与 Dark Reader 4.9.135 仅部分兼容。证据见 `artifacts/phase8-extension-{runtime,apk,g4-,g5-,g7-popup,g7-toolbar-overflow,g8-}*.json`、`artifacts/official-chrome-{m2..m9,acl-production,m*-compatibility,g6-extensions-ui,g6-action-badge,phase84-recheck,phase85,phase86,third-party-stylus,stylus-styles}.json` |
 
 ---
 
@@ -879,7 +887,9 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 | F 上游同步 | **本阶段未执行** | 本轮没有新的上游版本迁移；源码基线仍是 `dddaafb3…` |
 | G 技术债清理 | **部分** | 验收脚本重写（旧脚本的假阴性/假阳性路径被替换）、夹具 messaging 竞态与 tabs 事件竞态修复、契约测试加入 `tests/run_tests.py`；引擎/宿主侧旧债未动 |
 
-### 10.3 阻塞与下一步
+### 10.3 阻塞与下一步（Phase 5 历史记录）
+
+> 以下为 Phase 5（2026-12-09）当时的阻塞与下一步；其中“官方 Chrome 没有扩展系统”仍是事实，但宿主嫁接、IPC、第三方扩展与 UI 已在 Phase 6–8 演进，当前状态见 §1、[兼容性矩阵](COMPATIBILITY.md)与 [Phase 8 架构](architecture/phase8-extension-runtime.md)。
 
 1. **Linux 构建主机凭据缺失（硬约束）**：本轮无法重编参考 APK、引擎或上游补丁。参考 APK 内嵌夹具仍为旧 content.js（`513a00f4…`），验收通过 `run-as` 刷新并同时记录刷新前后哈希；重建 APK 后该步骤自然消失。
 2. **官方 Chrome 没有扩展系统，也没有 C++ 导出**：这是已实测事实，不是待办。方案 B 的宿主嫁接必须新写，且只能用 CDP Fetch 等现存 seam；生产 IPC 同样是新实现。
@@ -965,7 +975,7 @@ java -cp out HostDexTest artifacts/chrome-apks/base.apk artifacts/chrome-apks/sp
 
 ---
 
-## 12. Phase 7.0：官方 Chrome × 原生扩展引擎（2026-12-10/11）
+## 12. Phase 7.0：官方 Chrome × 原生扩展引擎（2026-12-10/11，历史基线）
 
 ### 12.1 方案与边界
 
@@ -1209,7 +1219,9 @@ AVAILABLE。验收使用 `cem_enginehost_acceptance=true` 测试 ACL（Chrome +
   `transport.send`；顺序即入队顺序，队列有上限，close 最多等待 500 ms
   刷出解释性帧后停止。JVM 测试同步更新（显式 `flushOutbound`）。
 
-### 12.11 限制清单（已实测）
+### 12.11 限制清单（Phase 7 当时实测）
+
+> 本节记录 Phase 7 完整 EngineHost 基线的限制。Phase 8.2–8.6 已取代其中的扩展菜单、popup、`chrome://extensions` 管理页与本地 CRX3 安装/更新路径；标签事件 `windowId`/`isWindowClosing`、页面注入时序、DNR 范围/首个动作和无痕 withheld 等限制在当前实现中仍存在，更新后的清单见 [兼容性矩阵](COMPATIBILITY.md)。
 
 - `windowId` 恒为 `-1`（Android 无多窗口语义），`isWindowClosing`
   恒为 `false`。
@@ -1227,7 +1239,9 @@ AVAILABLE。验收使用 `cem_enginehost_acceptance=true` 测试 ACL（Chrome +
 - 仓库中的验收脚本会留下大量标签（resync 数量随运行增长），这是测试
   噪声，不是产品行为。
 
-### 12.12 边界与下一步
+### 12.12 边界与下一步（Phase 7 当时记录）
+
+> 以下为 Phase 7 当时的边界与计划；Phase 8 已接入扩展菜单/popup/管理页并部分验收 Stylus 与 Dark Reader，仍保留商店安装、自动更新、更多扩展和完整站点/子框架/MAIN world 等未覆盖面。当前状态以 [兼容性矩阵](COMPATIBILITY.md)、[已知限制](../README.md#guide-5) 与 [Phase 8 架构](architecture/phase8-extension-runtime.md) 为准。
 
 - M1–M9 已闭环；官方 Chrome 仍无扩展菜单 / popup / chrome://extensions
   UI，`extensions.menu` 如实 UNSUPPORTED。
