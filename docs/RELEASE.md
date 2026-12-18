@@ -1,10 +1,10 @@
 # Chromorph 发行操作手册
 
-目标 `v0.1.0-alpha.1`，**当前不可发行**。`release.yml` 只创建草稿，不创建 Git 标签或公开发布。尚未在正式环境运行；现有 `runtime-build.yml` 的 release 构建不是正式发行。不要把其 artifacts 改名上传。
+目标 `v0.9.0-alpha.1`，**当前不可发行**。`release.yml` 只创建草稿，不创建 Git 标签或公开发布。尚未在正式环境运行；现有 `runtime-build.yml` 的 release 构建不是正式发行。不要把其 artifacts 改名上传。
 
 ## 版本与源代码
 
-产品版本只改根 `version.json`，用 `python tools/build/version.py --code-for 0.1.0-alpha.1` 计算校验字段。版本序为 `alpha.N < beta.N < rc.N < stable < 下一 patch`，稳定版无后缀，阶段内序号 1–127。Android code 按 major/minor/patch/stage/N 分配 5/7/10/2/7 位，超限拒绝。Tag 严格为 `v` 加 versionName；禁止移动已发布标签或复用版本号。`upstream.lock`、`ExtensionRuntimeInfo.PROTOCOL_VERSION`、各 JSON schema 独立演进。升级必须保持包名和证书不变；位序测试不代表完成真机覆盖安装。
+产品版本只改根 `version.json`，用 `python tools/build/version.py --code-for 0.9.0-alpha.1` 计算校验字段。版本序为 `alpha.N < beta.N < rc.N < stable < 下一 patch`，稳定版无后缀，阶段内序号 1–127。Android code 按 major/minor/patch/stage/N 分配 5/7/10/2/7 位，超限拒绝。Tag 严格为 `v` 加 versionName；禁止移动已发布标签或复用版本号。`upstream.lock`、`ExtensionRuntimeInfo.PROTOCOL_VERSION`、各 JSON schema 独立演进。升级必须保持包名和证书不变；位序测试不代表完成真机覆盖安装。
 
 上游 watch → 审核同步 PR → 补丁、来源、架构和兼容性检查 → 合并 main → 维护者确认发行。现有同步需手动触发，不能以锁更新作为发行授权。宿主能力回归时保留上一已验证标签，报告失败矩阵和证据，不挪用历史真机结果。
 
@@ -29,13 +29,13 @@
 ```sh
 python tests/run_tests.py --verbose
 python tests/test_signing.py
-python -m tools.release.package --tag v0.1.0-alpha.1 --out artifacts/rehearsal-1 --dry-run
+python -m tools.release.package --tag v0.9.0-alpha.1 --out artifacts/rehearsal-1 --dry-run
 ```
 
 正式候选需完成[签名初始化](SIGNING.md)、确认干净检出和指向当前提交的已审核标签。**在前置条件满足前不要创建标签**。不经手动签名或手工改 pin：
 
 ```sh
-python -m tools.release.package --tag v0.1.0-alpha.1 --out artifacts/candidate-1
+python -m tools.release.package --tag v0.9.0-alpha.1 --out artifacts/candidate-1
 python -m tools.release.check --verify artifacts/candidate-1
 ```
 

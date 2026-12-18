@@ -1,8 +1,8 @@
 # 安装指南
 
-**目标发行版本（尚未发布）：`0.1.0-alpha.1`**。发布后将通过 [GitHub Releases](https://github.com/100pangci/Chromorph/releases) 提供发布包、`SHA256SUMS` 和发布说明；发布流程与校验方法见 [RELEASE.md](RELEASE.md)，签名与证书校验见 [SIGNING.md](SIGNING.md)。**当前尚未完成正式构建与发行静态配对校验，尚未创建 `v0.1.0-alpha.1` tag，也没有可下载的 GitHub Releases 制品；请先按第 2 节从锁定源码自行构建。**
+**目标发行版本（尚未发布）：`0.9.0-alpha.1`**。发布后将通过 [GitHub Releases](https://github.com/100pangci/Chromorph/releases) 提供发布包、`SHA256SUMS` 和发布说明；发布流程与校验方法见 [RELEASE.md](RELEASE.md)，签名与证书校验见 [SIGNING.md](SIGNING.md)。**当前尚未完成正式构建与发行静态配对校验，尚未创建 `v0.9.0-alpha.1` tag，也没有可下载的 GitHub Releases 制品；请先按第 2 节从锁定源码自行构建。**
 
-> **版本状态提示**：`0.1.0-alpha.1` 的构建脚本已准备版本化 build id 与 `runtime_sha256` pin，但尚未执行正式构建和发行静态配对校验，且**该版本尚未真机验证**。下面的真机实测范围和证据来自此前的 Phase 8.6 构建；安装自行构建的新版本后仍需按第 4 节验证，不能把旧证据当作新版本的实测结果。
+> **版本状态提示**：`0.9.0-alpha.1` 的构建脚本已准备版本化 build id 与 `runtime_sha256` pin，但尚未执行正式构建和发行静态配对校验，且**该版本尚未真机验证**。下面的真机实测范围和证据来自此前的 Phase 8.6 构建；安装自行构建的新版本后仍需按第 4 节验证，不能把旧证据当作新版本的实测结果。
 
 本文说明如何在已 root、安装 LSPosed 的 Android 设备上安装并配对 Chromorph 的研究原型制品。计划中的发布包应包含 `ChromorphExtensionRuntime-arm64.apk`、`Chromorph-LSPosed-arm64.apk`、`build-manifest.json`、`compatibility.json`、`LICENSE`、`NOTICE`、`THIRD-PARTY.txt`、`SOURCE.txt`、`provenance.json`、`RELEASE-NOTES.md` 和 `SHA256SUMS`（当前尚无下载包）；发布后从 Releases 下载时先按 [SIGNING.md](SIGNING.md) 与 [RELEASE.md](RELEASE.md) 校验，再安装。
 
@@ -12,7 +12,7 @@
 
 | 项目 | 已验证或锁定值 | 说明 |
 |---|---|---|
-| 目标发行版本 | `0.1.0-alpha.1`（versionCode 524289） | 尚未正式构建/静态配对，无 tag 或下载包；**真机未测** |
+| 目标发行版本 | `0.9.0-alpha.1`（versionCode 4718593） | 尚未正式构建/静态配对，无 tag 或下载包；**真机未测** |
 | 设备 | Android 17 / SDK 37，arm64-v8a | 此前真机基线；运行时 APK `minSdk 29`、`targetSdk 37`；只构建了 arm64 |
 | 宿主 | 官方 Google Chrome `com.android.chrome`，此前的真机实测 `159.0.8154.107` | `upstream.lock` 锁定源码 `159.0.8154.58`；其他版本未经真机验收 |
 | 框架 | 可用的 root + LSPosed（真机记录使用 LSPosed 2.2.2） | 模块 scope 只应勾选 `com.android.chrome` |
@@ -53,24 +53,24 @@ python tools/sync/gen_provenance.py --check
 
 正式发行应遵循 [RELEASE.md](RELEASE.md) 与 [SIGNING.md](SIGNING.md)：使用 `--production-signing` 并通过环境变量提供生产密钥材料（不要把密钥或密码写入仓库、命令行或日志）；`--production-signing` 会拒绝缺失变量、调试 keystore 或调试证书。此处不重复发布流水线的完整命令。
 
-常见输出位置（版本来自根目录 `version.json`，当前为 `0.1.0-alpha.1`）：
+常见输出位置（版本来自根目录 `version.json`，当前为 `0.9.0-alpha.1`）：
 
 - 运行时（开发签名构建）：`builds/engine/extension-apk-arm64/apks/ChromorphExtensionRuntime.apk`
 - 运行时（生产签名构建）：`builds/engine/extension-apk-arm64/apks/production/ChromorphExtensionRuntime.apk`
-- Loader：`builds/cem-module/cem-loader-0.1.0-alpha.1-release.apk`
+- Loader：`builds/cem-module/cem-loader-0.9.0-alpha.1-release.apk`
 - 运行时 pin：`builds/engine/extension-apk-arm64/host.properties`
 
-`host.properties` 记录运行时包名、Service action、签名证书 SHA-256、`engine_build_id`、`protocol_version` 与最终运行时 APK 的 `runtime_sha256`，构建模块时作为 `assets/engine/host.properties` 嵌入 loader。`0.1.0-alpha.1` 的构建脚本为 staged `ENGINE_BUILD_ID` 追加产品版本（形式为 `chromorph-extension-runtime-g5-159-0.1.0-alpha.1`），并写入供发行静态校验核对最终 APK 的 `runtime_sha256`；**这些尚未完成正式构建和静态配对，真机未测**。**不要手工编辑 pin 去匹配一个不配对的 APK。** 如使用了自定义发布密钥或独立构建目录，应通过构建系统的参数重新生成两边，并保留构建清单与摘要。
+`host.properties` 记录运行时包名、Service action、签名证书 SHA-256、`engine_build_id`、`protocol_version` 与最终运行时 APK 的 `runtime_sha256`，构建模块时作为 `assets/engine/host.properties` 嵌入 loader。`0.9.0-alpha.1` 的构建脚本为 staged `ENGINE_BUILD_ID` 追加产品版本（形式为 `chromorph-extension-runtime-g5-159-0.9.0-alpha.1`），并写入供发行静态校验核对最终 APK 的 `runtime_sha256`；**这些尚未完成正式构建和静态配对，真机未测**。**不要手工编辑 pin 去匹配一个不配对的 APK。** 如使用了自定义发布密钥或独立构建目录，应通过构建系统的参数重新生成两边，并保留构建清单与摘要。
 
 构建完成后，至少核对：
 
 ```bash
 # 检查签名证书（与 pin 中的 signer_sha256 对照）
 apksigner verify --print-certs build-dir/ChromorphExtensionRuntime.apk
-apksigner verify --print-certs builds/cem-module/cem-loader-0.1.0-alpha.1-release.apk
+apksigner verify --print-certs builds/cem-module/cem-loader-0.9.0-alpha.1-release.apk
 
 # 确认 loader 内嵌的 pin 与本次构建输出一致（含 runtime_sha256）
-unzip -p builds/cem-module/cem-loader-0.1.0-alpha.1-release.apk \
+unzip -p builds/cem-module/cem-loader-0.9.0-alpha.1-release.apk \
   assets/engine/host.properties | \
   diff -u builds/engine/extension-apk-arm64/host.properties -
 sha256sum build-dir/ChromorphExtensionRuntime.apk
@@ -80,7 +80,7 @@ sha256sum build-dir/ChromorphExtensionRuntime.apk
 
 ### 为什么必须手工确认配对
 
-运行期握手只校验运行时**包名、签名、`engine_build_id` 与协议版本**，不读取 `host.properties` 的 `runtime_sha256`，也没有独立校验运行时 APK 的 `versionCode` 或构建风味。`0.1.0-alpha.1` 的构建脚本让 build id 追加产品版本，并由发行静态校验（`tools/release/apk.py`）核对 `runtime_sha256` 与最终 APK；但该版本**尚未完成正式构建与静态配对，无 tag/下载包，且真机未测**，即使将来静态通过也**没有在设备运行时补上 APK 摘要校验**。仍需注意：
+运行期握手只校验运行时**包名、签名、`engine_build_id` 与协议版本**，不读取 `host.properties` 的 `runtime_sha256`，也没有独立校验运行时 APK 的 `versionCode` 或构建风味。`0.9.0-alpha.1` 的构建脚本让 build id 追加产品版本，并由发行静态校验（`tools/release/apk.py`）核对 `runtime_sha256` 与最终 APK；但该版本**尚未完成正式构建与静态配对，无 tag/下载包，且真机未测**，即使将来静态通过也**没有在设备运行时补上 APK 摘要校验**。仍需注意：
 
 - 同签名的验收版运行时若使用相同版本号/build id，仍可能通过运行期握手；发行静态校验只能拦截被收入发布流程的错误配对；
 - 同签名的旧版本若 build id 只有旧后缀，会在新 loader 上触发 `BUILD_MISMATCH`；但不要依赖这一现象替代安装前核对；
@@ -104,7 +104,7 @@ sha256sum build-dir/ChromorphExtensionRuntime.apk
 3. **安装 Loader 模块。**
 
    ```bash
-   adb install -r builds/cem-module/cem-loader-0.1.0-alpha.1-release.apk
+   adb install -r builds/cem-module/cem-loader-0.9.0-alpha.1-release.apk
    ```
 
    Release 包内文件名为 `Chromorph-LSPosed-arm64.apk`。
