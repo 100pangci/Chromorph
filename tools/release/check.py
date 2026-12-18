@@ -74,7 +74,7 @@ def attach(folder, report, destination):
         m['evidence'] = {'report': compat['report'], 'sha256': bundle.digest(out / 'compatibility.json')}
         bundle.write_json(out / 'build-manifest.json', m)
         (out / 'RELEASE-NOTES.md').write_text(package.notes(m, compat))
-        (out / 'SHA256SUMS').write_text(bundle.sums(out))
+        (out / 'SHA256SUMS').write_bytes(bundle.sums(out).encode())
         verify_local(out, True)
         out.rename(destination)
 

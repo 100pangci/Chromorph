@@ -77,7 +77,7 @@ def metadata(folder, product, commit, inputs, pins, gates, dry_run):
     bundle.write_json(folder / 'build-manifest.json', m)
     bundle.write_json(folder / 'provenance.json', dict(schema=1, subject=hashes, build=build, commit=commit, tag=tag))
     (folder / 'RELEASE-NOTES.md').write_text(notes(m, compat))
-    (folder / 'SHA256SUMS').write_text(bundle.sums(folder))
+    (folder / 'SHA256SUMS').write_bytes(bundle.sums(folder).encode())
     bundle.verify(folder, tag, pins, apk.inspect_pair)
 
 

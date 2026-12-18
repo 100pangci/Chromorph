@@ -18,7 +18,8 @@
     "temporary_test_keys_only": true,
     "upstream_verified": true,
     "gn_existing_graph": "17833 targets, 0 browser product targets",
-    "notices_existing_graph": 290
+    "notices_existing_graph": 290,
+    "release_unit_tests": 10
   },
   "local_loader_only": {
     "mode": "release-code-development-signature-no-runtime-pin",
@@ -33,12 +34,143 @@
   "blocked": [
     "production signing environment and offline backup verification pending",
     "builder resource minimum and JDK pin unmet",
-    "release workflow not installed",
+    "workflow not merged; no isolated runner or protected environments",
     "binary redistribution review incomplete",
     "no attached test device"
   ],
   "registered_certificates": {
     "runtime": "1ba9baf189cb2536d35b97e94a751ec22c1c654b4e5893b8096732b5870d71aa",
     "loader": "1ba9baf189cb2536d35b97e94a751ec22c1c654b4e5893b8096732b5870d71aa"
+  },
+  "incremental_experiment": {
+    "commit": "439be9b6398baaffc897467e43241315a2a9007c",
+    "dry_run": true,
+    "signing": "development",
+    "apks": {
+      "binding": {
+        "action": "org.chromorph.extension_runtime.IPC",
+        "engine_build_id": "chromorph-extension-runtime-g5-159-0.1.0-alpha.1",
+        "package": "org.chromorph.extension_runtime",
+        "protocol_version": "1",
+        "runtime_sha256": "d243b7771bb20c95cd0a13a5c6e490d9b829f1b770b879f7b78507cec35bbabd",
+        "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0"
+      },
+      "loader": {
+        "bytes": 552202,
+        "debuggable": false,
+        "elf_build_ids": {
+          "lib/arm64-v8a/libcem_host_probe.so": "c156dc9f2f8f863c77013e6ecf4048ef9701b390",
+          "lib/arm64-v8a/libcem_loader.so": "548e53a689a92dba3156ee87742e353fe440b488"
+        },
+        "launchable_activity": false,
+        "package": "org.cem.loader",
+        "schemes": [
+          "v3"
+        ],
+        "sha256": "8d792c0b888d69c0a8af368e4e82b1dc9a1d153c26ddb764551b3bed1cbbff9e",
+        "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+        "version_code": "524289",
+        "version_name": "0.1.0-alpha.1"
+      },
+      "runtime": {
+        "bytes": 213202627,
+        "debuggable": false,
+        "elf_build_ids": {
+          "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "9a909d050af2aab5"
+        },
+        "launchable_activity": false,
+        "package": "org.chromorph.extension_runtime",
+        "schemes": [
+          "v2"
+        ],
+        "sha256": "d243b7771bb20c95cd0a13a5c6e490d9b829f1b770b879f7b78507cec35bbabd",
+        "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+        "version_code": "524289",
+        "version_name": "0.1.0-alpha.1"
+      }
+    },
+    "verified_files": 11,
+    "encrypted_transfer_round_trip": true,
+    "gates": {
+      "generated_by": "tools/analysis/architecture_gates.py",
+      "ok": true,
+      "results": [
+        {
+          "detail": "",
+          "gate": "no build script applies patches",
+          "ok": true
+        },
+        {
+          "detail": "280 modified tracked files, all covered by stack manifests",
+          "gate": "upstream modifications are declared",
+          "ok": true
+        },
+        {
+          "detail": "8 patches",
+          "gate": "production stack excludes legacy and test entries",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "gate": "production safety defaults",
+          "ok": true
+        },
+        {
+          "detail": "17833 targets, 0 browser product targets",
+          "gate": "production GN closure has no browser product target",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "gate": "management page stays a host NativePage",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "gate": "no fixed time-window navigation guessing",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "gate": "host discovery never uses an unverified candidate",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "gate": "navigation and document identity are not URLs",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "gate": "permission decisions stay fail-closed",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "gate": "remote page interaction stays on the native pipeline",
+          "ok": true
+        },
+        {
+          "detail": "15 components",
+          "gate": "provenance manifest is current",
+          "ok": true
+        }
+      ],
+      "schema_version": 1,
+      "strict": true
+    },
+    "gn_args_sha256": "580ddbcb8d94ec816b77aa90d919aaa6b5037b6713871fdab2b8151a87a1ef64",
+    "tools": {
+      "build_tools": "36.0.0",
+      "clang": "clang version 24.0.0git (https://chromium.googlesource.com/a/external/github.com/llvm/llvm-project c3223914b50811fb3be915840f06456acb83d096)",
+      "gn": "2616 (4df39f484f1f)",
+      "jdk": "25.0.5.1",
+      "ndk": "28.2.13676358",
+      "ninja": "1.12.1",
+      "platform": "android-36",
+      "python": "3.15.3"
+    },
+    "temporary_key_resign_and_rebind": true,
+    "stale_binding_rejected": true
   }
 }

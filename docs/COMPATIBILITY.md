@@ -229,4 +229,6 @@ python tests/official-chrome-acceptance/run_isolated_messaging.py \
 
 **安装与更新现状**　Phase 8.6 已把 G8 的历史 silent 安装路径替换为用户入口：扩展菜单“安装或更新 CRX 扩展程序”经系统文件选择器读取本地 CRX3，由上游 `CrxInstaller` 校验签名后展示上游权限/更新确认框。商店一键安装、后台自动检查和批量更新仍未实现。历史验收脚本的 G8 silent 路径只保留为对应旧构建的证据，不代表当前生产入口；夹具签名包不是 CWS 包。
 
-**运行时配对边界**　运行期 Loader 仍只按包名、签名、`engine_build_id` 和协议版本 1 校验扩展运行时，不读取 `host.properties` 中的 APK 摘要、`versionCode` 或生产/验收风味；同签名的验收版或同一 build id 的不同构建仍可能通过握手。`0.1.0-alpha.1` 的发行构建脚本准备在 staged `ENGINE_BUILD_ID` 追加产品版本（形式为 `chromorph-extension-runtime-g5-159-0.1.0-alpha.1`），并在 `host.properties` 写入 `runtime_sha256` 供发行静态校验绑定最终运行时 APK；**尚未完成正式构建与静态配对，尚未创建 tag 或下载包，真机未测**，且静态校验不等于运行期校验。安装、更新或排查前必须按[安装指南](INSTALLATION.md)核对同一次构建的配对产物，并在任一侧变更后 force-stop Chrome。完整审查见[Phase 8 架构：运行时错配与身份边界](architecture/phase8-extension-runtime.md#运行时错配与身份边界)。
+**0.1.0-alpha.1**　开发签名包仅通过静态配对验证，正式包与真机兼容性尚未验证。
+
+**运行时配对边界**　运行期 Loader 仍只按包名、签名、`engine_build_id` 和协议版本 1 校验扩展运行时，不读取 `host.properties` 中的 APK 摘要、`versionCode` 或生产/验收风味；同签名的验收版或同一 build id 的不同构建仍可能通过握手。`0.1.0-alpha.1` 的发行构建脚本在 staged `ENGINE_BUILD_ID` 追加产品版本（形式为 `chromorph-extension-runtime-g5-159-0.1.0-alpha.1`），并在 `host.properties` 写入 `runtime_sha256` 供发行静态校验绑定最终运行时 APK；**尚未完成正式构建与静态配对，尚未创建 tag 或下载包，真机未测**，且静态校验不等于运行期校验。安装、更新或排查前必须按[安装指南](INSTALLATION.md)核对同一次构建的配对产物，并在任一侧变更后 force-stop Chrome。完整审查见[Phase 8 架构：运行时错配与身份边界](architecture/phase8-extension-runtime.md#运行时错配与身份边界)。

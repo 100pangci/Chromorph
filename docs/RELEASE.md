@@ -1,6 +1,6 @@
 # Chromorph 发行操作手册
 
-目标 `v0.1.0-alpha.1`，**当前不可发行**。本地工具不会创建 Git 标签、上传附件或公开发布。尚未接入 GitHub Actions 发行工作流；现有 `runtime-build.yml` 的 release 构建不是正式发行。不要把其 artifacts 改名上传。
+目标 `v0.1.0-alpha.1`，**当前不可发行**。`release.yml` 只创建草稿，不创建 Git 标签或公开发布。尚未在正式环境运行；现有 `runtime-build.yml` 的 release 构建不是正式发行。不要把其 artifacts 改名上传。
 
 ## 版本与源代码
 
@@ -13,6 +13,14 @@
 - 使用独占 Linux x86_64 环境、完整 git 历史、可信 `origin/main` 和标签，按 `upstream.lock` 准备 CPU、内存、磁盘、JDK、SDK、NDK。安装 GNU readelf。同步 Chromium 的 DEPS、depot_tools 和其他锁定检出，按既有同步工具准备 `chromorph-production`，不直接修改上游文件。运行 `python tools/sync/verify_upstream.py` 和 `python tools/sync/apply_patches.py --verify-applied --stack chromorph-production`。
 - 专用 Runner 不接收任意分支、fork、PR 和普通构建，不与其他任务共享可写缓存；仅标签命名规则不能保护密钥。使用受限的 runner group、受保护 tag、环境审批和无凭据检出。普通任务只读，未来 Draft 上传任务单独授权 `contents: write`。禁止启用付费资源。现有自托管工作流未全部具备这些隔离，不能直接挂生产凭据。
 - `runner.py` 在源码检出上加互斥锁。缓存标识包含 Chromium 提交、锁、展开后的补丁及内容、GN 模板、ABI 和实际工具版本；只在成功结束后写标记。失败、切换锁或标记不符时使用新工作区，先保留错误记录，不自动删除或强制复用。该锁不能约束不调用此工具的任务。编译前检查本地空间，另须核对容器配额和依赖缓存；未自动验证所有 DEPS 子检出与 depot_tools 历史，禁止跨信任域恢复缓存。
+
+## Actions 配置与重试
+
+1. 先合并审核过的发行分支，保护 `main` 和 `v*` 标签（限制创建、更新、删除和绕过权限）。标签必须指向 `origin/main` 历史中的提交。普通 push、PR 和同步 PR 不进入发行作业。禁止将生产 Runner 直接暴露给公开仓库任意工作流；必须在平台或外部调度层限制为批准的工作流和受保护 ref，无法做到时不要注册。标签只是路由，不是访问控制。
+2. 发行构建使用 `self-hosted, linux, x64, chromorph-chromium, chromorph-release`，仅限受控专用机。常规矩阵、同步和开发构建使用另一个 `chromorph-general` 标签，历史参考使用 `chromorph-reference`，不得混用。检出前准备受信任的锁定源码、补丁、工具链和独立的 `builds/`，禁止将其他任务的工作区传入。需要 Python ≥3.11、GnuPG、GNU tar。作业后由专机管理器销毁临时工作区及密钥挂载，缓存只能保留审批的输入和增量对象。
+3. 建立 `release-rehearsal`（无密钥）、`release-signing`、`release-draft`。后两者只允许受保护的 `v*` 标签并要求独立审批。签名环境按 [SIGNING.md](SIGNING.md) 配置同名路径/别名变量和密码 Secrets。两端用相同独立随机 `CHROMORPH_TRANSFER_KEY` 环境 Secret（至少 32 位、无换行），不能复用签名密码。公开仓库的 Actions Artifact 仅传加密归档，保留 3 天；摘要通过作业输出独立传递。确认限制已生效后才设仓库变量 `CHROMORPH_RELEASE_READY=true`。
+4. 在 `main` 上手动执行 dry-run，默认开启；只在完成审核、签名准备和演练后才允许维护者创建受保护版本标签。推送该标签或手动选择该标签并取消 dry-run 进入正式构建。仅 `draft` 作业有内容写入权限。失败时优先重跑失败作业以使用原构建附件；对已存在草稿仅补齐缺失附件，现有摘要不同、缺失或已公开均停止，不能覆盖。不同构建尝试的元数据会变化，不要将两次构建混在同一草稿。
+5. 草稿不代表可发布。完成下方真机、许可证和人工复核后，还需单独批准首发；没有任何自动公开步骤。
 
 ## 本地候选包
 

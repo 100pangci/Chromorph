@@ -37,16 +37,23 @@ permissions:
   contents: read
 
 concurrency:
-  group: runtime-build-${{ github.ref }}
+  group: chromorph-exclusive-builder
   cancel-in-progress: false
+
+env:
+  NINJA_JOBS: ${{ inputs.jobs || '8' }}
 
 jobs:
   production:
+    if: github.ref == 'refs/heads/main'
     name: Production runtime + loader
-    runs-on: [self-hosted, linux, x64, chromorph-chromium]
+    runs-on: [self-hosted, linux, x64, chromorph-chromium, chromorph-general]
     timeout-minutes: 720
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          clean: false
 
       - uses: actions/setup-python@v6
         with:
@@ -58,13 +65,14 @@ jobs:
           set -euo pipefail
           python tools/sync/verify_upstream.py
           python tools/sync/apply_patches.py --verify-applied --stack chromorph-production
-          python tools/analysis/architecture_gates.py --strict
 
       - name: Build service-only extension runtime APK
         shell: bash
         run: |
           set -euo pipefail
-          python tools/build/build_extension_apk.py --jobs "${{ inputs.jobs || '8' }}"
+          [[ "$NINJA_JOBS" =~ ^[1-9][0-9]?$ ]]
+          python tools/build/build_extension_apk.py --jobs "$NINJA_JOBS"
+          python tools/analysis/architecture_gates.py --strict
 
       - name: Production isolation gates
         shell: bash
@@ -101,45 +109,52 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python tools/build/build_module.py --release \
+          python tools/build/build_loader_native.py --abis arm64-v8a
+          python tools/build/build_host_probe.py --abis arm64-v8a
+          python tools/build/build_module.py --release --arm64-only \
             --engine-host-pin builds/engine/extension-apk-arm64/host.properties
 
       - name: Stage release artifacts and hashes
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p artifacts/runtime-release
-          cp builds/engine/extension-apk-arm64/apks/ChromorphExtensionRuntime.apk artifacts/runtime-release/
-          cp builds/engine/extension-apk-arm64/extension-apk-manifest.json artifacts/runtime-release/
-          cp builds/engine/extension-apk-arm64/host.properties artifacts/runtime-release/
-          mkdir -p artifacts/loader-release
-          cp builds/cem-module/cem-loader-*-release.apk artifacts/loader-release/
-          (cd artifacts/runtime-release && sha256sum * > SHA256SUMS)
-          (cd artifacts/loader-release && sha256sum * > SHA256SUMS)
-          cat artifacts/runtime-release/SHA256SUMS artifacts/loader-release/SHA256SUMS \
+          mkdir -p artifacts/runtime-${{ github.run_id }}-${{ github.run_attempt }}
+          cp builds/engine/extension-apk-arm64/apks/ChromorphExtensionRuntime.apk artifacts/runtime-${{ github.run_id }}-${{ github.run_attempt }}/
+          cp builds/engine/extension-apk-arm64/extension-apk-manifest.json artifacts/runtime-${{ github.run_id }}-${{ github.run_attempt }}/
+          cp builds/engine/extension-apk-arm64/host.properties artifacts/runtime-${{ github.run_id }}-${{ github.run_attempt }}/
+          mkdir -p artifacts/loader-${{ github.run_id }}-${{ github.run_attempt }}
+          version=$(python tools/build/version.py --field version_name)
+          cp "builds/cem-module/cem-loader-$version-release.apk" artifacts/loader-${{ github.run_id }}-${{ github.run_attempt }}/
+          (cd artifacts/runtime-${{ github.run_id }}-${{ github.run_attempt }} && sha256sum * > SHA256SUMS)
+          (cd artifacts/loader-${{ github.run_id }}-${{ github.run_attempt }} && sha256sum * > SHA256SUMS)
+          cat artifacts/runtime-${{ github.run_id }}-${{ github.run_attempt }}/SHA256SUMS artifacts/loader-${{ github.run_id }}-${{ github.run_attempt }}/SHA256SUMS \
             >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: chromorph-production-${{ github.sha }}
-          path: artifacts/runtime-release
+          name: chromorph-development-${{ github.sha }}
+          path: artifacts/runtime-${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: error
           retention-days: 90
 
       - uses: actions/upload-artifact@v4
         with:
           name: chromorph-loader-release-${{ github.sha }}
-          path: artifacts/loader-release
+          path: artifacts/loader-${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: error
           retention-days: 90
 
   acceptance:
     name: Acceptance runtime (test-only, debuggable)
-    if: ${{ inputs.build_acceptance }}
-    runs-on: [self-hosted, linux, x64, chromorph-chromium]
+    needs: production
+    if: inputs.build_acceptance
+    runs-on: [self-hosted, linux, x64, chromorph-chromium, chromorph-general]
     timeout-minutes: 720
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          clean: false
 
       - uses: actions/setup-python@v6
         with:
@@ -152,7 +167,7 @@ jobs:
           python tools/sync/apply_patches.py --verify-applied --stack chromorph-production
           python tools/build/build_extension_apk.py --acceptance \
             --out builds/engine/extension-apk-arm64-acceptance \
-            --jobs "${{ inputs.jobs || '8' }}"
+            --jobs "$NINJA_JOBS"
 
       - name: Verify this is the acceptance artifact, not production
         shell: bash

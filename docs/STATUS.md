@@ -12,7 +12,7 @@
 
 ## 2026-12-18　文档审查、运行时错配与许可证分发义务调研（无新真机）
 
-- [发行准备实测](../artifacts/release-readiness.json)：在新目录构建了 ARM64 双原生库与未绑定的开发签名 Loader（非发行包）。已有 GN 图 17,833 个目标中浏览器产品目标为 0，生成 290 条第三方归属。正式入口缺凭据拒绝；演练因内存和可用磁盘低于锁定要求停止，未构建新版 Runtime。
+- [发行准备实测](../artifacts/release-readiness.json)：本机完整演练因内存和磁盘低于锁定要求停止。独立增量实验使用开发签名重建 `0.1.0-alpha.1` 双 APK，最终绑定、证书、16 KiB 对齐、11 项文件集、加密传输及解密后摘要复验均通过。新 GN 图 17,833 个目标中浏览器产品目标为 0。另用一次性证书重签实际 Runtime，按新 pin 重建并重签 Loader 后配对通过；旧 Loader 与重签包混配被拒绝。未使用正式密钥。
 - **2026-12-18 没有新的真机验证。** 最新的真机证据仍是 2026-12-17 的 Phase 8.6 构建（Stylus 2.4.18 与 Dark Reader 4.9.135 部分兼容，本地 CRX3 安装/更新/权限确认）。目标版本 `0.1.0-alpha.1` 尚未完成正式构建或发行静态配对校验，尚未创建 `v0.1.0-alpha.1` tag，也没有 GitHub Releases 可下载包；`version.json`、版本化 staged `ENGINE_BUILD_ID` 与 `host.properties` 的 `runtime_sha256`（发行静态校验用）属于已准备的构建/发行工程，真机未测。发布流程与签名说明见 [RELEASE.md](RELEASE.md) 与 [SIGNING.md](SIGNING.md)（由发布负责人维护）。
 - **运行时错配只读审查结论**：旧 Phase 8.2–8.6 运行期的 pin 只有包名、action、签名证书摘要、固定 `engine_build_id`（`chromorph-extension-runtime-g5-159`）和协议版本；同签名的旧阶段或验收版运行时可能通过握手。`required_capabilities` 只在 HELLO 中发送，服务端不强制，仅四个桥接点显式门控；确定性失败与暂时失败共用最多 4 次盲重试（2s/5s/15s），耗尽后能力失效直到 Chrome 进程重启；宿主 Chrome 版本无硬门禁（`GenericChromeAdapter` 探测并 fail-closed）；诊断仅日志与 `compatibility.json`。ACL/Binder 鉴权本身 fail-closed。目标版本已准备版本化 build id 与 `runtime_sha256` 供发行静态校验，但运行期 `EngineHostConfig` 仍不读 APK 摘要，静态校验不能替代运行期校验。详见 [Phase 8 身份边界](architecture/phase8-extension-runtime.md#运行时错配与身份边界)。
 - **许可证分发义务调研**：项目为 GPL-3.0-or-later；现有 APK 缺少随包许可证/第三方 notices，`NOTICE` 与 `licenses/SOURCES.json` 只覆盖直接上游，未覆盖 APK 内全部 Chromium 第三方组件、FFmpeg/ICU/Skia 等；公开发布二进制前需补齐逐 APK BOM、许可证文本、对应源码与 LGPL/FFmpeg 合规材料。见 [LICENSE_COMPLIANCE.md](LICENSE_COMPLIANCE.md)。

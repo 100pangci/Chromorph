@@ -1,0 +1,173 @@
+name: Release candidate
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 只演练，不使用正式签名或上传附件
+        type: boolean
+        default: true
+      tag:
+        description: 目标标签（演练时可留空；正式构建必须选择对应的受保护标签）
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromorph-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  identity:
+    if: >-
+      github.repository == '100pangci/Chromorph' &&
+      ((github.ref == 'refs/heads/main' && inputs.dry_run) ||
+       (github.ref_type == 'tag' && github.ref_protected && !github.event.deleted))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      commit: ${{ steps.check.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: check
+        env:
+          READY: ${{ vars.CHROMORPH_RELEASE_READY }}
+          REQUESTED: ${{ inputs.tag }}
+          DRY: ${{ inputs.dry_run && 'yes' || 'no' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$READY" == true ]] || { echo "::error::请先配置隔离 Runner、环境审批和 CHROMORPH_RELEASE_READY"; exit 1; }
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          if [[ "$DRY" == no ]]; then
+            test "$GITHUB_REF_TYPE" = tag
+            test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .protected)" = true
+          fi
+          python3 - <<'PY'
+          import os
+          from tools.build.version import load_version
+          from tools.release.runner import identity
+          product = load_version()
+          tag = 'v' + product.version_name
+          if os.environ['REQUESTED'] not in ('', tag):
+              raise SystemExit('手动输入与产品版本不符')
+          if os.environ['GITHUB_REF_TYPE'] == 'tag' and os.environ['GITHUB_REF_NAME'] != tag:
+              raise SystemExit('触发标签与产品版本不符')
+          commit = identity(tag, product, os.environ['DRY'] == 'yes')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print(f'tag={tag}\ncommit={commit}', file=out)
+          PY
+
+  ci:
+    needs: identity
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: [identity, ci]
+    environment: ${{ inputs.dry_run && 'release-rehearsal' || 'release-signing' }}
+    runs-on: [self-hosted, linux, x64, chromorph-chromium, chromorph-release]
+    timeout-minutes: 720
+    outputs:
+      sums: ${{ steps.seal.outputs.sums }}
+      archive: ${{ steps.seal.outputs.archive }}
+      artifact: ${{ steps.seal.outputs.artifact }}
+    concurrency:
+      group: chromorph-exclusive-builder
+      cancel-in-progress: false
+    env:
+      TAG: ${{ needs.identity.outputs.tag }}
+      OUT: artifacts/release-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.identity.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+          # 专属可信工作区保留已验证的 Chromium 检出及 Ninja 增量缓存。
+          clean: false
+      - name: 无密钥演练
+        if: inputs.dry_run
+        run: python3 -m tools.release.package --dry-run --tag "$TAG" --out "$OUT"
+      - name: 生成签名候选包
+        if: ${{ !inputs.dry_run }}
+        env:
+          CHROMORPH_KEYSTORE: ${{ vars.CHROMORPH_KEYSTORE }}
+          CHROMORPH_KEY_ALIAS: ${{ vars.CHROMORPH_KEY_ALIAS }}
+          CHROMORPH_KEYSTORE_PASSWORD: ${{ secrets.CHROMORPH_KEYSTORE_PASSWORD }}
+          CHROMORPH_KEY_PASSWORD: ${{ secrets.CHROMORPH_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          python3 -m tools.release.package --tag "$TAG" --out "$OUT"
+      - name: 独立复验最终目录
+        if: ${{ !inputs.dry_run }}
+        run: python3 -m tools.release.check --verify "$OUT"
+      - name: 加密传输，禁止公开仓库的 Actions 附件泄露未发布 APK
+        id: seal
+        if: ${{ !inputs.dry_run }}
+        env:
+          TRANSFER_KEY: ${{ secrets.CHROMORPH_TRANSFER_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test "${#TRANSFER_KEY}" -ge 32
+          export GNUPGHOME="$(mktemp -d)"
+          tar -C "$OUT" -cf - . | gpg --batch --no-symkey-cache --pinentry-mode loopback --passphrase-fd 3 \
+            --cipher-algo AES256 --compress-algo none --symmetric -o "$OUT.gpg" 3<<<"$TRANSFER_KEY"
+          echo "sums=$(sha256sum "$OUT/SHA256SUMS" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "archive=$(sha256sum "$OUT.gpg" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "artifact=candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.dry_run }}
+        with:
+          name: candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.OUT }}.gpg
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+
+  draft:
+    needs: [identity, build]
+    if: ${{ !inputs.dry_run && github.ref_type == 'tag' && github.ref_protected }}
+    runs-on: ubuntu-latest
+    environment: release-draft
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.identity.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: artifacts/sealed
+      - name: 校验并解密本次构建附件
+        env:
+          TRANSFER_KEY: ${{ secrets.CHROMORPH_TRANSFER_KEY }}
+          ARCHIVE: ${{ needs.build.outputs.archive }}
+        run: |
+          set -euo pipefail
+          test "${#TRANSFER_KEY}" -ge 32
+          export GNUPGHOME="$(mktemp -d)"
+          files=(artifacts/sealed/*.gpg)
+          test "${#files[@]}" = 1
+          test "$(sha256sum "${files[0]}" | cut -d' ' -f1)" = "$ARCHIVE"
+          mkdir artifacts/candidate
+          gpg --batch --no-symkey-cache --pinentry-mode loopback --passphrase-fd 3 \
+            --decrypt "${files[0]}" 3<<<"$TRANSFER_KEY" | tar -C artifacts/candidate -xf -
+      - name: 仅创建或续传草稿，核对远端附件摘要
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SUMS: ${{ needs.build.outputs.sums }}
+          TAG: ${{ needs.identity.outputs.tag }}
+        run: python3 -m tools.release.draft --tag "$TAG" --folder artifacts/candidate

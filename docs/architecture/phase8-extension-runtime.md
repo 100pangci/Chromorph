@@ -435,7 +435,7 @@ AGENTS.md 新增永久门禁 16：IME、文本选择与无障碍必须走真实 
 
 ### 当前身份链
 
-1. **Loader pin**：构建时 `build_extension_apk.py` 写入 `host.properties`，并在构建模块时嵌入 `assets/engine/host.properties`。最初审查的 Phase 8.2–8.6 构建中字段只有 `package`、`action`、`signer_sha256`、`engine_build_id`、`protocol_version`，生产值为包名 `org.chromorph.extension_runtime`、action `org.chromorph.extension_runtime.IPC`、build id `chromorph-extension-runtime-g5-159`、协议 1。`0.1.0-alpha.1` 的构建脚本准备将 staged `ENGINE_BUILD_ID` 追加产品版本（形式为 `chromorph-extension-runtime-g5-159-0.1.0-alpha.1`，versionCode `524289`），并在 `host.properties` 追加最终运行时 APK 的 `runtime_sha256`；发行静态校验 `tools/release/apk.py::inspect_pair` 设计为核对最终 APK 摘要与该字段。**当前尚未完成正式构建与静态配对校验，未创建 tag 或发布下载包，真机未测。** 缺少或畸形 pin 拒绝绑定；signer 必须为 64 位十六进制。**运行期 `EngineHostConfig` 当前只解析并比较包名、action/signer、`engine_build_id` 与协议版本，不读取 `runtime_sha256`，也不在 Chrome 进程内重新哈希运行时 APK。**
+1. **Loader pin**：构建时 `build_extension_apk.py` 写入 `host.properties`，并在构建模块时嵌入 `assets/engine/host.properties`。最初审查的 Phase 8.2–8.6 构建中字段只有 `package`、`action`、`signer_sha256`、`engine_build_id`、`protocol_version`，生产值为包名 `org.chromorph.extension_runtime`、action `org.chromorph.extension_runtime.IPC`、build id `chromorph-extension-runtime-g5-159`、协议 1。`0.1.0-alpha.1` 的构建脚本已将 staged `ENGINE_BUILD_ID` 追加产品版本（形式为 `chromorph-extension-runtime-g5-159-0.1.0-alpha.1`，versionCode `524289`），并在 `host.properties` 追加最终运行时 APK 的 `runtime_sha256`；发行静态校验 `tools/release/apk.py::inspect_pair` 已在开发签名双包上核对最终 APK 摘要与该字段。**当前尚未完成正式构建与静态配对校验，未创建 tag 或发布下载包，真机未测。** 缺少或畸形 pin 拒绝绑定；signer 必须为 64 位十六进制。**运行期 `EngineHostConfig` 当前只解析并比较包名、action/signer、`engine_build_id` 与协议版本，不读取 `runtime_sha256`，也不在 Chrome 进程内重新哈希运行时 APK。**
 2. **客户端绑定**：`EngineBridge.packagePinned()` 只确认运行时包存在且安装包签名证书摘要等于 pin；`connect()` 用显式 action 和包名绑定 Service。没有运行时版本码、APK 文件摘要、ELF Build ID 或构建风味校验。
 3. **服务端鉴权**：运行时 `ExtensionRuntimeService` 与实际 `EngineIpcService`/`AuthPolicy`/`ClientAcl` 要求正确 action；对确认、安装、内容交换、文档票据等方法按 Binder calling UID 做 ACL（生产 ACL 仅 `com.android.chrome` + 签名，uid 0 拒绝，未知 UID/包/证书不符、ACL 缺失或畸形均拒绝）；每事务再次核验 UID，反向回调只接受运行时 UID。透明边界本身是 fail-closed 的。
 4. **握手**：`IpcPeer` 在每帧检查协议版本；服务端依次校验 authenticator、HELLO `protocol`、HELLO `engine_build_id`、宿主 identity 结构完整性（package、version、process ABI、signer、base/split APK 摘要、native build id、versionCode、provider schema、resolver version、splits）和 resume token；客户端校验 ACK 的 `engine_build_id` 与 `session_id`。`required_capabilities` 只随 HELLO 发送，服务端没有据此拒绝；客户端也没有在 `finishAttachment` 因必需能力缺失而中止握手。
@@ -449,7 +449,7 @@ AGENTS.md 新增永久门禁 16：IME、文本选择与无障碍必须走真实 
 | 调用方不在 ACL、ACL 缺失/畸形、uid 0 | 服务端鉴权失败（`AUTH_DENIED` 或更早的绑定拒绝） | fail-closed，不泄露扩展数据；客户端不会区分确定性拒绝与暂时性失败 |
 | 协议帧版本不符 | `IpcPeer` 抛 `VERSION_MISMATCH`，发 ERROR 帧并关闭 | fail-closed，但客户端再次绑定重试；没有专门提示 |
 | 运行时 `engine_build_id` 不同 | 服务端或客户端抛 `BUILD_MISMATCH` | fail-closed；需要重新构建配对 loader 与运行时；当前同样经过盲重试 |
-| 签名相同但运行时 APK 是旧 Phase、验收版或同签名不同构建 | 旧固定 build id 下 pin 只比签名、build id 与协议，**握手通过**；计划中的 `0.1.0-alpha.1` 产品版本化 build id 在正式构建后将让仅含旧后缀的运行时触发 `BUILD_MISMATCH`，但同版本的验收版或同 build id 不同构建仍通过 | **核心缺口仍在运行期**：loader 无法读取 APK 摘要或区分生产/验收风味；发行静态校验（尚未完成正式执行）可拦截被收入发行流程的错误配对，但不替代运行期校验 |
+| 签名相同但运行时 APK 是旧 Phase、验收版或同签名不同构建 | 旧固定 build id 下 pin 只比签名、build id 与协议，**握手通过**；`0.1.0-alpha.1` 产品版本化 build id 使仅含旧后缀的运行时触发 `BUILD_MISMATCH`，但同版本的验收版或同 build id 不同构建仍通过 | **核心缺口仍在运行期**：loader 无法读取 APK 摘要或区分生产/验收风味；发行静态校验（尚未完成正式执行）可拦截被收入发行流程的错误配对，但不替代运行期校验 |
 | 运行时能力表缺少必需项 | HELLO 携带 `required_capabilities`，但服务端不强制；客户端继续完成 attach 并把能力标为 UNSUPPORTED/DEGRADED | 只有 `ENGINE_EVENT_BROADCAST`、`ENGINE_RUNTIME_MESSAGE`、`ENGINE_EXTENSIONS_PAGE`、`ENGINE_DNR_EVALUATE` 四个桥接点按能力显式门控；其余调用方可能只在请求时收到错误 |
 | 官方 Chrome 升级或换构建 | `GenericChromeAdapter` 仍安装 hooks，能力分别探测；identity 完整即可 attach | 无版本硬门禁；不匹配能力 fail-closed，但 UI 可能仅表现为缺少入口或请求失败 |
 | Host identity 不完整 | 客户端仍注册宿主侧已解析能力并报告；但连接阶段因结构不完整被服务端拒绝 | 不连接到猜测的宿主；其余能力按探测结果继续工作或不支持 |
@@ -464,7 +464,7 @@ AGENTS.md 新增永久门禁 16：IME、文本选择与无障碍必须走真实 
 
 ### 使用与后续要求
 
-在当前版本，安装、更新与排障必须按[安装指南](../INSTALLATION.md)核对同一次构建的 loader 与生产运行时，并确认没有安装验收版或测试驱动；任一侧更新后 force-stop Chrome。`0.1.0-alpha.1` 的构建脚本已准备把产品版本写入发行版 build id 并在 pin 中携带供发行静态校验的 `runtime_sha256`，但尚未正式构建或静态配对，且代码层面的运行期加固方向仍未实现：让 Loader 在设备上校验 APK 摘要/版本或独立构建配对 ID、区分可重试与确定性错配、让必需能力缺失 fail-closed，并增加用户可见诊断；这些尚未实现，且 `0.1.0-alpha.1` 真机未测、当前没有可下载发行包，不应在发布说明中暗示已经解决。
+在当前版本，安装、更新与排障必须按[安装指南](../INSTALLATION.md)核对同一次构建的 loader 与生产运行时，并确认没有安装验收版或测试驱动；任一侧更新后 force-stop Chrome。`0.1.0-alpha.1` 的构建脚本已准备把产品版本写入发行版 build id 并在 pin 中携带供发行静态校验的 `runtime_sha256`，；[增量构建实验](../../artifacts/release-readiness.json)已完成开发签名双包静态配对，但正式构建和真机验证仍未完成，代码层面的运行期加固方向仍未实现：让 Loader 在设备上校验 APK 摘要/版本或独立构建配对 ID、区分可重试与确定性错配、让必需能力缺失 fail-closed，并增加用户可见诊断；这些尚未实现，且 `0.1.0-alpha.1` 真机未测、当前没有可下载发行包，不应在发布说明中暗示已经解决。
 
 ## 构建与复现
 

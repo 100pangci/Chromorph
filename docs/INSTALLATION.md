@@ -60,7 +60,7 @@ python tools/sync/gen_provenance.py --check
 - Loader：`builds/cem-module/cem-loader-0.1.0-alpha.1-release.apk`
 - 运行时 pin：`builds/engine/extension-apk-arm64/host.properties`
 
-`host.properties` 将记录运行时包名、Service action、签名证书 SHA-256、`engine_build_id`、`protocol_version` 与最终运行时 APK 的 `runtime_sha256`，构建模块时作为 `assets/engine/host.properties` 嵌入 loader。`0.1.0-alpha.1` 的构建脚本为 staged `ENGINE_BUILD_ID` 追加产品版本（形式为 `chromorph-extension-runtime-g5-159-0.1.0-alpha.1`），并写入供发行静态校验核对最终 APK 的 `runtime_sha256`；**这些尚未完成正式构建和静态配对，真机未测**。**不要手工编辑 pin 去匹配一个不配对的 APK。** 如使用了自定义发布密钥或独立构建目录，应通过构建系统的参数重新生成两边，并保留构建清单与摘要。
+`host.properties` 记录运行时包名、Service action、签名证书 SHA-256、`engine_build_id`、`protocol_version` 与最终运行时 APK 的 `runtime_sha256`，构建模块时作为 `assets/engine/host.properties` 嵌入 loader。`0.1.0-alpha.1` 的构建脚本为 staged `ENGINE_BUILD_ID` 追加产品版本（形式为 `chromorph-extension-runtime-g5-159-0.1.0-alpha.1`），并写入供发行静态校验核对最终 APK 的 `runtime_sha256`；**这些尚未完成正式构建和静态配对，真机未测**。**不要手工编辑 pin 去匹配一个不配对的 APK。** 如使用了自定义发布密钥或独立构建目录，应通过构建系统的参数重新生成两边，并保留构建清单与摘要。
 
 构建完成后，至少核对：
 
@@ -80,7 +80,7 @@ sha256sum build-dir/ChromorphExtensionRuntime.apk
 
 ### 为什么必须手工确认配对
 
-运行期握手只校验运行时**包名、签名、`engine_build_id` 与协议版本**，不读取 `host.properties` 的 `runtime_sha256`，也没有独立校验运行时 APK 的 `versionCode` 或构建风味。`0.1.0-alpha.1` 的构建脚本准备让 build id 追加产品版本，并由发行静态校验（`tools/release/apk.py`）核对 `runtime_sha256` 与最终 APK；但该版本**尚未完成正式构建与静态配对，无 tag/下载包，且真机未测**，即使将来静态通过也**没有在设备运行时补上 APK 摘要校验**。仍需注意：
+运行期握手只校验运行时**包名、签名、`engine_build_id` 与协议版本**，不读取 `host.properties` 的 `runtime_sha256`，也没有独立校验运行时 APK 的 `versionCode` 或构建风味。`0.1.0-alpha.1` 的构建脚本让 build id 追加产品版本，并由发行静态校验（`tools/release/apk.py`）核对 `runtime_sha256` 与最终 APK；但该版本**尚未完成正式构建与静态配对，无 tag/下载包，且真机未测**，即使将来静态通过也**没有在设备运行时补上 APK 摘要校验**。仍需注意：
 
 - 同签名的验收版运行时若使用相同版本号/build id，仍可能通过运行期握手；发行静态校验只能拦截被收入发布流程的错误配对；
 - 同签名的旧版本若 build id 只有旧后缀，会在新 loader 上触发 `BUILD_MISMATCH`；但不要依赖这一现象替代安装前核对；

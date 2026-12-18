@@ -14,6 +14,8 @@ Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩�
 >
 > [安装指南](docs/INSTALLATION.md) · [项目状态](docs/STATUS.md) · [兼容性矩阵](docs/COMPATIBILITY.md) · [真机证据](artifacts/official-chrome-g82-159-device.json)
 >
+> 开发签名双 APK 已通过[增量构建与配对实验](artifacts/release-readiness.json)，不是正式候选包。
+>
 > **发布入口（待发布）：** 目标版本 **`0.1.0-alpha.1`**。正式发布后将通过 [GitHub Releases](https://github.com/100pangci/Chromorph/releases) 提供带 `SHA256SUMS` 的发布包和发布说明；发布流程见 [docs/RELEASE.md](docs/RELEASE.md)，签名与校验见 [docs/SIGNING.md](docs/SIGNING.md)，安装步骤见 [docs/INSTALLATION.md](docs/INSTALLATION.md)。**当前尚未完成正式构建与发行静态配对校验，尚未创建 `v0.1.0-alpha.1` tag，也尚无 GitHub Releases 可下载包；该版本真机未测。** 下面的真机证据对应此前的 Phase 8.6 构建；目前请按安装指南自行构建。
 
 <a name="guide-1"></a>
@@ -113,7 +115,7 @@ python tools/sync/gen_provenance.py --check
 - 扩展系统在官方手机 Chrome 中不存在；生产路线是独立扩展运行时 + 鉴权 IPC（Phase 8；Phase 7 的 EngineHost 方案 B 为历史基线），不是把引擎 `.so` 塞进 Chrome。官方 Chrome 不导出引擎所需的 C++ 符号，独立 .so 接入已被实测否决；
 - 官方 Chrome 上已有扩展工具栏入口、扩展菜单与 action 按钮/badge（G6）；action Popup 与 `chrome://extensions` 由独立运行时渲染真实上游页面，像素与输入经 Surface/事件通道接入 Chrome 标签内容区域（G7，真机通过）；Back 键保持 Chrome 自身行为，不额外劫持。Phase 8.6 已提供扩展菜单内的“安装或更新 CRX 扩展程序”、系统文件选择器、上游权限确认框与本地更新流程；商店一键安装、后台自动检查和批量更新尚未接入；
 - 内容脚本只覆盖普通标签的主文档和静态声明的隔离脚本。执行发生在提交校验之后，不能保证早于网页首段脚本。已测公网 HTTPS 主文档（Stylus）、受控 HTTP 主文档（Dark Reader）和带同进程 `srcdoc` 子框架的页面枚举；Stylus 2.4.18 与 Dark Reader 4.9.135 都只记作**部分兼容**，详见[兼容性矩阵](docs/COMPATIBILITY.md)。尚未验证所有网站、子框架注入、MAIN world、`document_idle`、动态注册、跨扩展外部消息和完整编辑器选项；uBlock Origin Lite、AdGuard、Tampermonkey 和 Bitwarden 尚未完成原包验收；
-- 标签事件中的 `windowId` 仍为 `-1`、`isWindowClosing` 为 `false`（只读标签/窗口查询另行使用 Chrome 的 Android 任务 ID）。页面桥只对新文档注入，已打开页面需要重载。DNR 执行范围目前限定在回环地址，多扩展同时匹配时取首个动作。`0.1.0-alpha.1` 的构建脚本准备在 staged `ENGINE_BUILD_ID` 追加产品版本，并让 `host.properties` 携带 `runtime_sha256` 供发行静态校验绑定最终运行时 APK；**尚未完成正式构建与静态配对，无 tag/下载包，且该版本真机未测**。运行期 Loader 仍只校验证书、包名、`engine_build_id` 与协议，不读取 APK 摘要，因此安装或更新任一侧 APK 后仍需按[安装指南](docs/INSTALLATION.md)核对配对并 force-stop Chrome；
+- 标签事件中的 `windowId` 仍为 `-1`、`isWindowClosing` 为 `false`（只读标签/窗口查询另行使用 Chrome 的 Android 任务 ID）。页面桥只对新文档注入，已打开页面需要重载。DNR 执行范围目前限定在回环地址，多扩展同时匹配时取首个动作。`0.1.0-alpha.1` 的构建脚本在 staged `ENGINE_BUILD_ID` 追加产品版本，并让 `host.properties` 携带 `runtime_sha256` 供发行静态校验绑定最终运行时 APK；**尚未完成正式构建与静态配对，无 tag/下载包，且该版本真机未测**。运行期 Loader 仍只校验证书、包名、`engine_build_id` 与协议，不读取 APK 摘要，因此安装或更新任一侧 APK 后仍需按[安装指南](docs/INSTALLATION.md)核对配对并 force-stop Chrome；
 - 模块 APK 默认不打包 `libcem_engine.so`；只有显式 staging 引擎产物与清单（`tools/build/build_module.py --engine-dir`）的历史路径才会打包，默认不打包时不冒充已打包。生产扩展能力来自独立扩展运行时 `org.chromorph.extension_runtime` 的鉴权 IPC 会话（Phase 7 的 EngineHost 为历史基线）；
 - Windows 上只能构建 LSPosed 模块与原生 loader；
 - 按 GPL-3.0-or-later 分发，**不提供任何担保**。二进制分发的第三方许可证与对应源码材料尚未补齐；公开发布 APK 前请先完成[许可证与分发义务](docs/LICENSE_COMPLIANCE.md)中的清单。

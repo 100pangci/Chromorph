@@ -67,6 +67,7 @@ jobs:
   # resources are insufficient instead of dying three hours in.
   # ---------------------------------------------------------------------
   preflight:
+    if: github.ref == 'refs/heads/main' && (inputs.runner_group == '' || inputs.runner_group == 'chromorph-reference')
     name: preflight (${{ inputs.mode }}, ${{ inputs.abi }})
     runs-on: ${{ inputs.runner_group != '' && inputs.runner_group || 'ubuntu-latest' }}
     timeout-minutes: 20
@@ -76,6 +77,8 @@ jobs:
       checkout_tag: ${{ steps.pins.outputs.tag }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v6
         with:
@@ -95,7 +98,6 @@ jobs:
               fh.write(f"tag={ch['tag']}\n")
           print("chromium", ch["tag"], ch["commit"])
           EOF
-          echo "::notice::engine source is pinned to ${{ steps.pins.outputs.tag }} (${{ steps.pins.outputs.commit }})"
 
       - name: Check runner resources
         id: decide
@@ -163,6 +165,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v6
         with:
@@ -218,6 +222,8 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v6
         with:
@@ -340,6 +346,8 @@ jobs:
     timeout-minutes: 480
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v6
         with:

@@ -1,13 +1,15 @@
 """无 SDK 的发行门禁测试；真实签名回归另见 test_signing.py。"""
 from pathlib import Path
 import sys
+import os
+import json
 import tempfile
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tools.build import version
-from tools.release import apk, bundle, check, evidence, package, runner
+from tools.release import apk, bundle, check, draft, evidence, package, runner
 
 
 class ReleaseTests(unittest.TestCase):
@@ -40,7 +42,7 @@ class ReleaseTests(unittest.TestCase):
         (self.folder / bundle.APKS['runtime']).write_bytes(b'tampered')
         with self.assertRaises(ValueError):
             self.verify()
-        (self.folder / 'SHA256SUMS').write_text(bundle.sums(self.folder))
+        (self.folder / 'SHA256SUMS').write_bytes(bundle.sums(self.folder).encode())
         with self.assertRaises(ValueError):
             self.verify()
 
@@ -78,6 +80,55 @@ class ReleaseTests(unittest.TestCase):
             apk.components('E: application (line=1)\n  E: activity (line=2)', 'loader')
         with self.assertRaises(ValueError):
             apk.properties(b'a=b\na=c')
+
+    def test_draft_retry(self):
+        commit = 'c' * 40
+        existing = {'name': 'LICENSE', 'state': 'uploaded', 'digest': 'sha256:' + 'a' * 64}
+        release = dict(draft=True, tag_name=self.tag, target_commitish=commit, prerelease=True, assets=[existing])
+        files = {'LICENSE': 'a' * 64, 'NOTICE': 'b' * 64}
+        self.assertEqual(draft.missing(release, self.tag, commit, True, files), ['NOTICE'])
+        for change in (dict(draft=False), dict(prerelease=False), dict(target_commitish='main'),
+                       dict(assets=[dict(existing, digest=None)]), dict(assets=[dict(existing, name='extra')])):
+            with self.assertRaises(ValueError):
+                draft.missing({**release, **change}, self.tag, commit, True, files)
+
+    def test_draft_upload(self):
+        commit = 'c' * 40
+        manifest = self.folder / 'build-manifest.json'
+        data = json.loads(manifest.read_bytes())
+        data.update(dry_run=False, build={'run': '42', 'gates': {'ok': True}})
+        bundle.write_json(manifest, data)
+        sums = self.folder / 'SHA256SUMS'
+        sums.write_bytes(bundle.sums(self.folder).encode())
+        release = dict(id=1, draft=True, tag_name=self.tag, target_commitish=commit,
+                       prerelease=not self.v.is_stable, assets=[], html_url='mock')
+        def command(*args):
+            self.assertEqual(args[0], 'release')
+            if args[1] == 'create':
+                self.assertIn('--draft', args)
+                self.assertEqual('--prerelease' in args, not self.v.is_stable)
+            else:
+                self.assertEqual(args[1], 'upload')
+                path = Path(args[3])
+                release['assets'].append(dict(name=path.name, state='uploaded', digest='sha256:' + bundle.digest(path)))
+        with patch.dict(os.environ, GITHUB_REPOSITORY=draft.REPO, GITHUB_REF='refs/tags/' + self.tag, GITHUB_RUN_ID='42'), \
+                patch.object(runner, 'identity', return_value=commit), patch.object(package, 'production_pins', return_value=self.pins), \
+                patch.object(draft, 'existing', side_effect=[None, release, release]), patch.object(draft, 'gh', side_effect=command) as gh, \
+                patch.object(draft, 'api', side_effect=lambda path: {'sha': commit} if path.startswith('commits/') else release):
+            draft.upload(self.folder, self.tag, bundle.digest(sums))
+            draft.upload(self.folder, self.tag, bundle.digest(sums))
+            self.assertEqual(gh.call_count, len(bundle.FILES) + 2)
+
+    def test_workflow_permissions(self):
+        text = (runner.ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8')
+        before, publish = text.split('\n  draft:\n')
+        self.assertNotIn('contents: write', before)
+        self.assertEqual(publish.count('contents: write'), 1)
+        self.assertNotIn('CHROMORPH_KEYSTORE_PASSWORD', publish)
+        self.assertNotIn('pull_request', text)
+        self.assertIn('github.ref_protected', before)
+        self.assertIn('!inputs.dry_run', publish)
+        self.assertIn('persist-credentials: false', publish)
 
     def test_update_channels(self):
         tag = 'v0.2.0-rc.1'
