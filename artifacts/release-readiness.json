@@ -19,7 +19,9 @@
     "upstream_verified": true,
     "gn_existing_graph": "17833 targets, 0 browser product targets",
     "notices_existing_graph": 290,
-    "release_unit_tests": 10
+    "release_unit_tests": 11,
+    "actionlint": "1.7.12",
+    "remote_ci": "https://github.com/100pangci/Chromorph/actions/runs/50214459218"
   },
   "local_loader_only": {
     "mode": "release-code-development-signature-no-runtime-pin",
@@ -171,6 +173,8 @@
       "python": "3.15.3"
     },
     "temporary_key_resign_and_rebind": true,
-    "stale_binding_rejected": true
+    "stale_binding_rejected": true,
+    "independent_sdk_verify": true,
+    "rejected_by_production_pins": true
   }
 }

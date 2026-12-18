@@ -8,6 +8,7 @@ import platform
 import re
 import shutil
 import subprocess
+import tempfile
 
 from tools.lib import cem_common as cc
 from tools.release.bundle import digest
@@ -94,9 +95,17 @@ def workspace(inputs):
     with (SRC / '.git/chromorph-release.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         stamp = OUT / '.chromorph-cache'
+        if OUT.is_symlink() or stamp.is_symlink():
+            raise ValueError('不允许符号链接缓存')
         if OUT.exists() and any(OUT.iterdir()) and (not stamp.is_file() or stamp.read_text() != inputs['cache_key']):
-            raise ValueError('未知或失效的增量缓存，请换用干净的专用工作区')
+            if not (OUT / '.chromorph-managed').is_file():
+                raise ValueError('未知增量缓存，请换用干净的专用工作区')
+            quarantine = Path(tempfile.mkdtemp(prefix='invalid-cache-', dir=OUT.parent))
+            OUT.rename(quarantine / OUT.name)
+            print('已隔离失效的发行缓存：', quarantine.name)
+
         OUT.mkdir(parents=True, exist_ok=True)
+        (OUT / '.chromorph-managed').touch()
         stamp.unlink(missing_ok=True)
         yield
         stamp.write_text(inputs['cache_key'])

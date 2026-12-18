@@ -269,7 +269,8 @@ def contains_test_socket(archive: zipfile.ZipFile, name: str) -> bool:
 
 def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
                       allow_debuggable: bool = False,
-                      version: build_version.BuildVersion | None = None) -> dict:
+                      version: build_version.BuildVersion | None = None, *,
+                      aapt2: Path | None = None) -> dict:
     """不依赖设备的 APK 结构校验，作为制品证据写入 manifest。
 
     Fail-closed: aapt2 is required. An absent tool used to leave the manifest
@@ -287,8 +288,8 @@ def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
         "assets/icudtl.dat",
         "assets/snapshot_blob_64.bin",
     )
-    aapt2 = (source / "third_party/android_sdk/public/build-tools/37.0.0"
-             / "aapt2")
+    if aapt2 is None:
+        aapt2 = source / "third_party/android_sdk/public/build-tools/37.0.0/aapt2"
     if not aapt2.is_file():
         raise cc.CemError(f"APK 静态校验缺少 aapt2: {cc.rel(aapt2)}")
     badging = subprocess.run(

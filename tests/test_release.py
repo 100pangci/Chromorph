@@ -119,6 +119,27 @@ class ReleaseTests(unittest.TestCase):
             draft.upload(self.folder, self.tag, bundle.digest(sums))
             self.assertEqual(gh.call_count, len(bundle.FILES) + 2)
 
+    @unittest.skipUnless(sys.platform.startswith('linux'), '专属 Linux 构建机')
+    def test_cache_recovery(self):
+        src = self.folder / 'src'
+        (src / '.git').mkdir(parents=True)
+        out = self.folder / 'gn'
+        with patch.object(runner, 'SRC', src), patch.object(runner, 'OUT', out), \
+                patch.object(runner.cc, 'load_lock', return_value={'toolchain': {'engine_build_host': {'min_requirements': {}}}}), \
+                patch.object(runner.platform, 'machine', return_value='x86_64'):
+            with self.assertRaises(RuntimeError):
+                with runner.workspace({'cache_key': 'one'}):
+                    (out / 'partial').touch()
+                    raise RuntimeError('模拟中断')
+            with runner.workspace({'cache_key': 'one'}):
+                self.assertFalse((out / 'partial').exists())
+                (out / 'successful').touch()
+            with runner.workspace({'cache_key': 'one'}):
+                self.assertTrue((out / 'successful').exists())
+            with runner.workspace({'cache_key': 'two'}):
+                self.assertFalse((out / 'successful').exists())
+            self.assertEqual(len(list(self.folder.glob('invalid-cache-*'))), 2)
+
     def test_workflow_permissions(self):
         text = (runner.ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8')
         before, publish = text.split('\n  draft:\n')
@@ -129,6 +150,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('github.ref_protected', before)
         self.assertIn('!inputs.dry_run', publish)
         self.assertIn('persist-credentials: false', publish)
+        self.assertLess(publish.index('tools.release.check --verify'), publish.index('GH_TOKEN:'))
 
     def test_update_channels(self):
         tag = 'v0.2.0-rc.1'

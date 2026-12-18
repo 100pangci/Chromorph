@@ -96,7 +96,7 @@ def inspect_pair(runtime_apk, loader, version_name, version_code, pins):
                     raise ValueError('Runtime DEX 缺少版本化身份')
                 if properties(z.read('assets/engine-host/acl.properties')) != ACL:
                     raise ValueError('非官方 Chrome ACL')
-                runtime.apk_static_checks(path, runtime.cc.UPSTREAM_DIR / 'chromium/src', version=product)
+                runtime.apk_static_checks(path, runtime.cc.UPSTREAM_DIR / 'chromium/src', version=product, aapt2=tc.aapt2)
             else:
                 if not z.read('assets/xposed_init').strip():
                     raise ValueError('Loader 缺少 Xposed 入口')

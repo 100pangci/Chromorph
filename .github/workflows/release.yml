@@ -93,6 +93,13 @@ jobs:
           persist-credentials: false
           # 专属可信工作区保留已验证的 Chromium 检出及 Ninja 增量缓存。
           clean: false
+      - name: 保留本次构建独占的输出路径
+        id: reserve
+        run: |
+          set -euo pipefail
+          test ! -e "$OUT" && test ! -L "$OUT" || exit 1
+          test ! -e "$OUT.gpg" && test ! -L "$OUT.gpg" || exit 1
+          echo 'reserved=true' >> "$GITHUB_OUTPUT"
       - name: 无密钥演练
         if: inputs.dry_run
         run: python3 -m tools.release.package --dry-run --tag "$TAG" --out "$OUT"
@@ -133,6 +140,20 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
+      - name: 清理本次构建的临时输出，不触碰其他目录
+        if: always() && steps.reserve.outputs.reserved == 'true'
+        run: |
+          set -euo pipefail
+          test "$OUT" = "artifacts/release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          python3 - <<'PY'
+          import os, shutil
+          from pathlib import Path
+          out = Path(os.environ['OUT'])
+          if out.exists() and not out.is_symlink():
+              shutil.rmtree(out)
+          out.with_suffix('.gpg').unlink(missing_ok=True)
+          PY
+
   draft:
     needs: [identity, build]
     if: ${{ !inputs.dry_run && github.ref_type == 'tag' && github.ref_protected }}
@@ -165,6 +186,8 @@ jobs:
           mkdir artifacts/candidate
           gpg --batch --no-symkey-cache --pinentry-mode loopback --passphrase-fd 3 \
             --decrypt "${files[0]}" 3<<<"$TRANSFER_KEY" | tar -C artifacts/candidate -xf -
+      - name: 在独立宿主复验证书、绑定、来源和门禁，不提供写令牌
+        run: python3 -m tools.release.check --verify artifacts/candidate
       - name: 仅创建或续传草稿，核对远端附件摘要
         env:
           GH_TOKEN: ${{ github.token }}
