@@ -18,7 +18,7 @@
 
 1. 先合并审核过的发行分支，保护 `main` 和 `v*` 标签（限制创建、更新、删除和绕过权限）。标签必须指向 `origin/main` 历史中的提交。普通 push、PR 和同步 PR 不进入发行作业。禁止将生产 Runner 直接暴露给公开仓库任意工作流；必须在平台或外部调度层限制为批准的工作流和受保护 ref，无法做到时不要注册。标签只是路由，不是访问控制。
 2. 发行构建使用 `self-hosted, linux, x64, chromorph-chromium, chromorph-release`，仅限受控专用机。常规矩阵、同步和开发构建使用另一个 `chromorph-general` 标签，历史参考使用 `chromorph-reference`，不得混用。检出前准备受信任的锁定源码、补丁、工具链和独立的 `builds/`，禁止将其他任务的工作区传入。需要 Python ≥3.11、GnuPG、GNU tar。工作流结束时清理本次候选目录与密文；异常断电等情况仍须由专机管理器销毁临时工作区及密钥挂载，缓存只能保留审批的输入和增量对象。
-3. 建立 `release-rehearsal`（无密钥）、`release-signing`、`release-draft`。后两者只允许受保护的 `v*` 标签并要求独立审批。签名环境按 [SIGNING.md](SIGNING.md) 配置同名路径/别名变量和密码 Secrets。两端用相同独立随机 `CHROMORPH_TRANSFER_KEY` 环境 Secret（至少 32 位、无换行），不能复用签名密码。公开仓库的 Actions Artifact 仅传加密归档，保留 3 天；摘要通过作业输出独立传递。确认限制已生效后才设仓库变量 `CHROMORPH_RELEASE_READY=true`。
+3. 建立 `release-rehearsal`（无密钥）、`release-signing`、`release-draft`。后两者只允许受保护的 `v*` 标签，签名和草稿作业各需一次人工审批。指定审批人可以批准自己触发的工作流，管理员不能跳过审批。审批草稿不代表批准公开发行。签名环境按 [SIGNING.md](SIGNING.md) 配置同名路径/别名变量和密码 Secrets。两端用相同独立随机 `CHROMORPH_TRANSFER_KEY` 环境 Secret（至少 32 位、无换行），不能复用签名密码。公开仓库的 Actions Artifact 仅传加密归档，保留 3 天；摘要通过作业输出独立传递。确认限制已生效后才设仓库变量 `CHROMORPH_RELEASE_READY=true`。
 4. 在 `main` 上手动执行 dry-run，默认开启；只在完成审核、签名准备和演练后才允许维护者创建受保护版本标签。推送该标签或手动选择该标签并取消 dry-run 进入正式构建。仅 `draft` 作业有内容写入权限，解密后由独立宿主的 Android SDK 复验双包，再向上传步骤提供令牌。失败时优先重跑失败作业以使用原构建附件；对已存在草稿仅补齐缺失附件，现有摘要不同、缺失或已公开均停止，不能覆盖。若中断遗留 `starter` 空附件，人工确认仍为草稿并只移除失败占位后重试。不同构建尝试的元数据会变化，不要将两次构建混在同一草稿。
 5. 草稿不代表可发布。完成下方真机、许可证和人工复核后，还需单独批准首发；没有任何自动公开步骤。
 
