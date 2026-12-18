@@ -14,7 +14,7 @@ Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩�
 >
 > [安装指南](docs/INSTALLATION.md) · [项目状态](docs/STATUS.md) · [兼容性矩阵](docs/COMPATIBILITY.md) · [真机证据](artifacts/official-chrome-g82-159-device.json)
 >
-> 此前 `0.1.0-alpha.1` 开发签名双 APK 已通过[增量构建与配对实验](artifacts/release-readiness.json)，不是正式候选包。
+> `0.9.0-alpha.1` 开发签名双 APK 已通过[增量构建与配对实验](artifacts/release-0.9.0-alpha.1.json)，不是正式候选包。
 >
 > **发布入口（待发布）：** 目标版本 **`0.9.0-alpha.1`**。正式发布后将通过 [GitHub Releases](https://github.com/100pangci/Chromorph/releases) 提供带 `SHA256SUMS` 的发布包和发布说明；发布流程见 [docs/RELEASE.md](docs/RELEASE.md)，签名与校验见 [docs/SIGNING.md](docs/SIGNING.md)，安装步骤见 [docs/INSTALLATION.md](docs/INSTALLATION.md)。**当前尚未完成正式构建与发行静态配对校验，尚未创建 `v0.9.0-alpha.1` tag，也尚无 GitHub Releases 可下载包；该版本真机未测。** 下面的真机证据对应此前的 Phase 8.6 构建；目前请按安装指南自行构建。
 
