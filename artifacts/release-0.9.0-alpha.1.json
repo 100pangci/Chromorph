@@ -1,0 +1,141 @@
+{
+  "schema": 1,
+  "commit": "67c25c23b4254f240215712a05d3f6aff70eb83d",
+  "version": "0.9.0-alpha.1",
+  "version_code": 4718593,
+  "abi": "arm64-v8a",
+  "apks": {
+    "binding": {
+      "action": "org.chromorph.extension_runtime.IPC",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "package": "org.chromorph.extension_runtime",
+      "protocol_version": "1",
+      "runtime_sha256": "bbd52e45085d41d50ab7c8f0644a0f8d7ab1961a04dfb2e26c35d62044bf2858",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0"
+    },
+    "loader": {
+      "bytes": 552202,
+      "debuggable": false,
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "c156dc9f2f8f863c77013e6ecf4048ef9701b390",
+        "lib/arm64-v8a/libcem_loader.so": "548e53a689a92dba3156ee87742e353fe440b488"
+      },
+      "launchable_activity": false,
+      "package": "org.cem.loader",
+      "schemes": [
+        "v3"
+      ],
+      "sha256": "18f1995df84fe6e7b8a75be37358b3a3bf4ff7a9d21a40cd933cd84e09fb56dc",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1"
+    },
+    "runtime": {
+      "bytes": 213202627,
+      "debuggable": false,
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "9a909d050af2aab5"
+      },
+      "launchable_activity": false,
+      "package": "org.chromorph.extension_runtime",
+      "schemes": [
+        "v2"
+      ],
+      "sha256": "bbd52e45085d41d50ab7c8f0644a0f8d7ab1961a04dfb2e26c35d62044bf2858",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1"
+    }
+  },
+  "ipc_protocol": 1,
+  "apk_sha256": {
+    "Chromorph-LSPosed-arm64.apk": "18f1995df84fe6e7b8a75be37358b3a3bf4ff7a9d21a40cd933cd84e09fb56dc",
+    "ChromorphExtensionRuntime-arm64.apk": "bbd52e45085d41d50ab7c8f0644a0f8d7ab1961a04dfb2e26c35d62044bf2858"
+  },
+  "distribution_ready": false,
+  "signing": "development",
+  "device_acceptance": "untested",
+  "production_pins_rejected": true,
+  "checksums_verified": 10,
+  "upstream_checks": 15,
+  "tests": {
+    "failures": 0,
+    "skipped": 3,
+    "signing_groups_passed": 5
+  },
+  "gates": {
+    "generated_by": "tools/analysis/architecture_gates.py",
+    "ok": true,
+    "results": [
+      {
+        "detail": "",
+        "gate": "no build script applies patches",
+        "ok": true
+      },
+      {
+        "detail": "280 modified tracked files, all covered by stack manifests",
+        "gate": "upstream modifications are declared",
+        "ok": true
+      },
+      {
+        "detail": "8 patches",
+        "gate": "production stack excludes legacy and test entries",
+        "ok": true
+      },
+      {
+        "detail": "",
+        "gate": "production safety defaults",
+        "ok": true
+      },
+      {
+        "detail": "17833 targets, 0 browser product targets",
+        "gate": "production GN closure has no browser product target",
+        "ok": true
+      },
+      {
+        "detail": "",
+        "gate": "management page stays a host NativePage",
+        "ok": true
+      },
+      {
+        "detail": "",
+        "gate": "no fixed time-window navigation guessing",
+        "ok": true
+      },
+      {
+        "detail": "",
+        "gate": "host discovery never uses an unverified candidate",
+        "ok": true
+      },
+      {
+        "detail": "",
+        "gate": "navigation and document identity are not URLs",
+        "ok": true
+      },
+      {
+        "detail": "",
+        "gate": "permission decisions stay fail-closed",
+        "ok": true
+      },
+      {
+        "detail": "",
+        "gate": "remote page interaction stays on the native pipeline",
+        "ok": true
+      },
+      {
+        "detail": "15 components",
+        "gate": "provenance manifest is current",
+        "ok": true
+      }
+    ],
+    "schema_version": 1,
+    "strict": true
+  },
+  "remote_preflight": {
+    "url": "https://github.com/100pangci/Chromorph/actions/runs/50217892255",
+    "ref": "main",
+    "status": "failed",
+    "reason": "CHROMORPH_RELEASE_READY not configured"
+  },
+  "local_preflight": "insufficient RAM and disk"
+}

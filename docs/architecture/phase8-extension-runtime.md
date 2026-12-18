@@ -13,7 +13,7 @@
 | `SERVICE_ONLY_RUNTIME_APK`（NATIVE_SMOKE_HOST 变体） | `//engine/extension_apk:chromorph_extension_runtime_apk` | 无 Activity 的 Service-only APK；真实 BrowserContext、ExtensionSystem、Registry、javaless sandboxed renderer、MV3 Service Worker、storage 与 DNR。G3 真机 14/14，G4 真机 19/19，G5 官方 Chrome M2–M9 102/102 + M3b 5/5，静态 15/15；Phase 8.6 生产版在真机完成本地 CRX3 安装、确认、更新、权限重授权与管理 |
 | `TEST_DRIVER` | `tests/run_extension_runtime_smoke.py`、`tests/run_extension_apk_smoke.py`、`tests/run_extension_g4_smoke.py` 及既有 `tests/*-acceptance/` | 新驱动验证当前独立制品，既有驱动保留参考行为合同 |
 
-当前生产目标已完成**原生 manifest 核心**并封装为 Service-only APK（G3），并在 G4 接入真实无 JVM 的 sandboxed extension renderer、MV3 Service Worker、`storage.local` 与 declarativeNetRequest 静态规则：G3 真机 14/14、G4 真机 19/19，静态证据 15/15。官方 Chrome Loader、扩展消息、页面承载、UI 嫁接、隔离内容脚本与本地安装/更新已在 G5–G8 及 Phase 8.2–8.6 完成真机闭环；Phase 8.6 已提供文件选择器和上游权限/更新确认 UI，商店一键安装、CWS 下载后端与自动更新仍未接入。目标版本 `0.1.0-alpha.1` 的发行工程尚未完成正式构建与静态配对校验，也未创建 tag 或发布下载包，真机未测。运行时与本机 APK 的配对/错配边界见下方同名章节；Phase 7 完整 EngineHost 继续承担历史基线的角色。 [Phase 7 架构与证据](engine-host-graft.md)
+当前生产目标已完成**原生 manifest 核心**并封装为 Service-only APK（G3），并在 G4 接入真实无 JVM 的 sandboxed extension renderer、MV3 Service Worker、`storage.local` 与 declarativeNetRequest 静态规则：G3 真机 14/14、G4 真机 19/19，静态证据 15/15。官方 Chrome Loader、扩展消息、页面承载、UI 嫁接、隔离内容脚本与本地安装/更新已在 G5–G8 及 Phase 8.2–8.6 完成真机闭环；Phase 8.6 已提供文件选择器和上游权限/更新确认 UI，商店一键安装、CWS 下载后端与自动更新仍未接入。目标版本 `0.9.0-alpha.1` 的发行工程尚未完成正式构建与静态配对校验，也未创建 tag 或发布下载包，真机未测。运行时与本机 APK 的配对/错配边界见下方同名章节；Phase 7 完整 EngineHost 继续承担历史基线的角色。 [Phase 7 架构与证据](engine-host-graft.md)
 
 ### 嫁接形态
 
@@ -434,6 +434,8 @@ AGENTS.md 新增永久门禁 16：IME、文本选择与无障碍必须走真实 
 本节记录 2026-12-18 对 Loader、运行时、宿主适配器和 IPC 代码的只读审查结论。它不改变既有真机记录，也不把尚无自动测试覆盖的缺口写成已完成。
 
 ### 当前身份链
+
+新版 `0.9.0-alpha.1` 已从实际开发签名 APK 核对版本化握手标识 `chromorph-extension-runtime-g5-159-0.9.0-alpha.1`、协议 1 与 Runtime 摘要；以下旧版配对记录仅为历史基线。
 
 1. **Loader pin**：构建时 `build_extension_apk.py` 写入 `host.properties`，并在构建模块时嵌入 `assets/engine/host.properties`。最初审查的 Phase 8.2–8.6 构建中字段只有 `package`、`action`、`signer_sha256`、`engine_build_id`、`protocol_version`，生产值为包名 `org.chromorph.extension_runtime`、action `org.chromorph.extension_runtime.IPC`、build id `chromorph-extension-runtime-g5-159`、协议 1。`0.1.0-alpha.1` 的构建脚本已将 staged `ENGINE_BUILD_ID` 追加产品版本（形式为 `chromorph-extension-runtime-g5-159-0.1.0-alpha.1`，versionCode `524289`），并在 `host.properties` 追加最终运行时 APK 的 `runtime_sha256`；发行静态校验 `tools/release/apk.py::inspect_pair` 已在开发签名双包上核对最终 APK 摘要与该字段。**当前尚未完成正式构建与静态配对校验，未创建 tag 或发布下载包，真机未测。** 缺少或畸形 pin 拒绝绑定；signer 必须为 64 位十六进制。**运行期 `EngineHostConfig` 当前只解析并比较包名、action/signer、`engine_build_id` 与协议版本，不读取 `runtime_sha256`，也不在 Chrome 进程内重新哈希运行时 APK。**
 2. **客户端绑定**：`EngineBridge.packagePinned()` 只确认运行时包存在且安装包签名证书摘要等于 pin；`connect()` 用显式 action 和包名绑定 Service。没有运行时版本码、APK 文件摘要、ELF Build ID 或构建风味校验。

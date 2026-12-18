@@ -10,10 +10,14 @@
 
 本报告只记录**已经发生并被验证**的事实。未完成项明确标注，不以推测代替。
 
+## v0.9.0-alpha.1 发行准备（未发布）
+
+[本次实验记录](../artifacts/release-0.9.0-alpha.1.json)：开发签名 ARM64 双 APK（4718593）已完成增量构建、绑定及目录摘要复验，正式证书校验正确拒绝。无本版真机结果。本地完整演练因内存与磁盘不足停止；[main 上的发行预检](https://github.com/100pangci/Chromorph/actions/runs/50217892255) 在检查 Runner 和环境审批配置时失败，未执行签名或草稿上传。
+
 ## 2026-12-18　文档审查、运行时错配与许可证分发义务调研（无新真机）
 
 - [发行准备实测](../artifacts/release-readiness.json)：本机完整演练因内存和磁盘低于锁定要求停止。独立增量实验使用开发签名重建 `0.1.0-alpha.1` 双 APK，最终绑定、证书、16 KiB 对齐、11 项文件集、加密传输及解密后摘要复验均通过。新 GN 图 17,833 个目标中浏览器产品目标为 0。另用一次性证书重签实际 Runtime，按新 pin 重建并重签 Loader 后配对通过；旧 Loader 与重签包混配被拒绝。未使用正式密钥。
-- **2026-12-18 没有新的真机验证。** 最新的真机证据仍是 2026-12-17 的 Phase 8.6 构建（Stylus 2.4.18 与 Dark Reader 4.9.135 部分兼容，本地 CRX3 安装/更新/权限确认）。目标版本 `0.1.0-alpha.1` 尚未完成正式构建或发行静态配对校验，尚未创建 `v0.1.0-alpha.1` tag，也没有 GitHub Releases 可下载包；`version.json`、版本化 staged `ENGINE_BUILD_ID` 与 `host.properties` 的 `runtime_sha256`（发行静态校验用）属于已准备的构建/发行工程，真机未测。发布流程与签名说明见 [RELEASE.md](RELEASE.md) 与 [SIGNING.md](SIGNING.md)（由发布负责人维护）。
+- **2026-12-18 没有新的真机验证。** 最新的真机证据仍是 2026-12-17 的 Phase 8.6 构建（Stylus 2.4.18 与 Dark Reader 4.9.135 部分兼容，本地 CRX3 安装/更新/权限确认）。目标版本 `0.9.0-alpha.1` 尚未完成正式构建或发行静态配对校验，尚未创建 `v0.1.0-alpha.1` tag，也没有 GitHub Releases 可下载包；`version.json`、版本化 staged `ENGINE_BUILD_ID` 与 `host.properties` 的 `runtime_sha256`（发行静态校验用）属于已准备的构建/发行工程，真机未测。发布流程与签名说明见 [RELEASE.md](RELEASE.md) 与 [SIGNING.md](SIGNING.md)（由发布负责人维护）。
 - **运行时错配只读审查结论**：旧 Phase 8.2–8.6 运行期的 pin 只有包名、action、签名证书摘要、固定 `engine_build_id`（`chromorph-extension-runtime-g5-159`）和协议版本；同签名的旧阶段或验收版运行时可能通过握手。`required_capabilities` 只在 HELLO 中发送，服务端不强制，仅四个桥接点显式门控；确定性失败与暂时失败共用最多 4 次盲重试（2s/5s/15s），耗尽后能力失效直到 Chrome 进程重启；宿主 Chrome 版本无硬门禁（`GenericChromeAdapter` 探测并 fail-closed）；诊断仅日志与 `compatibility.json`。ACL/Binder 鉴权本身 fail-closed。目标版本已准备版本化 build id 与 `runtime_sha256` 供发行静态校验，但运行期 `EngineHostConfig` 仍不读 APK 摘要，静态校验不能替代运行期校验。详见 [Phase 8 身份边界](architecture/phase8-extension-runtime.md#运行时错配与身份边界)。
 - **许可证分发义务调研**：项目为 GPL-3.0-or-later；现有 APK 缺少随包许可证/第三方 notices，`NOTICE` 与 `licenses/SOURCES.json` 只覆盖直接上游，未覆盖 APK 内全部 Chromium 第三方组件、FFmpeg/ICU/Skia 等；公开发布二进制前需补齐逐 APK BOM、许可证文本、对应源码与 LGPL/FFmpeg 合规材料。见 [LICENSE_COMPLIANCE.md](LICENSE_COMPLIANCE.md)。
 - **文档整理**：新增安装指南 [INSTALLATION.md](INSTALLATION.md)，统一旧安装链接；在 README 加入待发布状态下的 GitHub Releases 入口与 RELEASE/SIGNING 链接；为历史 Phase 5/7 结论和限制补充历史适用范围，并同步 Phase 8.2–8.6 的当前能力与限制（第三方扩展仅 Stylus/Dark Reader 部分兼容，子框架/MAIN world/`document_idle`/跨扩展消息/完整编辑器选项/商店安装/自动更新仍未验收）。
@@ -195,7 +199,7 @@ Phase 8.2 当日的生产和验收 APK 使用相同的原生库。生产 APK 不
 | Phase 5 | Chrome Integration | **独立 .so 形态不可能；方案 B 已采纳** | 参考运行时扩展验收跑到 Running（§8.2）；官方 Chrome 侧 IPC/宿主嫁接未实现（`docs/architecture/engine-host-graft.md`） |
 | Phase 6 | Upstream Update Verification | **完成（制品侧）+ 工具就绪（源码侧）** | 真实版本切换实验通过（§3.7）；`gen_lock.py` 可执行一次版本迁移 |
 | Phase 7 | 官方 Chrome × 原生扩展引擎（方案 B） | **M1–M9 真机通过（2026-12-10/11）；M10–M12 未开始** | 独立 EngineHost 真正启动 Chromium 浏览器进程与扩展系统；M3 管理、M4 storage/action/event/DNR、M5 宿主能力、M6 tabs、M7 CDP、M8 DNR 执行、M9 页面↔SW 消息均已在官方 Chrome 158 上验收，证据见 `artifacts/official-chrome-m{2..9}*.json` 与 §12.3–§12.11 |
-| Phase 8 | 独立原生扩展运行时（重制） | **G1–G4、G5–G8 及 Phase 8.2–8.6 真机通过（2026-12-17 最新证据）；目标版本 `0.1.0-alpha.1` 尚未正式构建/静态配对、无 tag/下载包且真机未测** | 独立运行时 `.so` 真机 8/8；Service-only APK 无 Activity，闭包 0 个浏览器产品目标，静态 15/15；G3 验证真实 BrowserContext/Registry/Preferences；G4 验证 javaless renderer、MV3 SW、storage 与静态 DNR；G5–G8 与 Phase 8.1–8.6 在官方 Chrome 宿主完成工具栏入口/菜单/action/badge、popup、`chrome://extensions` 标签内容区、隔离内容脚本、本地 CRX3 安装/更新/权限确认；第三方原包 Stylus 2.4.18 与 Dark Reader 4.9.135 仅部分兼容。证据见 `artifacts/phase8-extension-{runtime,apk,g4-,g5-,g7-popup,g7-toolbar-overflow,g8-}*.json`、`artifacts/official-chrome-{m2..m9,acl-production,m*-compatibility,g6-extensions-ui,g6-action-badge,phase84-recheck,phase85,phase86,third-party-stylus,stylus-styles}.json` |
+| Phase 8 | 独立原生扩展运行时（重制） | **G1–G4、G5–G8 及 Phase 8.2–8.6 真机通过（2026-12-17 最新证据）；目标版本 `0.9.0-alpha.1` 尚未正式构建/静态配对、无 tag/下载包且真机未测** | 独立运行时 `.so` 真机 8/8；Service-only APK 无 Activity，闭包 0 个浏览器产品目标，静态 15/15；G3 验证真实 BrowserContext/Registry/Preferences；G4 验证 javaless renderer、MV3 SW、storage 与静态 DNR；G5–G8 与 Phase 8.1–8.6 在官方 Chrome 宿主完成工具栏入口/菜单/action/badge、popup、`chrome://extensions` 标签内容区、隔离内容脚本、本地 CRX3 安装/更新/权限确认；第三方原包 Stylus 2.4.18 与 Dark Reader 4.9.135 仅部分兼容。证据见 `artifacts/phase8-extension-{runtime,apk,g4-,g5-,g7-popup,g7-toolbar-overflow,g8-}*.json`、`artifacts/official-chrome-{m2..m9,acl-production,m*-compatibility,g6-extensions-ui,g6-action-badge,phase84-recheck,phase85,phase86,third-party-stylus,stylus-styles}.json` |
 
 ---
 
