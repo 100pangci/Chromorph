@@ -1,5 +1,11 @@
 # Phase 9 通用扩展兼容性
 
+## 四款签名原包复测
+
+[生产双包实测](../../artifacts/official-chrome-phase9-four-originals.json)在同一配置保留四款扩展，在不同页面依次验收各自功能。复现从同时启用两款脚本管理和网络过滤原包的临时配置开始，先通过原版编辑器保存本文下列两个用户输入，再运行 [run_four_originals.py](../../tests/official-chrome-acceptance/run_four_originals.py)。使用 `--crx-directory` 提供按 ID 命名的两个原包，`--stylus` 和 `--dark-reader` 分别提供原始签名文件。首次执行指定 `--install-styles`，`--out` 写到本地报告。安装前核对哈希，安装时检查身份和权限提示。输入服务需要支持 Chrome 无障碍节点与真实 Android IME。
+
+驱动在冷启动及各项验收之间复核四个签名身份、版本及启用状态。网络和 GM 按下文的请求和文档对照判定。样式试验通过原生菜单的唯一主操作控件打开原版弹窗，进入编辑器保存规则。以页面计算样式、三份新文档各自的隔离世界身份和实际开关为准。此前的日志定位失败、坐标点击误选、输入服务恢复均记录在证据中。观察到文档切换时 IPC 交换异常，未据此推断全链路恢复或任意消息送达。
+
 ## 9.4 默认用户脚本世界复测
 
 基于 `main@8f8335d`。宿主必须在协议 2 中显式提供 `userWorlds`。Runtime 只为拥有生效的 userScripts 权限、上游用户开关和明确站点权限的已启用扩展选择默认 USER_SCRIPT 注册。按 ExtensionUserScriptLoader 的顺序合并文件和内联来源，分阶段认领时复查注册内容。会话、实例、文档、权限或世界配置变化均使旧通道失效。普通内容脚本、命名世界及 MAIN 不能借用该授权。

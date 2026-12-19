@@ -2,7 +2,7 @@
 
 本文只记录**实际发生并被验证**的兼容性事实。安装成功不等于兼容；进入 registry 不等于可运行；夹具通过不等于第三方扩展可用。
 
-**当前基线（2026-12-19 真机复验）** 使用官方 Chrome `159.0.8154.107`（Android 17 / SDK 37 / arm64-v8a）、release Loader 和生产扩展运行时 `org.chromorph.extension_runtime`。源码锁定 Chromium `159.0.8154.58`。已验证网页核心效果的第三方原包包括 Stylus 2.4.18 与 Dark Reader 4.9.135，均记作部分兼容。下文 Phase 8.4 之前及 §4–§5 的 M158/EngineHost/参考运行时内容保留为当时的历史基线，不表示当前生产栈的形态。安装与运行时配对见[安装指南](INSTALLATION.md)。
+**当前基线（2026-12-19 真机复验）** 使用官方 Chrome `159.0.8154.107`（Android 17 / SDK 37 / arm64-v8a）、release Loader 和生产扩展运行时 `org.chromorph.extension_runtime`。源码锁定 Chromium `159.0.8154.58`。Stylus、Dark Reader、Violentmonkey 和 uBlock Origin Lite 的原包均已验证部分功能，范围如下。下文 Phase 8.4 之前及 §4–§5 的 M158/EngineHost/参考运行时内容保留为当时的历史基线，不表示当前生产栈的形态。安装与运行时配对见[安装指南](INSTALLATION.md)。
 
 `v0.9.0-alpha.1` 的本机构建资源测量与断网沙箱验证不覆盖设备行为，未新增正式签名双包的真机兼容性结论。
 
@@ -18,7 +18,7 @@
 
 ### Phase 9 四款同启用
 
-[签名安装与编辑器](../artifacts/official-chrome-phase9-production.json)、[原版弹窗入口](../artifacts/official-chrome-phase9-tabs.json)及[四款冷启动共存](../artifacts/official-chrome-phase9-frames.json)分属不同双包。保留配置的临时副本经菜单安装另外两个原包。四款冷启动后均启用，两个 IANA TLS 1.3 文档都观测到 Stylus、Dark Reader、uBlock Origin Lite 三个隔离世界。可归因的页面效果为 7px 字距和动态暗色主题。Violentmonkey 与 uBlock Origin Lite 的原版弹窗有可操作节点。尚无四款核心功能同时成立的证据。
+[四款原包复测](../artifacts/official-chrome-phase9-four-originals.json)在同一份独立配置中保持四款启用，在相应页面依次操作。uBlock Origin Lite 取消 Cloudflare 资源，普通对照加载成功。Violentmonkey 完成三轮 GM 读写与 HTTPS 校验。IANA 初次加载及两次刷新都出现四个独立扩展身份，主世界未观察到扩展 ID。Stylus 原版编辑器保存 7px 字距，开关实时生效。Dark Reader 实时关闭和开启，分别刷新后状态保持，字距均为 7px。此前的[签名安装与编辑器](../artifacts/official-chrome-phase9-production.json)、[原版弹窗入口](../artifacts/official-chrome-phase9-tabs.json)及[四款冷启动共存](../artifacts/official-chrome-phase9-frames.json)分属不同双包。
 
 ### 签名夹具的限定结果
 
@@ -238,7 +238,7 @@ python tests/official-chrome-acceptance/run_isolated_messaging.py \
 | 6 | uBlock Origin Lite 2026.1218.1630 | ✅ | ✅ | 部分核实 | 弹窗与公网 GET Fetch 过滤 | 部分兼容 | [未安装、启用、停用、重新启用实测](../artifacts/official-chrome-phase9-https-fetch.json)。已确认响应前取消，其他请求类型仍待验证 |
 | 7 | Bitwarden | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收 |
 
-截至 2026-12-19，Stylus、Dark Reader 和 Violentmonkey 均限于各自行内范围，四款原包核心功能同时成立仍待验证。Tampermonkey、AdGuard 和 Bitwarden 尚未独立验证。
+截至 2026-12-19，四款原包的结论限于各自行内范围。Tampermonkey、AdGuard 和 Bitwarden 尚未独立验证。
 
 早期 G8 使用测试密钥签名的 CRX3 夹具完成 19 项回归。[2026-12-12 证据](../artifacts/phase8-extension-g8-crx-install.json) 记录了当时的夹具结果，本轮新增离线 sync 隔离检查。
 

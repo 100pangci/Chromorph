@@ -16,6 +16,7 @@
 
 | 生产代码 | 限定结果 | 证据 |
 | --- | --- | --- |
+| `28954df`，驱动 `bae80ea` | **同一配置四个原包均启用**。公网 Fetch 在响应前取消，GM 持久计数 10→11→12→13，三次 HTTPS 正文哈希与直访相同。IANA 三个文档均见四个独立身份，原版编辑器保存 7px 字距，主题和样式独立切换 | [四包实测与失败记录](../artifacts/official-chrome-phase9-four-originals.json) |
 | `28954df` | uBlock Origin Lite 2026.1218.1630 与 Violentmonkey 2.50.0 同启用。公网 HTTPS GET Fetch 在未安装和停用时收到 10,474 字节，启用与重新启用时在响应前取消。四轮正常对照均为 TLS 1.3 和 200 | [冷启动及开关对照](../artifacts/official-chrome-phase9-https-fetch.json)、[首次失败](../artifacts/official-chrome-phase9-https-initial.json)、[进程号碰撞和事件缺失](../artifacts/official-chrome-phase9-https-order.json) |
 | `c8d6d37` | Violentmonkey 2.50.0 原包编辑器保存脚本，3 个主文档各执行一次，GM 计数 3→4→5→6，3 次 HTTPS 正文与 Chrome 直访哈希相同。观察到脚本晚于 load，明文回环对照失败 | [原包 GM 复测](../artifacts/official-chrome-phase9-gm.json) |
 | `375f112` | 修复更新时省略持久标志后丢失注册。冷启动、停用再启用与注销后验证实际执行 | [生命周期](../artifacts/official-chrome-phase9-lifecycle.json) |

@@ -7,6 +7,10 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-19　Phase 9 四款原包同启用
+
+- [同一生产配置复测](artifacts/official-chrome-phase9-four-originals.json)覆盖 Violentmonkey 的 GM 读写、uBlock Origin Lite 公网请求取消、Stylus 编辑保存和 Dark Reader 实时主题切换。能力范围见[兼容性矩阵](docs/COMPATIBILITY.md)。
+
 ### 2026-12-19　Phase 9 公网 HTTPS
 
 - 通过 Chromium 原生 RulesetManager 对已验证普通主文档的 HTTPS GET Fetch 判定，宿主仅执行阻止动作。改用独立的宿主渲染进程映射，支持两种请求事件顺序，拒绝重复、重定向和失效文档。
