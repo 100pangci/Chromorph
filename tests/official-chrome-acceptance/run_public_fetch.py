@@ -139,7 +139,17 @@ def set_filter_enabled(serial, enabled, report):
         trial.find(lambda n: VM_ID in n['text'])
         interaction.activate_node(serial, switch(not enabled))
         trial.persisted(version, enabled)
-        switch(enabled)
+        # The NativePage may still display its previous model after the
+        # preference write. Wait for the checked state without tapping again.
+        deadline = time.monotonic() + 8
+        while True:
+            try:
+                switch(enabled)
+                break
+            except (ValueError, cd.ProbeError):
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.25)
         report['checked'] = enabled
     finally:
         interaction.restore_setting(serial, 'enabled_accessibility_services', original)
