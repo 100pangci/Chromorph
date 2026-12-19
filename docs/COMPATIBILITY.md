@@ -212,9 +212,10 @@ python tests/official-chrome-acceptance/run_isolated_messaging.py \
 | 2 | 简单 Popup 扩展 | ❌ | ❌ | ❌ | ❌ | ❌ | 尚未单独选取该类别的原包。第三方弹窗交互见下行 |
 | 3 | Stylus 2.4.18 | ✅ | ✅ | 部分核实 | ✅ | 部分兼容 | 真机验证安装、弹窗、公网 HTTPS 主文档样式应用、撤销、刷新恢复、原版编辑器保存与删除；未逐项核实监听器、全部编辑器选项和所有网站 |
 | 3b | Dark Reader 4.9.135 | ✅ | ✅ | 部分核实 | ✅ | 部分兼容 | 真机验证安装、弹窗、受控 HTTP 与 IANA 公网 HTTPS 主文档动态主题独立切换、关闭/开启与刷新保持；未验证 MAIN world、`document_idle`、子框架、复杂网站和跨扩展外部消息 |
-| 4 | Tampermonkey / Violentmonkey | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收 |
+| 4 | Violentmonkey 2.50.0 | ❌ | ❌ | ❌ | ❌ | ❌ | [原包离线核验](../artifacts/phase9-original-inputs.json)，userScripts 与 Dashboard 待测 |
+| 4b | Tampermonkey | ❌ | ❌ | ❌ | ❌ | ❌ | 待独立交叉验证 |
 | 5 | AdGuard | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收；DNR PoC 只证明机制，不证明该扩展 |
-| 6 | uBlock Origin Lite | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收；静态 DNR 机制已验证，扩展本身未验证 |
+| 6 | uBlock Origin Lite 2026.1218.1630 | ❌ | ❌ | ❌ | ❌ | ❌ | [原包离线核验](../artifacts/phase9-original-inputs.json)，真实网络对照待测 |
 | 7 | Bitwarden | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收 |
 
 截至 2026-12-18，已验证 Stylus 2.4.18 与 Dark Reader 4.9.135 的上述部分兼容范围；两者都不得记为完整兼容。uBlock Origin Lite、AdGuard、Tampermonkey、Violentmonkey 和 Bitwarden 等其他第三方扩展仍需独立验收。

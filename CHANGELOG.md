@@ -7,6 +7,10 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-19　Phase 9.0
+
+- 建立[扩展能力差异矩阵](docs/architecture/phase9-compatibility.md)，记录宿主时序、待授权状态和消息路由边界，核验两份新的 MV3 原包。
+
 ### v0.9.0-alpha.1（待发行）
 
 - 首发目标调整为 `0.9.0-alpha.1`（Android versionCode `4718593`）。沿用双 APK 包名、正式证书及 IPC 协议 1。历史开发构建 `0.1.0-alpha.1` 的验收结果不适用于新版本。

@@ -1,0 +1,30 @@
+{
+  "schema": "chromorph.phase9.original-inputs/1",
+  "source_revision": "8a648c05c5e72497f2e5b4d198981821af6e1c79",
+  "date": "2026-12-19",
+  "scope": "Offline CRX3 proof verification, signed ID, SHA-256 and manifest inspection. No install, store authorization or runtime claim.",
+  "packages": [
+    {
+      "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+      "version": "2026.1218.1630",
+      "size": 9419700,
+      "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569",
+      "manifest": 3,
+      "static_scripts": 0,
+      "rulesets": 57,
+      "signatures_verified": true,
+      "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Dddkjiahejlhfcafbddmgiahcphecmpfh%26uc"
+    },
+    {
+      "id": "jinjaccalgkegednnccohejagnlnfdag",
+      "version": "2.50.0",
+      "size": 723325,
+      "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+      "manifest": 3,
+      "static_scripts": 0,
+      "rulesets": 0,
+      "signatures_verified": true,
+      "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Djinjaccalgkegednnccohejagnlnfdag%26uc"
+    }
+  ]
+}

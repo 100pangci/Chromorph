@@ -10,6 +10,10 @@
 
 本报告只记录**已经发生并被验证**的事实。未完成项明确标注，不以推测代替。
 
+## 2026-12-19　Phase 9.0 能力审计
+
+[差异矩阵与技术依赖](architecture/phase9-compatibility.md)区分当前生产路径、上游能力和历史验收。设备双包摘要与 8.6 升级修复一致，保留配置只读检查 10/10。已离线核验 Violentmonkey 和 uBlock Origin Lite 的签名包，功能结论仍待真机操作。
+
 ## 2026-12-19　Phase 8.6 原生库修复与保留数据升级
 
 **开发签名双包覆盖后，两次冷启动均通过。** 每次安装前分别验签 Loader 和 Runtime，证书与各自的原包一致。官方 Chrome 未更换。最终双包为 `0.9.0-alpha.1`（versionCode `4718593`），不可调试，未卸载、清数据或重装扩展。[双包摘要、失败记录与真机复验](../artifacts/official-chrome-phase86-in-place-upgrade.json)
