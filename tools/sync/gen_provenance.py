@@ -80,6 +80,8 @@ COMPONENTS = [
             "extensions/browser/api/messaging/message_port.h",
             "extensions/browser/load_and_localize_file.cc",
             "extensions/browser/extension_user_script_loader.cc",
+            "extensions/browser/extension_prefs.h",
+            "components/prefs/pref_service.h",
             "extensions/browser/user_script_manager.cc",
             "extensions/browser/api/scripting/scripting_api.cc",
             "extensions/renderer/extension_injection_host.cc",
@@ -108,6 +110,8 @@ COMPONENTS = [
         ],
         "notes": [
             "Preserve the existing persistent ID on partial updates through production patch 0006. "
+            "Patch 0007 schedules pending preference writes at the upstream dynamic-script "
+            "store update boundary, including removal of the final persistent registration. "
             "Read native manifest and registered content scripts from the enabled extension. "
             "Require explicit allowed access for each source. Deliver isolated and unprivileged "
             "main-world files on distinct, authenticated plans using observed Blink milestones. "

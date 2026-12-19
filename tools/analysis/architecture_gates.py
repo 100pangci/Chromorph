@@ -183,6 +183,11 @@ def upstream_modifications_are_declared(g: Gates) -> None:
 def production_stack_is_minimal(g: Gates) -> None:
     stack = ap.load_stack("chromorph-production")
     problems = []
+    declared = {entry["patch"] for entry in stack["patches"]}
+    for name in ("0006-preserve-script-persistence-on-update.patch",
+                 "0007-commit-persistent-script-patterns.patch"):
+        if "patches/chromorph/core/" + name not in declared:
+            problems.append(f"missing dynamic script persistence patch {name}")
     for entry in stack["patches"]:
         patch = entry["patch"]
         if "/legacy/" in patch:

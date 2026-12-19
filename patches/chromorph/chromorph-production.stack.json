@@ -18,6 +18,12 @@
       "source": "chromorph",
       "required_for": "production",
       "note": "When updateContentScripts omits persistAcrossSessions, query the loader's existing persistent IDs instead of the initially empty output set. Keep explicit false and true authoritative."
+    },
+    {
+      "patch": "patches/chromorph/core/0007-commit-persistent-script-patterns.patch",
+      "source": "chromorph",
+      "required_for": "production",
+      "note": "Schedule pending profile preference writes immediately after a dynamic script store update so Android process death does not leave the startup URL index on the normal deferred write timer."
     }
   ],
   "conditions": {}

@@ -1,0 +1,29 @@
+--- a/extensions/browser/extension_user_script_loader.cc
++++ b/extensions/browser/extension_user_script_loader.cc
+@@ -27,12 +27,14 @@
+ #include "base/one_shot_event.h"
+ #include "base/run_loop.h"
+ #include "base/strings/string_util.h"
++#include "components/prefs/pref_service.h"
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/browser_task_traits.h"
+ #include "content/public/browser/browser_thread.h"
+ #include "content/public/browser/render_process_host.h"
+ #include "extensions/browser/component_extension_resource_manager.h"
+ #include "extensions/browser/content_verifier/content_verifier.h"
+ #include "extensions/browser/extension_file_task_runner.h"
++#include "extensions/browser/extension_prefs.h"
+ #include "extensions/browser/extension_system.h"
+ #include "extensions/browser/extension_util.h"
+@@ -849,6 +851,11 @@
+   scripting::SetPersistentScriptURLPatterns(browser_context_, extension_id_,
+                                             std::move(persistent_patterns));
+   state_store_->SetExtensionValue(extension_id_,
+                                   scripting::kRegisteredScriptsStorageKey,
+                                   base::Value(std::move(scripts_value)));
++  // The Android service can be killed without an orderly profile shutdown.
++  // Startup consults the URL patterns before loading the script store. Queue
++  // the pending preference write now, including when removing the last script.
++  // Both writes remain asynchronous and are not a cross-store transaction.
++  ExtensionPrefs::Get(browser_context_)->pref_service()->CommitPendingWrite();
+ }

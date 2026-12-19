@@ -34,6 +34,8 @@
         "extensions/browser/extension_util.cc",
         "extensions/browser/api/scripting/scripting_api.cc",
         "extensions/browser/extension_user_script_loader.cc",
+        "extensions/browser/extension_prefs.h",
+        "components/prefs/pref_service.h",
         "extensions/browser/user_script_manager.cc",
         "extensions/renderer/extension_injection_host.cc",
         "extensions/renderer/script_injection_manager.cc",

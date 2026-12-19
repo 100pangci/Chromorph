@@ -35,6 +35,11 @@ GITILES = "https://chromium.googlesource.com/chromium/src/+/{commit}/{path}?form
 # (patch file, upstream path it edits, expected inserted token)
 CASES = [
     (
+        "patches/chromorph/core/0007-commit-persistent-script-patterns.patch",
+        "extensions/browser/extension_user_script_loader.cc",
+        "ExtensionPrefs::Get(browser_context_)->pref_service()->CommitPendingWrite();",
+    ),
+    (
         "patches/chromorph/core/0006-preserve-script-persistence-on-update.patch",
         "extensions/browser/api/scripting/scripting_api.cc",
         ".contains(new_script.id))) {",

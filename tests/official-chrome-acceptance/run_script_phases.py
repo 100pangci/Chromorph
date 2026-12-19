@@ -159,13 +159,8 @@ class PhaseTrial(Trial):
                         json.loads(current['result'])['doc'] != self.previous['doc']):
                     raise cd.ProbeError('same-document navigation replaced the script state')
                 self.step('fragment and replaceState retained the document')
-                self.close_test()
-                cd.force_stop(self.serial, cd.CHROME_PACKAGE)
-                cd.force_stop(self.serial, cd.ENGINE_PACKAGE)
-                offset = len(interaction.log_text(self.serial))
-                cd.start_chrome(self.serial)
-                interaction.wait_log_after(self.serial, 'CEM engine session', offset, 30)
-                self.persisted('1.0')
+                self.restart_with_patterns(['http://127.0.0.1/chromorph-phase9/*',
+                                            'http://127.0.0.1/chromorph-never/*'])
                 self.open_test('cold')
                 self.observe('cold', 'dynamic-updated', 'updated.js')
                 if self.toggle:
@@ -177,8 +172,30 @@ class PhaseTrial(Trial):
                 self.observe('unregister', 'dynamic-updated', None)
                 self.go('after')
                 self.observe('after', None, None)
+                self.restart_with_patterns([])
+                self.open_test('cold-empty')
+                self.observe('cold-empty', None, None)
             finally:
                 self.close_test()
+
+    def restart_with_patterns(self, expected):
+        self.close_test()
+        cd.force_stop(self.serial, cd.CHROME_PACKAGE)
+        cd.force_stop(self.serial, cd.ENGINE_PACKAGE)
+        # Observe only after both processes have stopped. Waiting for a write
+        # before killing the service hides loss of the startup index on Android.
+        prefs = json.loads(cd.read_remote_text(self.serial, cd.ENGINE_PROFILE + '/Preferences'))
+        item = prefs['extensions']['settings'][self.report['id']]
+        patterns = item.get('persistent_script_url_patterns')
+        matches = isinstance(patterns, list) and sorted(patterns) == sorted(expected)
+        self.report.setdefault('stopped_profile', []).append(dict(
+            expected_count=len(expected), exact_patterns=matches))
+        if not matches:
+            raise cd.ProbeError('stopped profile did not retain the exact URL pattern set')
+        offset = len(interaction.log_text(self.serial))
+        cd.start_chrome(self.serial)
+        interaction.wait_log_after(self.serial, 'CEM engine session', offset, 30)
+        self.persisted('1.0')
 
     def open_test(self, command):
         self.previous = None

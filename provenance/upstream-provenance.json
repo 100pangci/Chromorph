@@ -135,7 +135,7 @@
         }
       ],
       "notes": [
-        "Preserve the existing persistent ID on partial updates through production patch 0006. Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
+        "Preserve the existing persistent ID on partial updates through production patch 0006. Patch 0007 schedules pending preference writes at the upstream dynamic-script store update boundary, including removal of the final persistent registration. Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
       ],
       "upstream": [
         {
@@ -197,9 +197,30 @@
           "blob": "7953ea0f488f8c62eff5468303d10495e0696f43",
           "bytes": 40074,
           "origin": "upstream",
-          "patches": [],
+          "patches": [
+            {
+              "patch": "patches/chromorph/core/0007-commit-persistent-script-patterns.patch",
+              "sha256": "c0595591a8412f2957b64327040762cd63d04348552e4aead8fd07222fa430ca"
+            }
+          ],
           "path": "extensions/browser/extension_user_script_loader.cc",
           "sha256": "64aeaf73923898cadd3add48b9123deb0e1a38e31ba8d20d552ca25304aa4dc3"
+        },
+        {
+          "blob": "17a8fdbd794cb47ab5d75e8c3983d7f6c50f0f49",
+          "bytes": 45661,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/extension_prefs.h",
+          "sha256": "a879a512851c5c8086f9461b041386bba2dad3dd72e811972a9ef66463225296"
+        },
+        {
+          "blob": "e0c1b68e302f500b2afc08e7a36632e8a07f0b9d",
+          "bytes": 22515,
+          "origin": "upstream",
+          "patches": [],
+          "path": "components/prefs/pref_service.h",
+          "sha256": "73c1e59ac65116c4959957ef040d5361ff2e608b095c1b3e973642cfdda60077"
         },
         {
           "blob": "29188e1cb88315d6d51036ac3ff85fa5112872fc",
@@ -2020,6 +2041,11 @@
       "patch": "patches/chromorph/core/0006-preserve-script-persistence-on-update.patch",
       "required_for": "production",
       "sha256": "899ae9b5ea96daa0a397846001c89e7c518a13cfd05ce5b8949b8f9ea76bfbc3"
+    },
+    {
+      "patch": "patches/chromorph/core/0007-commit-persistent-script-patterns.patch",
+      "required_for": "production",
+      "sha256": "c0595591a8412f2957b64327040762cd63d04348552e4aead8fd07222fa430ca"
     }
   ],
   "schema_version": 1
