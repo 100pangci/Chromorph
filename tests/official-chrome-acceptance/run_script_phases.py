@@ -119,9 +119,10 @@ def site(serial):
 
 class PhaseTrial(Trial):
     toggle = False
+    source = SOURCE
 
     def prepare(self, directory):
-        meta = crx.build(SOURCE, directory)
+        meta = crx.build(self.source, directory)
         path = directory / ('Chromorph-' + secrets.token_hex(5) + '.crx')
         (directory / meta['crx']['file']).rename(path)
         return meta['extension']['id'], {'1.0': path}

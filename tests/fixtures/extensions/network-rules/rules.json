@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1, "priority": 1, "action": {"type": "block"},
+    "condition": {
+      "urlFilter": "|http://127.0.0.1:*/chromorph-dnr/*/static/",
+      "resourceTypes": ["script", "stylesheet", "image", "xmlhttprequest"]
+    }
+  },
+  {
+    "id": 2, "priority": 2, "action": {"type": "allow"},
+    "condition": {
+      "urlFilter": "|http://127.0.0.1:*/chromorph-dnr/*/static/allow|",
+      "resourceTypes": ["xmlhttprequest"]
+    }
+  }
+]
