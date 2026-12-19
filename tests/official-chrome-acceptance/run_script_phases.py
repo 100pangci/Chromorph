@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+# Copyright 2026 The Chromorph Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Install a signed test CRX through Chrome on an empty test profile.
+
+Requires the non-debuggable pair, a connected, unlocked test device and
+Chrome's existing local socket. Never provisions or resets a profile. The
+fixture remains installed for lifecycle checks. Locks on exit.
+"""
+import argparse
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import secrets
+import subprocess
+import threading
+import time
+
+import cem_device as cd
+from run_package_ui import Trial, crx
+from secure_document import Target
+
+SOURCE = cd.REPO_ROOT / 'tests/fixtures/extensions/script-phases'
+PAGE = b"""<!doctype html><script>
+  window.pageOnly = true;
+  function mark(name) {
+    const d = document.documentElement.dataset;
+    d.order = (d.order || '') + name + ',';
+  }
+  mark('page-first');
+  addEventListener('DOMContentLoaded', () => mark('dom'));
+  addEventListener('load', () => mark('load'));
+  addEventListener('hashchange', () => {
+    history.replaceState({}, '', location.pathname + '#replaced');
+    mark('spa');
+  });
+</script><title>Script phases</title>
+<script defer src="barrier.js"></script><img src="barrier.png">"""
+SAMPLE = """(() => {
+    const d = document.documentElement.dataset;
+    return {order:(d.order || '').split(',').filter(Boolean),
+      main:d.pageWorld === 'true', isolated:d.privateWorld === 'true',
+      leaked:!!(globalThis.phaseOwner || globalThis.recordPhase || window.chrome?.runtime?.id),
+      result:d.result || null};
+})()"""
+
+
+def check_trace(value):
+    order = value['order']
+    expected = ('page-first', 'isolated-start', 'second-file', 'dom', 'main-end',
+                'isolated-end', 'load', 'isolated-idle')
+    if any(order.count(name) != 1 for name in expected):
+        raise cd.ProbeError('missing or repeated milestone')
+    if not (order.index('page-first') < order.index('dom') < order.index('load')
+            < order.index('isolated-idle') and
+            order.index('isolated-start') < order.index('second-file')
+            < order.index('isolated-end') < order.index('isolated-idle')
+            and all(order.index('dom') < order.index(end)
+                    for end in ('main-end', 'isolated-end'))):
+        raise cd.ProbeError('early end or idle, or file order changed')
+    if not value['main'] or not value['isolated'] or value['leaked']:
+        raise cd.ProbeError('world boundary failed')
+    return order.index('isolated-start') < order.index('page-first')
+
+
+@contextmanager
+def site(serial):
+    prefix = '/chromorph-phase9/' + secrets.token_hex(16) + '/'
+    dom, load = threading.Event(), threading.Event()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if not self.path.startswith(prefix):
+                self.send_error(404)
+                return
+            data, mime = PAGE, 'text/html'
+            if self.path.endswith('barrier.js'):
+                dom.wait(25)
+                data, mime = b'/* deferred subresource */', 'text/javascript'
+            if self.path.endswith('barrier.png'):
+                load.wait(35)
+                data, mime = b'', 'image/png'
+            self.send_response(200)
+            self.send_header('Content-Type', mime)
+            self.send_header('Content-Length', str(len(data)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *args):
+            pass
+
+    with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+        port = int(cd.adb(serial, ['reverse', 'tcp:0', f'tcp:{server.server_port}']).stdout)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            yield f'http://127.0.0.1:{port}' + prefix, dom, load
+        finally:
+            dom.set()
+            load.set()
+            cd.adb(serial, ['reverse', '--remove', f'tcp:{port}'], check=False)
+            server.shutdown()
+
+
+class PhaseTrial(Trial):
+    def prepare(self, directory):
+        meta = crx.build(SOURCE, directory)
+        path = directory / ('Chromorph-' + secrets.token_hex(5) + '.crx')
+        (directory / meta['crx']['file']).rename(path)
+        return meta['extension']['id'], {'1.0': path}
+
+    def exercise(self, paths):
+        self.choose(paths['1.0'])
+        self.confirm(('Install extension', '安装扩展程序'))
+        self.persisted('1.0')
+        self.measure()
+
+    def measure(self):
+        self.report['documents'] = []
+        self.previous = None
+        self.seen = set()
+        with site(self.serial) as (base, dom, load):
+            self.base = base
+            self.target = Target(self.serial, 'chrome_devtools_remote')
+            try:
+                cd.open_url(self.serial, base + 'register')
+                self.target.connect(lambda url: url == base + 'register')
+                self.target.call('Page.enable')
+                self.loader = self.frame()['loaderId']
+                self.wait_for(lambda v: 'second-file' in v['order'])
+                dom.set()
+                self.wait_for(lambda v: 'isolated-end' in v['order'] and 'main-end' in v['order'])
+                load.set()
+                self.observe('register', None, 'original.js')
+                self.go('update')
+                self.observe('update', 'dynamic-original', 'updated.js')
+                self.go('read')
+                self.observe('read', 'dynamic-updated', 'updated.js')
+                self.go('read', reload=True)
+                self.observe('reload', 'dynamic-updated', 'updated.js')
+                self.target.call('Page.navigate', url=base + 'read#spa')
+                current = self.wait_for(lambda v: 'spa' in v['order'])
+                check_trace(current)
+                if (current['order'] != self.report['documents'][-1]['order'] + ['spa'] or
+                        json.loads(current['result'])['doc'] != self.previous['doc']):
+                    raise cd.ProbeError('same-document navigation replaced the script state')
+                self.step('fragment and replaceState retained the document')
+                self.go('unregister')
+                self.observe('unregister', 'dynamic-updated', None)
+                self.go('after')
+                self.observe('after', None, None)
+            finally:
+                try:
+                    if self.target.ws and self.frame()['url'].startswith(base):
+                        with self.target.http.open(
+                                f'http://{self.target.host}/json/close/{self.target.target_id}', timeout=5):
+                            pass
+                finally:
+                    self.target.close()
+
+    def frame(self):
+        return self.target.call('Page.getFrameTree')['frameTree']['frame']
+
+    def go(self, command, reload=False):
+        url = self.base + command
+        if reload:
+            self.target.call('Page.reload', ignoreCache=True)
+        else:
+            response = self.target.call('Page.navigate', url=url)
+            if not response.get('loaderId') or response.get('errorText'):
+                raise cd.ProbeError('missing navigation identity')
+        end = time.monotonic() + 16
+        while time.monotonic() < end:
+            frame = self.frame()
+            if (frame.get('loaderId') and frame['loaderId'] != self.loader and
+                    (reload or frame['loaderId'] == response['loaderId']) and
+                    frame['url'] == url and not frame.get('unreachableUrl')):
+                self.loader = frame['loaderId']
+                return
+            time.sleep(.1)
+        raise cd.ProbeError('new document not observed')
+
+    def wait_for(self, condition):
+        end = time.monotonic() + 14
+        while time.monotonic() < end:
+            if self.frame()['loaderId'] != self.loader:
+                raise cd.ProbeError('unexpected document change')
+            value = self.target.evaluate(SAMPLE)
+            if self.frame()['loaderId'] != self.loader:
+                raise cd.ProbeError('result for a different document')
+            self.report['last_order'] = value['order']
+            if condition(value):
+                return value
+            time.sleep(.12)
+        raise cd.ProbeError('missing phase or native message')
+
+    def observe(self, action, expected, next_file):
+        value = self.wait_for(lambda v: v['result'] is not None)
+        early = check_trace(value)
+        result = json.loads(value['result'])
+        sample = dict(action=action, order=value['order'], before_first_page_script=early,
+                      main_unprivileged=value['main'], isolated=value['isolated'])
+        self.report['documents'].append(sample)
+        if 'failure' in result:
+            sample['failure'] = result['failure']
+            raise cd.ProbeError('worker or registration failure')
+        if (result['id'] != self.report['id'] or not result['doc'] or
+                result['doc'] in self.seen or (self.previous and (
+                    self.previous['tab'] != result['tab'] or result.get('stale') is not True))):
+            raise cd.ProbeError('sender or previous-document rejection failed')
+        self.seen.add(result['doc'])
+        self.previous = result
+        sample.update(new_document=True, old_document_rejected=result['stale'],
+                      registered_files=result['files'])
+        actual = [s for s in value['order'] if s.startswith('dynamic-')]
+        if actual != ([expected] if expected else []) or result['files'] != (
+                [[next_file]] if next_file else []):
+            raise cd.ProbeError('unexpected dynamic script state')
+        self.step(action + ' verified')
+
+
+def identity(serial):
+    def package_hash(package):
+        paths = cd.adb(serial, ['shell', 'pm', 'path', package]).stdout.splitlines()
+        return {Path(line[8:]).name: cd.adb(serial, ['shell', 'sha256sum', line[8:]]).stdout.split()[0]
+                for line in paths if line.startswith('package:')}
+    info = cd.adb(serial, ['shell', 'dumpsys', 'package', cd.CHROME_PACKAGE]).stdout
+    return dict(source_revision=subprocess.check_output(['git', 'rev-parse', 'HEAD'],
+                cwd=cd.REPO_ROOT, text=True).strip(), chrome=info.split('versionName=')[1].split()[0],
+                chrome_apks=package_hash(cd.CHROME_PACKAGE),
+                android=cd.adb(serial, ['shell', 'getprop', 'ro.build.version.release']).stdout.strip(),
+                abi=cd.adb(serial, ['shell', 'getprop', 'ro.product.cpu.abi']).stdout.strip(),
+                loader_sha256=package_hash('org.cem.loader')['base.apk'],
+                runtime_sha256=package_hash(cd.ENGINE_PACKAGE)['base.apk'])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out', required=True, type=Path)
+    args = parser.parse_args()
+    serial = cd.device_serial(None)
+    report = dict(schema='chromorph.script-phases/1', ok=False)
+    try:
+        cd.require_unlocked(serial)
+        report.update(identity(serial))
+        prefs = cd.read_remote_text(serial, cd.ENGINE_PROFILE + '/Preferences')
+        if not prefs or json.loads(prefs).get('extensions', {}).get('settings'):
+            raise cd.ProbeError('requires initialized, empty test profile')
+        PhaseTrial(serial, report).run()
+        report['ok'] = True
+    except Exception as exc:
+        report['error'] = type(exc).__name__
+        # ADB errors can contain private device data.
+        print('phase check failed', type(exc).__name__, flush=True)
+    finally:
+        cd.sleep_screen(serial)
+        args.out.write_text(json.dumps(report, indent=2) + '\n', encoding='utf8')
+    return 0 if report['ok'] else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

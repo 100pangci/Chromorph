@@ -2,11 +2,15 @@
 
 本文只记录**实际发生并被验证**的兼容性事实。安装成功不等于兼容；进入 registry 不等于可运行；夹具通过不等于第三方扩展可用。
 
-**当前基线（2026-12-19 真机复验）** 使用官方 Chrome `159.0.8154.107`（Android 17 / SDK 37 / arm64-v8a）、release Loader 和生产扩展运行时 `org.chromorph.extension_runtime`。源码锁定 Chromium `159.0.8154.58`。第三方的当前结论只覆盖 Stylus 2.4.18 与 Dark Reader 4.9.135，均记作部分兼容。下文 Phase 8.4 之前及 §4–§5 的 M158/EngineHost/参考运行时内容保留为当时的历史基线，不表示当前生产栈的形态。安装与运行时配对见[安装指南](INSTALLATION.md)。
+**当前基线（2026-12-19 真机复验）** 使用官方 Chrome `159.0.8154.107`（Android 17 / SDK 37 / arm64-v8a）、release Loader 和生产扩展运行时 `org.chromorph.extension_runtime`。源码锁定 Chromium `159.0.8154.58`。已验证网页核心效果的第三方原包包括 Stylus 2.4.18 与 Dark Reader 4.9.135，均记作部分兼容。下文 Phase 8.4 之前及 §4–§5 的 M158/EngineHost/参考运行时内容保留为当时的历史基线，不表示当前生产栈的形态。安装与运行时配对见[安装指南](INSTALLATION.md)。
 
 `v0.9.0-alpha.1` 的本机构建资源测量与断网沙箱验证不覆盖设备行为，未新增正式签名双包的真机兼容性结论。
 
 ## 第三方原包实测
+
+### Phase 9.1 首轮
+
+[开发签名生产双包与宿主实测](../artifacts/official-chrome-phase9-scripts.json)使用相同制品，两个新原包分别在独立测试配置中安装。Violentmonkey 经签名确认后持久启用，安装后及冷启动后两次弹窗均超时。发现缺少三项 API，尚不能确定与超时的关系。uBlock Origin Lite 冷启动后原版弹窗显示过滤模式和控制台入口，未验证规则加载或实际拦截。保留配置中的 Stylus 与 Dark Reader 在两个 IANA TLS 1.3 文档同时呈现 7px 字距与动态暗色样式。未做四扩展并发验收。
 
 ### Phase 8.6 升级前后核对
 
@@ -212,10 +216,10 @@ python tests/official-chrome-acceptance/run_isolated_messaging.py \
 | 2 | 简单 Popup 扩展 | ❌ | ❌ | ❌ | ❌ | ❌ | 尚未单独选取该类别的原包。第三方弹窗交互见下行 |
 | 3 | Stylus 2.4.18 | ✅ | ✅ | 部分核实 | ✅ | 部分兼容 | 真机验证安装、弹窗、公网 HTTPS 主文档样式应用、撤销、刷新恢复、原版编辑器保存与删除；未逐项核实监听器、全部编辑器选项和所有网站 |
 | 3b | Dark Reader 4.9.135 | ✅ | ✅ | 部分核实 | ✅ | 部分兼容 | 真机验证安装、弹窗、受控 HTTP 与 IANA 公网 HTTPS 主文档动态主题独立切换、关闭/开启与刷新保持；未验证 MAIN world、`document_idle`、子框架、复杂网站和跨扩展外部消息 |
-| 4 | Violentmonkey 2.50.0 | ❌ | ❌ | ❌ | ❌ | ❌ | [原包离线核验](../artifacts/phase9-original-inputs.json)，userScripts 与 Dashboard 待测 |
+| 4 | Violentmonkey 2.50.0 | ✅ | ✅ | 未确认 | 仅后台启动 | ❌ | [菜单安装与弹窗超时](../artifacts/official-chrome-phase9-scripts.json)，Dashboard、userScripts 与 GM 未验收 |
 | 4b | Tampermonkey | ❌ | ❌ | ❌ | ❌ | ❌ | 待独立交叉验证 |
 | 5 | AdGuard | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收；DNR PoC 只证明机制，不证明该扩展 |
-| 6 | uBlock Origin Lite 2026.1218.1630 | ❌ | ❌ | ❌ | ❌ | ❌ | [原包离线核验](../artifacts/phase9-original-inputs.json)，真实网络对照待测 |
+| 6 | uBlock Origin Lite 2026.1218.1630 | ✅ | ✅ | 未确认 | 仅弹窗 | ❌ | [菜单安装及冷启动弹窗](../artifacts/official-chrome-phase9-scripts.json)，真实网络对照待测 |
 | 7 | Bitwarden | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收 |
 
 截至 2026-12-18，已验证 Stylus 2.4.18 与 Dark Reader 4.9.135 的上述部分兼容范围；两者都不得记为完整兼容。uBlock Origin Lite、AdGuard、Tampermonkey、Violentmonkey 和 Bitwarden 等其他第三方扩展仍需独立验收。

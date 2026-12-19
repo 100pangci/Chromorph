@@ -38,3 +38,19 @@
 3. 先在同一个已证明的 frame、loader、上下文和 IPC 代次内验证分阶段投递、撤权、销毁及同文档导航，再扩展至逐帧能力。MAIN 不得获得交换端点。对不确定的 frame、origin 或新旧代次拒绝投递。
 4. [签名包离线核验](../../artifacts/phase9-original-inputs.json)中两份 MV3 包都没有静态内容脚本。Violentmonkey 2.50.0 声明 userScripts，必须独立验证上游用户开关、执行世界及 GM 行为。uBlock Origin Lite 2026.1218.1630 声明 57 组规则，清单数量不能证明实际加载或网络效果。核验使用 Google 更新服务返回的原始字节、CRX3 signed header 与各签名公钥，复核扩展 ID 与公钥摘要的关系，不产生商店授权。
 5. 生产构建复用独立的开发缓存副本，严格检查 GN 闭包、补丁、ACL 和签名。正式签名、版本、发行工作流和缓存控制器保持原样。若将来需强制配对新的内容合同，须将能力协商与最低可用构建交给发行工程集成。
+
+## 9.1 普通活动主文档的分阶段执行
+
+配对版本在内容请求中协商 `scriptProtocol=2`，外层 Binder 协议未变。Runtime 从已启用实例的 ContentScriptsInfo 和 ExtensionUserScriptLoader 选择文件。动态来源限定为 `kDynamicContentScript`，不能把 userScripts 授权混入其中。按扩展和 world 分配执行计划，每一阶段交付前重新核对调用方、文档、实例、权限及脚本，并一次性认领。未确认的目标和已失效计划停止执行。旧 Runtime 缺少必要元数据时，新 Loader 不猜测阶段。
+
+宿主先对齐 RFH 挑战、主框架、loader 和来源。隔离环境按扩展创建，MAIN 只用该文档唯一的默认上下文。按 uniqueContextId 执行，保持 CSP，不给 MAIN 安装消息端点。私有证明世界记录本次文档的投递，抵御重复提交。此标记不能证明 BFCache 恢复后的通道仍然可用。
+
+| 清单阶段 | 宿主触发条件 | 实测范围 |
+| --- | --- | --- |
+| document_start | 提交后完成身份验证 | 6/6 次晚于页面首段脚本，未达标 |
+| document_end | 对应 frame、loader 的 DOMContentLoaded 信号 | 延迟资源页位于 DOMContentLoaded 和 load 之间，快页可晚于 load |
+| document_idle | 对应 load 信号之后 | 仅证明下界，未接入渲染器原生 idle 调度 |
+
+在已初始化的空测试配置上执行 `python tests/official-chrome-acceptance/run_script_phases.py --out report.json`。通过菜单安装签名夹具，脚本保留用于后续验证。测试页面用 defer 脚本与图片分开阻塞两个事件，快页取消阻塞。页面及两个执行世界自行写入事件序列，观察器只导航和读数。Worker 注册、更新、查询及注销持久脚本，向上一文档 ID 发消息并检查接收端不存在。片段与 replaceState 核对脚本状态，未覆盖所有 SPA。测试报告的 ok 只表示通过这些限定断言，早期注入独立读数见 [6 个文档和两款原包的实测](../../artifacts/official-chrome-phase9-scripts.json)。
+
+尚需证明宿主解析前回调、逐帧来源和销毁、样式表所有权、真实 ScriptExecutor 返回值及授权变更。无论一次投递多早到达，均不能据此解除这些约束。

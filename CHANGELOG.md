@@ -7,6 +7,11 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-19　Phase 9.1 主框架脚本
+
+- 为普通主文档增加分阶段脚本投递和 MAIN 隔离边界，接入上游动态内容脚本清单，拒绝待授权的文件和消息访问。
+- 增加真机签名夹具与事件顺序记录。首段网页脚本仍先执行，原生 document_start、idle 和子框架注入尚未完成。
+
 ### 2026-12-19　Phase 9.0
 
 - 建立[扩展能力差异矩阵](docs/architecture/phase9-compatibility.md)，记录宿主时序、待授权状态和消息路由边界，核验两份新的 MV3 原包。
