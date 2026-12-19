@@ -38,7 +38,7 @@ AdGuard 5.6.3.15 的 32,632,479 字节原包最初触发 IPC 分块限流。调�
 
 ### Phase 9.2 框架查询
 
-[签名夹具实测](../artifacts/official-chrome-phase9-oopif.json)覆盖有已验证内容会话的普通标签。webNavigation.getAllFrames 返回主帧、本地 about:blank、两个跨进程子帧和各自的 srcdoc。getFrame 校验父子身份、文档筛选和单个子帧刷新。对子帧重新赋值 src 的首次实验失败，未验证子帧注入、来源回退、消息投递或第三方扩展的多框架功能。
+[签名夹具实测](../artifacts/official-chrome-phase9-oopif.json)覆盖有已验证内容会话的普通标签。webNavigation.getAllFrames 返回主帧、本地 about:blank、两个跨进程子帧和各自的 srcdoc。getFrame 校验父子身份、文档筛选和单个子帧刷新。首次重新赋值 src 的失败已在同夹具[复测通过](../artifacts/official-chrome-phase9-joint-history.json)。新增的两层跨站 8 帧树也通过。未验证子帧注入、来源回退、消息投递或第三方扩展的多框架功能。
 
 ### Phase 9.1 首轮
 

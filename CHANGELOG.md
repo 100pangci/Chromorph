@@ -13,7 +13,7 @@ software at present.
 
 ### 2026-12-19　Phase 9.2 跨进程框架
 
-- webNavigation 只读查询支持逐帧证明的跨进程树。[签名夹具](artifacts/official-chrome-phase9-oopif.json)验证同 URL 子树、单独刷新和过期选择器拒绝。重新赋值 src 的导航仍可能使查询不可用。
+- webNavigation 只读查询支持逐帧证明的跨进程树。[签名夹具](artifacts/official-chrome-phase9-oopif.json)验证同 URL 子树、单独刷新和过期选择器拒绝。通过原生联合历史回调修复了子帧重新赋值 src 后的查询失败，[两层跨站的 8 帧树](artifacts/official-chrome-phase9-joint-history.json)通过。
 
 ### 2026-12-19　Phase 9 原包交叉验证
 

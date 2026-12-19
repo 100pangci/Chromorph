@@ -68,7 +68,9 @@ Blink 的检查器世界沿用文档安全来源。Runtime 用 Chromium CSP 解�
 
 请求同时携带 `framesFor` 和 `frameProcesses=true`。混装不支持此合同的旧双包会拒绝树查询。Loader 从当前普通主 RFH 枚举并反查每个全局 RFH 身份。跨进程时给每个后代的 Android 私有世界放置不同的短期随机值。仅从已证明的普通主目标递归附加 iframe，不暂停执行。逐边核对父目标、嵌入 frame token、子目标和子树根，逐帧在隔离上下文中核对随机值，再复读整树和 UI 线程 RFH 集合。任何缺失、重复、换文档、进程不符或超时均拒绝整树。会话和原生对象留在 Chrome，Runtime 要求每个子帧都有正的 Chrome 子进程 ID，继续检查权限和文档筛选。
 
-重新赋值 iframe.src 的首次运行在第二次查询被拒，未测得导航条目变化的直接证据。子页面主动调用 location.reload() 的两轮测试通过。只验证查询，未交付任何子帧扩展权限、脚本和消息。
+首次给 iframe.src 重新赋值后，第二次查询被拒。子页面主动调用 location.reload() 的两轮测试通过。[同夹具前后对照](../../artifacts/official-chrome-phase9-joint-history.json)确认重新赋值时主 loader 保持不变，但联合会话历史的实际条目 ID 改变，位置从 0 变为 1。原有主框架导航回调无法观察这一变化，导致宿主拒绝旧条目。
+
+处理此路径时，Loader 按 navigationEntryCommitted 的参数类型定位 LoadCommittedDetails 构造签名，仅消费本次回调的同一个对象。要求原生标记为子帧、未替换历史条目、前一位置匹配，并核对同一观察者、普通标签、WebContents、主 RFH 和实际控制器条目。只从当前控制器读取新位置。导航代次递增，主文档 ID、文档代次及元素信号沿用。原始 6 帧对照复测通过。新增 8 帧测试让两个 localhost 子页面各自嵌回 127.0.0.1，检查每条跨站边的进程差异、旧后代失效与兄弟子树保留。没有验证任意历史遍历或 BFCache。查询不授予子帧扩展权限，也不投递脚本或消息。
 
 ## 9.1 普通活动主文档的分阶段执行
 
@@ -112,9 +114,9 @@ Chromium Android 的 ExtensionTabUtil 将 options_ui 和 options_page 打开在�
 
 ## 9.2 查询框架与替换子树
 
-锁定版 WebNavigationGetFrameFunction 能全局反查 RenderFrameHost 并核对 BrowserContext。当前跨进程桥仅能证明一个明确的普通标签。getFrame 和 getAllFrames 共用鉴权快照。宿主先核对活动文档、RFH 归属和进程，对齐主框架与 loader，再返回同进程树。Runtime 在回复时复验已启用实例、webNavigation 权限与 URL 可见性，校验全树的父边及唯一文档。单项查询要求 tabId 和至少一种选择条件。frameId 与 documentId 同时提供时须同时匹配。无匹配返回 null，非法文档 ID 报错，缺少标签的全局查询明确不可用。
+锁定版 WebNavigationGetFrameFunction 能全局反查 RenderFrameHost 并核对 BrowserContext。当前跨进程桥仅能证明一个明确的普通标签。getFrame 和 getAllFrames 共用鉴权快照。宿主核对活动文档、RFH 归属和进程，对齐主框架与 loader 后返回完整的已证明树。Runtime 在回复时复验已启用实例、webNavigation 权限与 URL 可见性，校验全树的父边及唯一文档。单项查询要求 tabId 和至少一种选择条件。frameId 与 documentId 同时提供时须同时匹配。无匹配返回 null，非法文档 ID 报错，缺少标签的全局查询明确不可用。
 
-[同 URL 兄弟与嵌套框架实验](../../artifacts/official-chrome-phase9-frames.json)中，每个受控树有一个主框架、两个同 URL 子框架、两个嵌套 srcdoc 和一个 about:blank。夹具把树保存在 storage.session，由受控网页单独刷新其中一个子框架，再次向宿主查询。被替换的框架保持 frameId，原文档和嵌套后代不再可达，兄弟子树身份保持。仅覆盖只读查询。OOPIF 会使整树不可用，不能将主进程 ID 套给其他进程。尚未向子框架注入，也没有根据父 URL 推断脚本权限。
+[同 URL 兄弟与嵌套框架实验](../../artifacts/official-chrome-phase9-frames.json)中，每个受控树有一个主框架、两个同 URL 子框架、两个嵌套 srcdoc 和一个 about:blank。夹具把树保存在 storage.session，由受控网页单独刷新其中一个子框架，再次向宿主查询。被替换的框架保持 frameId，原文档和嵌套后代不再可达，兄弟子树身份保持。此前版本在遇到 OOPIF 时拒绝整树。新版的逐帧进程核验见上文。
 
 同一轮暴露了另一条恢复失败路径。一次强制停止后，脚本库有更新文件名的字节，但 Preferences 缺少 persistent_script_url_patterns，重启时未加载注册。另一次注销后磁盘仍留有旧模式。锁定版 ExtensionUserScriptLoader 启动时先检查模式，更新时分别写入偏好和 StateStore。生产栈 0007 在排入脚本库写入后调用真实 PrefService::CommitPendingWrite，把偏好的延迟写入提前调度。[停止后的只读检查](../../artifacts/official-chrome-phase9-persistence.json)验证两个模式和注销后的空集合，并通过两个冷启动文档。两处写入仍异步，任意指令处被杀的原子性没有保证。
 
