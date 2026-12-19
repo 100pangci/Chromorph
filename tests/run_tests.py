@@ -548,6 +548,7 @@ def test_engine_host() -> tuple[bool, str]:
         + [str(p) for p in capability]
     cmd.append(str(REPO_ROOT / "tests" / "EngineHostTest.java"))
     cmd += [str(REPO_ROOT / "engine/extension_apk/java/src/org/chromorph/extension_runtime/CrxUpload.java"),
+            str(src_root / "org/cem/loader/ui/CrxUploadPacer.java"),
             str(REPO_ROOT / "tests/CrxUploadTest.java")]
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if proc.returncode != 0:

@@ -181,6 +181,8 @@ final class ExtensionPackageInstaller {
                 throw new IOException();
             }
             stage = "append";
+            final String transferId = id;
+            CrxUploadPacer pacer = new CrxUploadPacer(Thread::sleep);
             try (FileInputStream input = new FileInputStream(file)) {
                 for (int pos = 0; pos < size; ) {
                     int count = Math.min(buffer.length, size - pos);
@@ -193,7 +195,7 @@ final class ExtensionPackageInstaller {
                     part.put("offset", pos);
                     part.put("data", Base64.getEncoder().encodeToString(
                             count == CHUNK ? buffer : java.util.Arrays.copyOf(buffer, count)));
-                    ack = send("append", id, part);
+                    ack = pacer.append(() -> send("append", transferId, part));
                     pos += count;
                     if (!id.equals(ack.get("upload_id"))
                             || ((Number) ack.get("offset")).intValue() != pos) throw new IOException();

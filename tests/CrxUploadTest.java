@@ -5,6 +5,7 @@ package org.chromorph.extension_runtime;
 
 import org.cem.loader.ipc.IpcException;
 import org.cem.loader.ipc.Wire;
+import org.cem.loader.ui.CrxUploadPacer;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -29,12 +30,44 @@ public final class CrxUploadTest {
     }
 
     public static void main(String[] args) throws Exception {
+        pacing();
         CrxUploadTest test = new CrxUploadTest();
         try {
             test.run();
             System.out.println("CRX transfer integrity, ordering and session isolation passed");
         } finally {
             Files.delete(test.root.toPath());
+        }
+    }
+
+    private static void pacing() throws Exception {
+        long[] time = {0};
+        int[] calls = {0};
+        CrxUploadPacer pacer = new CrxUploadPacer(ms -> time[0] += ms);
+        for (int i = 0; i < 332; i++) {
+            int expected = i;
+            int actual = pacer.append(() -> {
+                if (++calls[0] == 200) throw new IpcException(IpcException.Code.RATE_LIMITED, "");
+                return expected;
+            });
+            if (actual != expected) throw new AssertionError("wrong chunk");
+        }
+        if (calls[0] != 333 || time[0] != 4320) throw new AssertionError("unpaced upload");
+        for (IpcException.Code code : IpcException.Code.values()) {
+            calls[0] = 0;
+            try {
+                pacer.append(() -> {
+                    ++calls[0];
+                    throw new IpcException(code, "");
+                });
+                throw new AssertionError("reported success on failure");
+            } catch (IpcException expected) {
+                // Only one retry remains across the entire upload.
+                if (expected.code != code ||
+                        calls[0] != (code == IpcException.Code.RATE_LIMITED ? 2 : 1)) {
+                    throw new AssertionError("unexpected replay: " + code);
+                }
+            }
         }
     }
 

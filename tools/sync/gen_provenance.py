@@ -206,6 +206,7 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuCoordinator.java",
             "loader/lsposed/src/main/res/layout/extensions_menu_footer.xml",
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPackageInstaller.java",
+            "loader/lsposed/src/main/java/org/cem/loader/ui/CrxUploadPacer.java",
             "loader/lsposed/src/main/java/org/cem/loader/capability/CapabilityIds.java",
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabGraft.java",
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabPage.java",

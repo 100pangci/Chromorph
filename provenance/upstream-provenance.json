@@ -632,9 +632,14 @@
           "sha256": "85d0fae61d3dd216dbe87062df829a80d414bca2f4efaa7f92a03cb1ac2aafeb"
         },
         {
-          "bytes": 18215,
+          "bytes": 18355,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPackageInstaller.java",
-          "sha256": "283666463bbadc8f4cbcd3bfd2314a56c62b2555b65bb10a1566f87f1f52c5cc"
+          "sha256": "749a89346d4523d9a5e3b1e6c8145add524bb70add2a5cf88a07079d0f77bd4b"
+        },
+        {
+          "bytes": 1291,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ui/CrxUploadPacer.java",
+          "sha256": "fc76485e7fdd1b6c44ef29ad611d13fa31afda72b8dac747d725391902bdae26"
         },
         {
           "bytes": 6854,

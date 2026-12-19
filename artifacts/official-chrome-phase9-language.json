@@ -1,0 +1,259 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "6ef13ba47df76ac89edc675dbc2ec5e0460d1c6a",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "a9bd2383332748e87da807a105b91bf3630d38355d929c08dd6b050b9e8cc44b",
+  "runtime_sha256": "3380f07560bcebbf334e309c76271960cb8a21a76608898f30d7736bfc2d531e",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 213202627,
+      "sha256": "3380f07560bcebbf334e309c76271960cb8a21a76608898f30d7736bfc2d531e",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "7cc127c3fa06da76"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "3380f07560bcebbf334e309c76271960cb8a21a76608898f30d7736bfc2d531e"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 539914,
+      "sha256": "a9bd2383332748e87da807a105b91bf3630d38355d929c08dd6b050b9e8cc44b",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "DNR requires a verified regular target, request identity and native policy": true,
+    "window and extension access queries require upstream policy": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17834 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "localized_accept_languages": true,
+    "java_classes": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "trial": {
+    "ok": true,
+    "package": {
+      "name": "Tampermonkey",
+      "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+      "version": "5.5.1",
+      "size": 1718930,
+      "sha256": "b5167937817e636adeba462ed9bf9b32ff01c2888f78a9afc6aa4f8e655fe872",
+      "manifest": 3,
+      "static_scripts": 0,
+      "rulesets": 0,
+      "verified_spki_sha256": [
+        "b5e4096227b83f82101fc2aa49f2a251accde3d98471464dd17d1819b43786b0",
+        "373655aa417ca59e949cf1b3cfe15a5e0b3b21f464932156359f705531029c93",
+        "61f7f2a6bfcf74cd0bc1fe2497cc9b04254c658f79f2145392867ea8366367cf"
+      ],
+      "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Ddhdgffkkebhmkfjojejmpbldmpobfkfo%26uc",
+      "listing": "https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo"
+    },
+    "enabled_after_restart": true,
+    "user_scripts_enabled": false,
+    "popup": {
+      "ok": true,
+      "surface": true,
+      "ax_nodes": 96,
+      "clickable_nodes": 18
+    }
+  },
+  "operations": [
+    "Cold start the original Tampermonkey installation, open the popup via Chrome menu, require a rendered surface with actionable AX nodes and close it.",
+    "Separately select AdGuard via the original Chrome menu on the VM-only disposable profile.",
+    "Install the signed script-phases fixture and validate the worker i18n result as a nonempty list of nonblank strings. Do not record the languages."
+  ],
+  "filter": {
+    "ok": false,
+    "package": {
+      "name": "AdGuard",
+      "id": "bgnkhhnnamicmpeenaelnjfhikgbkllg",
+      "version": "5.6.3.15",
+      "size": 32632479,
+      "sha256": "8e91ed052ee70fc613e0734558eea7bcd5f59167f7c6d54d283d1961bd23e299",
+      "manifest": 3,
+      "static_scripts": 5,
+      "rulesets": 54,
+      "verified_spki_sha256": [
+        "b5e4096227b83f82101fc2aa49f2a251accde3d98471464dd17d1819b43786b0",
+        "16da77dd0c82cf44d04bd9578a61abb660899757f2d4ff983fc5bea5a9e12449",
+        "61f7f2a6bfcf74cd0bc1fe2497cc9b04254c658f79f2145392867ea8366367cf"
+      ],
+      "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Dbgnkhhnnamicmpeenaelnjfhikgbkllg%26uc",
+      "listing": "https://chromewebstore.google.com/detail/adguard-adblocker/bgnkhhnnamicmpeenaelnjfhikgbkllg"
+    },
+    "input_provider": {
+      "id": "jinjaccalgkegednnccohejagnlnfdag",
+      "version": "2.50.0",
+      "size": 723325,
+      "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+      "manifest": 3,
+      "static_scripts": 0,
+      "rulesets": 0,
+      "signatures_verified": true,
+      "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Djinjaccalgkegednnccohejagnlnfdag%26uc"
+    },
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker"
+    ],
+    "id": "bgnkhhnnamicmpeenaelnjfhikgbkllg",
+    "signed_packages": {
+      "5.6.3.15": "8e91ed052ee70fc613e0734558eea7bcd5f59167f7c6d54d283d1961bd23e299"
+    }
+  },
+  "filter_failure": "Before permission prompt, append RATE_LIMITED. The shared IPC budget is 200 requests per second. The 32632479-byte original needs 332 chunks of 96 KiB or less.",
+  "script_phases": {
+    "id": "oienofcnmapekpgkhnhdocpleodglemp",
+    "signed_packages": {
+      "1.0": "aa5ce5cf7f796b89ee5996d2a9c455f15048e7b886c1bf3f90afe2626529a62d"
+    },
+    "ok": false,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 1.0 enabled",
+      "register verified",
+      "update verified",
+      "read verified",
+      "reload verified",
+      "fragment and replaceState retained the document",
+      "persisted 1.0 enabled",
+      "cold verified",
+      "toolbar",
+      "management",
+      "persisted 1.0 disabled",
+      "persisted 1.0 enabled",
+      "reenabled verified",
+      "unregister verified",
+      "after verified"
+    ],
+    "stopped_profile": [
+      {
+        "expected_count": 2,
+        "exact_patterns": true
+      },
+      {
+        "expected_count": 0,
+        "exact_patterns": true
+      }
+    ],
+    "operations": [
+      {
+        "action": "register",
+        "languageListValid": true
+      },
+      {
+        "action": "update",
+        "languageListValid": true
+      },
+      {
+        "action": "read",
+        "languageListValid": true
+      },
+      {
+        "action": "reload",
+        "languageListValid": true
+      },
+      {
+        "action": "cold",
+        "languageListValid": true
+      },
+      {
+        "action": "reenabled",
+        "languageListValid": true
+      },
+      {
+        "action": "unregister",
+        "languageListValid": true
+      },
+      {
+        "action": "after",
+        "languageListValid": true
+      }
+    ]
+  },
+  "limits": [
+    "Popup surface only. No manager editing or userscript/GM result on Tampermonkey.",
+    "The final empty-profile restart check timed out waiting for an engine session in a rotating log. Only eight worker checks completed."
+  ],
+  "language_defaults": {
+    "en-US": true,
+    "zh-CN": true,
+    "zh-TW": true
+  }
+}

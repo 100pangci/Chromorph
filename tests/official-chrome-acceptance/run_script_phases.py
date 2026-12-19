@@ -193,9 +193,10 @@ class PhaseTrial(Trial):
             expected_count=len(expected), exact_patterns=matches))
         if not matches:
             raise cd.ProbeError('stopped profile did not retain the exact URL pattern set')
-        offset = len(interaction.log_text(self.serial))
-        cd.start_chrome(self.serial)
-        interaction.wait_log_after(self.serial, 'CEM engine session', offset, 30)
+        # A log byte offset can skip a new session after the buffer rotates.
+        # The stopped profile is checked above. Observe the fresh Chrome PID.
+        from run_userscript_gm import cold_start
+        cold_start(self.serial)
         self.persisted('1.0')
 
     def open_test(self, command):
