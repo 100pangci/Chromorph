@@ -234,7 +234,7 @@ def visit(serial, report, *, resources=None, label='Request three resources'):
             target.close()
 
 
-def run(serial, directory, state, report, *, styles=None):
+def verify_inputs(serial, directory, state, report, *, styles=None):
     inputs = json.loads((cd.REPO_ROOT / 'artifacts/phase9-original-inputs.json').read_text())
     prefs = json.loads(cd.read_remote_text(serial, cd.ENGINE_PROFILE + '/Preferences'))
     settings = prefs['extensions']['settings']
@@ -266,6 +266,10 @@ def run(serial, directory, state, report, *, styles=None):
                                        sha256=package['sha256'], enabled=enabled))
     if {p['id'] for p in report['packages']} != set(settings):
         raise cd.ProbeError('missing signed package provenance')
+
+
+def run(serial, directory, state, report, *, styles=None):
+    verify_inputs(serial, directory, state, report, styles=styles)
     report['state'] = state
     script = Path(__file__).with_name('phase9-network-input.user.js')
     report['input_sha256'] = hashlib.sha256(script.read_bytes()).hexdigest()

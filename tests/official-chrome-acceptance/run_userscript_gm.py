@@ -16,6 +16,7 @@ import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import re
 import secrets
 import threading
 import time
@@ -258,8 +259,9 @@ def cold_start(serial):
         pid = cd.adb(serial, ['shell', 'pidof', cd.CHROME_PACKAGE], check=False).stdout.strip()
         if pid.isdecimal():
             logs = cd.adb(serial, ['logcat', '-d', '--pid=' + pid, 'CEM:I', '*:S']).stdout
-            if 'CEM engine session' in logs:
-                return
+            sessions = re.findall(r'CEM engine session (\S+) gen=', logs)
+            if sessions:
+                return sessions[-1]
         time.sleep(.35)
     raise cd.ProbeError('Chrome runtime session unavailable')
 

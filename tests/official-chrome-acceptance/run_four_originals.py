@@ -9,6 +9,7 @@ adds the two signed style packages via Chrome's menu. The style test creates
 a new rule in the original editor. Use a fresh test profile for each run.
 --retained-style instead checks the pre-existing 7px style and both popups.
 --compare-filter also disables and re-enables the filter via Chrome's UI.
+--cold-styles separately checks first navigation on three fresh sessions.
 """
 import argparse
 import json
@@ -98,6 +99,43 @@ def check_profile(serial, styles):
         raise cd.ProbeError('unexpected extension state on disposable profile')
 
 
+def cold_styles(serial, directory, styles, report):
+    """Check the first public document after each cold start, without UI warmup."""
+    from run_frame_ports import checked_host
+    from run_m5_host_capabilities import read_compat
+    from run_original_coexistence import RetainedPage
+
+    network.verify_inputs(serial, directory, 'enabled', report, styles=styles)
+    sessions = set()
+    trials = report['cold_trials'] = []
+    for _ in range(3):
+        check_profile(serial, True)
+        session = gm.cold_start(serial)
+        if session in sessions:
+            raise cd.ProbeError('old session after cold start')
+        sessions.add(session)
+        sample = dict(ok=False, companion_ids=[ORIGINALS[1][2]],
+                      additional_ids=[gm.VM_ID, network.UBOL_ID])
+        trials.append(sample)
+        page = RetainedPage(serial, ORIGINALS[0][2], sample)
+        try:
+            # The initial spacing check also proves the two required owners.
+            page.open(serial)
+            sample['ok'] = sample['isolated_documents'] == 1
+        except cd.ProbeError:
+            if not sample.get('failed_theme'):
+                raise
+        finally:
+            if getattr(page, 'document', None):
+                page.close()
+        host = checked_host(read_compat(serial), report, session)
+        if host != report.setdefault('observed_host', host):
+            raise cd.ProbeError('host changed during style samples')
+        sample['active_session_and_apks_matched'] = True
+    if not all(item['ok'] for item in trials):
+        raise cd.ProbeError('incomplete cold style activation')
+
+
 def run(serial, directory, styles, install, report, *, retained=False, compare_filter=False):
     if retained and install:
         raise cd.ProbeError('retained style requires preinstalled packages')
@@ -165,16 +203,23 @@ if __name__ == '__main__':
     setup = parser.add_mutually_exclusive_group()
     setup.add_argument('--install-styles', action='store_true')
     setup.add_argument('--retained-style', action='store_true')
+    setup.add_argument('--cold-styles', action='store_true')
     parser.add_argument('--compare-filter', action='store_true')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
+    if args.cold_styles and args.compare_filter:
+        parser.error('cold style measurements cannot toggle the filter')
     device = cd.device_serial(args.serial)
     result = dict(schema='chromorph.four-originals/1', ok=False)
     try:
         cd.require_unlocked(device)
         result.update(identity(device))
-        run(device, args.crx_directory, (args.stylus, args.dark_reader), args.install_styles, result,
-            retained=args.retained_style, compare_filter=args.compare_filter)
+        styles = (args.stylus, args.dark_reader)
+        if args.cold_styles:
+            cold_styles(device, args.crx_directory, styles, result)
+        else:
+            run(device, args.crx_directory, styles, args.install_styles, result,
+                retained=args.retained_style, compare_filter=args.compare_filter)
         result['ok'] = True
     except Exception as exc:
         result['error'] = type(exc).__name__
