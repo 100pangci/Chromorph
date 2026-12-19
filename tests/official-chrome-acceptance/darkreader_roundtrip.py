@@ -17,6 +17,8 @@ p{background-color:rgb(241,245,249)}</style><p id=sample>Theme check</p>"""
 
 
 class ThemeTrial(stylus_roundtrip.StyleTrial):
+    open_action = staticmethod(package.open_action)
+
     def open(self, serial):
         self.target = None
         self.body = LIGHT
@@ -97,7 +99,7 @@ class ThemeTrial(stylus_roundtrip.StyleTrial):
             if enabled:
                 self.popup_closed = True
                 break
-            page, before, self.report['popup'] = package.open_action(serial, title)
+            page, before, self.report['popup'] = self.open_action(serial, title)
         if not self.report['off_live'] or not self.report['on_live']:
             raise cd.ProbeError('persisted change did not reach live document')
 

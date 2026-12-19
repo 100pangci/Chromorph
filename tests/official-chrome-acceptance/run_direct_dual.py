@@ -26,6 +26,8 @@ ORIGINALS = [
 
 
 class DirectTrial(Trial):
+    page_type = PublicDualTrial
+
     def __init__(self, serial, report, stylus: Path, dark_reader: Path):
         super().__init__(serial, report)
         self.files = stylus, dark_reader
@@ -62,7 +64,7 @@ class DirectTrial(Trial):
 
     def check_public_page(self):
         observations = self.report['public'] = dict(companion_ids=[ORIGINALS[1][2]])
-        page = PublicDualTrial(self.serial, ORIGINALS[0][2], observations)
+        page = self.page_type(self.serial, ORIGINALS[0][2], observations)
         editor = ProductionTrial(self.serial, ORIGINALS[0][2], {},
                                  production=None, acceptance=None)
         editor.report = self.report
@@ -70,7 +72,7 @@ class DirectTrial(Trial):
             page.open(self.serial)
             editor.doc = page.document
             editor.prepare_input(self.serial)
-            popup = package.open_action(self.serial, 'Stylus')[:2]
+            popup = page.open_action(self.serial, 'Stylus')[:2]
 
             def saved():
                 page.spacing = '7px'

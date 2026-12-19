@@ -105,10 +105,10 @@ class DualTrial(ThemeTrial):
 
     def switch_effects(self, serial, title):
         theme = 'Dark Reader'
-        page, before, self.report['theme_popup'] = package.open_action(serial, theme)
+        page, before, self.report['theme_popup'] = self.open_action(serial, theme)
         super().exercise(serial, page, before, theme)
         for enabled in (False, True):
-            page, before, self.report['style_popup'] = package.open_action(serial, title)
+            page, before, self.report['style_popup'] = self.open_action(serial, title)
             nodes = cd._nodes(interaction.chrome_nodes(serial))
             area = package.popup_bounds(serial, page, before)
             menus = [n for n in nodes if n['text'] == 'Action menu'

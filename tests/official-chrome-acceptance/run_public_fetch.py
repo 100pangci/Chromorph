@@ -200,12 +200,22 @@ def visit(serial, report):
             target.close()
 
 
-def run(serial, directory, state, report):
+def run(serial, directory, state, report, *, styles=None):
     inputs = json.loads((cd.REPO_ROOT / 'artifacts/phase9-original-inputs.json').read_text())
     prefs = json.loads(cd.read_remote_text(serial, cd.ENGINE_PROFILE + '/Preferences'))
     settings = prefs['extensions']['settings']
     report['packages'] = []
-    if set(settings) != ({VM_ID} if state == 'absent' else {VM_ID, UBOL_ID}):
+    expected = {VM_ID} if state == 'absent' else {VM_ID, UBOL_ID}
+    if styles is not None:
+        from run_direct_dual import ORIGINALS
+        for (_, version, key, digest), path in zip(ORIGINALS, styles, strict=True):
+            row = settings.get(key, {})
+            if (hashlib.sha256(path.read_bytes()).hexdigest() != digest or
+                    row.get('manifest', {}).get('version') != version or row.get('disable_reasons')):
+                raise cd.ProbeError('missing enabled signed style extension')
+            expected.add(key)
+            report['packages'].append(dict(id=key, version=version, sha256=digest, enabled=True))
+    if set(settings) != expected:
         raise cd.ProbeError('unexpected extension set')
     for package in inputs['packages']:
         key = package['id']
