@@ -31,6 +31,15 @@ class FootprintTest(unittest.TestCase):
         dex = {'name': 'classes.dex', 'size': 1_357_920}
         self.assertTrue(optimized_layout({'dex': [dex]}, 190_678_400))
         self.assertFalse(optimized_layout({'dex': [dex]}, 213_202_627))
+        arm = dict(name='lib/arm64-v8a/libchromorph_extension_runtime_apk.so',
+                   size=176_949_832)
+        layout = dict(libraries=[arm], dex=[dex])
+        self.assertTrue(optimized_layout(layout, 190_350_720))
+        self.assertFalse(optimized_layout(layout, 190_743_936))
+        self.assertFalse(optimized_layout(
+            dict(layout, libraries=[dict(arm, size=177_343_048)]), 190_350_720))
+        self.assertTrue(optimized_layout(
+            dict(layout, libraries=[dict(arm, name='lib/x86_64/example.so')]), 190_743_936))
         for items in ([], [dex, dex], [dict(dex, name='classes2.dex')],
                       [dict(dex, size=23_139_012)], [dict(dex, size=0)]):
             self.assertFalse(optimized_layout({'dex': items}, 190_678_400))

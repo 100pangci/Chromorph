@@ -10,11 +10,35 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / 'official-chrome-accept
 from cem_device import ProbeError
 from run_script_phases import check_trace
 from run_userscript_start import check
-from run_frame_ports import validate
+from run_frame_ports import checked_host, validate
 from run_public_fetch import Observer, blocked, delivered
 
 
 class TimingTests(unittest.TestCase):
+    def test_current_host_not_just_version_name(self):
+        installed = dict(chrome='1.2', abi='arm64-v8a',
+                         chrome_apks={'base.apk': 'a' * 64, 'split.apk': 'b' * 64})
+        session = dict(state='ACTIVE', session_id='current')
+        host = dict(package='com.android.chrome', complete=True, version='1.2', version_code=12,
+                    signer_sha256='d' * 64, native_build_id='99aa', resolver_version=3,
+                    base_apk_sha256='A' * 64, split_apk_sha256={'split.apk': 'B' * 64},
+                    process_abi='arm64-v8a')
+        compat = dict(host=host, session=session)
+        result = checked_host(compat, installed, 'current')
+        self.assertEqual('99aa', result['native_build_id'])
+        self.assertNotIn('session_id', result)
+        for change in (dict(complete=False), dict(package='com.example'),
+                       dict(process_abi='x86'), dict(version='1.3'), dict(signer_sha256=''),
+                       dict(native_build_id=''), dict(base_apk_sha256='c' * 64),
+                       dict(split_apk_sha256={}), dict(split_apk_sha256={'split.apk': 'e' * 64}),
+                       dict(split_apk_sha256=installed['chrome_apks'])):
+            with self.subTest(change=change), self.assertRaises(ProbeError):
+                checked_host(dict(compat, host=dict(host, **change)), installed, 'current')
+        with self.assertRaises(ProbeError):
+            checked_host(compat, installed, 'old')
+        with self.assertRaises(ProbeError):
+            checked_host(dict(compat, session=dict(session, state='CLOSED')), installed, 'current')
+
     def test_request_evidence(self):
         page = 'https://example.com/?test'
         url = 'https://example.com/?request'
