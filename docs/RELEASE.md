@@ -16,7 +16,7 @@
 
 ### 全量与增量的资源预检
 
-首次构建、输入变化或缓存不完整时，仍要求 8 核、64 GB 内存和 300 GB 可用空间。只有专用工作区上次成功、身份匹配且 Ninja 文件与 Runtime APK 齐全，才自动选用 `upstream.lock` 的 `incremental_apk` 配置。该配置只覆盖 Runtime 的 Java、资源和 APK 打包。GN 生成后先运行 Ninja 预演，计划超过 64 步、涉及原生编译、链接或出现未知步骤时停止。需要在满足全量条件的独立空工作区重建。不要手工写入成功标记。
+默认全量路径在首次构建、输入变化或缓存不完整时，仍要求 8 核、64 GB 内存和 300 GB 可用空间。只有专用工作区上次成功、身份匹配且 Ninja 文件与 Runtime APK 齐全，才自动选用 `upstream.lock` 的 `incremental_apk` 配置。该配置只覆盖 Runtime 的 Java、资源和 APK 打包。GN 生成后先运行 Ninja 预演，计划超过 64 步、涉及原生编译、链接或出现未知步骤时停止。需要在满足全量条件的独立空工作区重建。不要手工写入成功标记。
 
 增量要求 8 核、16 GB 物理内存、至少 8 GB 当前可用内存。物理内存按宿主计算，可用量取宿主 `MemAvailable` 与可见 cgroup v2 各级剩余配额中的最小值，不计交换空间，不额外加回可回收缓存。无法确认统一层级时拒绝增量构建。可用量不足 12 GB 时 Ninja 单路执行，否则最多两路。磁盘预算为 12 GB 加现有 Runtime APK 大小的八倍，向上取整到 GB。这些是保守的调度预算，仍需预留其他服务和文件系统配额的余量。签名、架构、来源、版本、最终双包绑定及审批要求保持不变。
 
@@ -25,6 +25,24 @@
 ```bash
 python3 -m tools.release.package --dry-run --local-profile --tag v0.9.0-alpha.1 --out artifacts/local-profile-1
 ```
+
+## 本机主动拉取的隔离演练
+
+个人公开仓库使用 `ci/isolated_builder.py` 在受控主机主动查询固定仓库的 GitHub API。它不注册 Actions Runner，不监听工作流队列，不解析 PR、评论或远程命令。控制脚本应从经过审核的提交安装在专用检出之外。控制端只执行固定的 GitHub 只读查询，沙箱不挂载其配置。不能将该目录用作其他 Actions 作业的工作区。
+
+在 Linux x86_64 上安装 Bubblewrap、systemd 用户服务和 GitHub CLI。准备私有的 `0700` 目录 `$BUILDER`。在其中将受保护 `main` 的完整干净检出置于 `project/`。使用锁定版本的独立 `project/upstream/`，按生产补丁栈准备，禁止复用外部可写 Git 对象、未审核的依赖或开发构建输出。`project/builds/` 首次必须为空。设置 `JAVA_HOME` 与 `ANDROID_SDK_ROOT` 指向经过验证的专用工具链。指定经过审核的完整提交和该提交在 `main` 上 push 触发的 CI 运行编号。
+
+```bash
+python3 -I ci/isolated_builder.py probe --root "$BUILDER" --commit "$COMMIT" --run "$CI_RUN"
+python3 -I ci/isolated_builder.py initialize --root "$BUILDER" --commit "$COMMIT" --run "$CI_RUN"
+python3 -I ci/isolated_builder.py reuse --root "$BUILDER" --commit "$COMMIT" --run "$CI_RUN" --receipt-sha256 "$RECEIPT_SHA256"
+```
+
+控制端在运行前后核对受保护分支的 PR、禁止强推和删除规则、仓库、工作流 Git blob、事件、提交、尝试编号和四项矩阵。工作流改动后必须单独复核控制器中的 `CI_BLOB`。构建进程没有外网、个人主目录、设备、签名凭据或宿主代理。联网集成测试依赖同一提交的 GitHub CI。隔离依赖 Linux 内核命名空间，只执行审核过的代码，不用于运行不可信 PR。沙箱只写专属上游、构建和证据目录以及临时文件。
+
+`probe` 检查来源、工具链、补丁和隔离，不能初始化缓存。`initialize` 仅在无密钥断网沙箱内使用 `package --dry-run --isolated-bootstrap`。只允许空输出目录，严格检查锁定工具链。根据 47,503 步冷编译实测（约 2 小时 27 分钟，systemd 内存峰值 12 GiB，最终构建目录约 11 GiB），专用预检要求 8 核、32 GB 物理内存、13 GB 可用内存和 64 GB 空闲磁盘，Ninja 最多 5 路。控制器设置 16 GiB 内存硬上限、禁止交换、650% CPU 配额。资源预算是针对当前源码的保守估算，最终目录大小不能代替磁盘峰值。普通全量及正式签名入口不使用这个配置。
+
+必须同时具备控制端成功记录和检出内的成功标记才能 `reuse`。控制端把缓存内的路径、模式、文件内容和内部符号链接绑定到 `verified-run.json`，成功后打印记录摘要。每次复用都要独立保管并传入上次摘要，禁止从待验证的目录自行取值。若需迁移，从受控源完整同步 `project/builds/engine/extension-apk-arm64/`，保留模式、内部链接和时间戳，并通过独立可信通道传递控制端记录和摘要。目标机仍需相同提交、独立验证的上游检出和锁定工具链。不能仅复制标记。构建或复验失败后，控制器将构建目录移到 `failed-*`，保留现场，后续从空目录重新初始化。断电等无法完成清理的情况使用新私有目录。禁止挂载个人密钥或把实验目录作为初始化输入。这条路径不能签名、上传、创建标签或代替 `release.yml` 的环境审批。生产 Runner 未就绪时保持 `CHROMORPH_RELEASE_READY` 未设置。
 
 ## Actions 配置与重试
 

@@ -435,7 +435,7 @@ def verify_apk(tc: Toolchain, apk: Path, *, debug: bool,
         capture_output=True, text=True, timeout=120, check=False).stdout
     if "android:debuggable(0x0101000f)=true" in tree:
         raise cc.CemError("module APK is debuggable; production must not be")
-    if production_signing and meta["signer_sha256"] in signing.DEBUG_CERTIFICATE_SHA256:
+    if production_signing and signing.is_development_certificate(tc, meta["signer_sha256"]):
         raise cc.CemError(
             "--production-signing produced a debug-signed module APK")
     cc.ok("module APK static gates passed")

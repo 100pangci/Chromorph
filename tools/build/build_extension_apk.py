@@ -390,7 +390,7 @@ def write_artifact_manifest(out: Path, source: Path,
         raise cc.CemError("扩展运行时 APK 原生库缺少 Build ID")
 
     signer = apk_signer_sha256(apk)
-    if production_signing and signer in signing.DEBUG_CERTIFICATE_SHA256:
+    if production_signing and signing.is_development_certificate(bm.Toolchain(), signer):
         raise cc.CemError(
             "生产运行时 APK 仍使用开发/调试证书签名: "
             f"{cc.rel(apk)}")

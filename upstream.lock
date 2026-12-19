@@ -97,6 +97,13 @@
         "ram_gb": 64,
         "disk_gb": 300
       },
+      "isolated_bootstrap": {
+        "cpu_cores": 8,
+        "ram_gb": 32,
+        "available_gb": 13,
+        "disk_gb": 64,
+        "max_jobs": 5
+      },
       "incremental_apk": {
         "cpu_cores": 8,
         "ram_gb": 16,
