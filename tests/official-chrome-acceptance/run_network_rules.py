@@ -106,7 +106,21 @@ class NetworkTrial(PhaseTrial):
 
     def probe(self, step):
         if self.target is None:
+            offset = len(interaction.log_text(self.serial))
             self.open_test('standby')
+            # Distinguish failure to attach to this target from a rule miss.
+            # A matching URL or an attachment on some other tab is insufficient.
+            self.attached = False
+            deadline = time.monotonic() + 20
+            while time.monotonic() < deadline:
+                logs = interaction.log_text(self.serial)
+                if ('CEM DNR attached target=' + self.target.target_id + ' session=') in logs:
+                    self.attached = True
+                    break
+                if 'CEM DNR cannot attach a page target' in logs[offset:]:
+                    break
+                time.sleep(.3)
+            self.step('target attachment confirmed' if self.attached else 'no target attachment')
         self.go(step)
         end = time.monotonic() + 20
         while time.monotonic() < end:
@@ -127,9 +141,10 @@ class NetworkTrial(PhaseTrial):
         observed = json.loads(raw)
         state = json.loads(status) if status else None
         counts = [self.hits[step, k] for k in KEYS]
-        ok = observed == expected and state == rules and counts == [int(x) for x in expected]
+        ok = (self.attached and observed == expected and state == rules and
+              counts == [int(x) for x in expected])
         self.report['requests'].append(dict(step=step, rules=state, expected=expected,
-            loaded=observed, server_arrivals=counts, ok=ok))
+            attached=self.attached, loaded=observed, server_arrivals=counts, ok=ok))
         self.step(step + (' verified' if ok else ' mismatch'))
 
     def toggle(self, state):
