@@ -342,6 +342,31 @@ def permissions_stay_fail_closed(g: Gates) -> None:
     g.check("permission decisions stay fail-closed", problems)
 
 
+def script_worlds_stay_scoped(g: Gates) -> None:
+    """A deferred or main-world file cannot authorize a transport."""
+    native = (ENGINE_APK / "chromorph_content_world.cc").read_text(encoding="utf-8")
+    host = (LOADER_JAVA / "host/ContentScriptHost.java").read_text(encoding="utf-8")
+    problems = []
+    for forbidden in ("CanRunContentScriptOnPage(", "CanAccessPage("):
+        if forbidden in native:
+            problems.append(f"{forbidden} also permits withheld access")
+    for required in ("GetContentScriptAccess(url, -1, nullptr) == Access::kAllowed",
+                     "GetPageAccess(url, -1, nullptr) == Access::kAllowed",
+                     "world.schedule.Claim(", "world->target == ExecutionWorld::kIsolated",
+                     "world.target != ExecutionWorld::kIsolated"):
+        if required not in native:
+            problems.append("missing native script boundary " + required)
+    for required in ('"uniqueContextId", uid', '"allowUnsafeEvalBlockedByCSP", false',
+                     '"grantUniveralAccess", false', 'first == 0 && !world.plan.main',
+                     'world.context.equals(mainContext)', '"Page.lifecycleEvent"'):
+        if required not in host:
+            problems.append("missing host script boundary " + required)
+    for forbidden in ("Page.addScriptToEvaluateOnNewDocument", "Page.setBypassCSP"):
+        if forbidden in host:
+            problems.append("unscoped host operation " + forbidden)
+    g.check("content scripts require explicit access and document proof", problems)
+
+
 def remote_page_interaction_stays_native(g: Gates) -> None:
     """IME, editing and accessibility use Chromium's real content objects."""
     problems = []
@@ -450,6 +475,7 @@ def main(argv=None) -> int:
         discovery_never_uses_unverified_candidate,
         identity_is_not_url,
         permissions_stay_fail_closed,
+        script_worlds_stay_scoped,
         remote_page_interaction_stays_native,
         provenance_is_current,
     )

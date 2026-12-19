@@ -5,9 +5,9 @@
       "id": "runtime_chromium_version",
       "local": [
         {
-          "bytes": 19330,
+          "bytes": 19363,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "5f07f28b65f96176b9063f127c67d823910c492a4a00b8aaea8926cdf3015256"
+          "sha256": "ae04a9e48b48fa5ca88449b2c1973768692b73a62db860e38e39f1f264b592de"
         },
         {
           "bytes": 335,
@@ -79,14 +79,19 @@
       "id": "host_isolated_content_messaging",
       "local": [
         {
-          "bytes": 17460,
+          "bytes": 23184,
           "path": "engine/extension_apk/chromorph_content_world.cc",
-          "sha256": "54c8b550abce6035a86a879ab5b2e3670d61348fd2d2c6a39473ed223e08043b"
+          "sha256": "bf978371e38182b7977e72039a3569c3e28b2f21862002771ed7860568e48e74"
         },
         {
           "bytes": 999,
           "path": "engine/extension_apk/chromorph_content_world.h",
           "sha256": "282e75f88cf959dbdeda9f2e32635975c0b454921d23ff69929e51749266200f"
+        },
+        {
+          "bytes": 1273,
+          "path": "engine/extension_apk/content_script_schedule.h",
+          "sha256": "2e129656aae13d752d93ac169309d8ba83f1f13eb18a06f3151b0c97391e3b59"
         },
         {
           "bytes": 39889,
@@ -104,14 +109,19 @@
           "sha256": "5ff5bed1b4b8e08811851028f90e02de998ced318416fd40b57d0d08034e6a31"
         },
         {
-          "bytes": 19408,
+          "bytes": 25359,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
-          "sha256": "22d52bf3eebf82ed405de334086e16b718a8ecb72732aef33a8fb68aa6e9ca47"
+          "sha256": "f57254e581ad0578bb0d03744f977b73e5346df8ae46b559241edf6aadb64ee5"
         },
         {
           "bytes": 3171,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptBundle.java",
           "sha256": "bb0e2ed0d45a1ede13746b1c0ad8406a46be7346b59ab85597bf1bb3d1180183"
+        },
+        {
+          "bytes": 3214,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptPlan.java",
+          "sha256": "281cec097f04d662555fdb825133251fd5e736c5adc5050f7a7a7383d788cf8b"
         },
         {
           "bytes": 25684,
@@ -125,7 +135,7 @@
         }
       ],
       "notes": [
-        "Use manifest, UserScript and PermissionsData decisions from the enabled extension. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
+        "Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
       ],
       "upstream": [
         {
@@ -167,6 +177,62 @@
           "patches": [],
           "path": "extensions/browser/load_and_localize_file.cc",
           "sha256": "196a7735c9078df7f6d2bb4184b304e626bd7c3b7e357a3f4f558857c6eef36f"
+        },
+        {
+          "blob": "7953ea0f488f8c62eff5468303d10495e0696f43",
+          "bytes": 40074,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/extension_user_script_loader.cc",
+          "sha256": "64aeaf73923898cadd3add48b9123deb0e1a38e31ba8d20d552ca25304aa4dc3"
+        },
+        {
+          "blob": "29188e1cb88315d6d51036ac3ff85fa5112872fc",
+          "bytes": 9964,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/user_script_manager.cc",
+          "sha256": "8a0c286b6aeaeffb73e1f5ce5fd2270f21269f6e62a89962367a8986c5b9007e"
+        },
+        {
+          "blob": "189b9efe01a9fe9905de495a87bd59b4535de902",
+          "bytes": 38405,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/api/scripting/scripting_api.cc",
+          "sha256": "0f00dff2b0d669cb5bf8df1b4a85bcb6341b79cd08dbdc44f8f235f2aae01fe6"
+        },
+        {
+          "blob": "e89596d1b38a685cb7e96f70bff1b74aececd46d",
+          "bytes": 4589,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/renderer/extension_injection_host.cc",
+          "sha256": "692252215f1f49fe8c91875e632bdc7b2874c5703b4a0750bfe5f28702ad53eb"
+        },
+        {
+          "blob": "fba356252e093bde383f0c7dfd5fa3e275ba868f",
+          "bytes": 12903,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/renderer/user_script_set.cc",
+          "sha256": "5d62a01388f0378851007cbcacb448b10be9bd67eaf54c5a9549729bd35e99b2"
+        },
+        {
+          "blob": "52c39e71838c33b79c9dfbe87d3f3f9378d3e4ec",
+          "bytes": 11442,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/renderer/user_script_injector.cc",
+          "sha256": "9644b19f05117857987de4884f5f2ff1ff8db2cfd718acc2031d7d84b4bc3a1a"
+        },
+        {
+          "blob": "4630e1d72aaacbec128259b11bb385fa7bf733dc",
+          "bytes": 21495,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/renderer/script_injection_manager.cc",
+          "sha256": "eb8ee6ce2fbb8bcb6e2564e17a134aeb445ef125f22a8fb8980c783b09bb1c9d"
         },
         {
           "blob": "b46877cecd7d8f766781c58e6d1964e6dd632d67",
@@ -238,9 +304,9 @@
           "sha256": "67e6e3e5acd3211f84ec37b842d0373fbbf0082bb97af126dbd8d3d6595a8247"
         },
         {
-          "bytes": 19330,
+          "bytes": 19363,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "5f07f28b65f96176b9063f127c67d823910c492a4a00b8aaea8926cdf3015256"
+          "sha256": "ae04a9e48b48fa5ca88449b2c1973768692b73a62db860e38e39f1f264b592de"
         }
       ],
       "notes": [

@@ -79,6 +79,13 @@ COMPONENTS = [
             "extensions/browser/api/messaging/messaging_delegate.h",
             "extensions/browser/api/messaging/message_port.h",
             "extensions/browser/load_and_localize_file.cc",
+            "extensions/browser/extension_user_script_loader.cc",
+            "extensions/browser/user_script_manager.cc",
+            "extensions/browser/api/scripting/scripting_api.cc",
+            "extensions/renderer/extension_injection_host.cc",
+            "extensions/renderer/user_script_set.cc",
+            "extensions/renderer/user_script_injector.cc",
+            "extensions/renderer/script_injection_manager.cc",
             "extensions/common/manifest_handlers/content_scripts_handler.cc",
             "extensions/common/permissions/permissions_data.cc",
             "extensions/common/user_script.cc",
@@ -89,16 +96,21 @@ COMPONENTS = [
         "local": [
             "engine/extension_apk/chromorph_content_world.cc",
             "engine/extension_apk/chromorph_content_world.h",
+            "engine/extension_apk/content_script_schedule.h",
             "engine/extension_apk/chromorph_extensions_browser_client.cc",
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptBundle.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptPlan.java",
             "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrFetchExecutor.java",
             "loader/lsposed/src/main/assets/engine/content-transport.js",
         ],
         "notes": [
-            "Use manifest, UserScript and PermissionsData decisions from the enabled extension. "
+            "Read native manifest and registered content scripts from the enabled extension. "
+            "Require explicit allowed access for each source. Deliver isolated and unprivileged "
+            "main-world files on distinct, authenticated plans using observed Blink milestones. "
+            "Post-commit and post-load delivery cannot guarantee native start and idle timing. "
             "Load signed files through Chromium. Transfer large ordered file lists in bounded "
             "parts and validate the entire list before execution. Bind each host isolated context to a fresh "
             "frame challenge and an authenticated Chrome session. Transport same-extension "

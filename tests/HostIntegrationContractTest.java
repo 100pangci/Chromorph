@@ -29,6 +29,7 @@ public final class HostIntegrationContractTest {
 
     public static void main(String[] args) throws Exception {
         scriptTransfer();
+        scriptPhases();
         frameTreeIdentity();
         navigationMirrorIdentity();
         navigationMirrorPendingCorrelation();
@@ -41,6 +42,71 @@ public final class HostIntegrationContractTest {
             System.exit(1);
         }
         System.out.println("OK");
+    }
+
+    private static void scriptPhases() throws Exception {
+        var clock = new ContentScriptPlan.Lifecycle("top", "new");
+        for (var event : List.of(
+                Map.<String, Object>of("frameId", "child", "loaderId", "new", "name", "DOMContentLoaded"),
+                Map.<String, Object>of("frameId", "top", "loaderId", "old", "name", "DOMContentLoaded"),
+                Map.<String, Object>of("frameId", "top", "loaderId", "new", "name", "networkIdle"),
+                Map.<String, Object>of("frameId", "top", "loaderId", "new", "name", "load"))) {
+            clock.observe(event);
+            expect("unrelated or out-of-order milestone", 0, clock.ready());
+        }
+        var end = Map.<String, Object>of("frameId", "top", "loaderId", "new", "name", "DOMContentLoaded");
+        clock.observe(end);
+        clock.observe(end);
+        expect("end exactly once", 1, clock.ready());
+        clock.observe(Map.of("frameId", "top", "loaderId", "new", "name", "load"));
+        clock.observe(end);
+        expect("late event cannot rewind", 2, clock.ready());
+        var plan = new ContentScriptPlan(Map.of("world", "ISOLATED", "stages", List.of(0L, 0L, 2L)));
+        plan.checkSize(3);
+        expect("private world", false, plan.main);
+        expect("first phase", 0, plan.phase());
+        plan.claim(0, 0L);
+        expect("both files consumed", 2, plan.position());
+        expect("skips empty phase", 2, plan.phase());
+        for (int invalid : new int[]{0, 1, 3}) {
+            try {
+                plan.claim(invalid, invalid);
+                expect("duplicate or out-of-order claim accepted", true, false);
+            } catch (IOException expected) {
+                expect("failed claim leaves cursor", 2, plan.position());
+            }
+        }
+        try {
+            plan.claim(2, 1L);
+            expect("wrong acknowledgement accepted", true, false);
+        } catch (IOException expected) {
+            expect("wrong ack leaves cursor", 2, plan.position());
+        }
+        plan.claim(2, 2);
+        expect("completed", true, plan.done());
+        var main = new ContentScriptPlan(Map.of("world", "MAIN", "stages", List.of(1L)));
+        expect("default world", true, main.main);
+        expect("end only", 1, main.phase());
+        try {
+            main.checkSize(2);
+            expect("extra source accepted", true, false);
+        } catch (IOException expected) {
+            expect("no partial consumption", 0, main.position());
+        }
+        for (var bad : List.of(Map.<String, Object>of(), Map.<String, Object>of("world", "other", "stages", List.of(0)),
+                Map.<String, Object>of("world", "MAIN", "stages", List.of()),
+                Map.<String, Object>of("world", "MAIN", "stages", List.of(2, 1)),
+                Map.<String, Object>of("world", "MAIN", "stages", List.of(-1)),
+                Map.<String, Object>of("world", "MAIN", "stages", List.of(0.0)),
+                Map.<String, Object>of("world", "MAIN", "stages", List.of(4294967296L)),
+                Map.<String, Object>of("world", "ISOLATED", "stages", java.util.Collections.nCopies(33, 1)))) {
+            try {
+                new ContentScriptPlan(bad);
+                expect("malformed IPC accepted", true, false);
+            } catch (IOException expected) {
+                // Fail before evaluating any file.
+            }
+        }
     }
 
     private static Map<String, Object> branch(String id, String loader, String parent) {

@@ -15,6 +15,16 @@
     {
       "name": "Chromium",
       "role": "engine-source",
+      "phase9_references": [
+        "extensions/browser/api/scripting/scripting_api.cc",
+        "extensions/browser/extension_user_script_loader.cc",
+        "extensions/browser/user_script_manager.cc",
+        "extensions/renderer/extension_injection_host.cc",
+        "extensions/renderer/script_injection_manager.cc",
+        "extensions/renderer/user_script_injector.cc",
+        "extensions/renderer/user_script_set.cc",
+        "third_party/blink/renderer/core/inspector/inspector_page_agent.cc"
+      ],
       "url": "https://chromium.googlesource.com/chromium/src.git",
       "tag": "159.0.8154.58",
       "commit": "dddaafb376caed960222ec039fe068737c3bb2db",

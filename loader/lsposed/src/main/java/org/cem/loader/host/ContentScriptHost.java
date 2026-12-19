@@ -38,6 +38,10 @@ final class ContentScriptHost {
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final ExecutorService IO = Executors.newFixedThreadPool(2);
     private static final Map<Integer, ContentScriptHost> LIVE = new ConcurrentHashMap<>();
+    private static final Object PREPARE = new Object();
+    // Private to Chrome's proof world. A BFCache restore or IPC reconnect
+    // must never evaluate a fresh copy over a previously claimed document.
+    private static final String CLAIMED = UUID.randomUUID().toString();
     private static volatile IpcPeer current;
     private static volatile String binding;
     private final IpcPeer peer;
@@ -54,18 +58,27 @@ final class ContentScriptHost {
     private volatile String session;
     private String mainFrame;
     private String mainLoader;
+    private String mainContext;
+    private volatile ContentScriptPlan.Lifecycle lifecycle;
+    private volatile boolean invalidated;
     private volatile boolean verified;
     private final HostFrameTree frameTree = new HostFrameTree();
 
     private static final class World {
         final String key, id, root;
-        final String endpoint = UUID.randomUUID().toString();
+        final ContentScriptPlan plan;
+        final String endpoint;
         String context;
+        List<?> scripts;
         Object outbound = Collections.emptyList();
-        World(Map<String, Object> plan) {
-            key = (String) plan.get("key");
-            id = (String) plan.get("id");
-            root = (String) plan.get("root");
+        World(Map<String, Object> item) throws IOException {
+            plan = new ContentScriptPlan(item);
+            key = (String) item.get("key");
+            id = (String) item.get("id");
+            root = (String) item.get("root");
+            if (key == null || key.isEmpty() || id == null || !id.matches("[a-p]{32}")
+                    || !("chrome-extension://" + id + "/").equals(root)) throw new IOException();
+            endpoint = plan.main ? null : UUID.randomUUID().toString();
         }
     }
 
@@ -165,7 +178,7 @@ final class ContentScriptHost {
     }
 
     private boolean live() {
-        return current == peer && peer.isActive() && peer.generation() == generation
+        return !invalidated && current == peer && peer.isActive() && peer.generation() == generation
                 && LIVE.get(tab) == this && tabObject.get() != null
                 && HostTabBridge.commitOf(tabObject.get()) == commit;
     }
@@ -177,8 +190,20 @@ final class ContentScriptHost {
                 close();
                 return;
             }
-            Map<String, Object> result = exchange(map("op", "prepare", "tab", row));
-            for (Object item : list(result.get("plans"))) worlds.add(new World(dict(item)));
+            Map<String, Object> result;
+            // Prepare retires previous leases for this tab. Serialize it with
+            // the live() recheck so a queued old job cannot retire a new one.
+            synchronized (PREPARE) {
+                result = exchange(map("op", "prepare", "tab", row, "scriptProtocol", 2));
+            }
+            Set<String> seen = new HashSet<>();
+            for (Object item : list(result.get("plans"))) {
+                World world = new World(dict(item));
+                if (!seen.add(world.id + "/" + world.plan.main) || seen.size() > 32) {
+                    throw new IOException("ambiguous script world");
+                }
+                worlds.add(world);
+            }
             if (worlds.isEmpty()) {
                 LIVE.remove(tab, this);
                 return;
@@ -205,9 +230,16 @@ final class ContentScriptHost {
             });
             if (!marked.await(2500, TimeUnit.MILLISECONDS) || !live()) throw new IOException();
             step = "target identity";
-            String verifiedContext = identify();
+            String verifiedContext = identify((String) result.get("securityOrigin"));
+            lifecycle = new ContentScriptPlan.Lifecycle(mainFrame, mainLoader);
+            call("Page.enable", map());
+            call("Page.setLifecycleEventsEnabled", map("enabled", true));
             step = "isolated context";
             for (World world : worlds) {
+                if (world.plan.main) {
+                    world.context = mainContext;
+                    continue;
+                }
                 String name = "Chromorph-" + UUID.randomUUID();
                 Object id = call("Page.createIsolatedWorld", map("frameId", mainFrame,
                         "worldName", name, "grantUniveralAccess", false)).get("executionContextId");
@@ -221,9 +253,12 @@ final class ContentScriptHost {
             // context again before delivering any capabilities or source.
             step = "document recheck";
             String key = Json.write(proof);
+            String claimed = Json.write(CLAIMED);
             if (!challenge.equals(evaluate(verifiedContext,
                     "(()=>{const v=globalThis[" + key + "];delete globalThis[" + key
-                            + "];return v})()", true))) throw new IOException();
+                            + "];if(v!==" + Json.write(challenge) + "||globalThis[" + claimed
+                            + "])return null;Object.defineProperty(globalThis," + claimed
+                            + ",{value:true});return v})()", true))) throw new IOException();
             verified = true;
             for (World world : new ArrayList<>(worlds)) {
                 try {
@@ -239,10 +274,6 @@ final class ContentScriptHost {
     }
 
     private void loadScripts(World world) throws Exception {
-        String args = Json.write(world.id) + "," + Json.write(world.root)
-                + "," + Json.write(world.endpoint);
-        Object ready = evaluate(world.context, bindings() + "(" + args + ")", true);
-        if (!Boolean.TRUE.equals(ready)) throw new IOException();
         Map<String, Object> packet;
         int attempts = 0;
         do {
@@ -250,28 +281,68 @@ final class ContentScriptHost {
             packet = exchange(map("op", "exchange", "key", world.key));
             if (Boolean.TRUE.equals(packet.get("pending"))) Thread.sleep(60);
         } while (Boolean.TRUE.equals(packet.get("pending")));
-        List<?> scripts = ContentScriptBundle.read(packet, offset ->
+        world.scripts = ContentScriptBundle.read(packet, offset ->
                 exchange(map("op", "exchange", "key", world.key, "scriptOffset", offset)));
-        for (Object file : scripts) {
-            evaluate(world.context, (String) file, false);
+        world.plan.checkSize(world.scripts.size());
+    }
+
+    private void execute(World world, int stage) throws Exception {
+        if (world.plan.phase() != stage) return;
+        HostTabBridge.CommitInfo document = commit;
+        int first = world.plan.position();
+        Map<String, Object> response = exchange(map("op", "claim", "key", world.key,
+                "stage", stage, "documentId", document.documentId, "url", document.url));
+        world.plan.claim(stage, response.get("stage"));
+        if (!verified || document != commit || world.context == null) throw new IOException();
+        if (first == 0 && !world.plan.main) {
+            if (world.context.equals(mainContext)) throw new IOException();
+            String args = Json.write(world.id) + "," + Json.write(world.root)
+                    + "," + Json.write(world.endpoint);
+            Object ready = evaluate(world.context, bindings() + "(" + args + ")", true);
+            if (!Boolean.TRUE.equals(ready)) throw new IOException();
         }
-        Log.i("CEM", "CEM isolated content scripts executed=" + scripts.size());
+        for (int i = first; i < world.plan.position(); i++) {
+            if (document != commit || !verified) throw new IOException();
+            evaluate(world.context, (String) world.scripts.get(i), false);
+        }
+        if (world.plan.done()) world.scripts = null;
+        Log.i("CEM", "CEM " + (world.plan.main ? "main" : "isolated")
+                + " content scripts executed=" + (world.plan.position() - first)
+                + " phase=" + stage);
     }
 
     // Android may inline the Java world-ID argument. Its native isolated
     // context is used only for the random, short-lived document challenge.
     // An origin/URL or a CDP target ID by itself never authorizes execution.
-    private String identify() throws Exception {
+    private String identify(String origin) throws Exception {
+        if (origin == null || origin.isEmpty() || "null".equals(origin)) throw new IOException();
         client.addListener((method, params, sid) -> {
             if (sid == null || !sid.equals(session)) return;
-            if ("Runtime.executionContextCreated".equals(method)) {
+            if ("Page.lifecycleEvent".equals(method)) {
+                ContentScriptPlan.Lifecycle document = lifecycle;
+                if (document != null) document.observe(params);
+            } else if ("Runtime.executionContextCreated".equals(method)) {
                 Map<String, Object> context = dict(params.get("context"));
                 contexts.put(String.valueOf(context.get("id")), context);
             } else if ("Runtime.executionContextDestroyed".equals(method)) {
-                contexts.remove(String.valueOf(params.get("executionContextId")));
+                String id = String.valueOf(params.get("executionContextId"));
+                Map<String, Object> old = contexts.get(id);
+                Object uid = params.get("executionContextUniqueId");
+                if (old != null && (uid == null || uid.equals(old.get("uniqueId")))
+                        && contexts.remove(id, old) && old.get("uniqueId") != null
+                        && old.get("uniqueId").equals(mainContext)) invalidated = true;
             } else if ("Runtime.executionContextsCleared".equals(method)) {
+                if (mainContext != null) invalidated = true;
                 verified = false;
                 contexts.clear();
+            } else if ("Page.frameDetached".equals(method) && mainFrame != null
+                    && mainFrame.equals(params.get("frameId"))) {
+                invalidated = true;
+            } else if ("Page.frameNavigated".equals(method) && mainLoader != null) {
+                Map<String, Object> frame = dict(params.get("frame"));
+                if (mainFrame.equals(frame.get("id")) && !mainLoader.equals(frame.get("loaderId"))) {
+                    invalidated = true;
+                }
             }
         });
         Set<?> excluded = new HashSet<>(list(client.call("Target.getBrowserContexts",
@@ -297,6 +368,9 @@ final class ContentScriptHost {
                 String key = Json.write(proof);
                 Object value = evaluate(uid, "globalThis[" + key + "]", true);
                 if (challenge.equals(value)) {
+                    if (!origin.equals(frame.get("securityOrigin")) || frame.containsKey("unreachableUrl")
+                            || frame.containsKey("parentId")) throw new IOException();
+                    mainContext = defaultContext(origin);
                     Log.i("CEM", "CEM isolated document proof matched");
                     return uid;
                 }
@@ -307,6 +381,22 @@ final class ContentScriptHost {
         throw new IOException("no verified context");
     }
 
+    private String defaultContext(String origin) throws IOException {
+        String found = null;
+        for (Map<String, Object> context : contexts.values()) {
+            Map<String, Object> aux = dict(context.get("auxData"));
+            if (!mainFrame.equals(aux.get("frameId")) || !Boolean.TRUE.equals(aux.get("isDefault"))) {
+                continue;
+            }
+            if (found != null || !"default".equals(aux.get("type"))
+                    || !origin.equals(context.get("origin"))) throw new IOException();
+            found = (String) context.get("uniqueId");
+            if (found == null || found.isEmpty()) throw new IOException();
+        }
+        if (found == null) throw new IOException();
+        return found;
+    }
+
     private boolean isolated(Map<String, Object> context) {
         if (context == null || mainFrame == null) return false;
         Map<String, Object> aux = dict(context.get("auxData"));
@@ -315,11 +405,25 @@ final class ContentScriptHost {
     }
 
     private void tick() {
-        if (worlds.isEmpty() || !live()) {
+        if (worlds.isEmpty() || !verified || !live()) {
             close();
             return;
         }
         boolean busy = false;
+        int ready = lifecycle.ready();
+        for (int stage = ContentScriptPlan.START; stage <= ready; ++stage) {
+            for (World world : new ArrayList<>(worlds)) {
+                try {
+                    execute(world, stage);
+                    if (world.plan.main && world.plan.done()) {
+                        worlds.remove(world);
+                        release(world);
+                    }
+                } catch (Exception e) {
+                    discard(world, "script phase", e);
+                }
+            }
+        }
         HostTabBridge.CommitInfo currentDocument = commit;
         for (World world : new ArrayList<>(worlds)) {
             try {
@@ -331,6 +435,10 @@ final class ContentScriptHost {
                 }
                 Map<String, Object> packet = exchange(request);
                 List<?> events = list(packet.get("events"));
+                if (world.plan.main || world.plan.position() == 0) {
+                    if (!events.isEmpty()) throw new IOException();
+                    continue;
+                }
                 String expression = "globalThis[" + Json.write(world.endpoint) + "]("
                         + Json.write(events) + ")";
                 Object value = evaluate(world.context, expression, true);

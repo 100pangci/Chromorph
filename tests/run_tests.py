@@ -327,6 +327,7 @@ def test_host_integration_contract() -> tuple[bool, str]:
         str(host_root / "HostTabContext.java"),
         str(host_root / "HostFrameTree.java"),
         str(host_root / "ContentScriptBundle.java"),
+        str(host_root / "ContentScriptPlan.java"),
         str(host_root.parent / "ipc" / "Json.java"),
         str(host_root / "NavigationMirror.java"),
         str(host_root / "NativePageSemantics.java"),
@@ -346,6 +347,21 @@ def test_host_integration_contract() -> tuple[bool, str]:
         jrun.sweep_orphans(quiet=True)
     detail = (run.stdout + run.stderr).strip()
     return run.returncode == 0, detail
+
+
+def test_script_schedule() -> tuple[bool, str]:
+    compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
+    if not compiler:
+        return SKIP, "host C++20 compiler unavailable"
+    output = REPO_ROOT / "builds" / "tests" / "content_script_schedule"
+    if os.name == "nt":
+        output = output.with_suffix(".exe")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([compiler, "-std=c++20", "-Wall", "-Wextra", "-Werror",
+                    "-I", str(REPO_ROOT), str(REPO_ROOT / "tests/content_script_schedule_test.cc"),
+                    "-o", str(output)], check=True, timeout=90)
+    result = subprocess.run([str(output)], timeout=10)
+    return result.returncode == 0, "ordered claims, replay, empty phases and bounds"
 
 
 def test_content_transport() -> tuple[bool, str]:
@@ -805,6 +821,7 @@ def main(argv=None) -> int:
         ("host adapters", test_host_adapters_present),
         ("host dex parser", test_host_dex_parser),
         ("host integration contract", test_host_integration_contract),
+        ("native script schedule", test_script_schedule),
         ("isolated content transport", test_content_transport),
         ("engine manifest", lambda: native_bridge_jvm_test("EngineManifest")),
         ("read-only JNI libraries", lambda: native_bridge_jvm_test("ModuleNativeLibrary")),
