@@ -11,6 +11,7 @@ a new rule in the original editor. Use a fresh test profile for each run.
 import argparse
 import json
 from pathlib import Path
+import time
 
 import cem_device as cd
 import run_crx_package as package
@@ -29,21 +30,42 @@ class FourPage(PublicDualTrial):
         self.report.setdefault('isolated_owners', []).append(sorted(owners))
 
     @staticmethod
-    def open_action(serial, title):
+    def stable_control(trial, resolve):
+        # Chrome can re-layout both the toolbar and the menu after reload.
+        # Resolve from two snapshots before dispatch. Never replay a click.
+        previous = None
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            candidates = resolve(trial.nodes())
+            if len(candidates) > 1:
+                raise cd.ProbeError('ambiguous Chrome control')
+            if candidates and candidates[0] == previous:
+                return candidates[0]
+            previous = candidates[0] if candidates else None
+            time.sleep(.2)
+        raise cd.ProbeError('no stable Chrome control')
+
+    @classmethod
+    def open_action(cls, serial, title):
         # With four actions Chrome can move individual buttons off the toolbar.
         trial = Trial(serial, {})
         trial.ax = True
-        entry = trial.find(lambda n: n['content-desc'] in nav.ENTRY_LABEL and
-                           n['class'].endswith('ImageButton'))
+        entry = cls.stable_control(trial, lambda ns: [
+            n for n in ns if n['content-desc'] in nav.ENTRY_LABEL and
+            n['class'].endswith('ImageButton')])
         interaction.activate_node(serial, entry)
-        trial.find(lambda n: n['text'] == title and
-                   n['resource-id'].endswith('extensions_menu_item_title'))
-        nodes = trial.nodes()
-        [label] = [n for n in nodes if n['text'] == title and
-                   n['resource-id'].endswith('extensions_menu_item_title')]
-        [item] = [n for n in nodes if n['resource-id'].endswith('extensions_menu_item_primary_action')
-                  and interaction._inside(label['bounds'], interaction.bounds_rect(n['bounds']))]
+
+        def primary(nodes):
+            labels = [n for n in nodes if n['text'] == title and
+                      n['resource-id'].endswith('extensions_menu_item_title')]
+            if not labels:
+                return []
+            [label] = labels
+            return [n for n in nodes if n['resource-id'].endswith('extensions_menu_item_primary_action')
+                    and interaction._inside(label['bounds'], interaction.bounds_rect(n['bounds']))]
+
         previous = package.popup_ids(serial)
+        item = cls.stable_control(trial, primary)
         interaction.activate_node(serial, item)
         return package.observe_action(serial, previous)
 
