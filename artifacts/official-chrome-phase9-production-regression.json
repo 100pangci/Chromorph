@@ -1,0 +1,698 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "3384453f9623bbc76481c80142cb1a769f367dc0",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "888d76c47056ae8b8f5134dd67e34e7b94c307d63f6171622dd48a321176da78",
+  "runtime_sha256": "2a8ec3943742614b9f4de4303ee1203a4911876746c040d96b4cae6c4ed80b63",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 190743936,
+      "sha256": "2a8ec3943742614b9f4de4303ee1203a4911876746c040d96b4cae6c4ed80b63",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "828cb26096d84837"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "2a8ec3943742614b9f4de4303ee1203a4911876746c040d96b4cae6c4ed80b63"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 552202,
+      "sha256": "888d76c47056ae8b8f5134dd67e34e7b94c307d63f6171622dd48a321176da78",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "toolbar invalidation follows the pinned profile list": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "DNR requires a verified regular target, request identity and native policy": true,
+    "window and extension access queries require upstream policy": true,
+    "extension views use native renderer hooks and typed WebContents": true,
+    "extension renderer identity comes from the linked Chromium embedder": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17838 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "localized_accept_languages": true,
+    "java_classes": true,
+    "optimized_apk_layout": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "trial": {
+    "ok": true,
+    "id": "dknlfknohjbdhhplnonffpjjhfhddhjm",
+    "signed_packages": {
+      "1.0": "35462d16074b368bb7f121938709c58a7a3a6d76e90526cee77f615f8a89beab"
+    },
+    "steps": [
+      "three process-cold starts and idle PSS sampled",
+      "OOPIF tree and replacement verified",
+      "same-process tree and replacement verified"
+    ],
+    "trees": [
+      {
+        "remote": true,
+        "before": {
+          "complete": true,
+          "retired": 0,
+          "samples": [
+            {
+              "frameId": 0,
+              "documentId": "1DF7A2D801A34F96912EF8AA4BD656C9",
+              "parent": -1,
+              "process": 5,
+              "order": "first,dom,start,end,load,idle,",
+              "start": 140.32500000298023,
+              "first": 74.92499999701977,
+              "dom": 78.21500000357628,
+              "load": 211.8149999976158,
+              "saw": false
+            },
+            {
+              "frameId": 1,
+              "documentId": "8ADB37D970FA4AEBA219FA0BCC0116A7",
+              "parent": 0,
+              "process": 7,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 453,
+              "first": 121.29999999701977,
+              "dom": 122.79999999701977,
+              "load": 134.20000000298023,
+              "saw": false
+            },
+            {
+              "frameId": 2,
+              "documentId": "C199CC99BDAA4761A0BE62DAA8386669",
+              "parent": 0,
+              "process": 7,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 462.29999999701977,
+              "first": 117,
+              "dom": 119,
+              "load": 131,
+              "saw": false
+            },
+            {
+              "frameId": 3,
+              "documentId": "9AA71B4972EE4DD5B0EBE7B902958AD6",
+              "parent": 1,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 369.19999998807907,
+              "first": 10.599999994039536,
+              "dom": 10.799999997019768,
+              "load": 11,
+              "saw": false
+            },
+            {
+              "frameId": 4,
+              "documentId": "6B3A3E847C484F09A18BBCD0C549E63E",
+              "parent": 2,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 379.79999999701977,
+              "first": 11.200000002980232,
+              "dom": 11.399999991059303,
+              "load": 11.799999997019768,
+              "saw": false
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "retired": 2,
+          "samples": [
+            {
+              "frameId": 0,
+              "documentId": "1DF7A2D801A34F96912EF8AA4BD656C9",
+              "parent": -1,
+              "process": 5,
+              "order": "first,dom,start,end,load,idle,",
+              "start": 140.32500000298023,
+              "first": 74.92499999701977,
+              "dom": 78.21500000357628,
+              "load": 211.8149999976158,
+              "saw": false
+            },
+            {
+              "frameId": 1,
+              "documentId": "8ADB37D970FA4AEBA219FA0BCC0116A7",
+              "parent": 0,
+              "process": 7,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 453,
+              "first": 121.29999999701977,
+              "dom": 122.79999999701977,
+              "load": 134.20000000298023,
+              "saw": false
+            },
+            {
+              "frameId": 2,
+              "documentId": "31C8F7B256EB4C7580B8C1498A432BCC",
+              "parent": 0,
+              "process": 7,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 657.2999999970198,
+              "first": 51.79999999701977,
+              "dom": 55.79999999701977,
+              "load": 75.59999999403954,
+              "saw": false
+            },
+            {
+              "frameId": 3,
+              "documentId": "9AA71B4972EE4DD5B0EBE7B902958AD6",
+              "parent": 1,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 369.19999998807907,
+              "first": 10.599999994039536,
+              "dom": 10.799999997019768,
+              "load": 11,
+              "saw": false
+            },
+            {
+              "frameId": 5,
+              "documentId": "13D1203A32344CD9B28D3142D2533074",
+              "parent": 2,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 594.5,
+              "first": 18.299999997019768,
+              "dom": 18.600000008940697,
+              "load": 18.900000005960464,
+              "saw": false
+            }
+          ]
+        }
+      },
+      {
+        "remote": false,
+        "before": {
+          "complete": true,
+          "retired": 5,
+          "samples": [
+            {
+              "frameId": 0,
+              "documentId": "68A0C440C9144707A3B8AD8574347BAE",
+              "parent": -1,
+              "process": 5,
+              "order": "first,dom,start,load,end,idle,",
+              "start": 118.65999999642372,
+              "first": 32.519999995827675,
+              "dom": 37.17499999701977,
+              "load": 127.08500000834465,
+              "saw": false
+            },
+            {
+              "frameId": 6,
+              "documentId": "FAFD692C017F444A917C076947B795AB",
+              "parent": 0,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 146.17500001192093,
+              "first": 56.63500000536442,
+              "dom": 58.060000002384186,
+              "load": 80.71500000357628,
+              "saw": false
+            },
+            {
+              "frameId": 7,
+              "documentId": "8E3821854C4D42FDA7300F2F7B34688E",
+              "parent": 6,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 89.23000000417233,
+              "first": 22.875,
+              "dom": 23.00500001013279,
+              "load": 23.219999998807907,
+              "saw": false
+            },
+            {
+              "frameId": 8,
+              "documentId": "83EDB9A1FC4D48EB97088F646E80AFAE",
+              "parent": 0,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 164.16499999165535,
+              "first": 72.43500000238419,
+              "dom": 73.84999999403954,
+              "load": 91.37999999523163,
+              "saw": false
+            },
+            {
+              "frameId": 9,
+              "documentId": "6300279061504A6490CDE54F38DF3584",
+              "parent": 8,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 91.48500001430511,
+              "first": 17.84500001370907,
+              "dom": 17.96000000834465,
+              "load": 18.16500000655651,
+              "saw": false
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "retired": 2,
+          "samples": [
+            {
+              "frameId": 0,
+              "documentId": "68A0C440C9144707A3B8AD8574347BAE",
+              "parent": -1,
+              "process": 5,
+              "order": "first,dom,start,load,end,idle,",
+              "start": 118.65999999642372,
+              "first": 32.519999995827675,
+              "dom": 37.17499999701977,
+              "load": 127.08500000834465,
+              "saw": false
+            },
+            {
+              "frameId": 6,
+              "documentId": "ADE8FC4797F54387AF1CC57E66FF6450",
+              "parent": 0,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 209.99500000476837,
+              "first": 37.435000002384186,
+              "dom": 39.34000000357628,
+              "load": 70.75500001013279,
+              "saw": false
+            },
+            {
+              "frameId": 10,
+              "documentId": "8B2E2437A2EA4B84A94643C7E19C0149",
+              "parent": 6,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 354.8550000041723,
+              "first": 31.385000005364418,
+              "dom": 31.58500000834465,
+              "load": 31.92500001192093,
+              "saw": false
+            },
+            {
+              "frameId": 8,
+              "documentId": "83EDB9A1FC4D48EB97088F646E80AFAE",
+              "parent": 0,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 164.16499999165535,
+              "first": 72.43500000238419,
+              "dom": 73.84999999403954,
+              "load": 91.37999999523163,
+              "saw": false
+            },
+            {
+              "frameId": 9,
+              "documentId": "6300279061504A6490CDE54F38DF3584",
+              "parent": 8,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 91.48500001430511,
+              "first": 17.84500001370907,
+              "dom": 17.96000000834465,
+              "load": 18.16500000655651,
+              "saw": false
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "apk_directory_kib": 186518,
+      "cold": [
+        {
+          "session_observed_ms": 1297,
+          "runtime_pss_kib": 60132
+        },
+        {
+          "session_observed_ms": 1250,
+          "runtime_pss_kib": 58823
+        },
+        {
+          "session_observed_ms": 1625,
+          "runtime_pss_kib": 60355
+        }
+      ],
+      "content_worker_echo_ms": [
+        134.36,
+        133.35,
+        136.59,
+        129.64,
+        139.5,
+        140.95,
+        117.71,
+        130.55,
+        138.48,
+        127.28,
+        126.12,
+        131.53
+      ]
+    }
+  },
+  "apk_source": "a0a9556a61d42a4283d60e5eb2daa5a70a2044cd",
+  "package_update": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 1.0 enabled",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "confirmed identity",
+      "approved",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "cancelled",
+      "persisted 2.0 disabled",
+      "cold start",
+      "persisted 2.0 disabled",
+      "toolbar",
+      "management",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2.0 enabled",
+      "increase approved from manager",
+      "persisted 2.0 disabled",
+      "disabled",
+      "persisted 2.0 enabled",
+      "enabled",
+      "prompt",
+      "confirmed identity",
+      "cancelled",
+      "persisted 2.0 enabled",
+      "removal cancelled",
+      "prompt",
+      "confirmed identity",
+      "approved",
+      "absent",
+      "removed from manager and toolbar"
+    ],
+    "id": "ogcgjkhdjdjcnniedfpggjdgmhnohick",
+    "signed_packages": {
+      "1.0": "8f9aa660991ec0305eef66cce2779de700b1f16e41915d8a9ca2b6f013d8b98f",
+      "2.0": "fdabeaedd283f1b3034ff1b013d2587930a9331feb9829b8f18667fd79d9b0dc"
+    }
+  },
+  "package_rejections": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "rejected sandbox_failure_detail=",
+      "absent",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "cancelled",
+      "rejected error_detail=22",
+      "absent",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2.0 enabled",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "confirmed identity",
+      "approved",
+      "rejected error_detail=19",
+      "persisted 2.0 enabled"
+    ],
+    "id": "cpeacjaabandhopglekjfflempdmfjjk",
+    "signed_packages": {
+      "1.0": "6c80d7eb45ba6f246245fc93cab7529b38ddd4355331d31f0e5e2ca5b61e8d34",
+      "2.0": "674537722fc41c91c1ca72ffd11ee0d5d81e6a144586826649e1b309cd362a32",
+      "tampered": "80d00c7851a241038cff07d59a6b2e3efd4a235eca315cd45d973e3489269717"
+    }
+  },
+  "scope": "Production package pair after HTTPS XHR. Signed frame fixture retained from the cost baseline. Separate empty profiles for signed CRX3 update, rejection and store checks. The conflict run starts from a copy of the public-rules fixture after removal of its dynamic rules.",
+  "competition": {
+    "driver_source": "c1fdfe7508d6757957aa59a85b11686c7cdccd35",
+    "ok": true,
+    "id": "kenfddabhlifkbmjcfkplbnegbkhdklc",
+    "signed_packages": {
+      "1.0": "668e7c5048581de7885892a02fa2c064ee2abbb46071b523df1992a218ec6849"
+    },
+    "changes": {
+      "steps": [
+        "Request rules active"
+      ]
+    },
+    "rounds": [
+      {
+        "action": "only first extension",
+        "requests": {
+          "control": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 411
+          },
+          "dynamic": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "reason": "inspector"
+          },
+          "session": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "Fetch",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 520
+          },
+          "allow": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 411
+          },
+          "beacon": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 10474
+          }
+        },
+        "page": {
+          "origin": "https://example.com",
+          "tls": "TLS 1.3",
+          "status": 200
+        },
+        "verified_fixture": true
+      },
+      {
+        "action": "both extensions",
+        "requests": {
+          "control": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 411
+          },
+          "dynamic": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "reason": "inspector"
+          },
+          "session": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "Fetch",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 520
+          },
+          "allow": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "reason": "inspector"
+          },
+          "beacon": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 10474
+          }
+        },
+        "page": {
+          "origin": "https://example.com",
+          "tls": "TLS 1.3",
+          "status": 200
+        },
+        "verified_fixture": true
+      }
+    ],
+    "competitor": {
+      "steps": [
+        "connected",
+        "toolbar",
+        "menu",
+        "picker",
+        "prompt",
+        "permission warning",
+        "confirmed identity",
+        "approved",
+        "persisted 1.0 enabled",
+        "second signed rule set installed"
+      ],
+      "id": "iihelopbddegkpaijiiacgnbaoiabdmm",
+      "signed_packages": {
+        "1.0": "f302ef65674cf6b198637bfdba0b31e51adb77051cf5f0c0c3a5f305005a35e0"
+      }
+    }
+  },
+  "store": {
+    "driver_source": "c1fdfe7508d6757957aa59a85b11686c7cdccd35",
+    "ok": true,
+    "page": "https://chromewebstore.google.com/category/extensions",
+    "protocol": "TLS 1.3",
+    "status": 200,
+    "bindings": {
+      "ready": true,
+      "install": "undefined",
+      "complete": "undefined",
+      "status": "undefined"
+    }
+  },
+  "limits": [
+    "First inline script ran before extension start on all 14 unique documents. No BFCache or renderer-crash restoration claim.",
+    "One content unavailable observation and three transient frame reads during frame exercise. Complete identity, order, port and stale-document assertions passed.",
+    "Only GET, after verified attachment, regular primary document. No redirect, header mutation, concurrent tabs or navigation interception claim.",
+    "The store probe checks type visibility on a single page. No store API calls, installation, identity assertion or update service requests."
+  ]
+}

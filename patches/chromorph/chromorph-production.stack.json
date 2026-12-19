@@ -30,6 +30,12 @@
       "source": "chromorph",
       "required_for": "production",
       "note": "Accept a native, authenticated, same-extension user-script sender in the remote frame path from 0005. Preserve the sender type through upstream MessageService dispatch."
+    },
+    {
+      "patch": "patches/chromorph/core/0009-authenticated-child-frame-ports.patch",
+      "source": "chromorph",
+      "required_for": "production",
+      "note": "Accept verified active subframe senders with distinct child and parent frame and document identities. Keep the existing native-host and same-extension checks."
     }
   ],
   "conditions": {}

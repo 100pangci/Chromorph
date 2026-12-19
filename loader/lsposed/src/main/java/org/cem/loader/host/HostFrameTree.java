@@ -24,6 +24,7 @@ final class HostFrameTree {
         private final Map<String, Map<?, ?>> nodes = new LinkedHashMap<>();
         private final Map<String, String> owners = new HashMap<>();
         private final Map<String, Integer> processes = new HashMap<>();
+        private final Map<String, String> challenges = new HashMap<>();
         private final int count;
         private final String main;
 
@@ -71,6 +72,11 @@ final class HostFrameTree {
                     || processes.put(id, process) != null) throw new IOException();
         }
 
+        void challenge(String id, String value) throws IOException {
+            if (main.equals(id) || !processes.containsKey(id) || value == null || value.isEmpty()
+                    || challenges.put(id, value) != null) throw new IOException();
+        }
+
         // Chrome's primary RFH and every descendant were in one renderer.
         void singleProcess() throws IOException {
             for (String id : nodes.keySet()) {
@@ -89,7 +95,53 @@ final class HostFrameTree {
         }
     }
 
+    // Only row crosses Binder. Target tokens and challenges never leave Chrome.
+    static final class Target {
+        final Map<String, Object> row;
+        final String frame, owner, parent, loader, challenge;
+
+        Target(Snapshot tree, String id, Map<String, Object> row) throws IOException {
+            this.row = row;
+            frame = id;
+            owner = tree.owners.get(id);
+            parent = field(tree.nodes.get(id), "parentId");
+            loader = field(tree.nodes.get(id), "loaderId");
+            challenge = tree.challenges.get(id);
+            if (challenge == null) throw new IOException();
+            Object origin = tree.nodes.get(id).get("securityOrigin");
+            if (origin instanceof String) row.put("origin", origin);
+        }
+
+        boolean matches(Map<?, ?> node) throws IOException {
+            if (!frame.equals(field(node, "id"))) return false;
+            String url = field(node, "url");
+            if (node.containsKey("urlFragment")) url += field(node, "urlFragment");
+            return loader.equals(field(node, "loaderId")) && parent.equals(field(node, "parentId"))
+                    && field(node, "securityOrigin").equals(row.get("origin"))
+                    && url.equals(row.get("url")) && !node.containsKey("unreachableUrl");
+        }
+
+        boolean present(Map<?, ?> tree) throws IOException {
+            if (matches(dict(tree.get("frame")))) return true;
+            Object nested = tree.get("childFrames");
+            if (nested instanceof List) {
+                for (Object child : (List<?>) nested) if (present(dict(child))) return true;
+            }
+            return false;
+        }
+    }
+
+    List<Target> targets(Snapshot tree) throws IOException {
+        List<Target> targets = new ArrayList<>();
+        project(tree, targets);
+        return targets;
+    }
+
     List<Object> children(Snapshot tree) throws IOException {
+        return project(tree, null);
+    }
+
+    private List<Object> project(Snapshot tree, List<Target> targets) throws IOException {
         tree.validate();
         List<Object> result = new ArrayList<>();
         for (Map.Entry<String, Map<?, ?>> item : tree.nodes.entrySet()) {
@@ -111,6 +163,7 @@ final class HostFrameTree {
             row.put("document", document);
             row.put("url", url);
             row.put("processId", tree.processes.get(id));
+            if (targets != null) targets.add(new Target(tree, id, row));
             result.add(row);
         }
         return result;

@@ -10,6 +10,7 @@
 #include "base/command_line.h"
 #include "base/posix/global_descriptors.h"
 #include "build/build_config.h"
+#include "components/embedder_support/user_agent_utils.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/security_principal.h"
@@ -57,6 +58,16 @@ ExtensionBrowserClient::CreateDevToolsManagerDelegate() {
 ExtensionBrowserClient::ExtensionBrowserClient() = default;
 
 ExtensionBrowserClient::~ExtensionBrowserClient() = default;
+
+// Use this Chromium build's own UA reduction, platform and brand list.
+// Never copy the host's version, account state or client hints over IPC.
+std::string ExtensionBrowserClient::GetUserAgent() {
+  return embedder_support::GetUserAgent();
+}
+
+blink::UserAgentMetadata ExtensionBrowserClient::GetUserAgentMetadata() {
+  return embedder_support::GetUserAgentMetadata();
+}
 
 void ExtensionBrowserClient::CreateThrottlesForNavigation(
     content::NavigationThrottleRegistry& registry) {

@@ -71,6 +71,8 @@ public final class CapabilityIds {
     // uninstall paths require a user confirmation owned by the browser UI.
     public static final String ENGINE_EXTENSIONS_CONFIRM = "engine.extensions.confirm";
     public static final String EVENT_EXTENSION_PROMPT = "engine.extensions.prompt";
+    /** Invalidation only. The toolbar always reads its model from the live session. */
+    public static final String EVENT_TOOLBAR_CHANGED = "engine.extensions.toolbarChanged";
     // Event published by the engine to the attached host when the management
     // page asks to uninstall and official Chrome must show the dialog.
     public static final String EVENT_EXTENSION_UNINSTALL_CONFIRM =

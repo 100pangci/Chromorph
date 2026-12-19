@@ -109,6 +109,27 @@ public final class HostIntegrationContractTest {
         expect("pause before network", url, first.await(0));
         ledger.finished(event);
         expect("revoke during decision", false, first.valid());
+        expect("revoke request type", true, first.resourceType() == null);
+        var xhr = new java.util.HashMap<>(event);
+        xhr.put("type", "XHR");
+        for (boolean pauseFirst : List.of(false, true)) {
+            if (!pauseFirst) ledger.observe(xhr, page);
+            var pair = ledger.pause(paused);
+            if (pauseFirst) ledger.observe(xhr, page);
+            expect("XHR matched", url, pair.await(0));
+            expect("XHR network type", "XHR", pair.resourceType());
+            ledger.observe(event, page);
+            expect("conflicting Fetch invalidates XHR", true, pair.resourceType() == null);
+            ledger.finished(xhr);
+        }
+        for (String kind : List.of("EventSource", "Preflight", "Prefetch", "Ping")) {
+            var other = new java.util.HashMap<>(event);
+            other.put("type", kind);
+            var pending = ledger.pause(paused);
+            ledger.observe(other, page);
+            expect("shared loader rejects " + kind, true, pending.await(0) == null);
+            ledger.finished(other);
+        }
         var delayed = ledger.pause(paused);
         var redirected = new java.util.HashMap<>(event);
         redirected.put("redirectResponse", Map.of());
@@ -168,6 +189,13 @@ public final class HostIntegrationContractTest {
 
     private static void scriptPhases() throws Exception {
         var pacer = new ContentScriptPlan.ExchangePacer();
+        var refresh = new org.cem.loader.ui.ToolbarRefresh();
+        expect("start toolbar read", true, refresh.begin());
+        expect("pin during toolbar read", false, refresh.begin());
+        expect("second pin coalesced", false, refresh.begin());
+        expect("discard stale toolbar answer", false, refresh.finish());
+        expect("refresh from prefs", true, refresh.begin());
+        expect("apply current toolbar answer", true, refresh.finish());
         expect("quiet document", 300, pacer.nextDelayMillis());
         pacer.observe(false, false, true);
         pacer.observe(false, false, false);
@@ -181,6 +209,12 @@ public final class HostIntegrationContractTest {
             expect("bounded continuous exchange", i % 2 == 0 ? 0 : 45, pacer.nextDelayMillis());
         }
         expect("back to quiet", 300, pacer.nextDelayMillis());
+        var budget = new ContentScriptPlan.ExchangeBudget();
+        for (int i = 0; i < 76; i++) expect("initial burst", 0L, budget.acquire(i));
+        expect("shared backpressure", 700L, budget.acquire(300));
+        expect("failed acquisition consumes nothing", 1L, budget.acquire(999));
+        expect("one slot restored", 0L, budget.acquire(1000));
+        expect("no window-edge double burst", 1L, budget.acquire(1000));
         var clock = new ContentScriptPlan.Lifecycle("top", "new");
         var root = new ContentScriptPlan.Element();
         var old = new ContentScriptPlan.Element();
@@ -284,7 +318,7 @@ public final class HostIntegrationContractTest {
     }
 
     private static Map<String, Object> branch(String id, String loader, String parent) {
-        return Map.of("frame", Map.of("id", id, "loaderId", loader,
+        return Map.of("frame", Map.of("id", id, "loaderId", loader, "securityOrigin", "https://example.test",
                 "parentId", parent, "url", "https://example.test/repeated"));
     }
 
@@ -319,6 +353,27 @@ public final class HostIntegrationContractTest {
                     s.prove("out", "nested", fault.equals("split local") ? 7 : 11);
                 List<Object> result = frames.children(s);
                 expect("unverified split tree", "ok", fault);
+                try {
+                    frames.targets(s);
+                    throw new AssertionError("script projection without challenges");
+                } catch (IOException expected) {
+                    // Successful query projection alone cannot authorize execution.
+                }
+                for (String id : List.of("local", "out", "nested", "back")) {
+                    s.challenge(id, "proof-" + id);
+                }
+                var targets = frames.targets(s);
+                expect("OOPIF owner", "out", targets.get(2).owner);
+                expect("exact embedded frame", true, targets.get(2).present(remote));
+                expect("child cannot move", false,
+                        targets.get(2).present(branch("nested", "N", "other")));
+                expect("replacement rejected", false,
+                        targets.get(2).present(branch("nested", "new", "out")));
+                expect("wrong sibling", false,
+                        targets.get(2).present(branch("other", "N", "out")));
+                expect("same logical ID as webNavigation", ((Map<?, ?>) result.get(1)).get("id"),
+                        targets.get(1).row.get("id"));
+                expect("proof remains private", false, targets.get(2).row.containsValue("proof-nested"));
                 for (int i = 0; i < result.size(); ++i) {
                     Map<?, ?> node = (Map<?, ?>) result.get(i);
                     expect("renderer " + i, i == 0 || i == 3 ? 7 : 11, node.get("processId"));

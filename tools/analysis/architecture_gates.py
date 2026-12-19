@@ -186,7 +186,8 @@ def production_stack_is_minimal(g: Gates) -> None:
     declared = {entry["patch"] for entry in stack["patches"]}
     for name in ("0006-preserve-script-persistence-on-update.patch",
                  "0007-commit-persistent-script-patterns.patch",
-                 "0008-authenticated-user-script-ports.patch"):
+                 "0008-authenticated-user-script-ports.patch",
+                 "0009-authenticated-child-frame-ports.patch"):
         if "patches/chromorph/core/" + name not in declared:
             problems.append(f"missing production script patch {name}")
     for entry in stack["patches"]:
@@ -203,6 +204,11 @@ def production_stack_is_minimal(g: Gates) -> None:
 
 def production_safety_defaults(g: Gates) -> None:
     problems = []
+    build = (ENGINE_APK / "BUILD.gn").read_text(encoding="utf-8")
+    apk = build.split('android_apk("chromorph_extension_runtime_apk") {')[-1].split("\n}")[0]
+    for setting in ("proguard_enabled = true", "proguard_enable_obfuscation = false"):
+        if setting not in (line.strip() for line in apk.splitlines()):
+            problems.append("missing production APK setting " + setting)
     args = (cc.REPO_ROOT / "engine/configs/cem_extension_runtime.args.gn").read_text(
         encoding="utf-8")
     if not re.search(r"^debuggable_apks\s*=\s*false$", args, re.MULTILINE):
@@ -229,7 +235,37 @@ def production_safety_defaults(g: Gates) -> None:
         problems.append("loader does not strip acceptance entries in release")
     if "verify_apk(" not in loader:
         problems.append("loader has no release APK static gate")
+    runtime = ENGINE_APK / "java/src/org/chromorph/extension_runtime"
+    for path, check in (
+        (runtime / "NativeExtensionEngineRuntime.java", "token, !session.isEmpty(),"),
+        (runtime / "CrxUpload.java", "Wire.fitsCrxStaging(length, root.getUsableSpace(), menu)"),
+        (LOADER_JAVA / "ui/ExtensionPackageInstaller.java", "Wire.fitsCrxStaging("),
+        (LOADER_JAVA / "ipc/Wire.java", "available >= 3L * CRX_MENU_LIMIT"),
+    ):
+        if check not in path.read_text(encoding="utf-8"):
+            problems.append(f"missing bounded CRX staging check in {path.name}")
     g.check("production safety defaults", problems)
+
+
+def toolbar_uses_profile_pins(g: Gates) -> None:
+    problems = []
+    for path, required in (
+        (ENGINE_APK / "chromorph_developer_private_event_router.cc",
+         ("extensions::pref_names::kPinnedExtensions", "EventType::kPinnedActionsChanged",
+          "ExtensionRuntimeServiceJni::onToolbarChanged", "CommitPendingWrite()")),
+        (ENGINE_APK / "java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
+         ('owner.authenticatedPeer("com.android.chrome")', 'peer.publishEvent(CapabilityIds.EVENT_TOOLBAR_CHANGED,')),
+        (LOADER_JAVA / "ui/IpcExtensionsDataSource.java",
+         ("peer.subscribe(CapabilityIds.EVENT_TOOLBAR_CHANGED", "peer == HostAttachment.peer()",
+          "generation == peer.generation()", "!entry.pinned", "a.pinnedIndex, b.pinnedIndex")),
+        (LOADER_JAVA / "ui/ExtensionActionButtons.java",
+         ("pending.finish()", "if (!currentRead)", "inlineCapacity(actions.size())")),
+    ):
+        source = path.read_text(encoding="utf-8")
+        for token in required:
+            if token not in source:
+                problems.append(f"{path.name} missing {token}")
+    g.check("toolbar invalidation follows the pinned profile list", problems)
 
 
 def production_closure_has_no_browser(g: Gates) -> None:
@@ -374,10 +410,12 @@ def network_target_scope(g: Gates) -> None:
                 'active == requests && verified && live() && document == commit',
                 '"resourceType", "Fetch"', '"handleAuthRequests", false',
                 'document.documentId.equalsIgnoreCase', '"Network.requestWillBeSent"',
-                'match.await(remaining)', 'cancel && match.valid()', 'new ArrayBlockingQueue<>(16)',
+                'match.await(remaining)', '"type", match.resourceType()', 'cancel && match.valid()',
+                'new ArrayBlockingQueue<>(16)',
                 'client.resumeRequest(session, id)')),
         (ledger, ('!frame.equals(event.get("frameId"))', '!loader.equals(event.get("loaderId"))',
-                  '!"Fetch".equals(event.get("type"))', 'event.containsKey("redirectResponse")',
+                  '!"Fetch".equals(event.get("type")) && !"XHR".equals(event.get("type"))',
+                  'match.type = (String) event.get("type")', 'event.containsKey("redirectResponse")',
                   'entry(paused.get("networkId"))', 'paused.containsKey("redirectedRequestId")',
                   'match.paused = resource(paused.get("request"))', 'expected.equals(paused)',
                   'match.observed.getCount() == 0', 'match.paused != null', 'pending.size() < 128',
@@ -385,6 +423,7 @@ def network_target_scope(g: Gates) -> None:
         ((ENGINE_APK / "network_renderer.h").read_text(encoding="utf-8"),
          ('active.owner == owner', 'active.peer == peer', 'active.process == process')),
         (lease, ('it->second.peer != peer', 'it->second.frame.document_id !=',
+                 'type != "Fetch" && type != "XHR"', 'params.web_request_type = extensions::WebRequestResourceType::XHR',
                  'now - document.seen >= kLease', 'sequence <= document.last_sequence',
                  'request.FindInt("processId") != document.process',
                  'NetworkRenderer(documents, context, peer, process,',
@@ -467,6 +506,47 @@ def host_access_queries(g: Gates) -> None:
     g.check("window and extension access queries require upstream policy", problems)
 
 
+def extension_views(g: Gates) -> None:
+    """View enumeration must stay synchronous inside Chromium's renderer."""
+    problems = []
+    renderer = (ENGINE_APK / "chromorph_content_renderer_client.cc").read_text(encoding="utf-8")
+    build = (ENGINE_APK / "BUILD.gn").read_text(encoding="utf-8")
+    for api, delegate in (("extension", "Extension"), ("tabs", "Tabs")):
+        if f'"//chrome/renderer/extensions/api/{api}_hooks_delegate.cc"' not in build:
+            problems.append(f"missing upstream {api} renderer source")
+        binding = (rf'RegisterHooksDelegate\(\s*"{api}",\s*'
+                   rf'std::make_unique<extensions::{delegate}HooksDelegate>\('
+                   r'\s*system->messaging_service\(\)\)\)')
+        if len(re.findall(binding, renderer)) != 1:
+            problems.append(f"missing or ambiguous renderer hook for {api}")
+    jni = (ENGINE_APK / "extension_runtime_jni.cc").read_text(encoding="utf-8")
+    action = jni.partition("JNI_ExtensionRuntimeService_NativePopupCreatePage(")[0]
+    if not (0 <= action.rfind("popup_url.host() != extension->id()")
+            < action.rfind("extensions::SetViewType(popup->web_contents()")
+            < action.rfind("extensions::mojom::ViewType::kExtensionPopup")
+            < action.rfind("state->popups.emplace(")) or jni.count("kExtensionPopup") != 1:
+        problems.append("popup type must be bound only to a validated action")
+    if "extensions::mojom::ViewType::kTabContents" not in (
+            ENGINE_APK / "chromorph_tabs_query.cc").read_text(encoding="utf-8"):
+        problems.append("missing extension tab type")
+    g.check("extension views use native renderer hooks and typed WebContents", problems)
+
+
+def extension_user_agent(g: Gates) -> None:
+    client = (ENGINE_APK / "extension_browser_client.cc").read_text(encoding="utf-8")
+    problems = []
+    for method in ("GetUserAgent", "GetUserAgentMetadata"):
+        passthrough = (rf"ExtensionBrowserClient::{method}\(\)\s*\{{\s*"
+                       rf"return embedder_support::{method}\(\);\s*\}}")
+        if not re.search(passthrough, client):
+            problems.append("expected native Chromium " + method)
+    for source in ENGINE_APK.glob("*.cc"):
+        if re.search(r'AppendSwitch\w*\(\s*(?:"user-agent"|[\w:]*kUserAgent\b)',
+                     source.read_text(encoding="utf-8")):
+            problems.append(f"unexpected user agent override in {source.name}")
+    g.check("extension renderer identity comes from the linked Chromium embedder", problems)
+
+
 def script_worlds_stay_scoped(g: Gates) -> None:
     """A deferred or main-world file cannot authorize a transport."""
     native = (ENGINE_APK / "chromorph_content_world.cc").read_text(encoding="utf-8")
@@ -490,7 +570,15 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      "*origin != world_->extension->origin()",
                      "!origin->IsSameOriginWith(source_url)",
                      "persistent && !match->tab_ports",
-                     "world->source.frame.document_id ==",
+                     "ScriptFrameTree::Matches(world->source.frame.frame_id,",
+                     "world->source.frame.document_id.ToString(), frame,",
+                     "document.empty() ? std::string() : target.ToString()",
+                     "script->MatchesDocument(url, child)",
+                     "world.source.frame.frame_id > 0) !=",
+                     "it->second.key != String(request, \"scope\")",
+                     "CurrentChild(context, peer, source.frame)",
+                     "node.origin != url::Origin::Create(child_url).Serialize()",
+                     "scope.tree.Retains(frame.frame_id, old.nodes().at(frame.frame_id))",
                      "world->source.frame.tab_id == tab && world->Live(context)",
                      "world.schedule.Claim(", "world->CanMessage() && world->bound",
                      "if (!world.CanMessage() ||", "return target == ExecutionWorld::kIsolated ||",
@@ -527,10 +615,17 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      'live != null && primary.get() == live', 'current < count && current != previous'):
         if required not in history:
             problems.append("missing child navigation identity check " + required)
-    for required in ('document.documentElement!==null', 'lifecycle.ready(commit.element)',
+    for required in ('document.documentElement!==null', 'element = commit.element',
+                     'element = new ContentScriptPlan.Element()', 'owner.children.get(target.row.get("id")) == this',
+                     'target.present(dict(call("Page.getFrameTree"', 'mainContext = defaultContext(origin)',
+                     'HostTabBridge.currentFrames(tabObject.get(), top, frames)',
                      'lifecycle.ready(element)', 'element.remove(wake)'):
         if required not in host:
             problems.append("missing start readiness check " + required)
+    binding = (cc.REPO_ROOT / "loader/lsposed/src/main/assets/engine/content-transport.js").read_text(
+        encoding="utf-8")
+    if "(self !== top) !== child" not in binding:
+        problems.append("transport must confirm the authenticated frame role")
     for path in (LOADER_JAVA / "host").glob("*.java"):
         source = path.read_text(encoding="utf-8")
         for forbidden in ("Page.addScriptToEvaluateOnNewDocument", "Page.setBypassCSP",
@@ -644,12 +739,15 @@ def main(argv=None) -> int:
         production_safety_defaults,
         production_closure_has_no_browser,
         management_page_stays_native,
+        toolbar_uses_profile_pins,
         no_timing_window_navigation,
         discovery_never_uses_unverified_candidate,
         identity_is_not_url,
         permissions_stay_fail_closed,
         network_target_scope,
         host_access_queries,
+        extension_views,
+        extension_user_agent,
         script_worlds_stay_scoped,
         remote_page_interaction_stays_native,
         provenance_is_current,

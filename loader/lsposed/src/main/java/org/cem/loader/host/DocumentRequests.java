@@ -19,6 +19,7 @@ final class DocumentRequests {
         private final CountDownLatch observed = new CountDownLatch(1);
         private String expected;
         private String paused;
+        private String type;
         private volatile boolean invalid;
 
         private void reject() {
@@ -32,7 +33,11 @@ final class DocumentRequests {
         }
 
         boolean valid() {
-            return !invalid && expected != null && expected.equals(paused);
+            return !invalid && type != null && expected != null && expected.equals(paused);
+        }
+
+        String resourceType() {
+            return valid() ? type : null;
         }
     }
 
@@ -89,12 +94,14 @@ final class DocumentRequests {
         if (match.observed.getCount() == 0 ||
                 !frame.equals(event.get("frameId")) || !loader.equals(event.get("loaderId")) ||
                 !currentUrl.equals(event.get("documentURL")) ||
-                !"Fetch".equals(event.get("type")) || event.containsKey("redirectResponse") ||
+                (!"Fetch".equals(event.get("type")) && !"XHR".equals(event.get("type"))) ||
+                event.containsKey("redirectResponse") ||
                 !(event.get("initiator") instanceof Map) ||
                 !"script".equals(((Map<?, ?>) event.get("initiator")).get("type"))) {
             match.reject();
             return;
         }
+        match.type = (String) event.get("type");
         match.expected = resource(event.get("request"));
         if (match.expected == null) match.reject();
         else match.observed.countDown();
@@ -108,8 +115,8 @@ final class DocumentRequests {
     Match pause(Map<String, Object> paused) {
         Match match = entry(paused.get("networkId"));
         if (match == null) return null;
-        // FetchHandler also pauses XHR and prefetch for a Fetch pattern.
-        // Only the corresponding Network event identifies JS fetch().
+        // Chromium's FetchHandler maps Fetch, XHR and EventSource to kXhr.
+        // Only Network identifies the actual allowed script API.
         if (match.invalid || match.paused != null || !frame.equals(paused.get("frameId")) ||
                 paused.containsKey("redirectedRequestId") || paused.containsKey("responseStatusCode") ||
                 paused.containsKey("responseErrorReason") ||

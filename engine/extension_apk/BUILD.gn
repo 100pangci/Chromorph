@@ -133,8 +133,9 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     "//chrome/browser/extensions/api/storage/settings_sync_util.cc",
     "//chrome/browser/extensions/api/storage/sync_storage_backend.cc",
     "//chrome/browser/extensions/api/storage/syncable_settings_storage.cc",
-    # Native renderer hooks for tabs.connect and tabs.sendMessage. The
-    # receiver is still selected by extensions::MessageService.
+    # Synchronous extension views belong to the renderer's live V8 context.
+    # Message recipients remain selected by extensions::MessageService.
+    "//chrome/renderer/extensions/api/extension_hooks_delegate.cc",
     "//chrome/renderer/extensions/api/tabs_hooks_delegate.cc",
     "chromorph_sync_value_store_cache.cc",
     "chromorph_tabs_query.cc",
@@ -142,6 +143,7 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     "chromorph_content_world.cc",
     "chromorph_content_world.h",
     "content_script_schedule.h",
+    "script_frame_tree.h",
     "network_renderer.h",
     "chromorph_browser_context.cc",
     "chromorph_browser_context.h",
@@ -231,6 +233,7 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     # crx_file::id_util derives the id from the signed CRX3 header so the
     # installer callback can name the extension the archive declares.
     "//components/crx_file",
+    "//components/embedder_support:user_agent",
     "//components/keyed_service/content",
     "//components/keyed_service/core",
     "//components/language/core/browser",
@@ -430,6 +433,10 @@ jinja_template("chromorph_extension_runtime_manifest") {
 
 android_apk("chromorph_extension_runtime_apk") {
   apk_name = "ChromorphExtensionRuntime"
+  # Use the upstream APK shrinker and generated JNI and manifest keep rules.
+  # Preserve Java names for the native bootstrap and host diagnostics.
+  proguard_enabled = true
+  proguard_enable_obfuscation = false
   android_manifest = chromorph_extension_runtime_manifest
   android_manifest_dep = ":chromorph_extension_runtime_manifest"
 

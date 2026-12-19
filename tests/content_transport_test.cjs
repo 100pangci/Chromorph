@@ -10,15 +10,16 @@ const assert = require('node:assert/strict');
 const source = fs.readFileSync(path.join(__dirname,
     '../loader/lsposed/src/main/assets/engine/content-transport.js'), 'utf8');
 
-function isolated(id, tabPorts = false, user = false) {
+function isolated(id, tabPorts = false, user = false, child = false) {
   const listeners = {};
   const world = vm.createContext({
     addEventListener(type, fn) { listeners[type] = fn; },
   });
-  vm.runInContext('self = top = globalThis', world);
+  vm.runInContext(child ? 'self = globalThis; top = {}' : 'self = top = globalThis', world);
   const bind = vm.runInContext(source, world);
-  assert.equal(bind(id, 'chrome-extension://' + id + '/', 'testEndpoint', tabPorts, user), true);
-  assert.throws(() => bind(id, '', 'second'), /Invalid content world/);
+  assert.throws(() => bind(id, '', 'bad', tabPorts, user, !child), /Invalid content world/);
+  assert.equal(bind(id, 'chrome-extension://' + id + '/', 'testEndpoint', tabPorts, user, child), true);
+  assert.throws(() => bind(id, '', 'second', tabPorts, user, child), /Invalid content world/);
   return {world, runtime: world.chrome.runtime, close: listeners.pagehide,
           tick: events => JSON.parse(JSON.stringify(world.testEndpoint(events || [])))};
 }
@@ -70,6 +71,11 @@ async function test() {
   tab.close();
   assert.equal(tab.tick([incoming]), null);
   const sub = {self: {}, top: {}};
+  const child = isolated('a', true, false, true);
+  assert.equal(child.runtime.id, 'a');
+  child.close();
+  assert.equal(child.runtime.id, undefined);
+  assert.equal(a.runtime.id, 'a');
   assert.throws(() => vm.runInNewContext(source, sub)('x', '', 'y'), /Invalid/);
   assert.throws(() => a.runtime.sendMessage('b', {hello: 1}), /same-extension/);
   const pending = a.runtime.sendMessage({hello: 7});

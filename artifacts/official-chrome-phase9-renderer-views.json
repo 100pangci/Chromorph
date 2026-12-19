@@ -1,0 +1,1591 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "7eaa0d9b5d2382181eb6de296b500debd6e96655",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "700a27d4b22e57d4fb0111b49cdfe1c564f337b9e313fb50600196e972035830",
+  "runtime_sha256": "70c77c272350919467a5132501d3e3cefb2a7ab16e5e494f93971e2075368947",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 190743936,
+      "sha256": "70c77c272350919467a5132501d3e3cefb2a7ab16e5e494f93971e2075368947",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "5417fe4f339b5211"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "70c77c272350919467a5132501d3e3cefb2a7ab16e5e494f93971e2075368947"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 552202,
+      "sha256": "700a27d4b22e57d4fb0111b49cdfe1c564f337b9e313fb50600196e972035830",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "toolbar invalidation follows the pinned profile list": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "DNR requires a verified regular target, request identity and native policy": true,
+    "window and extension access queries require upstream policy": true,
+    "extension views use native renderer hooks and typed WebContents": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17838 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "localized_accept_languages": true,
+    "java_classes": true,
+    "optimized_apk_layout": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "trial": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 1.0 enabled"
+    ],
+    "id": "neiaemjggnanocgkdkmghkidefmfnfgo",
+    "signed_packages": {
+      "1.0": "3f9194ebe1ff38709061559858758e83212583784d0ff906b576d5300bc6ac15"
+    },
+    "popups": [
+      {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 3,
+        "clickable_nodes": 1,
+        "live_view_after_click": true
+      },
+      {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 3,
+        "clickable_nodes": 1,
+        "live_view_after_click": true
+      }
+    ]
+  },
+  "scope": "Two separately opened, clicked and detached verified popups. In each, the signed extension requires exactly its own Window by object identity with no options and type popup. A tab type, absent tab and absent window must all give no views. No background worker in this fixture revision.",
+  "bitwarden": {
+    "ok": false,
+    "package": {
+      "name": "Bitwarden",
+      "id": "nngceckbapebfimnlniiiahkandclblb",
+      "version": "2026.11.2",
+      "size": 34949722,
+      "sha256": "d6a45622bbfc74831db3975435f4ffe75bddbf3edd0c79453b0186866819bce7",
+      "manifest": 3,
+      "static_scripts": 2,
+      "rulesets": 0,
+      "verified_spki_sha256": [
+        "b5e4096227b83f82101fc2aa49f2a251accde3d98471464dd17d1819b43786b0",
+        "dd6242a10f4158cdbd88807a0d32b1b17dff823ad0d500825a999c8a1458bdf0",
+        "61f7f2a6bfcf74cd0bc1fe2497cc9b04254c658f79f2145392867ea8366367cf"
+      ],
+      "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Dnngceckbapebfimnlniiiahkandclblb%26uc",
+      "listing": "https://chromewebstore.google.com/detail/bitwarden-password-manage/nngceckbapebfimnlniiiahkandclblb",
+      "menu_title": "Bitwarden Password Manager",
+      "source_revision": "7bc27da"
+    },
+    "enabled_after_restart": true,
+    "user_scripts_enabled": false,
+    "restored_from": "official-chrome-phase9-large-crx.json",
+    "popup_observation": {
+      "actionable": false,
+      "last_ax_nodes": 3
+    },
+    "extension_error": [
+      "background.js:2:1 TypeError reading toString of null",
+      "Service worker registration failed. Status code 15"
+    ]
+  },
+  "toolbar": {
+    "ok": true,
+    "steps": [
+      "toolbar",
+      "management",
+      "detail opened",
+      "detail unpin",
+      "detail pin",
+      "toolbar",
+      "menu unpin",
+      "toolbar",
+      "menu pin",
+      "persisted 4.9.135 disabled",
+      "disabled",
+      "persisted 4.9.135 enabled",
+      "reenabled",
+      "cold restore"
+    ],
+    "observed": [
+      {
+        "action": "detail opened",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": true,
+        "observed_ms": 344
+      },
+      {
+        "action": "detail unpin",
+        "visible": [
+          "Stylus"
+        ],
+        "persisted": [
+          "Stylus"
+        ],
+        "detail_checked": false,
+        "observed_ms": 625
+      },
+      {
+        "action": "detail pin",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": true,
+        "observed_ms": 640
+      },
+      {
+        "action": "menu unpin",
+        "visible": [
+          "Stylus"
+        ],
+        "persisted": [
+          "Stylus"
+        ],
+        "detail_checked": false,
+        "observed_ms": 343
+      },
+      {
+        "action": "menu pin",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": true,
+        "observed_ms": 265
+      },
+      {
+        "action": "disabled",
+        "visible": [
+          "Stylus"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": null,
+        "observed_ms": 266
+      },
+      {
+        "action": "reenabled",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": null,
+        "observed_ms": 234
+      },
+      {
+        "action": "cold restore",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": null,
+        "observed_ms": 250
+      }
+    ],
+    "inputs": [
+      {
+        "name": "Stylus",
+        "version": "2.4.18",
+        "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+        "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+      },
+      {
+        "name": "Dark Reader",
+        "version": "4.9.135",
+        "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+        "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+      }
+    ],
+    "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+  },
+  "four_extensions": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2.50.0 enabled",
+      "Violentmonkey installed",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2026.1218.1630 enabled",
+      "uBlock Origin Lite installed",
+      "persisted 2.4.18 enabled",
+      "persisted 4.9.135 enabled",
+      "persisted 2.50.0 enabled",
+      "persisted 2026.1218.1630 enabled",
+      "four enabled preferences after cold start",
+      "retained style and theme on public HTTPS",
+      "toolbar",
+      "Violentmonkey actionable popup",
+      "toolbar",
+      "uBlock Origin Lite actionable popup",
+      "fresh HTTPS document after both popups"
+    ],
+    "retained": [
+      {
+        "name": "Stylus",
+        "version": "2.4.18",
+        "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+        "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+      },
+      {
+        "name": "Dark Reader",
+        "version": "4.9.135",
+        "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+        "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+      }
+    ],
+    "installed_inputs": {
+      "Violentmonkey": {
+        "id": "jinjaccalgkegednnccohejagnlnfdag",
+        "version": "2.50.0",
+        "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+      },
+      "uBlock Origin Lite": {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "version": "2026.1218.1630",
+        "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+      }
+    },
+    "signed_packages": {
+      "Violentmonkey": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+      "uBlock Origin Lite": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+    },
+    "public": {
+      "companion_ids": [
+        "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+      ],
+      "additional_ids": [
+        "jinjaccalgkegednnccohejagnlnfdag",
+        "ddkjiahejlhfcafbddmgiahcphecmpfh"
+      ],
+      "observed": [],
+      "child_frame": false,
+      "samples": [
+        {
+          "step": "initial",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "after_popups",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        }
+      ],
+      "isolated_documents": 2,
+      "site": "https://www.iana.org/help/example-domains",
+      "tls": "TLS 1.3",
+      "security_state": "secure",
+      "status": 200,
+      "observed_world_ids": [
+        [
+          "clngdbkpkpeebahjckkjfobafhncgmne",
+          "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ],
+        [
+          "clngdbkpkpeebahjckkjfobafhncgmne",
+          "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ]
+      ]
+    },
+    "popups": {
+      "Violentmonkey": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 26,
+        "clickable_nodes": 9
+      },
+      "uBlock Origin Lite": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 26,
+        "clickable_nodes": 6
+      }
+    }
+  },
+  "frame_ports": {
+    "ok": true,
+    "id": "dknlfknohjbdhhplnonffpjjhfhddhjm",
+    "signed_packages": {
+      "1.0": "35462d16074b368bb7f121938709c58a7a3a6d76e90526cee77f615f8a89beab"
+    },
+    "steps": [
+      "three process-cold starts and idle PSS sampled",
+      "OOPIF tree and replacement verified",
+      "same-process tree and replacement verified"
+    ],
+    "trees": [
+      {
+        "remote": true,
+        "before": {
+          "complete": true,
+          "retired": 0,
+          "samples": [
+            {
+              "frameId": 0,
+              "documentId": "ACD65598544D45DEA657E9A405EC0F82",
+              "parent": -1,
+              "process": 5,
+              "order": "first,dom,start,end,load,idle,",
+              "start": 134.48499999940395,
+              "first": 77.28999999165535,
+              "dom": 79.44499999284744,
+              "load": 222.42499999701977,
+              "saw": false
+            },
+            {
+              "frameId": 1,
+              "documentId": "87C0236C935A4FC3AD1E5E2D1F299366",
+              "parent": 0,
+              "process": 7,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 492.1000000089407,
+              "first": 126.5,
+              "dom": 127.80000001192093,
+              "load": 142.30000001192093,
+              "saw": false
+            },
+            {
+              "frameId": 2,
+              "documentId": "B0AB6DF721A4412294852F4F22C5EDBB",
+              "parent": 0,
+              "process": 7,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 502.29999999701977,
+              "first": 122,
+              "dom": 123.5,
+              "load": 139.09999999403954,
+              "saw": false
+            },
+            {
+              "frameId": 3,
+              "documentId": "1B4F99A5BC274AD895FA8949058D75C4",
+              "parent": 1,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 395.3999999910593,
+              "first": 12.199999988079071,
+              "dom": 12.299999997019768,
+              "load": 12.599999994039536,
+              "saw": false
+            },
+            {
+              "frameId": 4,
+              "documentId": "5C3928737E1D4C9FA1062541CD0ECCD5",
+              "parent": 2,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 411.20000000298023,
+              "first": 12.100000008940697,
+              "dom": 12.400000005960464,
+              "load": 12.800000011920929,
+              "saw": false
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "retired": 2,
+          "samples": [
+            {
+              "frameId": 0,
+              "documentId": "ACD65598544D45DEA657E9A405EC0F82",
+              "parent": -1,
+              "process": 5,
+              "order": "first,dom,start,end,load,idle,",
+              "start": 134.48499999940395,
+              "first": 77.28999999165535,
+              "dom": 79.44499999284744,
+              "load": 222.42499999701977,
+              "saw": false
+            },
+            {
+              "frameId": 1,
+              "documentId": "87C0236C935A4FC3AD1E5E2D1F299366",
+              "parent": 0,
+              "process": 7,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 492.1000000089407,
+              "first": 126.5,
+              "dom": 127.80000001192093,
+              "load": 142.30000001192093,
+              "saw": false
+            },
+            {
+              "frameId": 2,
+              "documentId": "D5ED3031700E41B1B43DA32B5D4845CF",
+              "parent": 0,
+              "process": 7,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 113,
+              "first": 47.6000000089407,
+              "dom": 51.29999999701977,
+              "load": 61.79999999701977,
+              "saw": false
+            },
+            {
+              "frameId": 3,
+              "documentId": "1B4F99A5BC274AD895FA8949058D75C4",
+              "parent": 1,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 395.3999999910593,
+              "first": 12.199999988079071,
+              "dom": 12.299999997019768,
+              "load": 12.599999994039536,
+              "saw": false
+            },
+            {
+              "frameId": 5,
+              "documentId": "D392EAC7F1604BC7B7E1FD64C2FD6216",
+              "parent": 2,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 59.20000000298023,
+              "first": 8.900000005960464,
+              "dom": 9.200000002980232,
+              "load": 9.5,
+              "saw": false
+            }
+          ]
+        }
+      },
+      {
+        "remote": false,
+        "before": {
+          "complete": true,
+          "retired": 5,
+          "samples": [
+            {
+              "frameId": 0,
+              "documentId": "CA50009D58E84AAAA9B293820A65F40E",
+              "parent": -1,
+              "process": 5,
+              "order": "first,dom,start,load,end,idle,",
+              "start": 109.95999999344349,
+              "first": 55.29999999701977,
+              "dom": 58.184999987483025,
+              "load": 128.84999999403954,
+              "saw": false
+            },
+            {
+              "frameId": 6,
+              "documentId": "C3D33D85A7ED4EE2ADE44FD75263F585",
+              "parent": 0,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 423.5949999988079,
+              "first": 40.74000000953674,
+              "dom": 42.34000000357628,
+              "load": 62.1000000089407,
+              "saw": false
+            },
+            {
+              "frameId": 7,
+              "documentId": "FA1401F78ED94889B97FDB991054DC03",
+              "parent": 6,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 382.6799999922514,
+              "first": 20.259999990463257,
+              "dom": 20.399999991059303,
+              "load": 20.57999999821186,
+              "saw": false
+            },
+            {
+              "frameId": 8,
+              "documentId": "40A6F7D594D3467F90CA27677B7C036D",
+              "parent": 0,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 445.27500000596046,
+              "first": 46.13500000536442,
+              "dom": 47.20499999821186,
+              "load": 71.29500000178814,
+              "saw": false
+            },
+            {
+              "frameId": 9,
+              "documentId": "92ED20C25E1049AE95D7EBE7434D8DE7",
+              "parent": 8,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 398.95000000298023,
+              "first": 24.20999999344349,
+              "dom": 24.325000002980232,
+              "load": 24.515000000596046,
+              "saw": false
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "retired": 2,
+          "samples": [
+            {
+              "frameId": 0,
+              "documentId": "CA50009D58E84AAAA9B293820A65F40E",
+              "parent": -1,
+              "process": 5,
+              "order": "first,dom,start,load,end,idle,",
+              "start": 109.95999999344349,
+              "first": 55.29999999701977,
+              "dom": 58.184999987483025,
+              "load": 128.84999999403954,
+              "saw": false
+            },
+            {
+              "frameId": 6,
+              "documentId": "8D74FEB7CCAC477391EFDE79E915AF71",
+              "parent": 0,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 281.64500001072884,
+              "first": 35.21000000834465,
+              "dom": 36.689999997615814,
+              "load": 68.43999999761581,
+              "saw": false
+            },
+            {
+              "frameId": 10,
+              "documentId": "425CAF918DEF4825A0D3FB307D67A7F2",
+              "parent": 6,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 245.30500000715256,
+              "first": 31.799999997019768,
+              "dom": 32.00499999523163,
+              "load": 32.37000000476837,
+              "saw": false
+            },
+            {
+              "frameId": 8,
+              "documentId": "40A6F7D594D3467F90CA27677B7C036D",
+              "parent": 0,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 445.27500000596046,
+              "first": 46.13500000536442,
+              "dom": 47.20499999821186,
+              "load": 71.29500000178814,
+              "saw": false
+            },
+            {
+              "frameId": 9,
+              "documentId": "92ED20C25E1049AE95D7EBE7434D8DE7",
+              "parent": 8,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 398.95000000298023,
+              "first": 24.20999999344349,
+              "dom": 24.325000002980232,
+              "load": 24.515000000596046,
+              "saw": false
+            }
+          ]
+        }
+      }
+    ],
+    "cost": {
+      "apk_directory_kib": 186522,
+      "cold": [
+        {
+          "session_observed_ms": 1250,
+          "runtime_pss_kib": 58644
+        },
+        {
+          "session_observed_ms": 1234,
+          "runtime_pss_kib": 58679
+        },
+        {
+          "session_observed_ms": 1532,
+          "runtime_pss_kib": 59310
+        }
+      ],
+      "content_worker_echo_ms": [
+        136.76,
+        129.12,
+        130.98,
+        133.53,
+        119.53,
+        133.03,
+        132.64,
+        117.7,
+        130.95,
+        124.09,
+        129.0,
+        135.72
+      ]
+    }
+  },
+  "registration": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 1.0 enabled",
+      "register verified",
+      "update verified",
+      "stream verified",
+      "burst verified",
+      "read verified",
+      "reload verified",
+      "fragment and replaceState retained the document",
+      "oopif verified",
+      "oopif-reload verified",
+      "oopif-entry verified",
+      "persisted 1.0 enabled",
+      "cold verified",
+      "toolbar",
+      "management",
+      "persisted 1.0 disabled",
+      "persisted 1.0 enabled",
+      "reenabled verified",
+      "unregister verified",
+      "after verified",
+      "persisted 1.0 enabled",
+      "cold-empty verified"
+    ],
+    "id": "blhdgepbkheblodlkkafbaljladjflmb",
+    "signed_packages": {
+      "1.0": "0657c90c6e1a97465c3396a0e233fe0f7a214336e14a997327520a6a05427602"
+    },
+    "documents": [
+      {
+        "action": "register",
+        "order": [
+          "page-first",
+          "isolated-start",
+          "second-file",
+          "dom",
+          "main-end",
+          "isolated-end",
+          "load",
+          "isolated-idle"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "interactive",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 106.90000000596046,
+          "page": 47.29999999701977,
+          "dom": 213.5,
+          "load": 474
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": null,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [
+          [
+            "original.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": true,
+          "explicit": false
+        }
+      },
+      {
+        "action": "update",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-original"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 109.40000000596046,
+          "page": 41.79999999701977,
+          "dom": 69.59999999403954,
+          "load": 77.90000000596046
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": true,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "stream",
+        "order": [
+          "isolated-start",
+          "second-file",
+          "page-first",
+          "dom",
+          "load",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": true,
+        "start_ready_state": "loading",
+        "page_saw_start": true,
+        "clock_ms": {
+          "start": 299,
+          "page": 427.40000000596046,
+          "dom": 448.20000000298023,
+          "load": 459.20000000298023
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": true,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        },
+        "no_root_at_proof": true,
+        "held_inline_until_start": true
+      },
+      {
+        "action": "burst",
+        "order": [
+          "page-first",
+          "isolated-start",
+          "second-file",
+          "dom",
+          "load",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "interactive",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 318.6000000089407,
+          "page": 307.5,
+          "dom": 328.1000000089407,
+          "load": 332.6000000089407
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": true,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        },
+        "no_root_at_proof": true,
+        "held_inline_until_start": false
+      },
+      {
+        "action": "read",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 141.3999999910593,
+          "page": 50.3999999910593,
+          "dom": 99.8999999910593,
+          "load": 135.79999999701977
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 6,
+          "nested": true,
+          "old": true,
+          "split": false
+        },
+        "refresh": {
+          "reloaded": true,
+          "siblingPreserved": true,
+          "oldSubtreeMissing": true,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "reload",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 87.3999999910593,
+          "page": 34.599999994039536,
+          "dom": 54.70000000298023,
+          "load": 80.8999999910593
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 6,
+          "nested": true,
+          "old": true,
+          "split": false
+        },
+        "refresh": {
+          "reloaded": true,
+          "siblingPreserved": true,
+          "oldSubtreeMissing": true,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "oopif",
+        "order": [
+          "page-first",
+          "dom",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "load",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "interactive",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 159.2250000089407,
+          "page": 84.79500000178814,
+          "dom": 119.77000001072884,
+          "load": 231.5700000077486
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 6,
+          "nested": true,
+          "old": true,
+          "split": true
+        },
+        "local_children": 1,
+        "cross_origin_isolated": true,
+        "refresh": {
+          "reloaded": true,
+          "siblingPreserved": true,
+          "oldSubtreeMissing": true,
+          "split": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "oopif-reload",
+        "order": [
+          "page-first",
+          "dom",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "load",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "interactive",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 112.77500000596046,
+          "page": 51.315000012516975,
+          "dom": 84.5949999988079,
+          "load": 159.30000001192093
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 6,
+          "nested": true,
+          "old": true,
+          "split": true
+        },
+        "local_children": 1,
+        "cross_origin_isolated": true,
+        "refresh": {
+          "reloaded": true,
+          "siblingPreserved": true,
+          "oldSubtreeMissing": true,
+          "split": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "oopif-entry",
+        "order": [
+          "page-first",
+          "dom",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "load",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "interactive",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 114.8200000077486,
+          "page": 49.29999999701977,
+          "dom": 88.15999999642372,
+          "load": 221.04999999701977
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 8,
+          "nested": true,
+          "old": true,
+          "split": true
+        },
+        "local_children": 1,
+        "cross_origin_isolated": true,
+        "refresh": {
+          "reloaded": true,
+          "siblingPreserved": true,
+          "oldSubtreeMissing": true,
+          "split": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "cold",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 110.5,
+          "page": 71,
+          "dom": 79.8999999910593,
+          "load": 80.5
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": null,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "explicit": true
+        }
+      },
+      {
+        "action": "reenabled",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 81,
+          "page": 53.29999999701977,
+          "dom": 55.20000000298023,
+          "load": 56.20000000298023
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": null,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "explicit": true
+        }
+      },
+      {
+        "action": "unregister",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 98.8999999910593,
+          "page": 38.599999994039536,
+          "dom": 74.29999999701977,
+          "load": 80.09999999403954
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": true,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [],
+        "persistence": {}
+      },
+      {
+        "action": "after",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 77.1000000089407,
+          "page": 30.600000008940697,
+          "dom": 53.6000000089407,
+          "load": 58.900000005960464
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": true,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [],
+        "persistence": {}
+      },
+      {
+        "action": "cold-empty",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 121.5,
+          "page": 55.400000005960464,
+          "dom": 61.29999999701977,
+          "load": 62.20000000298023
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": null,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [],
+        "persistence": {}
+      }
+    ],
+    "last_order": [
+      "page-first",
+      "dom",
+      "load",
+      "isolated-start",
+      "second-file",
+      "main-end",
+      "isolated-end",
+      "isolated-idle"
+    ],
+    "joint_history": {
+      "position_changed": true,
+      "entry_changed": true,
+      "same_loader": true
+    },
+    "stopped_profile": [
+      {
+        "expected_count": 2,
+        "exact_patterns": true
+      },
+      {
+        "expected_count": 0,
+        "exact_patterns": true
+      }
+    ]
+  },
+  "limits": [
+    "Popups and style on two TLS documents do not retest GM APIs or public filter decisions.",
+    "Bitwarden remains enabled without usable popup. No account or vault operations attempted.",
+    "Timing measured on each unique document. A held parser does not establish native document_start."
+  ]
+}

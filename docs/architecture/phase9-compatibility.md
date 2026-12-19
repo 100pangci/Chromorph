@@ -1,5 +1,38 @@
 # Phase 9 通用扩展兼容性
 
+## 工具栏的固定状态
+
+管理页 `pin-to-toolbar` 与菜单均使用 ExtensionPrefs 的 `extensions.pinned_extensions`。监听 Chromium 的这份配置，在启用的扩展上发出 `kPinnedActionsChanged`。服务只向当前签名宿主发送无载荷的模型失效通知。接收端核对 peer 和代次，重新读取有序的启用动作。如果读取期间再发生变更，丢弃旧答案并合并后续读取。计算可见前缀时扣除地址栏与现有宿主按钮。窗口空间变化也参与刷新判断。
+
+通过 `run_toolbar_pins.py --out <本地报告>` 在 8.6 的临时副本上复测。独立 AX 驱动操作真实菜单与上游详情控件，同时核对配置、在屏按钮的文本描述和左右顺序。[两份原包的操作及四包共存](../../artifacts/official-chrome-phase9-toolbar-pins.json)覆盖详情、菜单、停启和双进程冷启动。页面未暴露开关名称时仅允许匹配已核实的完整选项组及站点设置分隔行。
+
+## Runtime 体积与运行开销
+
+上游 android_apk 开启 R8 和资源优化，保留生成的 JNI 及 manifest 规则，关闭名称混淆。架构检查锁定构建设置。静态制品检查要求单 DEX 且 DEX 和 APK 均小于实测的优化前基线。复现命令为 `python tools/analysis/runtime_footprint.py --apk <apk> --map <so.map.gz> --deps <gn-deps-all.json> --out <报告>`，真机运行 `run_frame_ports.py --cost --out <报告>`。
+
+| [同一设备和签名夹具](../../artifacts/official-chrome-phase9-runtime-footprint.json) | 裁剪前 | R8 | R8 与工具栏事件 |
+|---|---:|---:|---:|
+| APK MiB | 203.33 | 181.85 | 181.85 |
+| Runtime 主进程空闲 PSS 中位数 KiB | 72101 | 59380 | 59231 |
+| 冷启动至观测到会话中位数 ms | 1234 | 1454 | 1375 |
+| 内容脚本到 worker 往返中位数 ms | 130.17 | 133.28 | 130.98 |
+
+每版 3 次强停后启动，观测包含 ADB 轮询开销。每版 12 次串行回显，包含调度、脚本和 IPC。没有据此推断纯 Binder 性能或启动改善。DEX 和 Android 资源分别从 23,139,012 和 1,051,720 字节降至 1,357,920 和 401,183 字节。原生库仍为 177,277,512 字节，已启用链接段回收和相同代码折叠。两个 GN 试算都移除了 FFmpeg 目标，同时关闭媒体层 libvpx 仍有 7 个 libvpx 依赖目标。锁定的 `media/filters/demuxer_manager.cc` 在关闭 FFmpeg 时返回 `DEMUXER_ERROR_PROGRESSIVE_DISABLED`。保留媒体配置，避免损失扩展页面能力。未执行 4430 或 4439 步重编译。
+
+[加入扩展视图和 XHR 后的双包](../../artifacts/official-chrome-phase9-production-regression.json)使用相同成本夹具，APK 为 190,743,936 字节（181.91 MiB，较裁剪前减少 10.53%），APK 目录占用 186,518 KiB。3 次冷启动观测的中位数为 1,297 ms，主进程 PSS 中位数 60,132 KiB。12 次回显中位数为 132.44 ms。样本量较小，设备缓存状态和后台进程会影响结果。
+
+## 子帧执行与定向消息
+
+在 PR #12 合并点 `34e5429` 上继续。使用空测试配置和已解锁的授权设备运行 `python tests/official-chrome-acceptance/run_frame_ports.py --out <本地报告>`。驱动通过 Chrome 原生菜单安装签名夹具。测试站点在 127.0.0.1 和 localhost 间形成两棵同 URL 的兄弟子树，另测全同进程树。脚本和 worker 自行收发消息，驱动只在当前主文档读取结果。两类树都必须核对每条边的实际进程关系。
+
+1. 仅当有启用的 `all_frames` JS 注册时，生产 Runtime 才签发绑定调用方、配置、标签及主文档的随机凭据。主帧没有命中脚本也可发起子树查询。主文档替换会撤销旧集合，网络观察仍只由主文档持有。
+2. Loader 在 UI 线程检查完整 RFH 集合并逐帧写入一次性随机挑战。临时附着仅允许该普通标签下的 iframe，校验父目标、嵌入帧、loader 和进程，复读帧树和 UI 集合。逻辑 ID 与 webNavigation 共用同一映射。Binder 不携带目标、调试会话、挑战、上下文标识或对象地址。
+3. Runtime 按父先子后顺序校验完整快照，拒绝重复帧、重复文档、缺失父节点。仅处理安全来源与 URL 一致的普通 HTTP(S) 文档。准备与领取都执行上游 `MatchesDocument(url, true)`、注册和访问检查。Loader 对目标单独建会话，重验原挑战、来源、默认上下文、父帧和 loader，按唯一上下文运行脚本。MAIN 没有传输绑定。
+4. 生产补丁 0009 校验活动状态、顶层或子帧身份、父文档与普通模式。MessageService 沿用同扩展边界，sender.url 和 origin 属于实际发送文档。子帧 sender.tab.url 另按主页面权限判断。指定 frameId 和 documentId 时必须同时匹配。多个候选且无法唯一定位时拒绝，尚未实现多接收者广播。
+5. 树读取失败时暂停子帧交换，完整复核后保留未变的兄弟。换代文档由 Runtime 撤销 weak port，旧会话不得认领新文档。所有脚本共用每秒 76 次的滚动预算，给服务端每秒 100 次的普通请求限额留出余量。只对分派前的 RATE_LIMITED 重试一次。
+
+[真机证据与失败复现](../../artifacts/official-chrome-phase9-frame-ports.json)记录首次误撤兄弟、第二次并发超时及修复后的两个完整回合。现有上限为每棵树 32 帧、Runtime 共 32 个脚本世界。子帧的文档根从已验证的私有上下文读取。未验证的来源、同文档子帧 URL 变更、BFCache 恢复都不能据此重新发放权限。普通响应中网页首次脚本全部先执行。仍需同一 renderer 内 Chromium 文档根回调的可信接入点。
+
 ## 四款签名原包复测
 
 语言资源与上传节奏修复后的[最终双包复测](../../artifacts/official-chrome-phase9-four-recheck.json)覆盖同一配置中的四款原包。第一次在主题关闭后遇到无障碍动作拒绝。驱动改为在两次节点快照中确认目标唯一且位置稳定，单次触发，重新从编辑前快照完整复测。网络启停四态和本次同启用验收的双包哈希不同，分别保留证据。
@@ -12,7 +45,17 @@
 
 Tampermonkey 首次启动触发 `PrefService` 对未注册的 `intl.accept_languages` 的检查。Runtime 在创建独立 PrefService 之前调用 `language::LanguagePrefs::RegisterProfilePrefs`。默认值来自 Chromium 的 components_locale_settings，随英文回退包和两套中文资源一同重打包。静态检查用本次生成的 GRIT 头定位 `IDS_ACCEPT_LANGUAGES`，比对 APK 内三份数据的编码与原文。故障 APK 三份均缺，修复后全部一致。脚本夹具的 Worker 在每个文档调用原生 i18n API，只回传列表有效性。此配置不会获取或同步官方浏览器的个人语言设置。
 
-AdGuard 原包需要 332 次分块发送。IPC 端继续限制共享请求窗口，保留 32 MiB 上限、96 KiB 分块、严格顺序、摘要及原生签名检查。Loader 在独立 IO 线程上将块间隔限制为至少 10 ms。只有 `IpcPeer` 明确在派发前返回 `RATE_LIMITED` 的 append 允许等一个限流窗口后重试，整次上传最多两次，重发前复核同一连接及代次。超时、断连、取消、其他错误以及 finish 均不重放。用 [交叉验证驱动](../../tests/official-chrome-acceptance/run_cross_check.py) 在独立配置复现。脚本管理器使用空配置，过滤器使用仅装有提供输入的 Violentmonkey 的配置。
+AdGuard 原包需要 332 次分块发送。IPC 端继续限制共享请求窗口，保留 96 KiB 分块、严格顺序、摘要及原生签名检查。Loader 在独立 IO 线程上将块间隔限制为至少 10 ms。只有 `IpcPeer` 明确在派发前返回 `RATE_LIMITED` 的 append 允许等一个限流窗口后重试，整次上传最多两次，重发前复核同一连接及代次。超时、断连、取消、其他错误以及 finish 均不重放。用 [交叉验证驱动](../../tests/official-chrome-acceptance/run_cross_check.py) 在独立配置复现。脚本管理器使用空配置，过滤器使用仅装有提供输入的 Violentmonkey 的配置。
+
+[大包安装对照](../../artifacts/official-chrome-phase9-large-crx.json)中的 CRX3 为 34,949,722 字节。32 MiB 以上的暂存只向服务端核实的官方 Chrome 安装会话开放，上限 64 MiB。Loader 写入和 Runtime 开始接收时均要求至少 192 MiB 可用空间。每个 peer 独立保存上传进度，断连即关闭。验收驱动仍限 32 MiB。该空间检查覆盖传输，不预测解包的占用。保持原生签名校验、用户确认和沙箱安装。
+
+### 扩展窗口与 Worker 身份
+
+浏览器侧曾收到未知 API 的 extension.getViews 请求。该方法须在当前渲染进程同步返回真实 Window。按 ChromeExtensionsRendererAPIProvider 注册未经修改的 ExtensionHooksDelegate。只有验证过所属扩展和动作 URL 的弹窗在首个导航前标记 kExtensionPopup。带内容票据的扩展标签按原流程标记 kTabContents。ExtensionFrameHelper 筛选类型、tab、window、来源、最外层主框架和 Blink 脚本可访问性。没有序列化窗口或向网页 MAIN 注入 API。
+
+[签名夹具](../../artifacts/official-chrome-phase9-renderer-views.json)两次分别打开、点击并关闭原生弹窗。每次均须取回严格等于当前 Window 的对象，按 tab 类型和不存在的 tabId、windowId 筛选时均须为空。Bitwarden 后台仍记录 null.toString 及 Worker 注册错误 15。ContentBrowserClient 的默认 UA 为空。改用构建树中现有的 components/embedder_support:user_agent 生成 Runtime 自身的 UA 和元数据，保持上游版本收敛、平台与品牌策略。没有读取宿主的版本或登录状态。
+
+在空白临时配置运行 `python tests/official-chrome-acceptance/run_renderer_views.py --out <报告>`。新版夹具要求 Worker 与弹窗的 UA 非空且一致，平台为 Android，Worker 具有 Chromium 品牌且没有 Google Chrome 品牌。只输出判定。另以已安装的原包副本和独立空白配置执行 run_cross_check.py，分别复测 Bitwarden 和 Tampermonkey。[真机记录](../../artifacts/official-chrome-phase9-extension-identity.json)保留弹窗可操作性与未解决的 API、消息错误。
 
 ## 9.4 默认用户脚本世界复测
 
@@ -155,19 +198,39 @@ TargetHandler::GetBrowserContexts 提供 defaultBrowserContextId。缺失、非�
 
 [复测](../../artifacts/official-chrome-phase9-network.json)覆盖单扩展、已挂接目标、回环 HTTP、静态 block 与更高优先级 allow、脚本、图片、CSS、fetch 和 XHR。普通浏览流量未扩大。还需真实请求来源、tab 与 frame、响应阶段和网络服务生命周期，以及上游 RulesetManager 的多扩展仲裁。当前单扩展 CompositeMatcher 逐个求值并使用首个动作，不能外推至公网、重定向、modifyHeaders、首个主文档请求或原版广告过滤。
 
-### 公网 HTTPS GET Fetch
+### 公网 HTTPS GET Fetch 与 XHR
 
 生产路径使用独立的主文档会话。Chrome 必须提供普通浏览上下文、真实 tab、window、主框架进程号、文档 ID 和可信提交。宿主复核隔离世界挑战、唯一上下文、主框架、loader、HTTPS 来源和 Secure 状态。仅在已启用扩展拥有 DNR 权限时，Runtime 才发放绑定 Binder 会话和文档的短期凭据。页面和脚本均拿不到该凭据。无痕、无法判定上下文、文档变化、过期和跨会话请求不能取得取消权。
 
 Chrome 与 Runtime 的 child ID 分配器互相独立。[早期试验](../../artifacts/official-chrome-phase9-https-order.json)发现相同的进程编号可指向另一端的本地 renderer。Runtime 现在通过 Chromium 的 `ChildProcessHost::GenerateChildProcessUniqueId` 分配宿主映射编号。只有相同 BrowserContext、鉴权会话和真实进程号的存活文档可以共用它。请求仍须匹配原始进程号、来源、递增序列和文档凭据。拒绝映射到本地 RenderProcessHost，不合成本地帧路由。
 
-宿主用同一目标会话的 `Network.requestWillBeSent.requestId` 和 `Fetch.requestPaused.networkId` 关联两份事件，要求相同主框架、文档 loader、脚本发起的 Fetch、GET 与同一无重定向 HTTPS 资源。发起源取自挑战核验后的主框架，出现 Origin 头时必须一致。只保存核对所需字段。拒绝响应阶段、请求体、重复事件、异源头、iframe 和过期文档。两个事件可以倒序到达，300 ms 只限制等候证据的时长。每份文档最多保留 128 项，策略队列最多排队 16 项。证据不足、过载、IPC 失败时原样放行，浏览器不依赖运行时持续在线。
+宿主用同一目标会话的 `Network.requestWillBeSent.requestId` 和 `Fetch.requestPaused.networkId` 关联两份事件，要求相同主框架、文档 loader、脚本发起的 Fetch 或 XHR、GET 与同一无重定向 HTTPS 资源。发起源取自挑战核验后的主框架，出现 Origin 头时必须一致。只保存核对所需字段。拒绝响应阶段、请求体、重复事件、异源头、iframe 和过期文档。两个事件可以倒序到达，300 ms 只限制等候证据的时长。每份文档最多保留 128 项，策略队列最多排队 16 项。证据不足、过载、IPC 失败时原样放行，浏览器不依赖运行时持续在线。
 
-Runtime 将真实发起源、URL、请求种类与 frame data 交给 `WebRequestPermissions::HideRequest` 和 `RulesetManager::EvaluateBeforeRequest`。只执行唯一且仍有权限的已启用扩展获胜的 block 或 collapse。返回时再次核对序列、文档、会话与请求是否有效，由 Chrome 的 Fetch 通道取消请求。Chromium 的 DevToolsURLLoaderInterceptor 为此路径附加 kInspector，驱动要求对应的错误和原因且没有响应。此处没有移植 Network Service，不能支持首段脚本前请求、导航、普通 XHR、重定向、响应修改或完整 webRequest 事件。
+Runtime 将真实发起源、URL、请求种类与 frame data 交给 `WebRequestPermissions::HideRequest` 和 `RulesetManager::EvaluateBeforeRequest`。只执行唯一且仍有权限的已启用扩展获胜的 block 或 collapse。返回时再次核对序列、文档、会话与请求是否有效，由 Chrome 的 Fetch 通道取消请求。Chromium 的 DevToolsURLLoaderInterceptor 为此路径附加 kInspector，驱动要求对应的错误和原因且没有响应。此处没有移植 Network Service，不能支持首段脚本前请求、导航、重定向、响应修改或完整 webRequest 事件。
+
+锁定版 FetchHandler 将 Fetch、XHR 和 EventSource 都映射到 Blink kXhr。暂停事件本身不能区分它们。只采用同一 networkId 绑定的 Network 事件中的 Fetch 和 XHR 类型，拒绝预取、预检、EventSource 和冲突事件。两种请求均按上游 WebRequestResourceType::XHR 参与 DNR。Network 没有暴露 XHR 的 async 参数，不推断其取值。HideRequest 及 DNR 无此依赖，此处的请求投影不可用于派发 webRequest 事件。
 
 复现时在隔离测试配置里用原版编辑器保存[输入脚本](../../tests/official-chrome-acceptance/phase9-network-input.user.js)，通过生产菜单安装签名包。运行 `python tests/official-chrome-acceptance/run_public_fetch.py --crx-directory <以扩展ID命名的原包目录> --state enabled --out <报告>`。安装前可测 `absent`。使用测试输入服务时，可分别指定 `--toggle --state disabled` 和 `--toggle --state enabled`。驱动通过原生管理页开关、冷启动、刷新并点击按钮，读取 Chrome 的网络事件。脚本不执行下载内容。对照见[首次失败](../../artifacts/official-chrome-phase9-https-initial.json)与[启停复测](../../artifacts/official-chrome-phase9-https-fetch.json)。
 
+在空白临时配置运行 `python tests/official-chrome-acceptance/run_public_rules.py --ubol <原包> --out <报告>`。签名夹具在 example.com 文档创建输入按钮。真实点击后，页面发出四个 XHR 和一个 Fetch，不执行响应。独立观察器校验类型、主框架、loader、发起者、TLS、响应、缓存和失败原因。每次导航都更换随机查询串，证据仅保存资源标签。动态与会话规则由原生弹窗内的扩展代码修改。测试只点击按钮、导航及读数。
+
+| [公网观测](../../artifacts/official-chrome-phase9-public-rules.json) | 静态 block 的 XHR | 动态 block 的 XHR | 会话 Fetch | Cloudflare XHR | 同源对照 |
+|---|---|---|---|---|---|
+| 静态规则 | 取消 | 200 | 200 | 200 | 200 |
+| 增加动态 allow、block 及会话 block | 200 | 取消 | 取消 | 200 | 200 |
+| 双进程冷启动 | 200 | 取消 | 200 | 200 | 200 |
+| 移除动态规则 | 取消 | 200 | 200 | 200 | 200 |
+| 安装原版 uBlock Origin Lite 后冷启动 | 取消 | 200 | 200 | 取消 | 200 |
+| 管理页停用并冷启动 | 取消 | 200 | 200 | 200 | 200 |
+| 管理页重新启用并冷启动 | 取消 | 200 | 200 | 取消 | 200 |
+
+首次从最后一个测试标签关闭后的状态发起第二次安装时，Chrome 未显示可唯一识别的确认框，原生安装器返回 USER_CANCELED。重启后从该临时配置的副本重新选择签名包，确认权限和身份后安装成功。驱动现在在第二次安装前单独冷启动。没有重放确认或放宽窗口焦点检查。该现象的根因仍待查。
+
+独立运行 `run_public_rules.py --conflict --out <报告>` 可比较两个签名夹具。实测从移除动态规则后的测试配置副本开始，重新通过弹窗设置第一款的规则。两次观察之前都冷启动。第一款的动态 allow 优先级 2 覆盖自身静态 block，XHR 返回 200。第二款加入优先级 1 的静态 block 后，该 XHR 被取消。另一资源上第一款的动态 block 在第二款加入优先级 100 的 allow 后仍然生效。两次同源对照均为 TLS 1.3 和 200。环境、输入及逐项结果见[最终双包回归](../../artifacts/official-chrome-phase9-production-regression.json)。与上游 RulesetManager::GetAction 的跨扩展动作优先级一致。未覆盖同类动作按安装先后决胜、重定向或多方请求头修改。
+
 ## 9.6 商店服务边界
+
+在空白临时配置运行 `run_store_surface.py --out <报告>`。[官方 Chrome 实测](../../artifacts/official-chrome-phase9-production-regression.json)只读检查商店扩展分类页面。确认 TLS 1.3、200 和稳定的主文档 ID 后，页面主世界的 `beginInstallWithManifest3`、`completeInstall`、`getExtensionStatus` 三项类型均为 `undefined`。没有调用商店 API、读取账号或发起安装。这次结果限于该宿主和该页面，不能判定其他浏览器或服务端的授权。
 
 锁定版 `extensions/browser/api/webstore_private/webstore_private_api.cc` 的 beginInstallWithManifest3 经安装提示建立 InstallApproval。completeInstall 按上下文和 ID 消费待处理授权。WebstoreInstaller 关联下载与授权后交给 CrxInstaller，设置预期扩展 ID 与商店来源。更新另走 `extensions/browser/updater/update_service.cc` 和 update_client。持有一个签名 CRX 不能证明网页获得了商店安装授权。
 

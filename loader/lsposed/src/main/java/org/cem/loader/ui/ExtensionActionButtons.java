@@ -102,7 +102,7 @@ final class ExtensionActionButtons {
     /** Toolbar button currently showing each action, used as popup anchor. */
     private final Map<String, View> actionViews = new HashMap<>();
 
-    private boolean requestInFlight;
+    private final ToolbarRefresh pending = new ToolbarRefresh();
     /** Tab/document identity captured when the in-flight request started. */
     private @Nullable HostTabContext requestContext;
     /** Consecutive failed action reads; drives the bounded poll backoff. */
@@ -252,19 +252,23 @@ final class ExtensionActionButtons {
     }
 
     private void refresh() {
-        if (paused || requestInFlight || activity.isFinishing() || activity.isDestroyed()) {
+        if (paused || activity.isFinishing() || activity.isDestroyed() || !pending.begin()) {
             return;
         }
-        requestInFlight = true;
+        handler.removeCallbacks(refreshRunnable);
         requestContext = HostTabBridge.activeTabContext();
         source.actions(new ExtensionsDataSource.ActionCallback() {
             @Override
             public void onResult(@NonNull List<ExtensionsDataSource.Action> actions,
                                  String error) {
-                requestInFlight = false;
+                boolean currentRead = pending.finish();
                 HostTabContext captured = requestContext;
                 requestContext = null;
                 if (paused || activity.isFinishing() || activity.isDestroyed()) {
+                    return;
+                }
+                if (!currentRead) {
+                    refresh();
                     return;
                 }
                 if (error != null) {
@@ -325,7 +329,10 @@ final class ExtensionActionButtons {
             }
             openPopup.close();
         }
-        String signature = signature(actions);
+        // The same ordered preference can have a different visible prefix
+        // after a layout change. Do not count our existing views twice.
+        int capacity = inlineCapacity(actions.size());
+        String signature = capacity + "/" + signature(actions);
         if (signature.equals(lastSignature) && !injected.isEmpty()) {
             return;
         }
@@ -345,7 +352,6 @@ final class ExtensionActionButtons {
         // left over after the URL bar and the higher-priority toolbar buttons.
         // The graft has no ToolbarLayout width consumer chain, so it derives
         // the same bound from the strip's real measured children.
-        int capacity = inlineCapacity(actions.size());
         int count = 0;
         int skippedForIcon = 0;
         StringBuilder evidence = new StringBuilder();

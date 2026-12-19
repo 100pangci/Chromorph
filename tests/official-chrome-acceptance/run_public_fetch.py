@@ -29,8 +29,9 @@ CONTROL = 'https://example.com/?control'
 
 
 class Observer:
-    def __init__(self, url, results):
+    def __init__(self, url, results, expected=None):
         self.url, self.results = url, results
+        self.expected = expected or {u: ('Fetch', u) for u in (BEACON, ANALYTICS, CONTROL)}
         self.frame = None
         self.pending = {}
 
@@ -41,18 +42,21 @@ class Observer:
         if method == 'Network.requestWillBeSent':
             request = event['request']
             url = request['url']
-            if key in self.pending or url in self.results:
+            if key in self.pending:
                 raise cd.ProbeError('duplicate request or redirect')
-            if url not in (BEACON, ANALYTICS, CONTROL):
+            if url not in self.expected:
                 return
+            kind, label = self.expected[url]
+            if label in self.results:
+                raise cd.ProbeError('duplicate request or redirect')
             if (not isinstance(key, str) or not key or event.get('frameId') != self.frame['id'] or
                     event.get('loaderId') != self.frame['loaderId'] or
-                    event.get('documentURL') != self.url or event.get('type') != 'Fetch' or
+                    event.get('documentURL') != self.url or event.get('type') != kind or
                     request['method'] != 'GET' or 'redirectResponse' in event or
                     event['initiator'].get('type') != 'script'):
                 raise cd.ProbeError('unverified request identity')
-            self.pending[key] = self.results[url] = dict(main_frame=True, main_loader=True,
-                                                        type='Fetch', method='GET')
+            self.pending[key] = self.results[label] = dict(main_frame=True, main_loader=True,
+                                                          type=kind, method='GET')
         elif key in self.pending:
             row = self.pending[key]
             if ('failed' in row or 'loaded' in row) and method in (
@@ -60,7 +64,8 @@ class Observer:
                 raise cd.ProbeError('conflicting terminal events')
             if method == 'Network.responseReceived':
                 data = event['response']
-                if 'status' in row or self.results.get(data['url']) is not row:
+                if ('status' in row or data['url'] not in self.expected or
+                        self.results.get(self.expected[data['url']][1]) is not row):
                     raise cd.ProbeError('unverified response')
                 row.update(status=data['status'], security=data.get('securityState'),
                            tls=data.get('securityDetails', {}).get('protocol'),
@@ -89,9 +94,9 @@ def blocked(row):
             not any(key in row for key in ('status', 'loaded', 'bytes')))
 
 
-def click(serial):
+def click(serial, label='Request three resources'):
     hits = [node for node in ElementTree.fromstring(cd.ui_xml(serial)).iter()
-            if node.get('text') == 'Request three resources' and
+            if node.get('text') == label and
             node.get('package') == cd.CHROME_PACKAGE and node.get('enabled') == 'true']
     if len(hits) != 1:
         raise cd.ProbeError('expected one enabled input button')
@@ -99,13 +104,15 @@ def click(serial):
     cd.adb(serial, ['shell', 'input', 'tap', str(x0 + (x1 - x0) // 7), str((y0 + y1) // 2)])
 
 
-def set_filter_enabled(serial, enabled, report, *, styles=None):
+def set_filter_enabled(serial, enabled, report, *, styles=None, companion=VM_ID):
     """Drive only the confirmed filter card on an isolated test profile."""
     import run_g7_interaction as interaction
     from run_package_ui import Trial
     settings = json.loads(cd.read_remote_text(serial, cd.ENGINE_PROFILE + '/Preferences'))
     rows = settings['extensions']['settings']
-    expected = {VM_ID, UBOL_ID}
+    if companion == UBOL_ID or (styles is not None and companion != VM_ID):
+        raise cd.ProbeError('ambiguous comparison profile')
+    expected = {companion, UBOL_ID}
     if styles is not None:
         from run_direct_dual import ORIGINALS
         for (_, version, key, digest), path in zip(ORIGINALS, styles, strict=True):
@@ -128,9 +135,18 @@ def set_filter_enabled(serial, enabled, report, *, styles=None):
         nodes = trial.nodes()
         # Refuse a missing or ambiguous card, including the global switches.
         [identity] = [n for n in nodes if UBOL_ID in n['text']]
-        [other] = [n for n in nodes if VM_ID in n['text']]
-        [remove] = [n for n in nodes if n['text'] in ('Remove', '移除') and
-                    top(identity) < top(n) < top(other)]
+        [other] = [n for n in nodes if companion in n['text']]
+        buttons = [n for n in nodes if n['text'] in ('Remove', '移除')]
+        if styles is None:
+            # In a two-card profile either name may sort first. Require both
+            # signed IDs and a distinct action row directly after each ID.
+            first, second = sorted((identity, other), key=top)
+            upper, lower = sorted(buttons, key=top)
+            if not top(first) < top(upper) < top(second) < top(lower):
+                raise cd.ProbeError('ambiguous action rows')
+            remove = upper if first is identity else lower
+        else:
+            [remove] = [n for n in buttons if top(identity) < top(n) < top(other)]
         bottom = interaction.bounds_rect(remove['bounds'])[3]
         [control] = [n for n in nodes if n['class'].endswith('Switch') and
                      top(remove) <= top(n) < bottom]
@@ -152,7 +168,7 @@ def set_filter_enabled(serial, enabled, report, *, styles=None):
             x0, top, x1, _ = interaction.bounds_rect(identity['bounds'])
             x = str((x0 + x1) // 2)
             cd.adb(serial, ['shell', 'input', 'swipe', x, str(top), x, str(top // 2), '500'])
-        trial.find(lambda n: VM_ID in n['text'])
+        trial.find(lambda n: companion in n['text'])
         interaction.activate_node(serial, switch(not enabled))
         trial.persisted(version, enabled)
         # The NativePage may still display its previous model after the
@@ -172,10 +188,11 @@ def set_filter_enabled(serial, enabled, report, *, styles=None):
         interaction.restore_setting(serial, 'accessibility_enabled', prior)
 
 
-def visit(serial, report):
-    url = 'https://example.com/?chromorph-net=' + secrets.token_hex(16)
+def visit(serial, report, *, resources=None, label='Request three resources'):
+    token = secrets.token_hex(16)
+    url = 'https://example.com/?chromorph-net=' + token
     results = report['requests'] = {}
-    observer = Observer(url, results)
+    observer = Observer(url, results, resources(token) if resources else None)
     target = Target(serial, 'chrome_devtools_remote', observe_network=observer)
     try:
         cd.open_url(serial, url)
@@ -197,14 +214,15 @@ def visit(serial, report):
             raise cd.ProbeError('no verified HTTPS test document or userscript input')
         report['page'] = dict(origin=frame['securityOrigin'], tls=response[2], status=response[3])
         observer.frame = frame
-        click(serial)
+        click(serial, label)
         deadline = time.monotonic() + 35
         while time.monotonic() < deadline:
             time.sleep(.25)
             current = target.call('Page.getFrameTree')['frameTree']['frame']
             if frame['id'] != current['id'] or frame['loaderId'] != current['loaderId']:
                 raise cd.ProbeError('navigation during request observation')
-            if len(results) == 3 and all('failed' in r or 'loaded' in r for r in results.values()):
+            if len(results) == len(observer.expected) and all(
+                    'failed' in r or 'loaded' in r for r in results.values()):
                 return
         raise cd.ProbeError('incomplete network observations')
     finally:

@@ -584,7 +584,8 @@ public final class NativeExtensionEngineRuntime implements EngineRuntime {
             File root = stagingRoot();
             if ("begin".equals(params.get("crx_upload"))) deleteStaleStagedCrx(root);
             String session = ExtensionRuntimeService.installSession(peer);
-            return upload.handle(root, params, token, path -> installCrxFile(path, session));
+            return upload.handle(root, params, token, !session.isEmpty(),
+                    path -> installCrxFile(path, session));
         };
     }
 

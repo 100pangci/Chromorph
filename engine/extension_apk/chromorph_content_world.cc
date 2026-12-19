@@ -28,6 +28,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "engine/extension_apk/content_script_schedule.h"
 #include "engine/extension_apk/network_renderer.h"
+#include "engine/extension_apk/script_frame_tree.h"
 #include "extensions/browser/api/declarative_net_request/request_action.h"
 #include "extensions/browser/api/declarative_net_request/rules_monitor_service.h"
 #include "extensions/browser/api/declarative_net_request/ruleset_manager.h"
@@ -186,7 +187,7 @@ base::DictValue NetworkRequest(content::BrowserContext* context,
   const GURL url(String(request, "url"));
   const auto type = String(request, "type");
   if (action != "evaluate" || sequence <= document.last_sequence ||
-      type != "Fetch" || String(request, "method") != "GET" ||
+      (type != "Fetch" && type != "XHR") || String(request, "method") != "GET" ||
       !url.is_valid() || !url.SchemeIs("https") || url.has_username() ||
       url.has_password() || url.has_ref() ||
       document.origin.Serialize() != String(request, "origin") ||
@@ -212,8 +213,14 @@ base::DictValue NetworkRequest(content::BrowserContext* context,
   params.initiator = document.origin;
   params.frame_data = document.frame;
   params.global_id.child_id = child;
+  // Both script APIs are WebRequestResourceType::XHR upstream. The Network
+  // event doesn't expose XMLHttpRequest.open's async argument. Leave it
+  // unset for XHR. Neither HideRequest nor DNR uses it. This projection
+  // must not be dispatched to webRequest listeners.
   params.web_request_type = extensions::WebRequestResourceType::XHR;
-  params.is_async = true;
+  if (type == "Fetch") {
+    params.is_async = true;
+  }
   extensions::WebRequestInfo info(std::move(params));
   if (WebRequestPermissions::HideRequest(permissions, info)) {
     return Failure("hidden request");
@@ -342,14 +349,14 @@ struct File {
 
 std::vector<File> SelectFiles(content::BrowserContext* context,
                               const Extension& extension, const GURL& url,
-                              ExecutionWorld target, bool staged) {
+                              ExecutionWorld target, bool staged, bool child) {
   std::vector<File> files;
   std::set<std::pair<int, std::string>> seen;
   auto collect = [&](const extensions::UserScriptList& scripts, Source source) {
     for (const auto& script : scripts) {
       if (script->GetSource() != source || script->execution_world() != target ||
           script->world_id() ||
-          !script->MatchesDocument(url, /*is_subframe=*/false)) {
+          !script->MatchesDocument(url, child)) {
         continue;
       }
       int stage;
@@ -409,6 +416,59 @@ std::vector<File> SelectFiles(content::BrowserContext* context,
   return files;
 }
 
+struct FrameScope {
+  raw_ptr<content::BrowserContext> owner;
+  std::string peer;
+  std::string key;
+  base::DictValue tab;
+  ScriptFrameTree tree;
+  base::TimeTicks seen;
+};
+
+std::map<int, FrameScope>& Scopes() {
+  static base::NoDestructor<std::map<int, FrameScope>> scopes;
+  return *scopes;
+}
+
+bool HasChildScripts(content::BrowserContext* context) {
+  auto eligible = [](const auto& script) {
+    return script->match_all_frames() && !script->js_scripts().empty() &&
+           !script->world_id();
+  };
+  auto* manager = extensions::ExtensionSystem::Get(context)->user_script_manager();
+  for (const auto& extension :
+       extensions::ExtensionRegistry::Get(context)->enabled_extensions()) {
+    if (std::ranges::any_of(
+            extensions::ContentScriptsInfo::GetContentScripts(extension.get()), eligible)) {
+      return true;
+    }
+    if (manager) {
+      auto* loader = manager->GetUserScriptLoaderForExtension(extension->id());
+      if (loader && std::ranges::any_of(loader->GetLoadedDynamicScripts(), eligible)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool CurrentChild(content::BrowserContext* context, const std::string& peer,
+                  const ExtensionApiFrameIdMap::FrameData& frame) {
+  if (frame.frame_id == ExtensionApiFrameIdMap::kTopFrameId) {
+    return true;
+  }
+  auto it = Scopes().find(frame.tab_id);
+  if (it == Scopes().end() || it->second.owner != context || it->second.peer != peer ||
+      base::TimeTicks::Now() - it->second.seen >= kLease) {
+    return false;
+  }
+  const auto& nodes = it->second.tree.nodes();
+  auto node = nodes.find(frame.frame_id);
+  return node != nodes.end() && node->second.document == frame.document_id.ToString() &&
+         node->second.parent == frame.parent_frame_id &&
+         node->second.parent_document == frame.parent_document_id.ToString();
+}
+
 struct Channel {
   PortId port;
   bool inbound;
@@ -449,6 +509,7 @@ struct World {
 
   bool Live(content::BrowserContext* context) const {
     return owner == context && !failed && base::TimeTicks::Now() - seen < kLease &&
+           CurrentChild(context, peer, source.frame) &&
            extensions::ExtensionRegistry::Get(context)
                    ->enabled_extensions().GetByID(extension->id()) == extension.get() &&
            HasAccess(url) &&
@@ -637,26 +698,34 @@ void DidLoad(base::WeakPtr<World> world, std::vector<std::string> contents,
 base::DictValue Prepare(content::BrowserContext* context,
                         const std::string& peer, const base::DictValue& tab,
                         bool staged, bool tab_ports, bool user_worlds,
-                        bool network) {
+                        bool network, bool frame_scripts, int frame_id = 0,
+                        const ScriptFrameTree::Node* child = nullptr) {
   const auto doc = ExtensionApiFrameIdMap::DocumentIdFromString(
-      String(tab, "documentId"));
+      child ? child->document : String(tab, "documentId"));
   const int tab_id = tab.FindInt("id").value_or(-1);
   const int window = tab.FindInt("windowId").value_or(-1);
-  const GURL url(String(tab, "url"));
-  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS() || doc.is_empty() ||
+  const GURL url(child ? child->url : String(tab, "url"));
+  if (context->IsOffTheRecord() || !url.is_valid() || !url.SchemeIsHTTPOrHTTPS() ||
+      doc.is_empty() ||
       tab_id < 0 || window < 0 || tab.FindBool("incognito").value_or(true) ||
       !tab.FindBool("active").value_or(false) ||
       tab.FindInt("processId").value_or(-1) <= 0) {
     return Failure("Unverified host document");
   }
-  std::vector<std::string> expired;
-  for (const auto& [key, world] : Worlds()) {
-    if (world->source.frame.tab_id == tab_id || world->peer != peer) {
-      expired.push_back(key);
+  if (!child) {
+    std::erase_if(Scopes(), [&](const auto& it) {
+      return it.first == tab_id || it.second.peer != peer ||
+             base::TimeTicks::Now() - it.second.seen >= kLease;
+    });
+    std::vector<std::string> expired;
+    for (const auto& [key, world] : Worlds()) {
+      if (world->source.frame.tab_id == tab_id || world->peer != peer) {
+        expired.push_back(key);
+      }
     }
-  }
-  for (const auto& key : expired) {
-    Drop(context, key);
+    for (const auto& key : expired) {
+      Drop(context, key);
+    }
   }
   base::ListValue plans;
   for (const auto& extension :
@@ -668,7 +737,7 @@ base::DictValue Prepare(content::BrowserContext* context,
           (user && !user_worlds) || Worlds().size() >= 32) {
         continue;
       }
-      auto selected = SelectFiles(context, *extension, url, target, staged);
+      auto selected = SelectFiles(context, *extension, url, target, staged, child != nullptr);
       if (selected.empty() || selected.size() > 32) {
         continue;
       }
@@ -703,19 +772,26 @@ base::DictValue Prepare(content::BrowserContext* context,
       world->files = std::move(selected);
       world->schedule = std::move(schedule);
       auto& frame = world->source.frame;
-      frame.frame_id = ExtensionApiFrameIdMap::kTopFrameId;
-      frame.parent_frame_id = ExtensionApiFrameIdMap::kInvalidFrameId;
+      frame.frame_id = frame_id;
+      frame.parent_frame_id = child ? child->parent : ExtensionApiFrameIdMap::kInvalidFrameId;
+      if (child) {
+        frame.parent_document_id =
+            ExtensionApiFrameIdMap::DocumentIdFromString(child->parent_document);
+      }
       frame.tab_id = tab_id;
       frame.window_id = window;
       frame.document_id = doc;
-      frame.frame_type = extensions::api::extension_types::FrameType::kOutermostFrame;
+      frame.frame_type = child ? extensions::api::extension_types::FrameType::kSubFrame
+                               : extensions::api::extension_types::FrameType::kOutermostFrame;
       frame.document_lifecycle = extensions::api::extension_types::DocumentLifecycle::kActive;
       for (const char* field : {"id", "index", "windowId", "active", "pinned", "incognito"}) {
         if (const auto* value = tab.Find(field)) {
           world->source.tab.Set(field, value->Clone());
         }
       }
-      world->source.tab.Set("url", url.spec());
+      if (!child) {
+        world->source.tab.Set("url", url.spec());
+      }
       if (files.empty()) {
         DidLoad(world->weak.GetWeakPtr(), {}, std::nullopt);
       } else {
@@ -750,12 +826,109 @@ base::DictValue Prepare(content::BrowserContext* context,
   }
   base::DictValue response;
   response.Set("ok", true);
-  PrepareNetwork(context, peer, tab_id, window, *tab.FindInt("processId"),
-                 doc, url, staged && network, response);
+  if (!child) {
+    const int process = *tab.FindInt("processId");
+    PrepareNetwork(context, peer, tab_id, window, process, doc, url, staged && network, response);
+    if (frame_scripts && staged && tab_ports && user_worlds && Scopes().size() < 32 &&
+        !url.has_username() && !url.has_password() && HasChildScripts(context)) {
+      auto scope = Token();
+      Scopes().emplace(tab_id, FrameScope{context, peer, scope, tab.Clone(),
+          ScriptFrameTree(process, doc.ToString()), base::TimeTicks::Now()});
+      response.Set("frameScope", std::move(scope));
+    }
+  }
   if (staged) {
     response.Set("securityOrigin", url::Origin::Create(url).Serialize());
   }
   response.Set("plans", std::move(plans));
+  return response;
+}
+
+// The signed host sends a complete logical tree. Never mix partial reads,
+// or let a child preparation retire the primary or an unchanged sibling.
+base::DictValue UpdateFrames(content::BrowserContext* context,
+                             const std::string& peer, const base::DictValue& request) {
+  const int tab = request.FindInt("tabId").value_or(-1);
+  auto it = Scopes().find(tab);
+  if (it == Scopes().end() || it->second.owner != context || it->second.peer != peer ||
+      it->second.key != String(request, "scope") ||
+      String(it->second.tab, "documentId") != String(request, "documentId") ||
+      base::TimeTicks::Now() - it->second.seen >= kLease) {
+    return Failure("stale frame scope");
+  }
+  auto& scope = it->second;
+  const auto& root = scope.tree.nodes().at(0);
+  base::DictValue response;
+  response.Set("ok", true);
+  const auto action = String(request, "action");
+  if (action == "renew") {
+    scope.seen = base::TimeTicks::Now();
+    return response;
+  }
+  ScriptFrameTree next(root.process, root.document);
+  if (action == "replace") {
+    const auto* children = request.FindList("children");
+    if (!children || children->size() > 31) {
+      return Failure("missing frame tree");
+    }
+    for (const auto& item : *children) {
+      const auto* row = item.GetIfDict();
+      if (!row) {
+        return Failure("invalid frame");
+      }
+      auto doc = ExtensionApiFrameIdMap::DocumentIdFromString(String(*row, "document"));
+      if (doc.is_empty() ||
+          !next.Add(row->FindInt("id").value_or(-1), row->FindInt("parent").value_or(-1),
+                    row->FindInt("processId").value_or(-1), doc.ToString(),
+                    String(*row, "url"), String(*row, "origin"))) {
+        return Failure("inconsistent frame tree");
+      }
+    }
+  } else if (action != "release") {
+    return Failure("invalid frame action");
+  }
+
+  auto old = std::move(scope.tree);
+  scope.tree = std::move(next);
+  scope.seen = base::TimeTicks::Now();
+  std::vector<std::string> stale;
+  for (const auto& [key, world] : Worlds()) {
+    const auto& frame = world->source.frame;
+    if (frame.tab_id == tab && frame.frame_id > 0 &&
+        (!old.nodes().contains(frame.frame_id) ||
+         !scope.tree.Retains(frame.frame_id, old.nodes().at(frame.frame_id)))) {
+      stale.push_back(key);
+    }
+  }
+  for (const auto& key : stale) {
+    Drop(context, key);
+  }
+  if (action == "release") {
+    Scopes().erase(it);
+    return response;
+  }
+
+  base::ListValue additions;
+  for (const auto& [id, node] : scope.tree.nodes()) {
+    if (id == 0 || old.Retains(id, node)) {
+      continue;
+    }
+    const GURL child_url(node.url);
+    if (!child_url.is_valid() || !child_url.SchemeIsHTTPOrHTTPS() ||
+        child_url.has_username() || child_url.has_password() ||
+        node.origin != url::Origin::Create(child_url).Serialize()) {
+      continue;
+    }
+    auto result = Prepare(context, peer, scope.tab, true, true, true, false,
+                          false, id, &node);
+    const auto* plans = result.FindList("plans");
+    if (plans && !plans->empty()) {
+      result.Set("id", id);
+      result.Set("document", node.document);
+      additions.Append(std::move(result));
+    }
+  }
+  response.Set("additions", std::move(additions));
   return response;
 }
 
@@ -778,6 +951,16 @@ bool Handle(content::BrowserContext* context, World& world, const base::DictValu
     world.channels.emplace(id, Channel{port, false, connect,
                                       base::TimeTicks::Now() + kReplyTimeout});
     const auto& ext = world.extension->id();
+    if (world.source.frame.frame_id > 0) {
+      const auto& scope = Scopes().at(world.source.frame.tab_id);
+      const GURL top(String(scope.tab, "url"));
+      const auto* permissions = world.extension->permissions_data();
+      world.source.tab.Remove("url");
+      if (permissions->HasAPIPermission(extensions::mojom::APIPermissionID::kTab) ||
+          permissions->HasHostPermission(top)) {
+        world.source.tab.Set("url", top.spec());
+      }
+    }
     service->OpenChannelToExtension(
         extensions::ChannelEndpoint(context), port,
         world.target == ExecutionWorld::kUserScript
@@ -825,6 +1008,9 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
   if (op == "network") {
     return NetworkRequest(context, peer, request);
   }
+  if (op == "frames") {
+    return UpdateFrames(context, peer, request);
+  }
   if (op == "prepare") {
     const auto* tab = request.FindDict("tab");
     const bool staged = request.contains("scriptProtocol");
@@ -834,7 +1020,8 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
     return tab ? Prepare(context, peer, *tab, staged,
                          request.FindBool("tabPorts").value_or(false),
                          request.FindBool("userWorlds").value_or(false),
-                         request.FindBool("networkDocument").value_or(false))
+                         request.FindBool("networkDocument").value_or(false),
+                         request.FindBool("frameScripts").value_or(false))
                : Failure("missing tab");
   }
   const auto key = String(request, "key");
@@ -863,7 +1050,9 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
       return Failure("unverified document update");
     }
     world.url = current;
-    world.source.tab.Set("url", current.spec());
+    if (world.source.frame.frame_id == 0) {
+      world.source.tab.Set("url", current.spec());
+    }
   }
   world.seen = base::TimeTicks::Now();
   if (op == "claim") {
@@ -874,7 +1063,8 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
         request.contains("scriptOffset") ||
         ExtensionApiFrameIdMap::DocumentIdFromString(String(request, "documentId")) !=
             world.source.frame.document_id ||
-        SelectFiles(context, *world.extension, world.url, world.target, true) !=
+        SelectFiles(context, *world.extension, world.url, world.target, true,
+                    world.source.frame.frame_id > 0) !=
             world.files ||
         !world.schedule.Claim(request.FindInt("stage").value_or(-1))) {
       Drop(context, key);
@@ -955,8 +1145,8 @@ std::unique_ptr<MessagePort> HostContentReceiver(
     content::BrowserContext* context, const std::string& extension_id,
     const PortId& port, int tab, int frame, const std::string& document,
     ChannelType type) {
-  if ((frame != ExtensionApiFrameIdMap::kInvalidFrameId &&
-       frame != ExtensionApiFrameIdMap::kTopFrameId) ||
+  const auto target = ExtensionApiFrameIdMap::DocumentIdFromString(document);
+  if ((!document.empty() && target.is_empty()) ||
       (type != ChannelType::kSendMessage && type != ChannelType::kConnect)) {
     return nullptr;
   }
@@ -965,8 +1155,9 @@ std::unique_ptr<MessagePort> HostContentReceiver(
     if (world->CanMessage() && world->bound &&
         world->extension->id() == extension_id &&
         world->source.frame.tab_id == tab && world->Live(context) &&
-        (document.empty() || world->source.frame.document_id ==
-             ExtensionApiFrameIdMap::DocumentIdFromString(document))) {
+        ScriptFrameTree::Matches(world->source.frame.frame_id,
+                                 world->source.frame.document_id.ToString(), frame,
+                                 document.empty() ? std::string() : target.ToString())) {
       if (match) {
         return nullptr;
       }
@@ -985,6 +1176,7 @@ std::unique_ptr<MessagePort> HostContentReceiver(
 
 void CloseContentWorlds(content::BrowserContext* context) {
   NetworkDocuments().clear();
+  Scopes().clear();
   while (!Worlds().empty()) {
     const std::string key = Worlds().begin()->first;
     Drop(context, key);

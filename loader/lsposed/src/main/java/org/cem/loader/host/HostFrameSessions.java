@@ -144,10 +144,14 @@ final class HostFrameSessions implements CdpClient.EventListener {
                     if (reply.containsKey("exceptionDetails")) throw new IOException();
                     Map<String, Object> result = dict(reply.get("result"));
                     if ("undefined".equals(result.get("type"))) continue;
-                    snapshot.prove(part.target, id, pending.remove(field(result, "value")));
+                    String value = field(result, "value");
+                    snapshot.prove(part.target, id, pending.remove(value));
+                    if (frames.forScripts) snapshot.challenge(id, value);
                 }
             }
-            if (!pending.isEmpty() || visited < 2) throw new IOException("missing RFH proof");
+            if (!pending.isEmpty() || (visited < 2 && !frames.forScripts)) {
+                throw new IOException("missing RFH proof");
+            }
             for (Part part : parts()) {
                 if (part.tree == null || !part.tree.equals(tree(part))) throw new IOException("frame swap");
             }

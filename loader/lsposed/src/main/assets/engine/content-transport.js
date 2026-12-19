@@ -4,9 +4,10 @@
 // Wire adapter installed only in the new private execution context. No DOM
 // events, page-world objects, JS interfaces, or extension-supplied identity.
 // MessageService in the independent runtime opens and closes the actual ports.
-((id, root, endpoint, tabPorts, user) => {
+((id, root, endpoint, tabPorts, user, child) => {
   'use strict';
-  if (self !== top || globalThis[endpoint] || globalThis.chrome?.runtime?.id)
+  if (typeof child !== 'boolean' || (self !== top) !== child ||
+      globalThis[endpoint] || globalThis.chrome?.runtime?.id)
     throw new Error('Invalid content world');
   const queue = [];
   const promises = new Map();

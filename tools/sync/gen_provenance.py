@@ -49,6 +49,20 @@ PRODUCTION_STACK = "chromorph-production"
 #                         build, served verbatim by the runtime
 COMPONENTS = [
     {
+        "id": "runtime_apk_optimization",
+        "derivation": "linked-upstream",
+        "upstream": [
+            "build/config/android/rules.gni",
+            "build/config/android/internal_rules.gni",
+            "build/config/android/config.gni",
+        ],
+        "local": ["engine/extension_apk/BUILD.gn"],
+        "notes": [
+            "Use android_apk R8 optimization and manifest and JNI keep rules. "
+            "Preserve names and the native bootstrap. No upstream edits.",
+        ],
+    },
+    {
         "id": "runtime_chromium_version",
         "derivation": "linked-upstream",
         "upstream": [
@@ -76,6 +90,8 @@ COMPONENTS = [
         "upstream": [
             "extensions/browser/api/messaging/message_service.cc",
             "extensions/browser/api/messaging/message_service.h",
+            "extensions/browser/extension_api_frame_id_map.h",
+            "extensions/common/user_script.h",
             "extensions/browser/api/messaging/messaging_delegate.h",
             "extensions/browser/api/messaging/message_port.h",
             "extensions/common/api/messaging/messaging_endpoint.h",
@@ -125,6 +141,7 @@ COMPONENTS = [
             "engine/extension_apk/chromorph_content_world.cc",
             "engine/extension_apk/chromorph_content_world.h",
             "engine/extension_apk/content_script_schedule.h",
+            "engine/extension_apk/script_frame_tree.h",
             "engine/extension_apk/network_renderer.h",
             "loader/lsposed/src/main/java/org/cem/loader/cdp/CdpClient.java",
             "engine/extension_apk/chromorph_extensions_browser_client.cc",
@@ -139,13 +156,16 @@ COMPONENTS = [
             "loader/lsposed/src/main/assets/engine/content-transport.js",
         ],
         "notes": [
+            "Patch 0009 validates active primary and child FrameData on the authenticated path. "
+            "Match all_frames with UserScript::MatchesDocument, route explicit recipients with "
+            "the same logical IDs as webNavigation and revoke replaced document ports. "
             "Patch 0008 preserves native user-script endpoints under the same remote-frame ACL. "
             "Select the default USER_SCRIPT world from Chromium registrations only with an active "
             "permission, per-extension toggle and allowed page. Validate the isolated CSP through "
             "Chromium, preserving extension self sources. Require typed host CSP support and "
             "the configured messaging bit before attaching user-script transport. "
             "Preserve the existing persistent ID on partial updates through production patch 0006. "
-            "Retain the existing loopback executor. Separately join secure top-level GET Fetch "
+            "Retain the existing loopback executor. Separately join secure top-level GET Fetch and XHR "
             "observations by verified renderer, document, frame, loader, session and network ID. "
             "Accept either event order and release unverified pauses unchanged. Reserve embedder "
             "child IDs through ChildProcessHost for the lifetime of the authenticated renderer mapping. "
@@ -206,6 +226,8 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuCoordinator.java",
             "loader/lsposed/src/main/res/layout/extensions_menu_footer.xml",
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPackageInstaller.java",
+            "loader/lsposed/src/main/java/org/cem/loader/ipc/Wire.java",
+            "engine/extension_apk/java/src/org/chromorph/extension_runtime/CrxUpload.java",
             "loader/lsposed/src/main/java/org/cem/loader/ui/CrxUploadPacer.java",
             "loader/lsposed/src/main/java/org/cem/loader/capability/CapabilityIds.java",
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabGraft.java",
@@ -382,10 +404,33 @@ COMPONENTS = [
         ],
     },
     {
+        "id": "extension_embedder_user_agent",
+        "derivation": "adapted-copy",
+        "upstream": [
+            "content/public/browser/content_browser_client.cc",
+            "chrome/browser/chrome_content_browser_client.cc",
+            "components/embedder_support/user_agent_utils.cc",
+            "components/embedder_support/user_agent_utils.h",
+            "components/embedder_support/BUILD.gn",
+        ],
+        "local": [
+            "engine/extension_apk/extension_browser_client.cc",
+            "engine/extension_apk/extension_browser_client.h",
+            "engine/extension_apk/BUILD.gn",
+        ],
+        "notes": [
+            "Use the linked Chromium embedder's own UA and metadata methods. "
+            "No user agent switch, brand injection or host version import.",
+        ],
+    },
+    {
         "id": "renderer_tabs_messaging",
         "derivation": "adapted-copy",
         "upstream": [
             "chrome/renderer/extensions/api/chrome_extensions_renderer_api_provider.cc",
+            "chrome/renderer/extensions/api/extension_hooks_delegate.cc",
+            "chrome/renderer/extensions/api/extension_hooks_delegate.h",
+            "extensions/renderer/extension_frame_helper.cc",
             "chrome/renderer/extensions/api/tabs_hooks_delegate.cc",
             "chrome/renderer/extensions/api/tabs_hooks_delegate.h",
             "extensions/browser/api/messaging/message_service.cc",
@@ -394,7 +439,8 @@ COMPONENTS = [
             "engine/extension_apk/chromorph_content_renderer_client.cc",
         ],
         "notes": [
-            "Register unmodified TabsHooksDelegate alongside CoreExtensionsRendererAPIProvider. "
+            "Register upstream ExtensionHooksDelegate and TabsHooksDelegate alongside core. "
+            "ExtensionFrameHelper filters live V8 views by context, extension and view options. "
             "MessageService owns port validation and disconnects for unavailable receivers.",
         ],
     },
@@ -518,21 +564,30 @@ COMPONENTS = [
         "upstream": [
             "chrome/browser/extensions/api/developer_private/developer_private_event_router.cc",
             "chrome/browser/extensions/api/developer_private/developer_private_event_router.h",
+            "chrome/browser/ui/toolbar/toolbar_actions_model.cc",
+            "extensions/browser/extension_prefs.cc",
+            "extensions/browser/pref_names.h",
+            "chrome/browser/resources/extensions/detail_view.html.ts",
         ],
         "local": [
             "engine/extension_apk/chromorph_developer_private_event_router.cc",
             "engine/extension_apk/chromorph_developer_private_event_router.h",
+            "loader/lsposed/src/main/java/org/cem/loader/ui/ToolbarRefresh.java",
         ],
         "notes": [
             "Observes the runtime's ExtensionRegistry, ExtensionPrefs, "
             "PermissionsManager and WarningService and emits upstream "
-            "onItemStateChanged / onProfileStateChanged events.",
+            "onItemStateChanged / onProfileStateChanged events. Observe the actual pinned "
+            "preference and re-read toolbar actions on the active authenticated session.",
         ],
     },
     {
         "id": "extension_action_popup",
         "derivation": "adapted-port",
         "upstream": [
+            "extensions/browser/extension_host.cc",
+            "extensions/browser/view_type_utils.cc",
+            "extensions/common/mojom/view_type.mojom",
             "chrome/browser/ui/android/extensions/extension_action_popup_contents.cc",
             "chrome/browser/ui/android/extensions/extension_action_popup_contents.h",
             "chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionActionPopupContents.java",
@@ -543,13 +598,15 @@ COMPONENTS = [
         "local": [
             "engine/extension_apk/chromorph_popup.cc",
             "engine/extension_apk/chromorph_popup.h",
+            "engine/extension_apk/extension_runtime_jni.cc",
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionPopupController.java",
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPopupWindow.java",
         ],
         "notes": [
             "The runtime hosts a real WebContents for the action popup and "
             "composites its cc::slim tree into a Surface passed to the host; "
-            "the upstream popup contents/controller are the working reference.",
+            "the upstream popup contents/controller are the working reference. "
+            "Set ExtensionHost's popup view type only for the verified action path.",
         ],
     },
     {

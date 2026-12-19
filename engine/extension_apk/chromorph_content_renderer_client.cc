@@ -8,6 +8,7 @@
 
 #include "base/logging.h"
 #include "chrome/common/extensions/chrome_extensions_client.h"
+#include "chrome/renderer/extensions/api/extension_hooks_delegate.h"
 #include "chrome/renderer/extensions/api/tabs_hooks_delegate.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_frame_observer.h"
@@ -33,6 +34,9 @@ class RendererAPIProvider final
       extensions::Dispatcher* dispatcher,
       extensions::NativeExtensionBindingsSystem* system) const override {
     CoreExtensionsRendererAPIProvider::AddBindingsSystemHooks(dispatcher, system);
+    system->api_system()->RegisterHooksDelegate(
+        "extension", std::make_unique<extensions::ExtensionHooksDelegate>(
+                         system->messaging_service()));
     system->api_system()->RegisterHooksDelegate(
         "tabs", std::make_unique<extensions::TabsHooksDelegate>(
                     system->messaging_service()));

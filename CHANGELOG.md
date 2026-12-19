@@ -7,6 +7,14 @@ software at present.
 
 ## [Unreleased]
 
+- Added bounded Chrome menu staging for larger signed CRX3 packages. The test driver retains its existing limit.
+- Registered Chromium's native extension view hooks and marked action popups before navigation. Restored the linked Chromium embedder's user agent and metadata for extension pages and workers.
+- Joined verified HTTPS GET XMLHttpRequest events to the existing document-scoped DNR decision path.
+- Synchronized the upstream detail toggle, extension menu and live Chrome action buttons through the profile pin list. Retained pin order through disable and re-enable.
+- Enabled Chromium R8 and Android resource optimization, with a measured production APK layout check and on-device cost comparison.
+
+- Bound all-frame content scripts and explicit Chrome message recipients to verified same-process and out-of-process document trees. Added signed fixture checks for sibling isolation, nested frame replacement and port revocation. Native pre-inline ordering remains open.
+
 ### 2026-12-19　Phase 9 消息与原包时序
 
 - 修复提交帧消息后错误进入空闲轮询的问题，限制连续立即交换次数。[四原包真机回归](artifacts/official-chrome-phase9-dispatch.json)复验了 GM 存储、跨域请求、HTTPS Fetch 和嵌套框架，原版脚本管理器的 document-start 仍晚于 load。

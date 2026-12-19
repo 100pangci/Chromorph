@@ -768,6 +768,7 @@ public final class CapabilityIpcTest {
             @Override
             public Map<String, Object> handle(String method, Map<String, Object> params,
                                               IpcPeer.CancelToken token) throws IpcException {
+                if ("engine.content.exchange".equals(method)) return params;
                 if ("echo".equals(method)) {
                     Map<String, Object> out = new LinkedHashMap<>();
                     out.put("method", method);
@@ -779,6 +780,18 @@ public final class CapabilityIpcTest {
         });
         fixture.shake(completeIdentity("engine-1"));
 
+        var update = HostFrameIpcFixture.scriptUpdate();
+        fixture.client.request("engine.content.exchange", update, 2000, new IpcPeer.Callback() {
+            @Override public void onResponse(Map<String, Object> result) { response.set(result); }
+            @Override public void onFailure(IpcException failure) { error.set(failure.code.name()); }
+        });
+        fixture.client.flushOutbound(2000);
+        deliver(fixture.clientTransport, fixture.server);
+        fixture.server.flushOutbound(2000);
+        deliver(fixture.serverTransport, fixture.client);
+        eq(Json.parse(Json.write(update)), response.get(), "child script tree on authenticated wire");
+        check(!Json.write(response.get()).contains("private-"), "execution proof stays in Chrome");
+        response.set(null);
         fixture.client.request("echo", Collections.<String, Object>singletonMap(
                 "value", "x"), 2000, new IpcPeer.Callback() {
             @Override
