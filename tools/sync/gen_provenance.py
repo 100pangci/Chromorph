@@ -286,6 +286,12 @@ COMPONENTS = [
             "third_party/blink/renderer/core/inspector/inspector_injected_script_manager.cc",
             "chrome/renderer/chrome_content_renderer_client.cc",
             "content/renderer/render_frame_impl.cc",
+            "content/browser/android/web_contents_observer_proxy.cc",
+            "content/browser/renderer_host/render_frame_host_impl.cc",
+            "content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsObserverProxy.java",
+            "third_party/blink/renderer/core/html/html_html_element.cc",
+            "third_party/blink/renderer/core/loader/frame_loader.cc",
+            "extensions/renderer/extension_frame_helper.cc",
             "extensions/browser/extension_api_frame_id_map.cc",
             "content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsImpl.java",
             "content/public/android/java/src/org/chromium/content/browser/framehost/RenderFrameHostImpl.java",
@@ -327,7 +333,9 @@ COMPONENTS = [
             "Project webNavigation.getFrame from the same verified tree as getAllFrames, "
             "requiring an explicit tab and matching every supplied frame and document ID. "
             "Join only direct iframe targets below a verified page, checking each remote "
-            "edge, RFH challenge, document loader and renderer before replying.",
+            "edge, RFH challenge, document loader and renderer before replying. "
+            "Associate the primary document element signal with the committing observer. "
+            "This browser notification is asynchronous with respect to the renderer parser.",
             "Limit explicit insertion to ChromeTabCreator's immediate successor of "
             "the verified active parent. Check placement before and after creation.",
             "Resolve runtime and management options URLs from OptionsPageInfo, sharing "

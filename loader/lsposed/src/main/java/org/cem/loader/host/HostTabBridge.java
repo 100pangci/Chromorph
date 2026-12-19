@@ -87,6 +87,7 @@ public final class HostTabBridge {
         public final String url;
         private final WeakReference<Object> contents;
         final String documentId;
+        final ContentScriptPlan.Element element;
 
         CommitInfo(long navigationGeneration, long documentGeneration, int entryIndex,
                    int entryCount, int transitionType, String url, Object webContents,
@@ -94,9 +95,10 @@ public final class HostTabBridge {
             contents = new WeakReference<>(webContents);
             // The independent runtime cannot own DocumentUserData on Chrome's
             // RenderFrameHost. Allocate an opaque ID on the observed commit.
-            documentId = sameDocument != null && sameDocument.contents.get() == webContents
-                    ? sameDocument.documentId
+            boolean retained = sameDocument != null && sameDocument.contents.get() == webContents;
+            documentId = retained ? sameDocument.documentId
                     : java.util.UUID.randomUUID().toString().replace("-", "");
+            element = retained ? sameDocument.element : new ContentScriptPlan.Element();
             this.navigationGeneration = navigationGeneration;
             this.documentGeneration = documentGeneration;
             this.entryIndex = entryIndex;
@@ -496,6 +498,7 @@ public final class HostTabBridge {
      */
     private static final Map<Object, NavInfo> NAVIGATIONS =
             Collections.synchronizedMap(new WeakHashMap<Object, NavInfo>());
+    private static final Map<Object, CommitInfo> OBSERVED_DOCUMENTS = new WeakHashMap<>();
 
     private static final class NavInfo {
         boolean inPrimaryMainFrame;
@@ -509,6 +512,7 @@ public final class HostTabBridge {
         int transition;
         Object webContents;
         boolean sawStart;
+        CommitInfo finished;
     }
 
     private static volatile Class<?> sNavigationHandleClass;
@@ -693,6 +697,7 @@ public final class HostTabBridge {
                     }
                 }
             });
+            installElementObserver(observer);
             XposedBridge.hookMethod(observerDidFinish, new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
@@ -700,6 +705,10 @@ public final class HostTabBridge {
                         return;
                     }
                     COMMIT_DEPTH.get()[0]++;
+                    NavInfo info = NAVIGATIONS.get(param.args[0]);
+                    if (info != null && info.finished != null) {
+                        OBSERVED_DOCUMENTS.put(param.thisObject, info.finished);
+                    }
                 }
 
                 @Override
@@ -727,6 +736,34 @@ public final class HostTabBridge {
             sNavigationSeamUnavailable = true;
             Log.w(TAG, "CEM navigation seam hook failed: " + t);
             return false;
+        }
+    }
+
+    // This notification crosses a process boundary. It proves a lower bound
+    // on document_start, never that the parser has not run a page script.
+    private static void installElementObserver(Class<?> observer) {
+        try {
+            Method method = declaredMethod(observer, "primaryMainDocumentElementAvailable", 0);
+            if (method == null || method.getDeclaringClass() != observer
+                    || Modifier.isStatic(method.getModifiers()) || method.getReturnType() != void.class) {
+                return;
+            }
+            XposedBridge.hookMethod(method, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!sNavigationSeamActive) return;
+                    CommitInfo document = OBSERVED_DOCUMENTS.remove(param.thisObject);
+                    if (document == null) return;
+                    Object contents = document.contents.get();
+                    TabState state = stateForWebContents(contents);
+                    Object tab = state == null ? null : state.tab.get();
+                    if (tab == null || commitOf(tab) != document || regularTabId(tab) < 0
+                            || invoke(sGetWebContents, tab) != contents) return;
+                    document.element.observe();
+                }
+            });
+        } catch (Throwable unavailable) {
+            Log.w(TAG, "CEM primary element observation unavailable");
         }
     }
 
@@ -812,6 +849,7 @@ public final class HostTabBridge {
             commit = new CommitInfo(navGen, docGen, entryIndex, entryCount, transition, url,
                     info.webContents, sameDocument ? previous : null);
             COMMITS.put(tab, commit);
+            info.finished = commit;
             state.navigationGeneration = navGen;
             state.documentGeneration = docGen;
             state.navigationEntryIndex = entryIndex;

@@ -513,9 +513,22 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      'if (!world.plan.messaging || world.plan.position() == 0)'):
         if required not in host:
             problems.append("missing host script boundary " + required)
-    for forbidden in ("Page.addScriptToEvaluateOnNewDocument", "Page.setBypassCSP"):
-        if forbidden in host:
-            problems.append("unscoped host operation " + forbidden)
+    bridge = (LOADER_JAVA / "host/HostTabBridge.java").read_text(encoding="utf-8")
+    for required in ('"primaryMainDocumentElementAvailable", 0', 'commitOf(tab) != document',
+                     'OBSERVED_DOCUMENTS.remove(param.thisObject)', 'document.element.observe()',
+                     'retained ? sameDocument.element : new ContentScriptPlan.Element()'):
+        if required not in bridge:
+            problems.append("missing document element identity check " + required)
+    for required in ('document.documentElement!==null', 'lifecycle.ready(commit.element)',
+                     'lifecycle.ready(element)', 'element.remove(wake)'):
+        if required not in host:
+            problems.append("missing start readiness check " + required)
+    for path in (LOADER_JAVA / "host").glob("*.java"):
+        source = path.read_text(encoding="utf-8")
+        for forbidden in ("Page.addScriptToEvaluateOnNewDocument", "Page.setBypassCSP",
+                          "Debugger.pause", "Debugger.setInstrumentationBreakpoint"):
+            if forbidden in source:
+                problems.append("unscoped host operation " + forbidden + " in " + path.name)
     g.check("content scripts require explicit access and document proof", problems)
 
 

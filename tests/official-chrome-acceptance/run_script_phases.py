@@ -23,9 +23,12 @@ from secure_document import Target
 
 SOURCE = cd.REPO_ROOT / 'tests/fixtures/extensions/script-phases'
 PAGE = b"""<!doctype html><script>
+  const first = document.documentElement.dataset;
+  first.pageSawStart = String((first.order || '').includes('isolated-start,'));
   window.pageOnly = true;
   function mark(name) {
     const d = document.documentElement.dataset;
+    d[name === 'page-first' ? 'pageClock' : name + 'Clock'] = String(performance.now());
     d.order = (d.order || '') + name + ',';
   }
   mark('page-first');
@@ -38,8 +41,11 @@ PAGE = b"""<!doctype html><script>
 </script><title>Script phases</title>
 <script defer src="barrier.js"></script><img src="barrier.png">"""
 SAMPLE = """(() => {
+    if (!document.documentElement) return {order:[],result:null};
     const d = document.documentElement.dataset;
     return {order:(d.order || '').split(',').filter(Boolean),
+      startState:d.startState, pageSawStart:d.pageSawStart === 'true',
+      clock:[d.startClock,d.pageClock,d.domClock,d.loadClock].map(Number),
       main:d.pageWorld === 'true', isolated:d.privateWorld === 'true',
       leaked:!!(globalThis.phaseOwner || globalThis.recordPhase || window.chrome?.runtime?.id),
       result:d.result || null};
@@ -61,13 +67,19 @@ def check_trace(value):
         raise cd.ProbeError('early end or idle, or file order changed')
     if not value['main'] or not value['isolated'] or value['leaked']:
         raise cd.ProbeError('world boundary failed')
-    return order.index('isolated-start') < order.index('page-first')
+    early = order.index('isolated-start') < order.index('page-first')
+    start, page, dom, load = value['clock']
+    if (early != value['pageSawStart'] or any(x is None or x < 0 for x in value['clock'])
+            or not page <= dom <= load or (early and start > page) or (not early and page > start)):
+        raise cd.ProbeError('page, clock and extension disagree on order')
+    return early
 
 
 @contextmanager
 def site(serial):
     prefix = '/chromorph-phase9/' + secrets.token_hex(16) + '/'
     dom, load = threading.Event(), threading.Event()
+    streams = {name: (threading.Event(), threading.Event()) for name in ('stream', 'burst')}
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -75,6 +87,14 @@ def site(serial):
                 self.send_error(404)
                 return
             data, mime = PAGE, 'text/html'
+            command = self.path[len(prefix):]
+            if command in streams:
+                # Commit a real response without an HTML element. In one
+                # case release the element and first inline script together.
+                preamble = b'<!doctype html><!--' + b' ' * 8192 + b'-->'
+                element = b'<html><head>'
+                script = PAGE.removeprefix(b'<!doctype html>')
+                data = preamble + element + script
             if self.path in (prefix + 'read', prefix + 'oopif'):
                 child = ('http://localhost:' + str(port) + prefix if self.path.endswith('/oopif')
                          else '') + 'child.html'
@@ -110,12 +130,27 @@ def site(serial):
             self.send_header('Content-Type', mime)
             self.send_header('Content-Length', str(len(data)))
             self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
             if self.path == prefix + 'oopif' or self.headers.get('Host') == f'localhost:{port}':
                 self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
                 self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
                 self.send_header('Cross-Origin-Resource-Policy', 'cross-origin')
                 self.send_header('Origin-Agent-Cluster', '?1')
             self.end_headers()
+            if command in streams:
+                root, inline = streams[command]
+                self.wfile.write(preamble)
+                self.wfile.flush()
+                if not root.wait(30):
+                    return
+                if command == 'stream':
+                    self.wfile.write(element)
+                    self.wfile.flush()
+                    if not inline.wait(25):
+                        return
+                    data = script
+                else:
+                    data = element + script
             self.wfile.write(data)
 
         def log_message(self, *args):
@@ -125,10 +160,13 @@ def site(serial):
         port = int(cd.adb(serial, ['reverse', 'tcp:0', f'tcp:{server.server_port}']).stdout)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            yield f'http://127.0.0.1:{port}' + prefix, dom, load
+            yield f'http://127.0.0.1:{port}' + prefix, dom, load, streams
         finally:
             dom.set()
             load.set()
+            for root, inline in streams.values():
+                root.set()
+                inline.set()
             cd.adb(serial, ['reverse', '--remove', f'tcp:{port}'], check=False)
             server.shutdown()
 
@@ -136,6 +174,7 @@ def site(serial):
 class PhaseTrial(Trial):
     toggle = False
     oopif = False
+    stream = False
     source = SOURCE
 
     def prepare(self, directory):
@@ -154,7 +193,7 @@ class PhaseTrial(Trial):
         self.report['documents'] = []
         self.previous = None
         self.seen = set()
-        with site(self.serial) as (base, dom, load):
+        with site(self.serial) as (base, dom, load, streams):
             self.base = base
             self.target = None
             try:
@@ -166,6 +205,9 @@ class PhaseTrial(Trial):
                 self.observe('register', None, 'original.js')
                 self.go('update')
                 self.observe('update', 'dynamic-original', 'updated.js')
+                if self.stream:
+                    for name, gates in streams.items():
+                        self.measure_stream(name, *gates)
                 self.go('read')
                 self.observe('read', 'dynamic-updated', 'updated.js')
                 self.go('read', reload=True)
@@ -200,6 +242,25 @@ class PhaseTrial(Trial):
                 self.observe('cold-empty', None, None)
             finally:
                 self.close_test()
+
+    def measure_stream(self, name, root, inline):
+        anchor = interaction.log_checkpoint(self.serial)
+        self.go(name)
+        # Use the host checkpoint only for scheduling the server. All
+        # execution assertions come from the signed CRX and the real page.
+        interaction.wait_log_after(self.serial, 'CEM verified document awaiting root', anchor, 12)
+        if (self.frame()['loaderId'] != self.loader or not self.target.evaluate(
+                "document.readyState === 'loading' && document.documentElement === null")):
+            raise cd.ProbeError('initial response already created a document element')
+        root.set()
+        if name == 'stream':
+            before = self.wait_for(lambda v: 'second-file' in v['order'])
+            if before['order'] != ['isolated-start', 'second-file'] or before['startState'] != 'loading':
+                raise cd.ProbeError('missing extension execution between response chunks')
+            inline.set()
+        self.observe(name, 'dynamic-updated', 'updated.js')
+        self.report['documents'][-1].update(no_root_at_proof=True,
+                                            held_inline_until_start=name == 'stream')
 
     def restart_with_patterns(self, expected):
         self.close_test()
@@ -301,6 +362,8 @@ class PhaseTrial(Trial):
         early = check_trace(value)
         result = json.loads(value['result'])
         sample = dict(action=action, order=value['order'], before_first_page_script=early,
+                      start_ready_state=value['startState'], page_saw_start=value['pageSawStart'],
+                      clock_ms=dict(zip(('start', 'page', 'dom', 'load'), value['clock'])),
                       main_unprivileged=value['main'], isolated=value['isolated'])
         self.report['documents'].append(sample)
         if 'failure' in result:
@@ -376,6 +439,8 @@ def main():
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--oopif', action='store_true',
                         help='Require a separate renderer for two cross-site child subtrees.')
+    parser.add_argument('--stream', action='store_true',
+                        help='Compare a held inline script with one sent alongside the HTML element.')
     parser.add_argument('--toggle', action='store_true',
                         help='Also disable and re-enable via the Chrome manager using the AX driver.')
     args = parser.parse_args()
@@ -390,6 +455,7 @@ def main():
         trial = PhaseTrial(serial, report)
         trial.toggle = args.toggle
         trial.oopif = args.oopif
+        trial.stream = args.stream
         trial.run()
         report['ok'] = True
     except Exception as exc:

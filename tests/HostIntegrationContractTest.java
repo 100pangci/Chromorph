@@ -168,21 +168,40 @@ public final class HostIntegrationContractTest {
 
     private static void scriptPhases() throws Exception {
         var clock = new ContentScriptPlan.Lifecycle("top", "new");
+        var root = new ContentScriptPlan.Element();
+        var old = new ContentScriptPlan.Element();
+        int[] wakeups = {0};
+        Runnable wake = () -> wakeups[0]++;
+        expect("no root on commit", -1, clock.ready(root));
+        expect("arm root signal", true, root.arm(wake));
+        expect("lease renewal wins", true, root.remove(wake));
+        expect("lease cannot advance stage", -1, clock.ready(root));
+        old.observe();
+        expect("stale root cannot unlock current", -1, clock.ready(root));
+        expect("re-arm for callback", true, root.arm(wake));
+        root.observe();
+        root.observe();
+        expect("only one native wake", 1, wakeups[0]);
+        expect("renewal loses after wake", false, root.remove(wake));
+        expect("observed before arm", false, root.arm(wake));
+        expect("verified element releases start", 0, clock.ready(root));
         for (var event : List.of(
                 Map.<String, Object>of("frameId", "child", "loaderId", "new", "name", "DOMContentLoaded"),
                 Map.<String, Object>of("frameId", "top", "loaderId", "old", "name", "DOMContentLoaded"),
                 Map.<String, Object>of("frameId", "top", "loaderId", "new", "name", "networkIdle"),
                 Map.<String, Object>of("frameId", "top", "loaderId", "new", "name", "load"))) {
             clock.observe(event);
-            expect("unrelated or out-of-order milestone", 0, clock.ready());
+            expect("unrelated or out-of-order milestone", 0, clock.ready(root));
+            expect("no root inferred", -1, clock.ready(new ContentScriptPlan.Element()));
         }
         var end = Map.<String, Object>of("frameId", "top", "loaderId", "new", "name", "DOMContentLoaded");
         clock.observe(end);
         clock.observe(end);
-        expect("end exactly once", 1, clock.ready());
+        expect("end exactly once", 1, clock.ready(root));
+        expect("late attachment after DOMContentLoaded", 1, clock.ready(new ContentScriptPlan.Element()));
         clock.observe(Map.of("frameId", "top", "loaderId", "new", "name", "load"));
         clock.observe(end);
-        expect("late event cannot rewind", 2, clock.ready());
+        expect("late event cannot rewind", 2, clock.ready(root));
         var plan = new ContentScriptPlan(Map.of("world", "ISOLATED", "stages", List.of(0L, 0L, 2L)));
         plan.checkSize(3);
         expect("private world", false, plan.main);

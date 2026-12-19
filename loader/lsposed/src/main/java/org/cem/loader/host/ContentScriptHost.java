@@ -303,11 +303,17 @@ final class ContentScriptHost {
             step = "document recheck";
             String key = Json.write(proof);
             String claimed = Json.write(CLAIMED);
-            if (!challenge.equals(evaluate(verifiedContext,
+            List<?> checked = list(evaluate(verifiedContext,
                     "(()=>{const v=globalThis[" + key + "];delete globalThis[" + key
                             + "];if(v!==" + Json.write(challenge) + "||globalThis[" + claimed
                             + "])return null;Object.defineProperty(globalThis," + claimed
-                            + ",{value:true});return v})()", true))) throw new IOException();
+                            + ",{value:true});return [v,document.documentElement!==null]})()", true));
+            if (checked.size() != 2 || !challenge.equals(checked.get(0))
+                    || !(checked.get(1) instanceof Boolean)) throw new IOException();
+            // The native event may predate attachment. Only a positive read
+            // in the proven, non-page context can supply a missed milestone.
+            if (Boolean.TRUE.equals(checked.get(1))) commit.element.observe();
+            if (!commit.element.present()) Log.d("CEM", "CEM verified document awaiting root");
             verified = true;
             Log.d("CEM", "CEM fetch policy offered=" + (networkKey != null)
                     + " secure=" + secureRegularTarget);
@@ -323,11 +329,17 @@ final class ContentScriptHost {
                     Log.w("CEM", "CEM document network observation unavailable");
                 }
             }
-            for (World world : new ArrayList<>(worlds)) {
+            // Do not make a start file wait for end-only or idle-only bundles.
+            List<World> pending = new ArrayList<>(worlds);
+            pending.sort((a, b) -> Integer.compare(a.plan.phase(), b.plan.phase()));
+            for (World world : pending) {
                 try {
                     loadScripts(world);
+                    if (lifecycle.ready(commit.element) >= ContentScriptPlan.START) {
+                        execute(world, ContentScriptPlan.START);
+                    }
                 } catch (Exception e) {
-                    discard(world, "script load", e);
+                    discard(world, "script load or start", e);
                 }
             }
             tick();
@@ -583,7 +595,8 @@ final class ContentScriptHost {
                 try { call("Fetch.disable", map()); } catch (IOException ignored) {}
             }
         }
-        int ready = lifecycle.ready();
+        ContentScriptPlan.Element element = commit.element;
+        int ready = lifecycle.ready(element);
         for (int stage = ContentScriptPlan.START; stage <= ready; ++stage) {
             for (World world : new ArrayList<>(worlds)) {
                 try {
@@ -627,8 +640,22 @@ final class ContentScriptHost {
             }
         }
         sentUrl = currentDocument.url;
-        if (worlds.isEmpty() && requests == null) close();
-        else UI.postDelayed(() -> IO.execute(this::tick), busy ? 45 : 300);
+        if (worlds.isEmpty() && requests == null) {
+            close();
+        } else if (ready < ContentScriptPlan.START) {
+            // A native wake and a lease renewal can race. Only one schedules
+            // the next serial tick. A timeout never advances the lifecycle.
+            Runnable wake = () -> IO.execute(this::tick);
+            if (element.arm(wake)) {
+                UI.postDelayed(() -> {
+                    if (element.remove(wake)) wake.run();
+                }, 300);
+            } else {
+                wake.run();
+            }
+        } else {
+            UI.postDelayed(() -> IO.execute(this::tick), busy ? 45 : 300);
+        }
     }
 
     private Object evaluate(String uid, String expression, boolean result) throws IOException {
