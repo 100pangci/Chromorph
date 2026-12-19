@@ -1,5 +1,25 @@
 # Phase 9 通用扩展兼容性
 
+## 真实标签的程序化执行
+
+生产补丁 0010 在上游 `scripting_api.cc` 完成参数解析、函数和文件准备、CSS 本地化及注入键计算后，交给独立运行时的文档执行器。扩展身份来自实际发起调用的 ExtensionFunction。保留上游 `ScriptExecutor::FrameResult` 和三个完成回调。独立服务不拥有官方 Chrome 的普通标签 WebContents，故在同一个已鉴权的内容世界里核对当前启用实例、scripting 权限、显式 PageAccess、标签及唯一接收者。拒绝空列表、多目标、冲突 ID、不可用站点授权和用户激活转发。默认目标是主框架。
+
+每个端点最多排队 8 个调用。请求和结果分别限制在 48 KiB，待答期限 10 秒。领取后不重发，结果同时核对 peer、世界、文档、调用随机数和当前权限。导航或释放会结束未决调用。宿主执行前后复核 frame tree、loader、来源和唯一上下文。MAIN 只使用默认上下文。ISOLATED 按需绑定同一扩展的消息端点。等待 Promise 时另行运行脚本，保持消息泵可用。
+
+仅为 AUTHOR 创建独立 Blink 检查器样式表，要求宿主识别 force，且本次创建事件、目标 frame 与返回的样式表 ID 对齐。每个扩展和文档最多分配 64 张。Blink 的 InspectorStyleSheetText 按 OwnerDocument 缓存最近编辑的文本，不能用初始读数为空证明所有权。按 Chromium 注入键倒序撤销同一份匹配样式，写入后回读。检查器样式表排在页面样式之后，原生作者注入排在之前，等权冲突不保证一致。暂不提供 USER、MV2、跨恢复的旧样式撤销和全帧广播。
+
+## 主文档激活与渲染器重建
+
+按锁定版 NavigationHandleProxy 的签名读取 IsPageActivation 与当前 Page。仅在相同普通标签中确认同一个 PageImpl、WebContents 和主 RFH 时保留文档 ID，同时创建新的导航与文档代次。每个标签最多记住 32 组弱引用。只匹配激活标志会误收预渲染，匹配历史位置或 URL 也无法证明文档仍在。
+
+恢复前核对私有证明世界的原标记、原隔离上下文 uniqueId 与会话代次。运行时最多保留 96 张一次性票据，逐一校验 peer、扩展实例、文档、标签、来源与脚本清单。卸载、权限变更及运行时关闭撤销票据。重新建立消息通道时不重新下发文件。受信任的 pagehide 关闭端口并清空旧请求，仅冻结的主隔离世界保留监听器。渲染器丢失时立即使当前提交失效，清理恢复记录。后续提交重新验证。
+
+复现时分别使用空测试配置运行 `run_script_phases.py --injections`、`--lifecycle --renderer` 和 `--stream --oopif --toggle`，各自提供 `--out`。渲染器实验仅对无 opener、无子帧、无 Service Worker 控制的独占隔离回环来源使用 Chromium 自带的终止测试 URL。核对两个不同 Android 子进程实际消失、Inspector 退出事件、V8 isolate 变更和 Chrome 主进程保留。两次均复用逻辑渲染宿主编号。[真机记录](../../artifacts/official-chrome-phase9-execution-lifecycle.json)保留初次失败和修正后的对照。
+
+## 解析器时序边界
+
+锁定版 HTMLHtmlElement::InsertedByParser 同步进入 FrameLoader、RenderFrameImpl 与 ChromeContentRendererClient::RunScriptsAtDocumentStart。后者受 ENABLE_EXTENSIONS_CORE 控制，依赖渲染器内部 ExtensionFrameHelper 回调。宿主 Java 的 primaryMainDocumentElementAvailable 通知跨进程返回，无法阻止解析器继续。合并发送根元素和首段脚本时页面在 313.3 ms 执行，扩展在 322.6 ms 执行。只有主动延迟网页的对照组提前。下一步仍需可验证的同步宿主渲染器入口及提交前权限与文档绑定。保持现有 CSP、隔离和禁止暂停解析器的门禁。
+
 ## 工具栏的固定状态
 
 管理页 `pin-to-toolbar` 与菜单均使用 ExtensionPrefs 的 `extensions.pinned_extensions`。监听 Chromium 的这份配置，在启用的扩展上发出 `kPinnedActionsChanged`。服务只向当前签名宿主发送无载荷的模型失效通知。接收端核对 peer 和代次，重新读取有序的启用动作。如果读取期间再发生变更，丢弃旧答案并合并后续读取。计算可见前缀时扣除地址栏与现有宿主按钮。窗口空间变化也参与刷新判断。

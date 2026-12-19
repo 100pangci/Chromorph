@@ -7,6 +7,9 @@ software at present.
 
 ## [Unreleased]
 
+- Routed Chromium scripting calls to a verified active document. Tested isolated and main-world execution, Promise replies, duplicate author CSS and removal by native key. Inspector stylesheet order still differs from native injection.
+- Rejoined retained primary isolated worlds on verified BFCache activation. Verified two renderer exits and fresh execution in the same Chrome tab. Native pre-inline script ordering remains open.
+
 - Added bounded Chrome menu staging for larger signed CRX3 packages. The test driver retains its existing limit.
 - Registered Chromium's native extension view hooks and marked action popups before navigation. Restored the linked Chromium embedder's user agent and metadata for extension pages and workers.
 - Joined verified HTTPS GET XMLHttpRequest events to the existing document-scoped DNR decision path.

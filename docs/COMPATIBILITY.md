@@ -1,5 +1,17 @@
 # 扩展兼容性矩阵
 
+### Phase 9 执行与恢复
+
+[Chrome 159 真机记录与失败对照](../artifacts/official-chrome-phase9-execution-lifecycle.json)使用生产双包和三个独立签名夹具。下表只说明夹具实际覆盖的范围。
+
+| 能力 | 已观测结果 | 边界 |
+|---|---|---|
+| scripting.executeScript | 初载和同址刷新通过。参数、两文件顺序、Promise 回传、消息往返、MAIN 无特权和 ISOLATED 独立状态符合预期 | 单一已验证主文档，显式站点权限。拒绝旧文档、未知框架及冲突目标。未验收广播、手势转发或 MV2 |
+| scripting.insertCSS / removeCSS | 内联样式重复插入，逐次撤销后文件样式仍在，撤销文件后两项计算值均恢复。无额外 style 节点 | 仅 AUTHOR。Blink 检查器样式表与扩展 InjectSheet 的层叠位置不同，未覆盖恢复后的旧样式表 |
+| BFCache 主文档 | pageshow.persisted 为真，Page、loader、documentId 和渲染宿主编号保持。原隔离上下文可再次消息往返与动态执行，无重复启动 | 同一会话与同一启用实例。未覆盖子帧、USER_SCRIPT 或旧 Port 复用 |
+| Renderer 重建 | 同一标签连续两次真实退出，Android 进程消失、V8 实例与文档变更、脚本各执行一次。原宿主进程未退出 | 专用隔离测试源。RenderProcessHost 编号可重用 |
+| 原生 document_start | 未通过。13 个非人为延迟首段脚本的文档均晚于网页，分段等待对照通过 | MAIN、ISOLATED、动态注册和嵌套 OOPIF 的成功不改变这一结论 |
+
 **工具栏**　在[双原包真机复测](../artifacts/official-chrome-phase9-toolbar-pins.json)中，Dark Reader 详情页的“在工具栏上显示”与扩展菜单固定操作双向联动。取消后只剩 Stylus，重新固定后恢复原顺序。停用时保留偏好并隐藏按钮。该结果覆盖有两个可用位置的实测窗口。空间不足时，溢出的固定项仍可从菜单打开。
 
 [最终双包回归](../artifacts/official-chrome-phase9-production-regression.json)另有两组独立结果。两个签名夹具的 block 与 allow 发生冲突时，两个方向都观察到 block 生效。未验证 redirect 或 modifyHeaders。真实商店分类页返回 TLS 1.3、200，页面看不到安装与完成接口。商店一键安装及自动更新未接入，继续使用本地签名 CRX3 经用户确认安装和更新。
@@ -11,7 +23,7 @@
 | all_frames、同进程及跨进程嵌套 | [签名夹具通过](../artifacts/official-chrome-phase9-frame-ports.json)。每类均验证五帧树和一次子树重载。主帧专用脚本未进入子帧 |
 | 定向消息及 Port | 校验 frameId、documentId、发送者、同 URL 兄弟隔离、错配拒收及旧端口断开。未覆盖广播和跨扩展消息 |
 | 原生 document_start | 未通过。两类树各 7 个独立文档，均晚于首段内联脚本 |
-| 不透明来源、BFCache、Renderer 重建 | 尚无本轮脚本执行验收。历史只读树查询不能证明脚本可运行 |
+| 不透明来源与子树恢复 | 未验收来源回退与 BFCache 子帧通道。主文档恢复见上表 |
 
 本文只记录**实际发生并被验证**的兼容性事实。安装成功不等于兼容；进入 registry 不等于可运行；夹具通过不等于第三方扩展可用。
 
