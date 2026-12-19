@@ -511,12 +511,16 @@ class LifecycleTrial(PhaseTrial):
         self.go('life-renderer')
         first = self.read_page('before_exit', 'life-renderer')
         target = self.target
+        origin = self.base.split('/chromorph-phase9/')[0]
         with target.http.open(f'http://{target.host}/json/list', timeout=5) as response:
-            loopback = [item['id'] for item in json.load(response)
-                        if item.get('url', '').startswith('http://127.0.0.1:')]
-        if (loopback != [target.target_id] or not first['reply'].get('ok') or
+            same_origin = [item['id'] for item in json.load(response)
+                           if item.get('url', '').startswith(origin + '/')]
+        if (same_origin != [target.target_id] or not first['reply'].get('ok') or
                 self.frame()['loaderId'] != first['loader'] or
-                not target.evaluate("crossOriginIsolated && !opener && window === top && !frames.length")):
+                self.frame()['url'] != self.base + 'life-renderer' or
+                target.evaluate("location.origin") != origin or
+                not target.evaluate("crossOriginIsolated && originAgentCluster && !opener && "
+                                    "window === top && !frames.length && !navigator.serviceWorker.controller")):
             raise cd.ProbeError('disposable isolated renderer not proven')
         before = cd.adb(self.serial, ['shell', 'pidof', cd.CHROME_PACKAGE]).stdout.strip()
         if not before.isdecimal():
@@ -534,7 +538,7 @@ class LifecycleTrial(PhaseTrial):
                 raise cd.ProbeError('renderer termination unavailable')
         else:
             raise cd.ProbeError('renderer exit not observed')
-        self.report['renderer'] = dict(exit_event=True)
+        self.report['renderer'] = dict(exit_event=True, isolated_single_frame_origin=True)
         self.go('life-renderer', reload=True)
         fresh = self.read_page('rebuilt', 'life-renderer')
         self.report['renderer'].update(
