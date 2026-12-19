@@ -7,6 +7,10 @@ software at present.
 
 ## [Unreleased]
 
+- Revalidated the installed Chrome APK set before Runtime reattachment. Retired stale page, message, surface and input work with the old peer. Reopened the visible manager on its Chrome tab.
+- Added signed APK comparison and device checks across repeated Runtime restarts. Recorded the missing named frame methods in Chrome 157 and the limits of static discovery.
+- Measured opaque extension origins and late first-script execution on Chrome 159. Retained the Runtime renderer. Rechecked four original packages together, nested frames, dynamic CSS, BFCache and renderer replacement.
+
 - Rechecked four original extensions together, including GM persistence, TLS response bodies and an enable/disable/enable comparison on a public Fetch request. Added a separate first-document cold-start check and recorded intermittent dynamic theme failures.
 
 - Revalidate the current Chrome signer, base and split APKs and native build before binding discovered host calls. Exercise invalidation on identity changes and verify live session reports against installed APKs.

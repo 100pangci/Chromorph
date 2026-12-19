@@ -1,5 +1,9 @@
 # Chromorph 状态报告
 
+**Phase 9.7 宿主与恢复**　基于 #14 合并点 `c5fe134`，生产代码 `db28699`。[真机及静态证据](../artifacts/official-chrome-phase97-host.json)绑定 Chrome 159.0.8154.107、Android 17 arm64 及生产双包。单次断连和另一轮连续 5 次断连均保留 Chrome 进程与当前 loader。每次新会话均复核宿主安装集，后续导航拒绝旧文档消息，双向 Port 各往返两次。打开的管理页能用新页面身份继续交互。首次工具栏测试停用后未能稳定定位重新启用控件，独立重跑通过。
+
+**原生复用仍受阻**　官方 Chrome 普通文档把两个原包 Popup 的地址解析成不透明来源，两次导航均中止。保留 Runtime 渲染和原有依赖。两轮共 10 份未等待扩展的文档、6 份重连后文档均由网页首段脚本先执行。仅主动延后的对照提前执行。未完成原生 `document_start`。157、158 仅做签名 APK 离线核对，157 缺失当前帧绑定所需的具名方法。没有对手机执行 Chrome 版本替换。
+
 **四原包复测**　[同一测试配置的运行证据](../artifacts/official-chrome-phase9-four-originals-reuse.json)覆盖 Violentmonkey 原版编辑器保存、GM 读写与跨域 HTTPS、uBlock Origin Lite 公网 Fetch 启停复测、Stylus 字距及 Dark Reader 动态主题。相同目标从取消变为 TLS 200 加载 10,474 字节，再次启用后取消。另一个分析请求仅普通网络失败。冷启动首个文档曾有三次仅出现一张暗色样式表。随后同配置优化前后各三次和新驱动三次均通过，间歇失败的原因仍待确认。
 
 **Phase 9.7 宿主复用实验**　[生产双包真机对照](../artifacts/official-chrome-phase9-runtime-reuse.json)绑定 `ace4975`。官方 Chrome 159.0.8154.107 直接导航到两个原版 Popup 地址均返回 `net::ERR_ABORTED`，没有获得扩展来源。保留 Runtime 的扩展 WebContents、渲染进程和 Surface。两款弹窗的原生来源与进程检查、四包共存、真实工具栏联动、程序化注入、两棵嵌套树、BFCache 与两次渲染器重建已复测。14 份文档的首段内联脚本仍全部先执行。

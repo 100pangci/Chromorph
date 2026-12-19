@@ -14,6 +14,8 @@ import android.view.View;
 import org.cem.loader.annotations.NonNull;
 import org.cem.loader.annotations.Nullable;
 import org.cem.loader.capability.CapabilityIds;
+import org.cem.loader.engine.HostAttachment;
+import org.cem.loader.ipc.IpcPeer;
 import org.cem.loader.host.ExtensionsUrl;
 import org.cem.loader.host.HostCapabilityReport;
 import org.cem.loader.host.HostDexSource;
@@ -951,7 +953,8 @@ public final class ExtensionsTabGraft {
      *       mapped host entry through the host's own controller.
      * </ul>
      */
-    static void onRuntimePageNavigation(@NonNull final String pageId,
+    static void onRuntimePageNavigation(@NonNull final IpcPeer peer,
+                                        @NonNull final String pageId,
                                         @NonNull final String runtimeUrl,
                                         final int runtimeEntryId,
                                         final int runtimeEntryIndex,
@@ -978,7 +981,9 @@ public final class ExtensionsTabGraft {
                         }
                     }
                 }
-                if (tab == null || session == null) {
+                if (tab == null || session == null || HostAttachment.peer() != peer
+                        || !session.ipcSessionId.equals(peer.sessionId())
+                        || session.ipcSessionGeneration != peer.generation()) {
                     // The page finished opening after the host session was
                     // gone, or the session belongs to a closed page.
                     return;

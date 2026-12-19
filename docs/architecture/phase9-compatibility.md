@@ -2,6 +2,28 @@
 
 ## Phase 9.7 宿主复用与更新
 
+### 宿主协议、解析时序与重连
+
+[同一双包的证据](../../artifacts/official-chrome-phase97-host.json)中 `common_device_run` 适用于各真机用例。各用例使用独立测试配置，四款原包用例共用一份配置。静态分析与设备操作分开记录。构建沿用开发证书、release Loader 和未开启调试的生产 Runtime，未改发行配置。
+
+**扩展来源**　官方 Chrome 159 普通主帧在默认上下文中对原版 Popup 地址和同 ID 根路径各创建独立的 `Origin`。两组 `URL.origin` 均返回字符串 `null`，`opaque` 为真，同一 ID 的不同路径及不同 ID 均不相同。HTTPS 与 `chrome://version` 正对照有同源关系，未知协议负对照为不透明来源。两次实际导航均为 `net::ERR_ABORTED`，主帧保留，没有新的 loader。这是普通 WebContents 的观测，无法据此推断官方二进制的全部编译选项。
+
+锁定 Chromium `dddaafb376ca` 的 `chrome/common/chrome_content_client.cc` 负责协议注册，`extensions/browser/extension_protocols.cc` 负责资源加载。上游 Popup 通过 `ExtensionViewHostFactory` 和 `ExtensionHost` 在同一个 BrowserContext 建立扩展文档，绑定注册表、进程、权限和 Renderer API。官方 Chrome 当前未能提交具备该来源的文档。保留 Runtime 内的真实 Popup 和 Chrome 窗口内的 Surface。单独转发 HTML 无法建立这些关系。验证宿主权限、进程锁、API、存储、输入和销毁前保留对应依赖。
+
+**时序**　`run_start_order.py --require-early` 使用原签名测试扩展的两个有顺序要求的文件。记录网页首行可见性、文件事件、readyState 和单调时钟，另测 DOMContentLoaded、load、MAIN 权限及 ISOLATED 泄漏。冷开、暖导航、刷新、仅响应头先提交、前导注释与首个元素分开发送的五个用例均为网页先执行。最后一个用例先确认提交、无根节点和等待根的记录，再一起发送元素和首段脚本。另一个对照在元素之后等待扩展的两个文件都执行才发送网页脚本。对照被排除在成功数之外。驱动 `ok` 代表测量完成，严格时序条件仍失败。
+
+上游 `ChromeContentRendererClient::RunScriptsAtDocumentStart` 经 `ExtensionFrameHelper`、`ScriptInjectionManager` 和 `ScriptInjection` 在 renderer 内同步执行，随扩展身份选择世界和 CSP。Android 的 `RenderFrameHostImpl::ExecuteJavaScriptInIsolatedWorld` 先检查已提交的帧，再通过 Mojo 发给 `LocalFrameMojoHandler`。接收后的同步执行没有暂停先前的解析。WebView 的 `AwContents.addDocumentStartJavaScript` 需要另一套 renderer 客户端，`JavascriptInjector` 只在 MAIN 绑定 Java 对象。以上路径均未引入。接入仍需可验证的宿主 renderer 回调，在首段脚本前按实际文档和扩展执行上游授权与世界选择。
+
+**重连**　Binder 失败先关闭原 peer。宿主串行退休匹配的会话，清理标签、消息、DNR、页面事件与远端输入。旧页面 ID、回调和排队的 Surface 操作不能跨 peer 使用。可见管理页在原 Chrome NativePage 内重新打开，旧扩展自有页的一次性授权不会复用。连续失败仍有上限，成功附件断开重新计数。旧页面消息桥的授权来自定期更新的快照，过期或多候选拒绝投递。这一检查不证明实时撤权或完整的 `externally_connectable` 语义。
+
+重连再次读取安装集和原生构建身份。构建改变时撤销旧清单和关联提供方，等待新进程重新发现。DEX 声明要求跨拆包唯一，重复类、未知容器格式和原生 ABI 冲突不能成为候选。原生句柄只通过 `WebContentsImpl.getNativePointer()J` 获取，禁止从字段顺序推测。对两个 WebContents 查询还要与 Java 结果核对。
+
+**复现升级对照**　独立保留每个版本来自同一次安装的 base 与全部 split。使用 `tools/analysis/host_artifacts.py <旧目录> <新目录> --live <旧报告> --live <新报告> --out <矩阵>`。报告由两个版本各自运行 `run_start_order.py --reconnect` 产生。工具检查当前生产 ACL 对应的包名和签名、每个拆包的版本与 SHA-256、ABI、原生构建、重连探针、旧文档拒绝与双向 Port。两份报告还要求宿主版本码递增、base 改变和两个 APK 各自不变。单份报告只能关联当前安装集。静态扫描本身无法证明目录包含全部已安装拆包。关联报告也不能代替在同一设备经正常更新保留配置和复测原包的证据。
+
+`--reconnect 5` 在同一 Chrome 进程和页面目标上连续停止五次 Runtime。各次要求新会话、相同安装集、未变的原 loader，再导航并核对旧文档拒绝及双向 Port。重复试验沿用签名夹具副本，全部五轮通过。管理页对照使用 `run_toolbar_pins.py --reconnect`，不发送重新打开管理页的命令。先核对新页面身份和原包列表，再用真实控件验证固定与取消固定。首轮停用后的重新启用未定位到稳定控件，原因尚未确认，复测完成启用及冷恢复。
+
+157、158、159 的两个 WebContents JNI 查询与实例访问器均唯一。157 缺失当前帧身份绑定所需的具名 getter 和具名隔离执行方法。即使有相同参数形状，主帧、焦点帧和其他同型方法也需要调用关系和真实对象回查。未启用猜测性回退。158 和 159 具备所检查的具名方法，只有 159 完成真机验证。
+
 ### 四原包和冷启动复现
 
 [同配置对照](../../artifacts/official-chrome-phase9-four-originals-reuse.json)从 Phase 8.6 保留 7px 样式的副本开始。经 Chrome 菜单安装两个待测签名包，在原版详情页授予用户脚本权限。分别从原版弹窗打开新脚本，通过 Android 输入法在编辑器录入仓库中的 `phase9-gm.user.js` 和 `phase9-network-input.user.js`，使用 Save & Close。每次独立试验使用完整的测试副本，不写入扩展内部数据库。第二次打开编辑器的受控网页也匹配首份脚本，计数仅在各组三次观测内部比较。

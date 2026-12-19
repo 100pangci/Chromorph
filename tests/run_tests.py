@@ -110,6 +110,10 @@ def need_closure_inputs() -> str | None:
 
 TESTS = [
     ("tests/test_phase9_timing.py", [], None),
+    ("tests/test_start_order.py", [], None),
+    ("tests/test_host_scheme.py", [], None),
+    ("tests/test_host_upgrade.py", [], None),
+    ("tools/analysis/host_artifacts.py", [], None),
     ("tests/test_runtime_footprint.py", [], None),
     ("tests/test_release.py", [], None),
     ("tests/test_isolated_builder.py", [], None),
@@ -846,6 +850,7 @@ def main(argv=None) -> int:
         ("isolated content transport", test_content_transport),
         ("engine manifest", lambda: native_bridge_jvm_test("EngineManifest")),
         ("read-only JNI libraries", lambda: native_bridge_jvm_test("ModuleNativeLibrary")),
+        ("verified host accessors", lambda: native_bridge_jvm_test("HostProbeValues")),
         ("capability framework + IPC", test_capability_ipc),
         ("engine host routing/honesty", test_engine_host),
         ("engine identity from checkout", test_engine_identity),

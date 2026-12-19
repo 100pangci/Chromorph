@@ -397,7 +397,7 @@ public final class HostTabBridge {
                 if (tab.incognito) {
                     continue;
                 }
-                broadcast("tabs.onCreated", createdArgs(tab, true), true);
+                broadcast(peer, "tabs.onCreated", createdArgs(tab, true), true);
             }
         });
     }
@@ -1625,13 +1625,18 @@ public final class HostTabBridge {
             if (state == null || state.removed || state.tab.get() != tab) {
                 return null;
             }
-            return new HostTabContext(state.profileId, state.hostWindowId, state.hostTabId,
-                    state.logicalId, state.generation, state.navigationEntryIndex,
-                    state.navigationGeneration, state.documentGeneration, state.url,
-                    state.title, state.active, true, false,
-                    sPeer == null ? "" : sPeer.sessionId(),
-                    sPeer == null ? 0L : sPeer.generation());
+            return tabContext(state);
         }
+    }
+
+    private static HostTabContext tabContext(TabState state) {
+        IpcPeer peer = sPeer;
+        boolean connected = peer != null && peer.isActive();
+        return new HostTabContext(state.profileId, state.hostWindowId, state.hostTabId,
+                state.logicalId, state.generation, state.navigationEntryIndex,
+                state.navigationGeneration, state.documentGeneration, state.url,
+                state.title, state.active, true, false,
+                connected ? peer.sessionId() : "", connected ? peer.generation() : 0L);
     }
 
     /** Identity snapshot of the active regular tab, or null. */
@@ -1644,12 +1649,7 @@ public final class HostTabBridge {
                         || state.tab.get() == null) {
                     continue;
                 }
-                return new HostTabContext(state.profileId, state.hostWindowId, state.hostTabId,
-                        state.logicalId, state.generation, state.navigationEntryIndex,
-                        state.navigationGeneration, state.documentGeneration, state.url,
-                        state.title, true, true, false,
-                        sPeer == null ? "" : sPeer.sessionId(),
-                        sPeer == null ? 0L : sPeer.generation());
+                return tabContext(state);
             }
         }
         return null;
@@ -2810,14 +2810,14 @@ public final class HostTabBridge {
     }
 
     private static void emit(@NonNull String event, @NonNull List<Object> args) {
-        SENDER.execute(() -> broadcast(event, args, false));
+        IpcPeer peer = sPeer;
+        if (peer != null) SENDER.execute(() -> broadcast(peer, event, args, false));
     }
 
-    private static void broadcast(@NonNull String event, @NonNull List<Object> args,
+    private static void broadcast(IpcPeer peer, @NonNull String event, @NonNull List<Object> args,
                                   boolean resync) {
-        IpcPeer peer = sPeer;
-        if (peer == null || !peer.isActive()) {
-            sLastBroadcast = "queued:no-engine";
+        if (peer != sPeer || !peer.isActive()) {
+            sLastBroadcast = "dropped:stale-session";
             return;
         }
         Map<String, Object> params = new LinkedHashMap<>();

@@ -1,5 +1,7 @@
 # 引擎能力矩阵（Chromium M159）
 
+**宿主协议和恢复**　[Chrome 159 真机及三版静态探针](../artifacts/official-chrome-phase97-host.json)显示，当前宿主帧可在提交后执行隔离脚本，无法据此提供解析器内的同步入口。普通 WebContents 对原包扩展地址产生不透明来源。Runtime 仍负责扩展 WebContents、权限与执行。已验证同一 Chrome 进程内连续五次 Runtime 重连。157 的具名帧接口缺失，158 仅静态发现。尚无真实跨版本升级结论。
+
 **Phase 9.7 增量**　[同机真机记录](../artifacts/official-chrome-phase9-runtime-reuse.json)中，宿主普通 WebContents 无法提交两款原包的扩展来源。Runtime 的扩展渲染器与进程映射保留。宿主接口按当前安装集复核并随新进程重新发现。跨版本升级、宿主扩展绑定与原生首脚本前执行均未验收。
 
 **证据基线**：Chromium `159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`，本仓库 `upstream/chromium/src`。

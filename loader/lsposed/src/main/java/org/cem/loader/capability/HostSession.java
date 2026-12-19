@@ -76,6 +76,12 @@ public final class HostSession {
     public State state() { return state; }
     public String reason() { return reason; }
 
+    /** A fresh engine may reuse a generation value after process death. */
+    public synchronized boolean owns(String id, long peerGeneration, HostIdentity host) {
+        return state == State.ACTIVE && sessionId.equals(id)
+                && generation.get() == peerGeneration && identity.matches(host);
+    }
+
     /** True when the engine/host pair still describes this same artifact + build. */
     public boolean compatibleWith(HostIdentity otherIdentity, String otherEngineBuildId,
                                   int otherProtocolVersion) {

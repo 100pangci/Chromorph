@@ -40,6 +40,10 @@ import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -99,6 +103,21 @@ final class ExtensionsTabPage {
             });
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    // Main-thread only. Frozen tabs keep their Session across NativePage proxies.
+    private static final Set<Session> SESSIONS = Collections.newSetFromMap(new WeakHashMap<>());
+
+    /** Retire only pages opened or opening on this exact Binder connection. */
+    static void onPeerRetired(@NonNull IpcPeer peer) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            MAIN.post(() -> onPeerRetired(peer));
+            return;
+        }
+        for (Session session : new ArrayList<>(SESSIONS)) {
+            if (session.owner == peer && session.page != null) {
+                session.page.retireRuntimePage();
+            }
+        }
+    }
 
     /** One live runtime page shared by successive proxy instances of one tab. */
     static final class Session {
@@ -115,7 +134,10 @@ final class ExtensionsTabPage {
          * by URL equality; see {@link NavigationMirror}.
          */
         final NavigationMirror mirror = new NavigationMirror();
-        @Nullable String pageId;
+        @Nullable volatile String pageId;
+        @Nullable volatile IpcPeer owner;
+        boolean recovering;
+        boolean extensionDocument;
         /**
          * Engine session the page id was created under. A reply delivered
          * after the Binder session reconnected belongs to a page this host no
@@ -154,6 +176,7 @@ final class ExtensionsTabPage {
         Session(@NonNull ExtensionsDataSource source, @NonNull Object tab) {
             this.source = source;
             this.tabRef = new WeakReference<>(tab);
+            SESSIONS.add(this);
         }
 
         @Nullable
@@ -180,7 +203,7 @@ final class ExtensionsTabPage {
     private TextView mFailure;
     private FrameLayout mRoot;
     private boolean mProxyDestroyed;
-    private boolean mViewAttached;
+    private final Runnable mOpenRunnable = this::openWhenReady;
     private int mWidth;
     private int mHeight;
 
@@ -220,10 +243,13 @@ final class ExtensionsTabPage {
         mProxy = Proxy.newProxyInstance(nativePageClass.getClassLoader(),
                 interfaces, new NativePageHandler());
         buildView();
-        ensureRemoteBridge();
+        if (mSession.hasPage()) {
+            showRuntimePage();
+            return;
+        }
         // TabCreator must return a concrete TabImpl before a document grant
         // can be associated with it. Never resolve a grant by URL alone.
-        if (mSession.url.startsWith(ExtensionsUrl.DOCUMENT_PREFIX)) MAIN.post(this::openWhenReady);
+        if (mSession.url.startsWith(ExtensionsUrl.DOCUMENT_PREFIX)) MAIN.post(mOpenRunnable);
         else openWhenReady();
     }
 
@@ -234,7 +260,7 @@ final class ExtensionsTabPage {
      */
     private void ensureRemoteBridge() {
         if (mRemoteBridge != null || mProxyDestroyed
-                || mSession.pageId == null || mSession.closed) {
+                || mSession.pageId == null || mSession.closed || !ownsPeer()) {
             return;
         }
         mRemoteBridge = new RemotePageBridge(mView, activityFrom(mViewContext),
@@ -271,7 +297,7 @@ final class ExtensionsTabPage {
     }
 
     boolean visibleForPrompt() {
-        return !mProxyDestroyed && mSession.loaded && !mSession.closed
+        return !mProxyDestroyed && mSession.loaded && !mSession.closed && ownsPeer()
                 && mRoot != null && mRoot.isAttachedToWindow() && mRoot.isShown();
     }
 
@@ -290,6 +316,15 @@ final class ExtensionsTabPage {
         // last frame instead whenever the host draws this view in software
         // (tab switcher thumbnails); hardware rendering is untouched.
         mRoot = new FrameLayout(mViewContext) {
+            @Override
+            public void onVisibilityAggregated(boolean visible) {
+                super.onVisibilityAggregated(visible);
+                if (mSession.recovering && !mProxyDestroyed) {
+                    MAIN.removeCallbacks(mOpenRunnable);
+                    if (visible) MAIN.post(mOpenRunnable);
+                }
+            }
+
             @Override
             public void draw(@NonNull Canvas canvas) {
                 if (!canvas.isHardwareAccelerated()) {
@@ -514,15 +549,26 @@ final class ExtensionsTabPage {
         mWidth = width;
         mHeight = height;
         texture.setDefaultBufferSize(width, height);
-        if (mSession.attachedSurface != null) {
+        Surface surface = mSession.pendingSurface != null
+                ? mSession.pendingSurface : mSession.attachedSurface;
+        if (surface != null) {
             // Re-attach the same producer with the new buffer size; the
             // runtime resizes the compositor surface from the dimensions.
-            attachSurface(mSession.attachedSurface, width, height);
+            attachSurface(surface, width, height);
         }
     }
 
     private void onTextureDestroyed() {
         detachSurface();
+    }
+
+    /** Binder transfers run off-thread and can outlive the page that queued them. */
+    @Nullable
+    private BinderIpcTransport pageTransport(String pageId) {
+        IpcPeer owner = mSession.owner;
+        if (owner == null || !pageId.equals(mSession.pageId)) return null;
+        BinderIpcTransport transport = HostAttachment.binderTransport();
+        return owner == HostAttachment.peer() ? transport : null;
     }
 
     private void attachSurface(@NonNull Surface surface, int width, int height) {
@@ -542,16 +588,21 @@ final class ExtensionsTabPage {
         TRANSFER.execute(new Runnable() {
             @Override
             public void run() {
-                BinderIpcTransport transport = HostAttachment.binderTransport();
+                BinderIpcTransport transport = pageTransport(pageId);
                 if (transport == null) {
                     return;
                 }
                 if (transport.attachPopupSurface(pageId, target, w, h)) {
-                    mSession.attachedSurface = target;
-                    mSession.attachedWidth = w;
-                    mSession.attachedHeight = h;
-                    mSession.pendingSurface = null;
-                    Log.i(TAG, "CEM extensions page surface attached " + w + "x" + h);
+                    MAIN.post(() -> {
+                        if (!pageId.equals(mSession.pageId) || target != mSession.pendingSurface
+                                || w != mSession.pendingWidth || h != mSession.pendingHeight
+                                || !ownsPeer()) return;
+                        mSession.attachedSurface = target;
+                        mSession.attachedWidth = w;
+                        mSession.attachedHeight = h;
+                        mSession.pendingSurface = null;
+                        Log.i(TAG, "CEM extensions page surface attached " + w + "x" + h);
+                    });
                 } else {
                     Log.w(TAG, "CEM extensions page surface attach rejected");
                 }
@@ -574,7 +625,7 @@ final class ExtensionsTabPage {
         TRANSFER.execute(new Runnable() {
             @Override
             public void run() {
-                BinderIpcTransport transport = HostAttachment.binderTransport();
+                BinderIpcTransport transport = pageTransport(pageId);
                 if (transport != null) {
                     transport.attachPopupSurface(pageId, null, 0, 0);
                 }
@@ -587,11 +638,67 @@ final class ExtensionsTabPage {
     // Runtime page lifecycle
     // ------------------------------------------------------------------
 
+    private boolean ownsPeer() {
+        IpcPeer owner = mSession.owner;
+        return owner != null && owner == HostAttachment.peer();
+    }
+
+    private void stopInteraction() {
+        MAIN.removeCallbacks(mOpenRunnable);
+        MAIN.removeCallbacks(mPollRunnable);
+        if (mRemoteBridge != null) {
+            mRemoteBridge.dispose();
+            mRemoteBridge = null;
+            mView.setRemotePageBridge(null);
+        }
+    }
+
+    private void retireRuntimePage() {
+        mSession.owner = null;
+        mSession.pageId = null;
+        mSession.ipcSessionId = "";
+        mSession.ipcSessionGeneration = 0;
+        mSession.document = null;
+        mSession.opening = false;
+        mSession.loaded = false;
+        mSession.title = "";
+        mSession.attempts = mSession.stateErrors = 0;
+        // Keep Chrome's NativePage, route and actual host navigation entry.
+        // The old runtime's entry identities cannot survive a new WebContents.
+        ++mSession.navigationSeq;
+        mSession.mirror.reset();
+        mSession.runtimeEntryId = NavigationMirror.NONE;
+        stopInteraction();
+        if (mSession.pendingSurface == null) {
+            mSession.pendingSurface = mSession.attachedSurface;
+            mSession.pendingWidth = mSession.attachedWidth;
+            mSession.pendingHeight = mSession.attachedHeight;
+        }
+        mSession.attachedSurface = null;
+        if (mSession.closed) return;
+        mSession.recovering = true;
+        if (mProxyDestroyed) return; // A frozen tab resumes with a new proxy.
+        mView.setVisibility(View.INVISIBLE);
+        mFailure.setText(mResourceContext.getString(R.string.cem_extensions_page_starting));
+        mFailure.setVisibility(View.VISIBLE);
+        openWhenReady();
+    }
+
     private void openWhenReady() {
-        if (mProxyDestroyed || mSession.hasPage() || mSession.opening) {
+        if (mProxyDestroyed || mSession.closed || mSession.hasPage() || mSession.opening) {
             return;
         }
-        if (HostAttachment.peer() == null) {
+        if (mSession.recovering) {
+            if (mSession.page != this || mSession.tab() == null || !mRoot.isAttachedToWindow()
+                    || !mRoot.isShown() || mRoot.getWindowVisibility() != View.VISIBLE) return;
+            // A document grant is one-use, even if the public route is still present.
+            if (mSession.extensionDocument) {
+                showFailure("Extension page authorization expired");
+                return;
+            }
+        }
+        final IpcPeer openingPeer = HostAttachment.peer();
+        if (openingPeer == null) {
             final long delay;
             if (mSession.attempts++ < ENGINE_WAIT_ATTEMPTS) {
                 delay = ENGINE_WAIT_MS;
@@ -599,20 +706,15 @@ final class ExtensionsTabPage {
                 showFailure("extension runtime unavailable");
                 delay = 5000;
             }
-            MAIN.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    openWhenReady();
-                }
-            }, delay);
+            MAIN.postDelayed(mOpenRunnable, delay);
             return;
         }
         mSession.opening = true;
         // Capture the session/document the request is made under. A reply on
         // a different session belongs to a page this tab no longer owns.
-        IpcPeer openingPeer = HostAttachment.peer();
-        mSession.ipcSessionId = openingPeer == null ? "" : openingPeer.sessionId();
-        mSession.ipcSessionGeneration = openingPeer == null ? 0L : openingPeer.generation();
+        mSession.owner = openingPeer;
+        mSession.ipcSessionId = openingPeer.sessionId();
+        mSession.ipcSessionGeneration = openingPeer.generation();
         Object tabForDocument = mSession.tab();
         mSession.document = tabForDocument == null
                 ? null : HostTabBridge.contextOf(tabForDocument);
@@ -622,6 +724,7 @@ final class ExtensionsTabPage {
         final String url = ExtensionsUrl.toRuntimeUrl(mSession.url);
         String ticket = null;
         if (mSession.url.startsWith(ExtensionsUrl.DOCUMENT_PREFIX)) {
+            mSession.extensionDocument = true;
             ticket = HostTabBridge.documentTicket(tabForDocument, mSession.url, openingPeer);
             if (ticket == null) {
                 mSession.opening = false;
@@ -632,13 +735,13 @@ final class ExtensionsTabPage {
         mSession.source.openExtensionsPage(url, ticket, new ExtensionsDataSource.PageCallback() {
             @Override
             public void onResult(ExtensionsDataSource.Page page, String error) {
+                // A delayed callback must not clear a newer open or close an
+                // old page through a replacement peer.
+                if (openingPeer != mSession.owner || openingPeer != HostAttachment.peer()) return;
                 mSession.opening = false;
                 if (page != null && !peerMatches("open")) {
-                    // The reply crossed a session reconnect. The page id is
-                    // meaningless to the new session; ask a live peer to drop
-                    // it and let the retry open a page in the new session.
                     mSession.source.closePage(page.pageId);
-                    error = "engine session changed while opening the page";
+                    error = "host document changed while opening the page";
                     page = null;
                 }
                 if (mSession.closed) {
@@ -656,12 +759,10 @@ final class ExtensionsTabPage {
                         showFailure(String.valueOf(error));
                         delay = 5000;
                     }
-                    MAIN.postDelayed(new Runnable() {
-                        @Override
-                        public void run() {
-                            openWhenReady();
-                        }
-                    }, delay);
+                    ExtensionsTabPage current = mSession.page;
+                    if (current != null && !current.mProxyDestroyed) {
+                        MAIN.postDelayed(current.mOpenRunnable, delay);
+                    }
                     return;
                 }
                 mSession.pageId = page.pageId;
@@ -669,20 +770,29 @@ final class ExtensionsTabPage {
                 // tab's committed chrome-native navigation entry exactly, or
                 // Chrome drops the native-page title push.
                 mSession.attempts = 0;
-                ensureRemoteBridge();
-                mFailure.setVisibility(View.GONE);
-                mView.setVisibility(View.VISIBLE);
-                Surface pending = mSession.pendingSurface;
-                if (pending != null) {
-                    attachSurface(pending, mSession.pendingWidth, mSession.pendingHeight);
-                }
+                mSession.recovering = false;
+                if (mSession.page != null) mSession.page.showRuntimePage();
                 Object tab = mSession.tab();
                 Log.i(TAG, "CEM extensions page opened: " + page.pageId
                         + " url=" + page.url + " tab="
                         + (tab == null ? "gone" : tab.getClass().getName()));
-                MAIN.postDelayed(mPollRunnable, STATE_POLL_MS);
             }
         });
+    }
+
+    private void showRuntimePage() {
+        if (mProxyDestroyed || !ownsPeer()) return;
+        ensureRemoteBridge();
+        mFailure.setVisibility(View.GONE);
+        mView.setVisibility(View.VISIBLE);
+        Surface pending = mSession.pendingSurface;
+        if (pending != null && pending.isValid()) {
+            attachSurface(pending, mSession.pendingWidth, mSession.pendingHeight);
+        } else if (mView.isAvailable() && mView.getSurfaceTexture() != null) {
+            onTextureAvailable(mView.getSurfaceTexture(), mView.getWidth(), mView.getHeight());
+        }
+        MAIN.removeCallbacks(mPollRunnable);
+        MAIN.postDelayed(mPollRunnable, STATE_POLL_MS);
     }
 
     private void showFailure(@NonNull String detail) {
@@ -702,7 +812,7 @@ final class ExtensionsTabPage {
      */
     private boolean peerMatches(@NonNull String operation) {
         IpcPeer peer = HostAttachment.peer();
-        if (peer == null || !mSession.ipcSessionId.equals(peer.sessionId())
+        if (peer == null || peer != mSession.owner || !mSession.ipcSessionId.equals(peer.sessionId())
                 || mSession.ipcSessionGeneration != peer.generation()) {
             Log.i(TAG, "CEM extensions page " + operation
                     + " reply dropped: engine session changed");
@@ -739,7 +849,7 @@ final class ExtensionsTabPage {
      * is logged and dropped instead of overwriting the newer route.
      */
     void navigate(@NonNull String url, int runtimeEntryId) {
-        if (mProxyDestroyed) {
+        if (mProxyDestroyed || !ownsPeer()) {
             return;
         }
         final long seq = ++mSession.navigationSeq;
@@ -814,7 +924,7 @@ final class ExtensionsTabPage {
     }
 
     private void pollState() {
-        if (mProxyDestroyed || !mSession.hasPage()) {
+        if (mProxyDestroyed || !mSession.hasPage() || !ownsPeer()) {
             return;
         }
         final String pageId = mSession.pageId;
@@ -824,7 +934,8 @@ final class ExtensionsTabPage {
         mSession.source.pageState(pageId, new ExtensionsDataSource.PageStateCallback() {
             @Override
             public void onResult(boolean loaded, boolean closed, String title, String error) {
-                if (!pageId.equals(mSession.pageId) || !peerMatches("state")) {
+                if (mProxyDestroyed || mSession.closed || !pageId.equals(mSession.pageId)
+                        || !peerMatches("state")) {
                     Log.i(TAG, "CEM extensions page state reply dropped: page or session changed");
                     return;
                 }
@@ -871,7 +982,8 @@ final class ExtensionsTabPage {
 
     /** Paints the texture's current frame into {@code canvas}; false if unavailable. */
     private boolean drawFrame(@NonNull Canvas canvas) {
-        if (mProxyDestroyed || mView == null || !mView.isAvailable()
+        if (mProxyDestroyed || !mSession.hasPage() || !ownsPeer()
+                || mView == null || !mView.isAvailable()
                 || Looper.myLooper() != Looper.getMainLooper()) {
             return false;
         }
@@ -916,12 +1028,7 @@ final class ExtensionsTabPage {
             return;
         }
         mProxyDestroyed = true;
-        MAIN.removeCallbacks(mPollRunnable);
-        if (mRemoteBridge != null) {
-            mRemoteBridge.dispose();
-            mRemoteBridge = null;
-            mView.setRemotePageBridge(null);
-        }
+        stopInteraction();
         detachSurface();
         mSession.orphanedAtMs = android.os.SystemClock.uptimeMillis();
         Object tab = mSession.tab();
@@ -935,7 +1042,7 @@ final class ExtensionsTabPage {
      * page installed) to the runtime page's current navigation.
      */
     void reloadRuntime() {
-        if (mProxyDestroyed) {
+        if (mProxyDestroyed || !ownsPeer()) {
             return;
         }
         final String pageId = mSession.pageId;
@@ -965,14 +1072,9 @@ final class ExtensionsTabPage {
             return;
         }
         mSession.closed = true;
-        MAIN.removeCallbacks(mPollRunnable);
-        if (mRemoteBridge != null) {
-            mRemoteBridge.dispose();
-            mRemoteBridge = null;
-            mView.setRemotePageBridge(null);
-        }
+        stopInteraction();
         final String pageId = mSession.pageId;
-        if (pageId != null) {
+        if (pageId != null && ownsPeer()) {
             mSession.source.closePage(pageId);
         }
         Log.i(TAG, "CEM extensions page closed: " + pageId);
@@ -996,7 +1098,7 @@ final class ExtensionsTabPage {
             @Override
             public void run() {
                 try {
-                    BinderIpcTransport transport = HostAttachment.binderTransport();
+                    BinderIpcTransport transport = pageTransport(pageId);
                     if (transport != null) {
                         transport.sendPopupInput(pageId, kind, copy);
                     }
@@ -1029,7 +1131,7 @@ final class ExtensionsTabPage {
         TRANSFER.execute(new Runnable() {
             @Override
             public void run() {
-                BinderIpcTransport transport = HostAttachment.binderTransport();
+                BinderIpcTransport transport = pageTransport(pageId);
                 if (transport != null) {
                     transport.sendPopupInput(pageId, INPUT_KEY, copy);
                 }

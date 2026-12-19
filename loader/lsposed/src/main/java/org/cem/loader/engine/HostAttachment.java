@@ -225,10 +225,8 @@ public final class HostAttachment {
      * Retries are bounded (not an infinite poll): after the last attempt the
      * failure is reported and the engine capabilities stay invalidated.
      *
-     * <p>Runs on the attachment executor for the first attempt and on the main
-     * looper for retries. Android's {@code bindService} and
-     * {@code ServiceConnection} callbacks require a live looper, and every
-     * official Chrome process has one.
+     * <p>The attachment executor serializes binds, reports and retirement.
+     * The main looper only schedules retries and handles Android callbacks.
      */
     private static void connectEngine(final Application app, final HostIdentity identity,
                                       final HostFingerprint fingerprint,
@@ -259,13 +257,31 @@ public final class HostAttachment {
             }
 
             @Override
-            public void onFailure(String reason) {
+            public void onFailure(IpcPeer failedPeer, String reason) {
+                // The peer is already closed. Serialize retirement with any
+                // capability RPC that was still running when Binder died.
+                EXECUTOR.execute(() -> retire(failedPeer, reason));
+            }
+
+            private void retire(IpcPeer failedPeer, String reason) {
+                final boolean attached;
+                synchronized (HostAttachment.class) {
+                    if (sShuttingDown || sBridge == null || sBridge.peer() != failedPeer) return;
+                    attached = sSession != null && sPeer == failedPeer;
+                    sBridge = null;
+                    sPeer = null;
+                    if (sSession != null) sSession.invalidate("engine disconnected");
+                    sSession = null;
+                    sReport = null;
+                }
                 Log.w(TAG, "CEM engine attachment unavailable: " + reason
                         + " attempt=" + attempt);
                 // Both bridges stop sending immediately: a tab event or a page
                 // message must never be queued across a dead session.
                 org.cem.loader.host.HostTabBridge.onEngineDetached(reason);
                 org.cem.loader.host.HostPageBridge.onEngineDetached(reason);
+                org.cem.loader.ui.IpcExtensionsDataSource.onEngineDetached(failedPeer);
+                org.cem.loader.dnr.DnrFetchExecutor.onEngineDetached(failedPeer);
                 try {
                     CapabilityResolver resolver = sResolver;
                     CapabilityRegistry registry = sRegistry;
@@ -287,12 +303,14 @@ public final class HostAttachment {
                 }
                 // Reconnect is scheduling, not validation: it must run even
                 // when the reporting path above failed.
-                scheduleReconnect(app, identity, fingerprint, pin, requiredCaps, attempt);
+                // Bound consecutive failures, not independent successful sessions.
+                scheduleReconnect(app, identity, fingerprint, pin, requiredCaps,
+                        attached ? 0 : attempt);
             }
         };
         EngineBridge bridge;
         synchronized (HostAttachment.class) {
-            if (sShuttingDown) {
+            if (sShuttingDown || sBridge != null || !identity.matches(sIdentity)) {
                 return;
             }
             bridge = new EngineBridge(app, identity, fingerprint, pin, requiredCaps,
@@ -300,6 +318,12 @@ public final class HostAttachment {
             sBridge = bridge;
         }
         bridge.connect();
+    }
+
+    private static boolean current(IpcPeer peer, HostIdentity identity) {
+        EngineBridge bridge = sBridge;
+        return !sShuttingDown && bridge != null && peer != null && bridge.peer() == peer
+                && peer.isActive() && identity != null && identity.matches(sIdentity);
     }
 
     /**
@@ -315,7 +339,7 @@ public final class HostAttachment {
         try {
             CapabilityResolver resolver = sResolver;
             CapabilityRegistry registry = sRegistry;
-            if (resolver == null || registry == null) {
+            if (resolver == null || registry == null || !current(peer, identity)) {
                 return;
             }
             synchronized (resolver) {
@@ -327,6 +351,9 @@ public final class HostAttachment {
                         new EngineIpcProvider(ENGINE_PROVIDER_ID, peer, 5000));
                 resolver.resolveAll();
             }
+            if (!current(peer, identity)) return;
+            probeExtensionRegistry(peer);
+            if (!current(peer, identity)) return;
             // The report must carry the session that actually completed
             // the handshake, not a placeholder: an engine build id or
             // session id invented by the host would defeat the identity
@@ -335,15 +362,15 @@ public final class HostAttachment {
                     pin.engineBuildId, pin.protocolVersion, peer.generation());
             session.beginHandshake();
             session.activate();
-            sSession = session;
-            sPeer = peer;
+            synchronized (HostAttachment.class) {
+                if (sShuttingDown || sBridge == null || sBridge.peer() != peer) return;
+                sSession = session;
+                sPeer = peer;
+            }
             Log.i(TAG, "CEM engine attachment complete: session="
                     + peer.sessionId() + " caps=" + peer.peerCapabilities()
                     + " attempt=" + attempt);
-            // Prove the registry contract over the real session instead of
-            // trusting a capability row. This is a read-only list and, when
-            // the runtime is empty, the list alone is still a real round trip.
-            probeExtensionRegistry(peer);
+            if (peer() != peer) return;
             // Host bridges are capability-gated: a runtime that only serves
             // M2 must not receive tab broadcasts or page-message requests it
             // never advertised.
@@ -369,7 +396,7 @@ public final class HostAttachment {
                     peer.peerCapabilities().get(CapabilityIds.ENGINE_DNR_EVALUATE))) {
                 org.cem.loader.dnr.DnrFetchExecutor.onEngineAttached(peer);
             }
-            emitReport(resolver, registry, identity, session, peer, app);
+            if (peer() == peer) emitReport(resolver, registry, identity, session, peer, app);
         } catch (Throwable t) {
             // An exception here must not be fatal to the browser. Report the
             // failed attachment and let the session continue without engine
@@ -448,12 +475,37 @@ public final class HostAttachment {
                 + (attempt + 2) + "/" + MAX_CONNECT_ATTEMPTS + ")");
         android.os.Handler handler = new android.os.Handler(
                 android.os.Looper.getMainLooper());
-        handler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                connectEngine(app, identity, fingerprint, pin, requiredCaps, attempt + 1);
+        handler.postDelayed(() -> EXECUTOR.execute(() -> {
+            if (sShuttingDown || sBridge != null || !identity.matches(sIdentity)) return;
+            // The installed package can change while we are backing off.
+            // A loaded class loader cannot be rebound to a new APK's DEX.
+            HostIdentity observed;
+            HostFingerprint fresh;
+            try {
+                fresh = HostFingerprint.from(app, fingerprint.packageName);
+                observed = HostIdentityFactory.from(app, fresh, sManifest);
+            } catch (Exception unavailable) {
+                Log.w(TAG, "CEM reconnect host identity unavailable");
+                scheduleReconnect(app, identity, fingerprint, pin, requiredCaps, attempt + 1);
+                return;
             }
-        }, delay);
+            if (!identity.matches(observed)) {
+                sManifest = null;
+                sIdentity = null;
+                CapabilityResolver resolver = sResolver;
+                sResolver = null;
+                String reason = "host changed or incomplete during reconnect";
+                Log.w(TAG, "CEM " + reason);
+                for (String id : Arrays.asList("jni-zero", "dex-java")) {
+                    resolver.invalidate(id, reason);
+                    sRegistry.invalidateProvider(id, reason);
+                }
+                emitReport(resolver, sRegistry, observed, null, null, app);
+                return;
+            }
+            Log.i(TAG, "CEM reconnect host artifact verified");
+            connectEngine(app, observed, fresh, pin, requiredCaps, attempt + 1);
+        }), delay);
     }
 
     private static org.cem.loader.capability.CapabilityDescriptor engineDescriptor(
@@ -521,6 +573,7 @@ public final class HostAttachment {
     }
 
     public static CompatibilityReport report() {
+        if (sSession != null && peer() == null) return null;
         return sReport;
     }
 
@@ -552,6 +605,7 @@ public final class HostAttachment {
         EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
+                if (sShuttingDown || resolver != sResolver || !identity.matches(sIdentity)) return;
                 try {
                     for (org.cem.loader.capability.CapabilityProvider provider
                             : resolver.providers()) {
@@ -562,7 +616,10 @@ public final class HostAttachment {
                                     + provider.id(), t);
                         }
                     }
-                    emitReport(resolver, registry, identity, sSession, sPeer, app);
+                    HostSession active = sSession;
+                    IpcPeer peer = peer();
+                    if (active != null && peer == null) return;
+                    emitReport(resolver, registry, identity, active, peer, app);
                 } catch (Throwable t) {
                     Log.w(TAG, "CEM capability refresh failed", t);
                 }
@@ -586,7 +643,11 @@ public final class HostAttachment {
      * Callers must not block the UI thread on requests.
      */
     public static IpcPeer peer() {
-        return sPeer;
+        IpcPeer peer = sPeer;
+        HostSession session = sSession;
+        HostIdentity identity = sIdentity;
+        return session != null && current(peer, identity)
+                && session.owns(peer.sessionId(), peer.generation(), identity) ? peer : null;
     }
 
     /**
@@ -600,7 +661,7 @@ public final class HostAttachment {
         synchronized (HostAttachment.class) {
             bridge = sBridge;
         }
-        return bridge == null ? null : bridge.binderTransport();
+        return bridge != null && bridge.peer() == peer() ? bridge.binderTransport() : null;
     }
 
     public static void shutdown() {
@@ -610,6 +671,10 @@ public final class HostAttachment {
             bridge = sBridge;
             sBridge = null;
             sPeer = null;
+            sManifest = null;
+            if (sSession != null) sSession.close("host shutdown");
+            sSession = null;
+            sReport = null;
         }
         if (bridge != null) {
             bridge.close("host shutdown");

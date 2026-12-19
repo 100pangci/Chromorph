@@ -293,9 +293,9 @@
           "sha256": "4f7b02ce0ab421a6f54a11ea52d21b03d29465bb9a43579774c79e59f51e9592"
         },
         {
-          "bytes": 22629,
+          "bytes": 22733,
           "path": "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrFetchExecutor.java",
-          "sha256": "076bb4182f62215c5fb35ce37e0f8d778b4aef1e7048c1a4a455a64db1516e59"
+          "sha256": "a3c37bc3b2555c09848e31ad718170c359ea7178414d045da490ca12e389dc97"
         },
         {
           "bytes": 2289,
@@ -888,9 +888,9 @@
       "id": "android_extension_package_prompts",
       "local": [
         {
-          "bytes": 61855,
+          "bytes": 64144,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/IpcExtensionsDataSource.java",
-          "sha256": "fb284309f2b4add16f152eea0dc83bff8cdbdaf9e58a6c8debf2c26b00fe7e17"
+          "sha256": "de72c9873f359f14ca0f6a081e488694a5c69658a20a492e59521dbc3d957007"
         },
         {
           "bytes": 24726,
@@ -928,14 +928,14 @@
           "sha256": "1eb30d7f30bb732a74cffe05e63fa21927d69569f703ee3bca736656c2c7f90b"
         },
         {
-          "bytes": 67064,
+          "bytes": 67397,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabGraft.java",
-          "sha256": "cffb62486cf9ce6b02cd2fe59a58ded203f04c217e6a6f30eb2c978f7cec0a5b"
+          "sha256": "9083148d14faeacc778962fa318b3fd355dbc71a51efc4d283524f50ecc87cdc"
         },
         {
-          "bytes": 51507,
+          "bytes": 56077,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabPage.java",
-          "sha256": "5b12ac6eb1554c4656736a0e4677d4ea9181058707e57e6ae5ec8f1a120dd768"
+          "sha256": "e36aef9fcf9293906822def4ff099398736d902aeae172fbd6a2c80577b8fcd3"
         },
         {
           "bytes": 5545,
@@ -1152,14 +1152,14 @@
           "sha256": "807a413a7edd1da64493ac3755f35787a5110462bd5b0abf6b9e0531ea70f8c6"
         },
         {
-          "bytes": 51507,
+          "bytes": 56077,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabPage.java",
-          "sha256": "5b12ac6eb1554c4656736a0e4677d4ea9181058707e57e6ae5ec8f1a120dd768"
+          "sha256": "e36aef9fcf9293906822def4ff099398736d902aeae172fbd6a2c80577b8fcd3"
         },
         {
-          "bytes": 61855,
+          "bytes": 64144,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/IpcExtensionsDataSource.java",
-          "sha256": "fb284309f2b4add16f152eea0dc83bff8cdbdaf9e58a6c8debf2c26b00fe7e17"
+          "sha256": "de72c9873f359f14ca0f6a081e488694a5c69658a20a492e59521dbc3d957007"
         },
         {
           "bytes": 18236,
@@ -1247,14 +1247,14 @@
           "sha256": "e196245c2db54110b8f1ed9bb377a603d695cc8c2a18606dd6282abc97e0c759"
         },
         {
-          "bytes": 13924,
+          "bytes": 14686,
           "path": "loader/lsposed/src/main/java/org/cem/loader/engine/EngineBridge.java",
-          "sha256": "a2cea98ede63138e5be457ab738ecb4ac4f9229bbc24a90df53a809697696c73"
+          "sha256": "5b9407bcd5c3d10b5091860b4b4dca1be4ac54bef3cf18d0bee0136b3d85e457"
         },
         {
-          "bytes": 136063,
+          "bytes": 135846,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
-          "sha256": "61dd69c9894b9cbda8778f6f4e888f2c12b4291fa3f18b156f16e51d90fc4252"
+          "sha256": "04860d6285bee83e3cb908e56881c91207ce8c48714cb3a8e8d40772f3eb0a89"
         }
       ],
       "notes": [

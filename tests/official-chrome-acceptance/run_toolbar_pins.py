@@ -9,6 +9,7 @@ production pair and the independent AX input driver. Restores AX and locks.
 import argparse
 import json
 from pathlib import Path
+import re
 import time
 
 from check_phase86_profile import BASELINE, compare
@@ -17,6 +18,7 @@ from run_direct_dual import ORIGINALS
 from run_four_originals import FourPage
 from run_package_ui import Trial, interaction, nav
 from run_script_phases import identity
+from run_start_order import checked_host, main_pid, read_compat, restart_session
 from run_userscript_gm import cold_start
 
 
@@ -92,7 +94,38 @@ class PinTrial(Trial):
         self.find(lambda n: n['text'] in nav.MANAGE_ROW)
         cd.press_back(self.serial)
 
-    def verify(self):
+    def recover_manager(self, session):
+        serial = self.serial
+        chrome = main_pid(serial, cd.CHROME_PACKAGE)
+        if not chrome.isdecimal():
+            raise cd.ProbeError('missing host process')
+
+        def page_ids():
+            logs = cd.adb(serial, ['logcat', '-d', '--pid=' + chrome, 'CEM:I', '*:S']).stdout
+            return re.findall(r'CEM extensions page opened: ([a-f0-9-]{36})\b', logs)
+
+        original = set(page_ids())
+        if not original:
+            raise cd.ProbeError('no initial manager identity')
+        self.report['observed_host'] = checked_host(read_compat(serial), self.report, session)
+        host, current, recovery, _ = restart_session(serial, self.report, session)
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if set(page_ids()) - original:
+                break
+            time.sleep(.3)
+        else:
+            raise cd.ProbeError('no new manager page identity')
+        # No re-open command or new navigation. Require the original extension
+        # and use this recovered list for all subsequent detail/pin actions.
+        self.find(lambda n: n['content-desc'] == nav.PAGE_LABEL)
+        self.find(lambda n: self.report['id'] in n['text'])
+        if (host != chrome or main_pid(serial, cd.CHROME_PACKAGE) != chrome or
+                main_pid(serial, cd.ENGINE_PACKAGE) != current):
+            raise cd.ProbeError('process changed during manager recovery')
+        recovery['new_manager_page'] = True
+
+    def verify(self, reconnect=False):
         self.report['observed'] = []
         self.report['inputs'] = [dict(name=n, version=v, id=i, sha256=h) for n, v, i, h in ORIGINALS]
         baseline = json.loads(BASELINE.read_text(encoding='utf8'))
@@ -105,9 +138,11 @@ class PinTrial(Trial):
         previous = interaction.secure_get(self.serial, 'enabled_accessibility_services')
         enabled = interaction.secure_get(self.serial, 'accessibility_enabled')
         try:
-            cold_start(self.serial)
+            session = cold_start(self.serial)
             interaction.set_enabled_services(self.serial, previous, (interaction.MENU_SERVICE_COMPONENT,))
             self.open_manager()
+            if reconnect:
+                self.recover_manager(session)
             def details(nodes):
                 ids = [n for n in nodes if self.report['id'] in n['text']]
                 if len(ids) != 1:
@@ -155,13 +190,14 @@ class PinTrial(Trial):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', required=True, type=Path)
+    parser.add_argument('--reconnect', action='store_true')
     args = parser.parse_args()
     serial = cd.device_serial(None)
     report = dict(schema='chromorph.toolbar-pins/1', ok=False)
     try:
         cd.require_unlocked(serial)
         report.update(identity(serial))
-        PinTrial(serial, report).verify()
+        PinTrial(serial, report).verify(reconnect=args.reconnect)
         report['ok'] = True
     except Exception as exc:
         report['error'] = type(exc).__name__

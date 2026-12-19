@@ -7,6 +7,7 @@ import android.util.Log;
 
 import org.cem.loader.capability.CapabilityIds;
 import org.cem.loader.compatibility.HostFingerprint;
+import org.cem.loader.engine.HostAttachment;
 import org.cem.loader.host.HostCapabilityReport;
 import org.cem.loader.host.HostInterfaceManifest;
 import org.cem.loader.host.HostInterfaceResolver;
@@ -45,18 +46,13 @@ import java.util.concurrent.TimeUnit;
 public final class HostNativeProbe {
     private static final String TAG = "CEM";
 
-    /** {@code J/N.ZJ} switch number for {@code WebContentsImpl.isIncognito()}, from the host dex. */
-    private static int sIncognitoSwitch = -1;
-    /** Resolves host interfaces from installed bytecode; one per process. */
-    private static org.cem.loader.host.HostInterfaceResolver sInterfaceResolver;
-
-    private static boolean sLoaded;
+    private static volatile boolean sLoaded;
     private static Throwable sLoadError;
     private static String sLoadedPath;
     /** The host Application's classloader; split-APK classes are invisible to LSPosed's. */
-    private static ClassLoader sHostLoader;
+    private static volatile ClassLoader sHostLoader;
     /** The Application's Context.getClassLoader(); may differ from the class's own loader. */
-    private static ClassLoader sContextLoader;
+    private static volatile ClassLoader sContextLoader;
 
     private HostNativeProbe() {}
 
@@ -84,16 +80,22 @@ public final class HostNativeProbe {
     /**
      * Runs the object-access experiment against the first live {@code WebContents} the host has.
      *
-     * <p>The handle is taken from {@code WebContentsImpl}'s own private {@code long} field, which is
-     * the exact value its JNI entries receive as their first parameter. We do not compute it, look
-     * it up in a table, or derive it from a pointer scan; the host put there.
+     * <p>Only the instance getter used by the host's JNI glue may supply a handle.
+     * The handle is consumed immediately on the same thread and never reported.
      *
      * @return a one-line result for the log, or null when the probe could not run at all
      */
     public static String runObjectProbe(android.content.Context context,
                                         HostFingerprint fingerprint,
                                         HostCapabilityReport report) {
-        if (!ensureLoaded(context)) {
+        // The UI watch runs even before the attachment executor has scanned
+        // the installed APKs. Never scan them again or load a library here.
+        HostInterfaceManifest verified = currentManifest();
+        if (!sLoaded || verified == null || !verified.identityComplete()
+                || !verified.packageName.equals(fingerprint.packageName)
+                || !verified.versionName.equals(fingerprint.versionName)
+                || verified.versionCode != fingerprint.versionCode
+                || !verified.primaryAbi.equals(fingerprint.primaryAbi)) {
             return null;
         }
         // The Application object is the only reliable source of the split-aware loader in
@@ -112,8 +114,16 @@ public final class HostNativeProbe {
                     "no live WebContentsImpl instance reached the probe");
             return "native_object_access=ABSENT;no live WebContentsImpl";
         }
-        int switchNum = incognitoSwitchNumber(context, fingerprint, report);
-        if (switchNum <= 0) {
+        for (HostInterfaceResolver.Resolved entry : verified.entries()) {
+            report.put("host_interface/" + entry.id,
+                    entry.resolved ? HostCapabilityReport.State.PRESENT
+                            : HostCapabilityReport.State.ABSENT,
+                    entry.evidence);
+        }
+        String id = "webcontents.isIncognito";
+        int switchNum = verified.isResolved(id) ? verified.switchFor(id) : -1;
+        // JNI Zero assigns multiplexed aliases starting at zero.
+        if (switchNum < 0) {
             report.put("native_object_access", HostCapabilityReport.State.ABSENT,
                     "isIncognito switch number not resolved from the installed dex");
             return "native_object_access=ABSENT;switch-number-unknown";
@@ -134,26 +144,30 @@ public final class HostNativeProbe {
         int matched = 0;
         int total = 0;
         for (Object webContents : live) {
-            long handle = nativePointer(webContents);
+            long handle = HostProbeValues.nativePointer(webContents);
             if (handle == 0) {
                 continue;
             }
             // Ground truth, read with nothing but the Java API: WebContents.isIncognito() keeps
             // its name in the release dex (measured: the interface method is not renamed while
             // the impl's is), and the Java path performs the host's own checkNotDestroyed() first.
-            Boolean javaValue = javaIsIncognito(webContents);
+            Boolean javaValue = HostProbeValues.javaValue(webContents, false);
             if (javaValue == null) {
                 continue;
             }
-            String result = nativeReadIsIncognito(jnClass, handle, switchNum);
-            boolean ok = result != null && result.startsWith("ok=1;");
+            if (verified != currentManifest()) {
+                return null;
+            }
+            String result = HostProbeValues.publicStatus(
+                    nativeReadIsIncognito(jnClass, handle, switchNum));
+            boolean ok = result.startsWith("ok=1;");
             boolean agreed = ok && result.contains("value=" + (javaValue ? "1" : "0"));
             if (agreed) {
                 matched++;
             }
             total++;
             Log.i(TAG, "CEM object probe (" + webContents.getClass().getName()
-                    + ", handle=" + handle + ", switch=" + switchNum
+                    + ", switch=" + switchNum
                     + ", java=" + javaValue + "): " + result);
             if (all.length() > 0) {
                 all.append(" | ");
@@ -214,9 +228,8 @@ public final class HostNativeProbe {
      * WebContents and returns the observed boolean.
      *
      * <p>Resolution alone proves a switch number exists; this call is what the
-     * capability registry needs before it may record AVAILABLE. The Java API
-     * (or, for the destroyed bit, the still-nonzero native handle) is read as
-     * ground truth and the call is only accepted when both agree. The call
+     * capability registry needs before it may record AVAILABLE. The public
+     * Java API and native result must agree for the same object. The call
      * itself runs on the main looper because the host's Java accessors assert
      * that thread; callers on the attachment executor block for a bounded
      * three seconds rather than touching host objects off-thread.
@@ -224,7 +237,7 @@ public final class HostNativeProbe {
     public static LiveRead probeLive(final android.content.Context context,
                                      final HostInterfaceManifest verified,
                                      final String capabilityId) {
-        if (verified == null || !verified.identityComplete()) {
+        if (verified == null || verified != currentManifest() || !verified.identityComplete()) {
             return LiveRead.unavailable("host interfaces not verified");
         }
         if (context == null) {
@@ -234,7 +247,7 @@ public final class HostNativeProbe {
             return LiveRead.unavailable("host probe library unavailable");
         }
         if (sHostLoader == null) {
-            sHostLoader = context.getClassLoader();
+            sHostLoader = context.getClass().getClassLoader();
         }
         if (sContextLoader == null) {
             sContextLoader = context.getClassLoader();
@@ -269,13 +282,17 @@ public final class HostNativeProbe {
 
     private static LiveRead readLive(HostInterfaceManifest verified, String capabilityId) {
         boolean destroyed = CapabilityIds.WEB_CONTENTS_IS_DESTROYED.equals(capabilityId);
+        if (verified != currentManifest() || (!destroyed
+                && !CapabilityIds.WEB_CONTENTS_IS_INCOGNITO.equals(capabilityId))) {
+            return LiveRead.unavailable("expired host interfaces or unknown capability");
+        }
         String manifestId = destroyed ? "webcontents.isDestroyed" : "webcontents.isIncognito";
         java.util.List<Object> live = findLiveWebContents();
         if (live.isEmpty()) {
             return LiveRead.unavailable("no live WebContents");
         }
         int switchNum = verified.isResolved(manifestId) ? verified.switchFor(manifestId) : -1;
-        if (switchNum <= 0) {
+        if (switchNum < 0) {
             return LiveRead.unavailable("switch not resolved for " + manifestId);
         }
         Class<?> jnClass = findJnClass(live.get(0).getClass().getClassLoader());
@@ -284,48 +301,29 @@ public final class HostNativeProbe {
         }
         String last = "no handle";
         for (Object webContents : live) {
-            long handle = nativePointer(webContents);
+            long handle = HostProbeValues.nativePointer(webContents);
             if (handle == 0) {
                 continue;
             }
-            Boolean javaValue = destroyed ? javaIsDestroyed(webContents)
-                    : javaIsIncognito(webContents);
-            String result = nativeReadIsIncognito(jnClass, handle, switchNum);
+            Boolean javaValue = HostProbeValues.javaValue(webContents, destroyed);
+            if (javaValue == null || verified != currentManifest()) {
+                continue;
+            }
+            String result = HostProbeValues.publicStatus(
+                    nativeReadIsIncognito(jnClass, handle, switchNum));
             last = result;
-            boolean ok = result != null && result.startsWith("ok=1;");
-            boolean nativeValue = result != null && result.contains("value=1");
-            boolean agreed = ok && (javaValue == null || javaValue == nativeValue);
-            Log.i(TAG, "CEM live capability probe " + manifestId + " (handle=" + handle
-                    + ", switch=" + switchNum + ", java=" + javaValue + "): " + result);
+            boolean ok = result.startsWith("ok=1;");
+            boolean nativeValue = result.contains("value=1");
+            boolean agreed = ok && javaValue == nativeValue;
+            Log.i(TAG, "CEM live capability probe " + manifestId + " (switch=" + switchNum
+                    + ", java=" + javaValue + "): " + result);
             if (agreed) {
                 return new LiveRead(true, nativeValue,
-                        "switch=" + switchNum + "; handle=" + handle
-                                + "; java=" + (javaValue == null ? "unknown" : javaValue)
+                        "switch=" + switchNum + "; java=" + javaValue
                                 + "; " + result);
             }
         }
         return LiveRead.unavailable("no agreeing live call: " + last);
-    }
-
-    /**
-     * The Java-side liveness contract for the destroyed bit. While the host
-     * still holds this object (the probe holds a strong reference) the native
-     * handle is nonzero; a destroyed contents clears it. A host build without
-     * the interface method falls back to that handle observation.
-     */
-    private static Boolean javaIsDestroyed(Object webContents) {
-        try {
-            Method method = webContents.getClass().getMethod("isDestroyed");
-            if (method.getReturnType() == boolean.class) {
-                method.setAccessible(true);
-                return (Boolean) method.invoke(webContents);
-            }
-        } catch (NoSuchMethodException ignored) {
-            // fall through to the handle observation
-        } catch (Throwable t) {
-            Log.d(TAG, "CEM host probe: isDestroyed() threw: " + t);
-        }
-        return nativePointer(webContents) == 0;
     }
 
     /**
@@ -390,12 +388,14 @@ public final class HostNativeProbe {
         for (ClassLoader loader : candidates) {
             if (loader == null) continue;
             try {
-                impl = Class.forName(
+                Class<?> candidate = Class.forName(
                         "org.chromium.content.browser.webcontents.WebContentsImpl", false, loader);
-                Log.i(TAG, "CEM host probe: WebContentsImpl visible via " + loader);
-                break;
+                if (impl != null && impl != candidate) {
+                    return java.util.Collections.emptyList();
+                }
+                impl = candidate;
             } catch (Throwable ignored) {
-                Log.d(TAG, "CEM host probe: WebContentsImpl not visible via " + loader);
+                // The next split-aware loader may have the class.
             }
         }
         java.util.List<Object> found = new java.util.ArrayList<>();
@@ -430,74 +430,6 @@ public final class HostNativeProbe {
         return found;
     }
 
-    /** Reads the host's {@code long} native pointer out of a {@code WebContentsImpl}. */
-    private static long nativePointer(Object webContents) {
-        // Prefer the host's own accessor: WebContentsImpl.getNativePointer() is the method
-        // JNI Zero's @CalledByNative code calls, so it is exactly the handle the native side
-        // receives. The field scan stays as a fallback for a build that renames the accessor.
-        try {
-            Method getter = null;
-            for (Method m : webContents.getClass().getDeclaredMethods()) {
-                if (m.getParameterCount() == 0 && m.getReturnType() == long.class) {
-                    String name = m.getName();
-                    if (name.equals("getNativePointer")) {
-                        getter = m;
-                        break;
-                    }
-                }
-            }
-            if (getter != null) {
-                getter.setAccessible(true);
-                long value = (Long) getter.invoke(webContents);
-                if (value != 0) {
-                    return value;
-                }
-            }
-        } catch (Throwable t) {
-            Log.d(TAG, "CEM host probe: getNativePointer failed: " + t);
-        }
-        try {
-            for (Field field : webContents.getClass().getDeclaredFields()) {
-                if (field.getType() == long.class
-                        && !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
-                    field.setAccessible(true);
-                    long value = field.getLong(webContents);
-                    if (value != 0) {
-                        return value;
-                    }
-                }
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "CEM host probe: native pointer read failed: " + t);
-        }
-        return 0;
-    }
-
-    /**
-     * Reads {@code WebContents.isIncognito()} through the public Java API.
-     *
-     * <p>This is the ground truth for the native experiment. If a future build obfuscates the
-     * interface method too, this returns null and the probe records a gap instead of guessing.
-     */
-    private static Boolean javaIsIncognito(Object webContents) {
-        try {
-            Method method = webContents.getClass().getMethod("isIncognito");
-            if (method.getReturnType() != boolean.class) {
-                return null;
-            }
-            method.setAccessible(true);
-            return (Boolean) method.invoke(webContents);
-        } catch (NoSuchMethodException e) {
-            // The interface method is not renamed in the official build; a host
-            // that renames it is not a supported target for this ground-truth
-            // check. Record the gap rather than guessing at a new name.
-            return null;
-        } catch (Throwable t) {
-            Log.d(TAG, "CEM host probe: isIncognito() threw: " + t);
-            return null;
-        }
-    }
-
     /**
      * Finds {@code J/N}, the JNI Zero proxy class, in the host's own classloader.
      *
@@ -505,81 +437,22 @@ public final class HostNativeProbe {
      * proxy class moved, this returns null and the native experiment is skipped.
      */
     private static Class<?> findJnClass(ClassLoader loader) {
-        java.util.List<ClassLoader> candidates = new java.util.ArrayList<>();
-        if (loader != null) candidates.add(loader);
-        if (sHostLoader != null) candidates.add(sHostLoader);
-        if (sContextLoader != null) candidates.add(sContextLoader);
-        candidates.add(HostNativeProbe.class.getClassLoader());
-        for (ClassLoader candidate : candidates) {
-            if (candidate == null) {
-                continue;
-            }
-            try {
-                return Class.forName("J.N", false, candidate);
-            } catch (Throwable ignored) {
-                // keep looking
-            }
+        if (loader == null) {
+            return null;
         }
-        return null;
+        // Resolve exactly as the identified WebContents caller would. A
+        // different loader may own another proxy with the same descriptor.
+        try {
+            return Class.forName("J.N", false, loader);
+        } catch (Throwable unavailable) {
+            return null;
+        }
     }
 
-    /**
-     * Reads the switch number out of the host's own installed bytecode.
-     *
-     * <p>{@code WebContentsImpl.isIncognito()} compiles to {@code const/16 v2, #int N;
-     * invoke-static {v2, v0, v1}, LJ/N;.ZJ:(IJ)Z}. The constant is a caller-side
-     * literal chosen by JNI Zero at build time from alias ordering, so it cannot be
-     * derived from the signature and can change between builds (measured: 133 on
-     * Chrome 158 official and Titanium, Titanium classes2 sees the same value).
-     *
-     * <p>There is intentionally no fallback constant. If the installed dex does not
-     * yield a number, this returns -1 and the probe stops; using a remembered number
-     * would dispatch to whichever native function holds that index in the new build.
-     */
-    private static int incognitoSwitchNumber(android.content.Context context,
-                                             HostFingerprint fingerprint,
-                                             HostCapabilityReport report) {
-        if (sIncognitoSwitch > 0) {
-            return sIncognitoSwitch;
-        }
-        if (sInterfaceResolver == null) {
-            sInterfaceResolver = new org.cem.loader.host.HostInterfaceResolver(context);
-        }
-        // Resolve once per process. The installed dex cannot change while this
-        // process lives, so a failure is permanent too: re-running the scan on
-        // every probe tick would hash a 230 MiB APK for an answer that cannot
-        // differ. A resolved manifest is cached in sIncognitoSwitch below.
-        org.cem.loader.host.HostInterfaceManifest manifest = sInterfaceResolver.manifest();
-        if (manifest == null) {
-            manifest = sInterfaceResolver.resolve();
-            Log.i(TAG, "CEM " + manifest.describe());
-        }
-        for (org.cem.loader.host.HostInterfaceResolver.Resolved entry : manifest.entries()) {
-            report.put("host_interface/" + entry.id,
-                    entry.resolved ? HostCapabilityReport.State.PRESENT
-                            : HostCapabilityReport.State.ABSENT,
-                    entry.evidence);
-        }
-        String id = "webcontents.isIncognito";
-        if (!manifest.isResolved(id)) {
-            report.addGap("host_interface",
-                    "isIncognito mux switch not present in installed dex");
-            return -1;
-        }
-        sIncognitoSwitch = manifest.switchFor(id);
-        return sIncognitoSwitch;
-    }
-
-    /**
-     * Exposes the resolved interface manifest for the capability report.
-     *
-     * <p>Returns null before the first probe. The manifest is the auditable
-     * record of every switch number this process used and the APK digests it
-     * was derived from.
-     */
+    /** Only the verified attachment may publish a host interface manifest. */
     @org.cem.loader.annotations.Nullable
-    public static org.cem.loader.host.HostInterfaceManifest currentManifest() {
-        return sInterfaceResolver == null ? null : sInterfaceResolver.manifest();
+    public static HostInterfaceManifest currentManifest() {
+        return HostAttachment.manifest();
     }
 
     public static String describeLoad() {
