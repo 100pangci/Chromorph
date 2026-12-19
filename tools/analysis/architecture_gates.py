@@ -187,7 +187,9 @@ def production_stack_is_minimal(g: Gates) -> None:
     for name in ("0006-preserve-script-persistence-on-update.patch",
                  "0007-commit-persistent-script-patterns.patch",
                  "0008-authenticated-user-script-ports.patch",
-                 "0009-authenticated-child-frame-ports.patch"):
+                 "0009-authenticated-child-frame-ports.patch",
+                 "0010-external-scripting-executor.patch",
+                 "0011-size-optimize-extension-objects.patch"):
         if "patches/chromorph/core/" + name not in declared:
             problems.append(f"missing production script patch {name}")
     for entry in stack["patches"]:
@@ -214,6 +216,13 @@ def production_safety_defaults(g: Gates) -> None:
     if not re.search(r"^debuggable_apks\s*=\s*false$", args, re.MULTILINE):
         problems.append("cem_extension_runtime.args.gn does not pin "
                         "debuggable_apks=false")
+    size_patch = (cc.REPO_ROOT / "patches/chromorph/core/0011-size-optimize-extension-objects.patch").read_text(encoding="utf-8")
+    if ('cflags_cc = [ "-Oz" ]' not in build or
+            not re.search(r"^chromorph_extension_size\s*=\s*true$", args, re.MULTILINE) or
+            "chromorph_extension_size = false" not in size_patch or
+            'cflags_cc = [ "-Oz" ]' not in size_patch or
+            size_patch.count('"//extensions:chromorph_extension_size"') != 4):
+        problems.append("standalone extension size optimization missing")
     manifest = (cc.REPO_ROOT
                 / "engine/extension_apk/java/AndroidManifest.xml.jinja2").read_text(
                     encoding="utf-8")
@@ -339,6 +348,19 @@ def discovery_never_uses_unverified_candidate(g: Gates) -> None:
                 marker in text for marker in AMBIGUITY_MARKERS):
             problems.append(f"{cc.rel(path)} picks a first candidate without an "
                             "ambiguity check")
+    factory = (LOADER_JAVA / "host/HostIdentityFactory.java").read_text(encoding="utf-8")
+    for required in ("signing.getApkContentsSigners()", "signers.length != 1",
+                     "!manifest.matches(fingerprint.packageName", "observed.put(file.getName(), digest)",
+                     "new HostInterfaceResolver(context).hostBuildId()"):
+        if required not in factory:
+            problems.append("host update identity missing " + required)
+    if "getSigningCertificateHistory()" in factory:
+        problems.append("a historical signer cannot identify the installed APK")
+    attachment = (LOADER_JAVA / "engine/HostAttachment.java").read_text(encoding="utf-8")
+    for required in ("identity.complete() ? manifest : null", "app, verified, capabilityId",
+                     'new JniZeroProvider("jni-zero", verified'):
+        if required not in attachment:
+            problems.append("live probe must use the verified host interface manifest")
     g.check("host discovery never uses an unverified candidate", problems)
 
 
@@ -529,6 +551,14 @@ def extension_views(g: Gates) -> None:
     if "extensions::mojom::ViewType::kTabContents" not in (
             ENGINE_APK / "chromorph_tabs_query.cc").read_text(encoding="utf-8"):
         problems.append("missing extension tab type")
+    popup = (ENGINE_APK / "chromorph_popup.cc").read_text(encoding="utf-8")
+    for required in ("render_frame_host != web_contents_->GetPrimaryMainFrame()",
+                     "!processes->Contains(extension_id_, process->GetID())",
+                     "process->GetBrowserContext() != context_",
+                     "render_frame_host->GetLastCommittedOrigin() != extension->origin()",
+                     "!extension->origin().IsSameOriginWith(validated_url)"):
+        if required not in popup:
+            problems.append("missing popup principal check " + required)
     g.check("extension views use native renderer hooks and typed WebContents", problems)
 
 
@@ -590,7 +620,18 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      "APIPermissionID::kUserScripts", "!manager->AreUserScriptsAllowed(extension)",
                      "GetUserScriptWorldInfo(extension.id(), std::nullopt)",
                      "network::ParseContentSecurityPolicies(", "translated && list->allow_self",
-                     "MessagingEndpoint::ForUserScript(ext)", "(user && !user_worlds)"):
+                     "MessagingEndpoint::ForUserScript(ext)", "(user && !user_worlds)",
+                     "extensions::SetExternalScriptingExecutor(&ExecuteInHost)",
+                     "world->extension.get() != &extension", "!world->confirmed",
+                     "item.ticket == *ticket && item.peer == peer", "item.tab == tab_id",
+                     "item.document == doc && item.origin.IsSameOriginWith(url)",
+                     "item.files == selected", "saved.erase(found)", "SavedWorlds().clear()",
+                     "APIPermissionID::kScripting", "!CanInject(extension, world->url)",
+                     "if (!CanInject(*world.extension, world.url))",
+                     'String(request, "id") != task.nonce', "!task.sent",
+                     "task.deadline <= base::TimeTicks::Now()", "world.injections.pop_front()",
+                     "css.css_origin != extensions::mojom::CSSOrigin::kAuthor",
+                     "js.user_gesture != blink::mojom::UserActivationOption::kDoNotActivate"):
         if required not in native:
             problems.append("missing native script boundary " + required)
     for required in ('"uniqueContextId", uid', '"allowUnsafeEvalBlockedByCSP", false',
@@ -598,11 +639,26 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      'world.context.equals(mainContext)', '"Page.lifecycleEvent"',
                      'if (!policySupported) throw', 'params.put("contentSecurityPolicy", world.plan.csp)',
                      'first == 0 && !world.plan.main && world.plan.messaging',
-                     'if (!world.plan.messaging || world.plan.position() == 0)'):
+                     'if (!world.plan.messaging || !world.bound)',
+                     'if (!world.plan.messaging || world.plan.main || world.context == null',
+                     'if ("isolated".equals(task.kind)) bind(world)',
+                     'if (!world.plan.programmatic || world.pending != null)',
+                     '!mainLoader.equals(frame.get("loaderId"))',
+                     '!mainContext.equals(defaultContext(securityOrigin))',
+                     'checkDocument(world.requestDocument)', '"awaitPromise", last',
+                     'if (!createdSheets.contains(sheet))', '"force", true',
+                     '"inspector".equals(header.get("origin"))', '!added.contains(id)',
+                     'mainFrame.equals(header.get("frameId"))',
+                     'saved.generation != generation', 'saved.context.equals(c.get("uniqueId"))',
+                     'commit.state.saved.remove(world.id)', 'world.plan.restored != (target == null && commit.restored)',
+                     'params.force - BINDINGS: bool value expected'):
         if required not in host:
             problems.append("missing host script boundary " + required)
     bridge = (LOADER_JAVA / "host/HostTabBridge.java").read_text(encoding="utf-8")
     for required in ('"primaryMainDocumentElementAvailable", 0', 'commitOf(tab) != document',
+                     '"primaryMainFrameRenderProcessGone", 1', 'document.terminated = true',
+                     'state.history.activate(info.sawStart && info.activation',
+                     'state.history.remember(args[13], info.webContents, primary, commit)',
                      'OBSERVED_DOCUMENTS.get(param.thisObject)', 'document.element.observe()',
                      '"navigationEntryCommitted", 1', 'ENTRY_DETAILS.remove(param.args[0])',
                      'OBSERVED_DOCUMENTS.get(observer) != current', 'state.lastCommit != current',
@@ -611,6 +667,11 @@ def script_worlds_stay_scoped(g: Gates) -> None:
         if required not in bridge:
             problems.append("missing document element identity check " + required)
     history = (LOADER_JAVA / "host/ChildHistory.java").read_text(encoding="utf-8")
+    pages = (LOADER_JAVA / "host/PageHistory.java").read_text(encoding="utf-8")
+    for required in ("entry.page.get() == page", "entry.contents.get() == contents",
+                     "entry.frame.get() == frame", "if (!activation || page == null"):
+        if required not in pages:
+            problems.append("missing Page identity check " + required)
     for required in ('!main && !replaced && previous >= 0 && previous == recorded',
                      'live != null && primary.get() == live', 'current < count && current != previous'):
         if required not in history:

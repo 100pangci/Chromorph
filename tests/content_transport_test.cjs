@@ -20,11 +20,32 @@ function isolated(id, tabPorts = false, user = false, child = false) {
   assert.throws(() => bind(id, '', 'bad', tabPorts, user, !child), /Invalid content world/);
   assert.equal(bind(id, 'chrome-extension://' + id + '/', 'testEndpoint', tabPorts, user, child), true);
   assert.throws(() => bind(id, '', 'second', tabPorts, user, child), /Invalid content world/);
-  return {world, runtime: world.chrome.runtime, close: listeners.pagehide,
+  return {world, runtime: world.chrome.runtime,
+          close: (persisted = false) => listeners.pagehide({persisted, isTrusted: true}),
+          show: (isTrusted = true) => listeners.pageshow({persisted: true, isTrusted}),
           tick: events => JSON.parse(JSON.stringify(world.testEndpoint(events || [])))};
 }
 
 async function test() {
+  const cached = isolated('restored', true);
+  const old = cached.runtime.connect({name: 'old'});
+  let retired = 0;
+  old.onDisconnect.addListener(() => retired++);
+  cached.runtime.onMessage.addListener(() => {});
+  const waiting = cached.runtime.sendMessage('going away');
+  cached.close(true);
+  await assert.rejects(waiting, /unloaded/);
+  assert.equal(retired, 1);
+  cached.show(false);
+  assert.equal(cached.runtime.id, undefined);
+  cached.show();
+  assert.deepEqual(cached.tick(), []);
+  assert.equal(cached.runtime.id, 'restored');
+  assert.equal(cached.runtime.onMessage.hasListeners(), true);
+  assert.throws(() => old.postMessage('stale'), /disconnected/);
+  cached.close();
+  cached.show();
+  assert.equal(cached.runtime.id, undefined);
   const a = isolated('a'), b = isolated('b');
   assert.equal(a.runtime.id, 'a');
   const user = isolated('a', true, true);

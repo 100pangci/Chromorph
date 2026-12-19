@@ -130,12 +130,15 @@ public final class HostAttachment {
         Log.i(TAG, "CEM attachment: resolving host artifact identity");
         HostInterfaceResolver interfaceResolver = new HostInterfaceResolver(app);
         HostInterfaceManifest manifest = interfaceResolver.resolve();
-        sManifest = manifest;
         Log.i(TAG, "CEM host interfaces: " + (manifest == null ? "unavailable"
                 : manifest.describe()));
 
         HostIdentity identity = HostIdentityFactory.from(app, fingerprint, manifest);
         sIdentity = identity;
+        // The provider and live invocation must use the same verified
+        // manifest. A new process performs a fresh scan after an update.
+        final HostInterfaceManifest verified = identity.complete() ? manifest : null;
+        sManifest = verified;
 
         CapabilityRegistry registry = new CapabilityRegistry(null);
         CapabilityResolver resolver = new CapabilityResolver(registry);
@@ -148,7 +151,7 @@ public final class HostAttachment {
             @Override
             public JniZeroProvider.Result probe(String capabilityId) {
                 HostNativeProbe.LiveRead read = HostNativeProbe.probeLive(
-                        app, fingerprint, capabilityId);
+                        app, verified, capabilityId);
                 return new JniZeroProvider.Result(read.available, read.value,
                         read.detail);
             }
@@ -162,7 +165,7 @@ public final class HostAttachment {
                         read.facts);
             }
         };
-        resolver.addProvider(new JniZeroProvider("jni-zero", interfaceResolver,
+        resolver.addProvider(new JniZeroProvider("jni-zero", verified,
                 jniProbe));
         resolver.addProvider(new DexJavaProvider("dex-java", probeReport, dexProbe));
         resolver.addProvider(new CdpProvider("cdp"));

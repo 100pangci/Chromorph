@@ -12,7 +12,10 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import secrets
+import time
+import zipfile
 
 import cem_device as cd
 from check_phase86_profile import BASELINE, compare
@@ -20,7 +23,7 @@ import run_crx_package as package
 from run_direct_dual import ORIGINALS
 from run_dual_https import PublicDualTrial
 from run_package_ui import Trial, interaction
-from run_script_phases import identity
+from run_script_phases import PhaseTrial, identity, site
 
 INPUTS = cd.REPO_ROOT / 'artifacts/phase9-original-inputs.json'
 
@@ -38,7 +41,113 @@ class RetainedPage(PublicDualTrial):
         self.report.setdefault('observed_world_ids', []).append(sorted(owners))
 
 
+class HostPopupTrial(PhaseTrial):
+    """Check the normal Chrome scheme path in a dedicated WebContents.
+
+    A navigable target is necessary but insufficient to host an extension
+    view. No response override, extension code or fallback API is installed.
+    """
+    def probe(self, path, package):
+        if hashlib.sha256(path.read_bytes()).hexdigest() != package['sha256']:
+            raise cd.ProbeError('input digest mismatch')
+        with zipfile.ZipFile(path) as archive:
+            manifest = json.loads(archive.read('manifest.json'))
+            action = manifest.get('action', manifest.get('browser_action', {}))
+            relative = action.get('default_popup', '').lstrip('/')
+            if (manifest['version'] != package['version'] or
+                    not re.fullmatch(r'[A-Za-z0-9_./-]+', relative) or '..' in relative or
+                    relative not in archive.namelist()):
+                raise cd.ProbeError('unconfirmed popup resource')
+        extension = package['id']
+        if not re.fullmatch(r'[a-p]{32}', extension):
+            raise cd.ProbeError('invalid extension ID')
+        origin = 'chrome-extension://' + extension
+        url = origin + '/' + relative
+        result = dict(path=relative, original_resource=True, host_equivalence_verified=False)
+        with site(self.serial) as (self.base, dom, load, _, _):
+            dom.set()
+            load.set()
+            self.target = None
+            try:
+                self.open_test('popup-check')
+                target = self.target
+                root = self.frame()['id']
+                target.call('Runtime.enable')
+                response = target.call('Page.navigate', url=url)
+                error = response.get('errorText')
+                if error and re.fullmatch('net::ERR_[A-Z0-9_]+', error):
+                    result['navigation_error'] = error
+                deadline = time.monotonic() + 6
+                while time.monotonic() < deadline:
+                    frame = self.frame()
+                    if frame['loaderId'] != self.loader or error:
+                        break
+                    time.sleep(.15)
+                if root != frame['id']:
+                    raise cd.ProbeError('lost primary frame')
+                result.update(primary_frame_preserved=True,
+                              committed_new_loader=frame['loaderId'] != self.loader,
+                              requested_url=frame.get('url') == url,
+                              unreachable=frame.get('unreachableUrl') == url,
+                              extension_origin=frame.get('securityOrigin') == origin)
+                if (error or not result['committed_new_loader'] or not result['requested_url'] or
+                        not result['extension_origin'] or frame.get('unreachableUrl') or
+                        response.get('loaderId') != frame['loaderId']):
+                    result['outcome'] = 'no_verified_extension_document'
+                    return result
+                # Only observe after frame, loader, URL, origin and default
+                # context match. Do not copy stored values into the report.
+                worlds = [ctx for ctx in target.contexts.values() if ctx['origin'] == origin
+                          and ctx['auxData'].get('isDefault') and ctx['auxData'].get('frameId') == root]
+                if len(worlds) != 1:
+                    result['outcome'] = 'no_verified_default_context'
+                    return result
+                observation = target.call('Runtime.evaluate',
+                    uniqueContextId=worlds[0]['uniqueId'], awaitPromise=True,
+                    allowUnsafeEvalBlockedByCSP=False, returnByValue=True,
+                    expression="""(async () => {
+                      const id = location.hostname, api = globalThis.chrome;
+                      const identity = api?.runtime?.id === id;
+                      const fields = {identity, messaging: typeof api?.runtime?.sendMessage === 'function',
+                        storage: false, populated: !!document.body?.childElementCount};
+                      if (identity && api.storage?.local) {
+                        await api.storage.local.get([]);
+                        fields.storage = true;
+                      }
+                      return fields;
+                    })()""")
+                fields = observation.get('result', {}).get('value')
+                if (self.frame()['loaderId'] != frame['loaderId'] or not isinstance(fields, dict)
+                        or set(fields) != {'identity', 'messaging', 'storage', 'populated'}
+                        or not all(isinstance(x, bool) for x in fields.values())):
+                    raise cd.ProbeError('inconclusive extension document')
+                result.update(outcome='host_document_observed', observed=fields)
+                return result
+            finally:
+                if self.target:
+                    try:
+                        # Close only the dedicated target opened above.
+                        if self.target.ws:
+                            with self.target.http.open(
+                                    f'http://{self.target.host}/json/close/{self.target.target_id}',
+                                    timeout=5):
+                                pass
+                    finally:
+                        self.target.close()
+
+
+def popup_events(serial):
+    pid = cd.adb(serial, ['shell', 'pidof', cd.ENGINE_PACKAGE]).stdout.strip()
+    if not pid.isdecimal():
+        raise cd.ProbeError('no unique Runtime process')
+    logs = cd.adb(serial, ['shell', 'logcat', '-d', '--pid=' + pid, '-v', 'epoch',
+                           'chromium:I', '*:S']).stdout
+    return pid, {line.split()[0] for line in logs.splitlines()
+                 if 'Chromorph popup primary origin and renderer verified' in line}
+
+
 class Coexistence(Trial):
+    host_popup = False
     def __init__(self, serial, report, violentmonkey, ubol):
         super().__init__(serial, report)
         self.inputs = {'Violentmonkey': violentmonkey, 'uBlock Origin Lite': ubol}
@@ -73,6 +182,17 @@ class Coexistence(Trial):
             self.persisted(row['version'], timeout=35)
             self.step(name + ' installed')
         self.check_installed()
+        if self.host_popup:
+            self.probe_host()
+
+    def probe_host(self):
+        probes = self.report['host_popup'] = {}
+        for name, source in self.inputs.items():
+            self.report['id'] = self.added[name]['id']
+            self.persisted(self.added[name]['version'])
+            probes[name] = HostPopupTrial(self.serial, {}).probe(source, self.added[name])
+            self.step(name + ' host scheme observed')
+        del self.report['id']
 
     def check_installed(self):
         cd.force_stop(self.serial, cd.CHROME_PACKAGE)
@@ -104,9 +224,16 @@ class Coexistence(Trial):
                 self.menu()
                 row = self.find(lambda n: n['text'] in labels and n['class'].endswith('TextView'))
                 previous = package.popup_ids(self.serial)
+                if self.host_popup:
+                    owner, events = popup_events(self.serial)
                 self.tap(row)
                 popup, before, result = package.observe_action(self.serial, previous)
                 popups[name] = result
+                if self.host_popup:
+                    current, loaded = popup_events(self.serial)
+                    if current != owner or not loaded - events:
+                        raise cd.ProbeError('missing fresh Runtime popup origin and renderer proof')
+                    result['runtime_primary_verified'] = True
                 self.step(name + ' actionable popup')
                 cd.press_back(self.serial)
                 interaction.wait_log_after(self.serial, 'CEM popup surface detached: ' + popup,
@@ -132,13 +259,17 @@ def main():
     parser.add_argument('--violentmonkey', type=Path, required=True)
     parser.add_argument('--ubol', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--host-popup', action='store_true',
+                        help='Also check the real popup resource in a normal Chrome target.')
     args = parser.parse_args()
     serial = cd.device_serial(None)
     report = dict(schema='chromorph.original-coexistence/1', ok=False)
     try:
         cd.require_unlocked(serial)
         report.update(identity(serial))
-        Coexistence(serial, report, args.violentmonkey, args.ubol).run()
+        trial = Coexistence(serial, report, args.violentmonkey, args.ubol)
+        trial.host_popup = args.host_popup
+        trial.run()
         report['ok'] = True
     except Exception as exc:
         report['error'] = type(exc).__name__

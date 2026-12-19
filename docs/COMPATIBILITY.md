@@ -1,5 +1,37 @@
 # 扩展兼容性矩阵
 
+### Phase 9.7 宿主复用与升级
+
+[生产双包对照](../artifacts/official-chrome-phase9-runtime-reuse.json)覆盖 Android 17 arm64、Chrome 159.0.8154.107，两个软件包使用开发证书，均不可调试。
+
+| 项目 | 结论 | 范围 |
+|---|---|---|
+| 由 Chrome 自己渲染扩展 Popup | 仍缺少宿主连接 | 原包 Violentmonkey 2.50.0 和 uBlock Origin Lite 2026.1218.1630 的地址均未提交，未验证宿主内 API、输入和消息 |
+| Runtime 弹窗在 Chrome 内呈现 | 原包部分功能真机通过 | 同两款的独立渲染器、ProcessMap、扩展来源、可操作无障碍节点和关闭后继续浏览 |
+| 四包共存 | 有界复测通过 | 增装以上两个签名包，冷启动后两次公网 TLS 页面保留 Stylus 2.4.18 字距与 Dark Reader 4.9.135 配色 |
+| 升级后接口发现 | 同版本重启真机通过，跨版本未验收 | 3 个新会话匹配完整安装集，构建身份变化和旧会话拒绝有 JVM 测试 |
+| 动态注入与生命周期 | 签名夹具复测通过 | 两次执行与 CSS 撤销、跨进程和同进程树、主文档 BFCache 和两轮进程替换。14 份文档均未取得原生 document_start 时序 |
+
+[四款原包同配置复测](../artifacts/official-chrome-phase9-four-originals-reuse.json)使用原版管理页和编辑器。测试使用者输入了两份脚本，扩展包保持原样。
+
+| 原包 | 已观察到 | 限制 |
+|---|---|---|
+| Violentmonkey | 在原版编辑器新建并保存脚本。两组 GM_getValue 和 GM_setValue 在刷新和双进程重启后连续递增，六次 GM_xmlhttpRequest 的正文与 Chrome 直访相同。SPA 不重跑，排除页未见标记 | 观察到的用户脚本均晚于 load，未验证全套 run-at、编辑删除及所有站点权限组合 |
+| uBlock Origin Lite | 真实公网 HTTPS Fetch 在启用、停用、重新启用后依次取消、加载 10,474 字节、取消。控制资源三次均为 TLS 200 | 只计明确的客户端取消。analytics.js 普通网络错误不计入，未覆盖所有资源、规则与仲裁 |
+| Stylus 和 Dark Reader | 弹窗操作前后两个新 TLS 页面均为 7px 字距和动态暗色主题。单独三次新会话复测均验证两个隔离环境 | 冷启动首个文档曾三次未形成动态主题，仍有间歇风险 |
+
+### Phase 9 执行与恢复
+
+[Chrome 159 真机记录与失败对照](../artifacts/official-chrome-phase9-execution-lifecycle.json)使用生产双包和三个独立签名夹具。下表只说明夹具实际覆盖的范围。
+
+| 能力 | 已观测结果 | 边界 |
+|---|---|---|
+| scripting.executeScript | 初载和同址刷新通过。参数、两文件顺序、Promise 回传、消息往返、MAIN 无特权和 ISOLATED 独立状态符合预期 | 单一已验证主文档，显式站点权限。拒绝旧文档、未知框架及冲突目标。未验收广播、手势转发或 MV2 |
+| scripting.insertCSS / removeCSS | 内联样式重复插入，逐次撤销后文件样式仍在，撤销文件后两项计算值均恢复。无额外 style 节点 | 仅 AUTHOR。Blink 检查器样式表与扩展 InjectSheet 的层叠位置不同，未覆盖恢复后的旧样式表 |
+| BFCache 主文档 | pageshow.persisted 为真，Page、loader、documentId 和渲染宿主编号保持。原隔离上下文可再次消息往返与动态执行，无重复启动 | 同一会话与同一启用实例。未覆盖子帧、USER_SCRIPT 或旧 Port 复用 |
+| Renderer 重建 | 同一标签连续两次真实退出，Android 进程消失、V8 实例与文档变更、脚本各执行一次。原宿主进程未退出 | 专用隔离测试源。RenderProcessHost 编号可重用 |
+| 原生 document_start | 未通过。13 个非人为延迟首段脚本的文档均晚于网页，分段等待对照通过 | MAIN、ISOLATED、动态注册和嵌套 OOPIF 的成功不改变这一结论 |
+
 **工具栏**　在[双原包真机复测](../artifacts/official-chrome-phase9-toolbar-pins.json)中，Dark Reader 详情页的“在工具栏上显示”与扩展菜单固定操作双向联动。取消后只剩 Stylus，重新固定后恢复原顺序。停用时保留偏好并隐藏按钮。该结果覆盖有两个可用位置的实测窗口。空间不足时，溢出的固定项仍可从菜单打开。
 
 [最终双包回归](../artifacts/official-chrome-phase9-production-regression.json)另有两组独立结果。两个签名夹具的 block 与 allow 发生冲突时，两个方向都观察到 block 生效。未验证 redirect 或 modifyHeaders。真实商店分类页返回 TLS 1.3、200，页面看不到安装与完成接口。商店一键安装及自动更新未接入，继续使用本地签名 CRX3 经用户确认安装和更新。
@@ -11,7 +43,7 @@
 | all_frames、同进程及跨进程嵌套 | [签名夹具通过](../artifacts/official-chrome-phase9-frame-ports.json)。每类均验证五帧树和一次子树重载。主帧专用脚本未进入子帧 |
 | 定向消息及 Port | 校验 frameId、documentId、发送者、同 URL 兄弟隔离、错配拒收及旧端口断开。未覆盖广播和跨扩展消息 |
 | 原生 document_start | 未通过。两类树各 7 个独立文档，均晚于首段内联脚本 |
-| 不透明来源、BFCache、Renderer 重建 | 尚无本轮脚本执行验收。历史只读树查询不能证明脚本可运行 |
+| 不透明来源与子树恢复 | 未验收来源回退与 BFCache 子帧通道。主文档恢复见上表 |
 
 本文只记录**实际发生并被验证**的兼容性事实。安装成功不等于兼容；进入 registry 不等于可运行；夹具通过不等于第三方扩展可用。
 

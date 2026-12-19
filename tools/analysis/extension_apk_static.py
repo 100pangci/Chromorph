@@ -316,8 +316,16 @@ def optimized_layout(layout: dict, apk_size: int) -> bool:
     # Observed ARM64 pre-R8 artifact c6873d2. Keep a measurable guard
     # against silently packaging the unoptimized multidex closure again.
     dex = layout["dex"]
-    return (len(dex) == 1 and dex[0]["name"] == "classes.dex" and
-            0 < dex[0]["size"] < 23_139_012 and 0 < apk_size < 213_202_627)
+    if not (len(dex) == 1 and dex[0]["name"] == "classes.dex" and
+            0 < dex[0]["size"] < 23_139_012 and 0 < apk_size < 213_202_627):
+        return False
+    # Same-ABI comparison with the pre-9.7 production pair. Track the ELF
+    # independently so a smaller resource pack cannot mask a native regression.
+    for lib in layout.get("libraries", []):
+        if lib["name"].startswith("lib/arm64-v8a/") and (
+                apk_size >= 190_743_936 or not 0 < lib["size"] < 177_343_048):
+            return False
+    return True
 
 
 def display_path(path: Path) -> str:

@@ -201,6 +201,9 @@ public final class HostIdentity {
         }
 
         public Builder splitApk(String name, String sha256) {
+            if (splitApkSha256.containsKey(name) || "base.apk".equals(name)) {
+                return error("ambiguous split APK");
+            }
             this.splitApkSha256.put(name == null ? "" : name,
                     sha256 == null ? "" : sha256);
             return this;

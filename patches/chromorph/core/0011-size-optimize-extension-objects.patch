@@ -1,0 +1,60 @@
+--- a/extensions/BUILD.gn
++++ b/extensions/BUILD.gn
+@@ -26,4 +26,17 @@
+       "//extensions/common:export_impl",
+     ]
++  }
++}
++
++declare_args() {
++  # Private to the standalone extension APK. Never change shared engine
++  # compilation defaults or exported flags for downstream targets.
++  chromorph_extension_size = false
++}
++
++config("chromorph_extension_size") {
++  if (chromorph_extension_size && is_android && is_clang && !is_debug &&
++      current_toolchain == default_toolchain) {
++    cflags_cc = [ "-Oz" ]
+   }
+ }
+--- a/extensions/browser/BUILD.gn
++++ b/extensions/browser/BUILD.gn
+@@ -92,6 +92,7 @@
+ # different platforms).
+ # See also https://crbug.com/883570.
+ source_set("browser_sources") {
++  configs += [ "//extensions:chromorph_extension_size" ]
+   visibility = [ "./*" ]
+
+   sources = [
+--- a/extensions/common/BUILD.gn
++++ b/extensions/common/BUILD.gn
+@@ -275,6 +275,7 @@
+ # GetTrustedICAPublicKey in extensions/browser which isn't always linked
+ # in. TODO(brettw): This reverse dependency should be fixed.
+ static_library("common") {
++  configs += [ "//extensions:chromorph_extension_size" ]
+   sources = [
+     "alias.h",
+     "api/bluetooth/bluetooth_manifest_data.cc",
+--- a/extensions/common/api/BUILD.gn
++++ b/extensions/common/api/BUILD.gn
+@@ -52,6 +52,7 @@
+ }
+
+ generated_types("generated_api_types") {
++  configs = [ "//extensions:chromorph_extension_size" ]
+   sources = extensions_api_schema_files + extensions_types_only_schema_files
+   root_namespace = extensions_api_root_namespace
+   deps = [
+--- a/extensions/renderer/BUILD.gn
++++ b/extensions/renderer/BUILD.gn
+@@ -12,6 +12,7 @@
+ assert(!enable_extensions || enable_guest_view)
+
+ source_set("renderer") {
++  configs += [ "//extensions:chromorph_extension_size" ]
+   sources = [
+     "activity_log_converter_strategy.cc",
+     "activity_log_converter_strategy.h",

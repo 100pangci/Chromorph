@@ -35,6 +35,41 @@ GITILES = "https://chromium.googlesource.com/chromium/src/+/{commit}/{path}?form
 # (patch file, upstream path it edits, expected inserted token)
 CASES = [
     (
+        "patches/chromorph/core/0011-size-optimize-extension-objects.patch",
+        "extensions/BUILD.gn",
+        'config("chromorph_extension_size")',
+    ),
+    (
+        "patches/chromorph/core/0011-size-optimize-extension-objects.patch",
+        "extensions/browser/BUILD.gn",
+        '//extensions:chromorph_extension_size',
+    ),
+    (
+        "patches/chromorph/core/0011-size-optimize-extension-objects.patch",
+        "extensions/common/BUILD.gn",
+        '//extensions:chromorph_extension_size',
+    ),
+    (
+        "patches/chromorph/core/0011-size-optimize-extension-objects.patch",
+        "extensions/common/api/BUILD.gn",
+        '//extensions:chromorph_extension_size',
+    ),
+    (
+        "patches/chromorph/core/0011-size-optimize-extension-objects.patch",
+        "extensions/renderer/BUILD.gn",
+        '//extensions:chromorph_extension_size',
+    ),
+    (
+        "patches/chromorph/core/0010-external-scripting-executor.patch",
+        "extensions/browser/api/scripting/scripting_api.h",
+        "using ExternalScriptingExecutor = bool (*)(",
+    ),
+    (
+        "patches/chromorph/core/0010-external-scripting-executor.patch",
+        "extensions/browser/api/scripting/scripting_api.cc",
+        "void SetExternalScriptingExecutor(ExternalScriptingExecutor executor) {",
+    ),
+    (
         "patches/chromorph/core/0009-authenticated-child-frame-ports.patch",
         "extensions/browser/api/messaging/message_service.cc",
         "remote_frame->frame.parent_document_id.is_empty() ||",

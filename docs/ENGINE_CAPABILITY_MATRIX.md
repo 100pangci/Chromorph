@@ -1,12 +1,14 @@
 # 引擎能力矩阵（Chromium M159）
 
+**Phase 9.7 增量**　[同机真机记录](../artifacts/official-chrome-phase9-runtime-reuse.json)中，宿主普通 WebContents 无法提交两款原包的扩展来源。Runtime 的扩展渲染器与进程映射保留。宿主接口按当前安装集复核并随新进程重新发现。跨版本升级、宿主扩展绑定与原生首脚本前执行均未验收。
+
 **证据基线**：Chromium `159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`，本仓库 `upstream/chromium/src`。
 **方法**：逐 API 族读上游源码，定位“数据/决策在哪、必须执行在哪、宿主缺什么”，再与真机参考运行时已有的运行时证据对齐。除“运行时验证”一列外，本文条目均为源码级结论；源码级结论**不等于**已在官方 Chrome 上验证。
 **配套文档**：`docs/architecture/engine-host-graft.md`（Phase 7 边界规则）、`docs/architecture/phase8-extension-runtime.md`（Phase 8 当前架构与错配边界）、`docs/COMPATIBILITY.md`（当前兼容性）、`docs/NATIVE_FEASIBILITY.md`（路线判定）。
 
 **当前状态总览（2026-12-18）**：生产形态已转为独立扩展运行时 `org.chromorph.extension_runtime` + 鉴权 IPC，真机基线为官方 Chrome `159.0.8154.107`（源码锁定 `159.0.8154.58`）。Phase 8 已补上工具栏入口/扩展菜单/action 按钮与 badge（G6）、action popup 与管理页标签内容区（G7）、签名 CRX3 安装（G8）、管理页 IME/无障碍/文本选择（8.2）、主文档隔离内容脚本与同扩展双向消息（8.3）、扩展自有标签与并发消息（8.4）、大脚本分块与只读标签/窗口子集（8.5）、本地文件选择/权限确认/手动更新（8.6）。原版 Stylus 2.4.18 与 Dark Reader 4.9.135 仅有部分兼容证据。
 
-**仍未在原包/当前栈验证的能力**：`chrome.contextMenus`、`chrome.notifications`、`chrome.windows.create`、`chrome.webNavigation`、`chrome.scripting.executeScript`、动态 DNR、CWS/webstorePrivate/CWSInfoService、子框架注入与跨进程框架树、MAIN world、`document_idle` 等其他 `run_at`、跨扩展外部消息、完整编辑器选项以及其他第三方扩展。表格中标注为 Phase 7 历史/参考运行时基线的内容保留其当时结论，不应读作当前缺失。
+[Phase 9 生产双包实测](../artifacts/official-chrome-phase9-execution-lifecycle.json)覆盖单主文档 scripting、部分 AUTHOR CSS、BFCache 激活和 Renderer 重建。子帧、动态注册与 MAIN 的范围见[兼容性矩阵](COMPATIBILITY.md)。仍未验证原生先于首段脚本、任意多目标、跨扩展外部消息以及完整商店安装更新。
 
 **Phase 7.0 历史真机补充（2026-12-11）**：官方 Chrome `158.0.8127.107` +
 独立引擎 `org.cem.enginehost`（Chromium M159）完成了 M3–M9 验收：
@@ -74,8 +76,8 @@ loopback 请求上真实 block/allow/redirect（M8），页面经 native-app
 | `chrome.tabs` 事件（created/updated/removed/activated） | `host-state-sync`（跟踪）+ `engine-only`（分发） | `tabs_event_router.cc:242-252,254-272,311-366`；`tabs_event_router_platform_delegate_android.cc:33-44`（`kStandard TabModel`、同 Profile） | **已验证**：CDP 创建/激活/导航/关闭标签，SW 记录 created/activated/updated/removed，created 与 removed 的 numeric tab id 相同；事件桥 `windowId` 仍为 `-1`、`isWindowClosing` 为 `false`，`removeInfo` 字段不全 |
 | `chrome.windows` 状态（get/getAll/update/getCurrent/getLastFocused） | `host-state-sync` | `browser_extension_window_controller.cc:114-126,150-152,216-264`；`window_controller_list.cc:35-48,75-87`；`browser_window_features.cc:835-836` | Phase 8.2 已支持 `windows.getCurrent`、`windows.getLastFocused` 在唯一可确认的普通窗口上返回任务 ID；其余 windows 查询/update 未验证 |
 | `chrome.windows.create` | `host-action` | `windows_api.cc:601-624,713-717`（Android 仅 `TYPE_NORMAL`/`TYPE_POPUP`，异步回调） | 未验证 |
-| `chrome.scripting` 目标准入（`IsValidTabId` + `ScriptExecutor`） | `host-state-sync` | `extensions/browser/scripting_utils.cc:346-360`；`chrome_extensions_browser_client.cc:873-886`；`tab_helper.cc:86,92` | 参考运行时内可用；官方 Chrome 当前栈未验证 `chrome.scripting.executeScript`（`isolated world` 机制由 manifest `content_scripts` 路径验证） |
-| `chrome.scripting` isolated world 执行 | `host-renderer` | `scripting_utils.cc:470-500`；`api/scripting/scripting_api.cc:76-84,268-329`；`extensions/common/mojom/frame.mojom:44-82,117-118` | **未验证**：Phase 8.3 验证的是 manifest 声明的隔离 `content_scripts` 注入与同扩展消息，不是 `chrome.scripting.executeScript` API；子框架注入、其他 `run_at`、MAIN world、动态注册也未验收 |
+| `chrome.scripting` 目标准入（`IsValidTabId` + `ScriptExecutor`） | `host-state-sync` | `extensions/browser/scripting_utils.cc:346-360`；`chrome_extensions_browser_client.cc:873-886`；`tab_helper.cc:86,92` | 补丁 0010 委派到现有真实文档。上游权限复查与签名夹具的未知框架、冲突目标、旧文档拒绝通过 |
+| `chrome.scripting` isolated world 执行 | `host-renderer` | `scripting_utils.cc:470-500`；`api/scripting/scripting_api.cc:76-84,268-329`；`extensions/common/mojom/frame.mojom:44-82,117-118` | 已验证主框架函数与文件、MAIN 无扩展端点、隔离世界中的 Promise 回传和消息。未覆盖全帧广播与用户激活 |
 | `chrome.webNavigation` 事件数据 | 数据来源 `host-network`；成员关系 `host-state-sync` | `web_navigation_tab_observer.cc:64,92,183,272`；`web_navigation_api_helpers.cc:61-99,117-118`；`web_navigation_event_router.cc:58-110`（`TabModelListObserver`） | 未验证；Phase 8.3 仅实现 `webNavigation.getAllFrames` 的受限只读查询（单框架或已核实同进程子树），不含事件流 |
 | 事件分发层 1：`EventRouter` + `ProcessManager`（keyed services） | `engine-only` | `core_browser_context_keyed_service_factories.cc:56,74`；`event_router.cc:1378-1452`；`events/event_dispatch_helper.cc:194-244,278-345` | **已验证**：SW lazy listener 接收事件 |
 | 事件分发层 2：renderer listener 注册与 ProcessMap | `engine-only` | `event_router.cc:1454+`；`chrome_content_browser_client_extensions_part.cc:769,819`；`renderer_startup_helper.cc:321,411`；`process_manager.cc:183-204` | 参考运行时内可用 |

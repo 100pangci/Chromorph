@@ -1,0 +1,1380 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "ace497517e6d89bff69d5492c5b669e9be114341",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "592ade50f47b9b1821aa831386b069a16d1bcb63c893bd3daf9ca1732648b61f",
+  "runtime_sha256": "8efbab8a4afbc7e20359b2aa9317ef55b168a4b22bd7fb9e698a4708fd50f962",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 190350720,
+      "sha256": "8efbab8a4afbc7e20359b2aa9317ef55b168a4b22bd7fb9e698a4708fd50f962",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "72851890166cfbcb"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "8efbab8a4afbc7e20359b2aa9317ef55b168a4b22bd7fb9e698a4708fd50f962"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 556298,
+      "sha256": "592ade50f47b9b1821aa831386b069a16d1bcb63c893bd3daf9ca1732648b61f",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "toolbar invalidation follows the pinned profile list": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "DNR requires a verified regular target, request identity and native policy": true,
+    "window and extension access queries require upstream policy": true,
+    "extension views use native renderer hooks and typed WebContents": true,
+    "extension renderer identity comes from the linked Chromium embedder": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17838 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "localized_accept_languages": true,
+    "java_classes": true,
+    "optimized_apk_layout": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "trial": {
+    "ok": true,
+    "id": "nhlpiangclljbhjcnjgljphkibpjfpoj",
+    "signed_packages": {
+      "1.0": "601645e015ac6bf894580af37fc7c2e0e50c38e3874b8e09224db316b051bd9d"
+    },
+    "steps": [
+      "three process-cold starts and idle PSS sampled",
+      "OOPIF tree and replacement verified",
+      "same-process tree and replacement verified"
+    ],
+    "trees": [
+      {
+        "remote": true,
+        "distinct_documents": 7,
+        "retired": 2,
+        "first_inline_saw_extension": 0,
+        "orders": {
+          "first,dom,start,end,load,idle,": 1,
+          "first,dom,load,start,end,idle,": 6
+        }
+      },
+      {
+        "remote": false,
+        "distinct_documents": 7,
+        "retired": 2,
+        "first_inline_saw_extension": 0,
+        "orders": {
+          "first,dom,load,start,end,idle,": 7
+        }
+      }
+    ],
+    "cost": {
+      "apk_directory_kib": 186134,
+      "cold": [
+        {
+          "session_observed_ms": 1187,
+          "runtime_pss_kib": 57883,
+          "stable_processes": {
+            "chrome": {
+              "count": 1,
+              "pss_kib": 184907
+            },
+            "runtime": {
+              "count": 1,
+              "pss_kib": 57883
+            },
+            "other_child": {
+              "count": 1,
+              "pss_kib": 42057
+            },
+            "zygote": {
+              "count": 1,
+              "pss_kib": 3487
+            },
+            "sandbox": {
+              "count": 1,
+              "pss_kib": 89084
+            }
+          },
+          "active_session_and_apks_matched": true
+        },
+        {
+          "session_observed_ms": 1281,
+          "runtime_pss_kib": 58536,
+          "stable_processes": {
+            "chrome": {
+              "count": 1,
+              "pss_kib": 186009
+            },
+            "runtime": {
+              "count": 1,
+              "pss_kib": 58536
+            },
+            "other_child": {
+              "count": 1,
+              "pss_kib": 42551
+            },
+            "zygote": {
+              "count": 1,
+              "pss_kib": 3483
+            },
+            "sandbox": {
+              "count": 1,
+              "pss_kib": 89202
+            }
+          },
+          "active_session_and_apks_matched": true
+        },
+        {
+          "session_observed_ms": 1328,
+          "runtime_pss_kib": 57448,
+          "stable_processes": {
+            "chrome": {
+              "count": 1,
+              "pss_kib": 183512
+            },
+            "runtime": {
+              "count": 1,
+              "pss_kib": 57448
+            },
+            "other_child": {
+              "count": 1,
+              "pss_kib": 42067
+            },
+            "zygote": {
+              "count": 1,
+              "pss_kib": 3512
+            },
+            "sandbox": {
+              "count": 1,
+              "pss_kib": 89653
+            }
+          },
+          "active_session_and_apks_matched": true
+        }
+      ],
+      "pss_source": "smaps_rollup.Pss",
+      "idle_seconds": 4,
+      "content_worker_echo_ms": [
+        136.78,
+        138.18,
+        132.31,
+        134.54,
+        133.2,
+        128.76,
+        130.09,
+        140.04,
+        130.4,
+        137.27,
+        129.7,
+        135.25
+      ],
+      "medians": {
+        "host_launch_to_session_observed_ms": 1281,
+        "content_worker_echo_ms": 133.87,
+        "pss_kib": {
+          "chrome": 184907,
+          "runtime": 57883,
+          "other_child": 42067,
+          "zygote": 3487,
+          "sandbox": 89202
+        },
+        "runtime_with_children_pss_kib": 192680
+      }
+    },
+    "observed_host": {
+      "version_code": 815410704,
+      "native_build_id": "1291ae5a10324018e84b8c302bb0bef26c29a813",
+      "process_abi": "arm64-v8a",
+      "signer_sha256": "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83",
+      "resolver_version": 3
+    }
+  },
+  "coexistence": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2.50.0 enabled",
+      "Violentmonkey installed",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2026.1218.1630 enabled",
+      "uBlock Origin Lite installed",
+      "persisted 2.4.18 enabled",
+      "persisted 4.9.135 enabled",
+      "persisted 2.50.0 enabled",
+      "persisted 2026.1218.1630 enabled",
+      "four enabled preferences after cold start",
+      "retained style and theme on public HTTPS",
+      "toolbar",
+      "Violentmonkey actionable popup",
+      "toolbar",
+      "uBlock Origin Lite actionable popup",
+      "fresh HTTPS document after both popups",
+      "persisted 2.50.0 enabled",
+      "Violentmonkey host scheme observed",
+      "persisted 2026.1218.1630 enabled",
+      "uBlock Origin Lite host scheme observed"
+    ],
+    "retained": [
+      {
+        "name": "Stylus",
+        "version": "2.4.18",
+        "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+        "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+      },
+      {
+        "name": "Dark Reader",
+        "version": "4.9.135",
+        "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+        "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+      }
+    ],
+    "installed_inputs": {
+      "Violentmonkey": {
+        "id": "jinjaccalgkegednnccohejagnlnfdag",
+        "version": "2.50.0",
+        "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+      },
+      "uBlock Origin Lite": {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "version": "2026.1218.1630",
+        "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+      }
+    },
+    "signed_packages": {
+      "Violentmonkey": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+      "uBlock Origin Lite": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+    },
+    "public": {
+      "companion_ids": [
+        "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+      ],
+      "additional_ids": [
+        "jinjaccalgkegednnccohejagnlnfdag",
+        "ddkjiahejlhfcafbddmgiahcphecmpfh"
+      ],
+      "observed": [],
+      "child_frame": false,
+      "samples": [
+        {
+          "step": "initial",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "after_popups",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        }
+      ],
+      "isolated_documents": 2,
+      "site": "https://www.iana.org/help/example-domains",
+      "tls": "TLS 1.3",
+      "security_state": "secure",
+      "status": 200,
+      "observed_world_ids": [
+        [
+          "clngdbkpkpeebahjckkjfobafhncgmne",
+          "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ],
+        [
+          "clngdbkpkpeebahjckkjfobafhncgmne",
+          "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ]
+      ]
+    },
+    "popups": {
+      "Violentmonkey": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 26,
+        "clickable_nodes": 9,
+        "runtime_primary_verified": true
+      },
+      "uBlock Origin Lite": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 26,
+        "clickable_nodes": 6,
+        "runtime_primary_verified": true
+      }
+    },
+    "host_popup": {
+      "Violentmonkey": {
+        "path": "popup/index.html",
+        "original_resource": true,
+        "host_equivalence_verified": false,
+        "navigation_error": "net::ERR_ABORTED",
+        "primary_frame_preserved": true,
+        "committed_new_loader": false,
+        "requested_url": false,
+        "unreachable": false,
+        "extension_origin": false,
+        "outcome": "no_verified_extension_document"
+      },
+      "uBlock Origin Lite": {
+        "path": "popup.html",
+        "original_resource": true,
+        "host_equivalence_verified": false,
+        "navigation_error": "net::ERR_ABORTED",
+        "primary_frame_preserved": true,
+        "committed_new_loader": false,
+        "requested_url": false,
+        "unreachable": false,
+        "extension_origin": false,
+        "outcome": "no_verified_extension_document"
+      }
+    }
+  },
+  "injection": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 1.0 enabled"
+    ],
+    "id": "mlopggjmbpnekdncdiemkgggommoffmb",
+    "signed_packages": {
+      "1.0": "f8b13049d58df821c6765eafa3893bcbaeaca28dd241e328a09f83c9f2d5270a"
+    },
+    "injections": [
+      {
+        "trace": {
+          "unknownFrame": true,
+          "conflict": true,
+          "isolated": {
+            "api": true,
+            "sum": 22
+          },
+          "main": {
+            "api": false,
+            "leaked": false
+          },
+          "files": 42,
+          "message": true,
+          "before": [
+            "",
+            ""
+          ],
+          "added": [
+            "injected",
+            "installed"
+          ],
+          "oneLeft": [
+            "injected",
+            "installed"
+          ],
+          "fileOnly": [
+            "",
+            "installed"
+          ],
+          "after": [
+            "",
+            ""
+          ]
+        },
+        "complete": true,
+        "main": true,
+        "misrouted": false,
+        "leaked": false,
+        "addedNodes": 0
+      },
+      {
+        "trace": {
+          "stale": true,
+          "unknownFrame": true,
+          "conflict": true,
+          "isolated": {
+            "api": true,
+            "sum": 22
+          },
+          "main": {
+            "api": false,
+            "leaked": false
+          },
+          "files": 42,
+          "message": true,
+          "before": [
+            "",
+            ""
+          ],
+          "added": [
+            "injected",
+            "installed"
+          ],
+          "oneLeft": [
+            "injected",
+            "installed"
+          ],
+          "fileOnly": [
+            "",
+            "installed"
+          ],
+          "after": [
+            "",
+            ""
+          ]
+        },
+        "complete": true,
+        "main": true,
+        "misrouted": false,
+        "leaked": false,
+        "addedNodes": 0
+      }
+    ]
+  },
+  "bfcache_and_renderer": {
+    "ok": true,
+    "id": "agdmnpjddlabeepbpofpiabnkibebbhn",
+    "signed_packages": {
+      "1.0": "1c768af856703d85eaf1183e9a8ea5dee6ac62c54621e00549e51fb56b42a797"
+    },
+    "steps": [],
+    "lifecycle": {
+      "start": {
+        "shown": 1,
+        "starts": 1,
+        "persisted": false,
+        "early": false,
+        "message_and_injection": true
+      },
+      "navigate": {
+        "shown": 1,
+        "starts": 1,
+        "persisted": false,
+        "early": false,
+        "message_and_injection": true
+      },
+      "back": {
+        "shown": 2,
+        "starts": 1,
+        "persisted": true,
+        "early": false,
+        "message_and_injection": true
+      },
+      "reload": {
+        "shown": 1,
+        "starts": 1,
+        "persisted": false,
+        "early": false,
+        "message_and_injection": true
+      },
+      "before_exit": {
+        "shown": 1,
+        "starts": 1,
+        "persisted": false,
+        "early": false,
+        "message_and_injection": true
+      },
+      "rebuilt": {
+        "shown": 1,
+        "starts": 1,
+        "persisted": false,
+        "early": false,
+        "message_and_injection": true
+      },
+      "rebuilt_again": {
+        "shown": 1,
+        "starts": 1,
+        "persisted": false,
+        "early": false,
+        "message_and_injection": true
+      }
+    },
+    "identity": {
+      "back_same_page": true,
+      "back_same_loader": true,
+      "back_same_document": true,
+      "back_same_renderer": true,
+      "same_tab": true,
+      "new_documents": true,
+      "reload_replaced": true
+    },
+    "renderer": {
+      "distinct_android_renderers": true,
+      "cycles": [
+        {
+          "exit_event": true,
+          "android_process_gone": true,
+          "isolated_single_frame_origin": true,
+          "new_isolate": true,
+          "host_preserved": true,
+          "same_tab": true,
+          "new_document": true,
+          "new_loader": true,
+          "executed_once": true,
+          "render_process_host_reused": true
+        },
+        {
+          "exit_event": true,
+          "android_process_gone": true,
+          "isolated_single_frame_origin": true,
+          "new_isolate": true,
+          "host_preserved": true,
+          "same_tab": true,
+          "new_document": true,
+          "new_loader": true,
+          "executed_once": true,
+          "render_process_host_reused": true
+        }
+      ]
+    }
+  },
+  "toolbar": {
+    "ok": true,
+    "steps": [
+      "toolbar",
+      "management",
+      "detail opened",
+      "detail unpin",
+      "detail pin",
+      "toolbar",
+      "menu unpin",
+      "toolbar",
+      "menu pin",
+      "persisted 4.9.135 disabled",
+      "disabled",
+      "persisted 4.9.135 enabled",
+      "reenabled",
+      "cold restore"
+    ],
+    "observed": [
+      {
+        "action": "detail opened",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": true,
+        "observed_ms": 265
+      },
+      {
+        "action": "detail unpin",
+        "visible": [
+          "Stylus"
+        ],
+        "persisted": [
+          "Stylus"
+        ],
+        "detail_checked": false,
+        "observed_ms": 531
+      },
+      {
+        "action": "detail pin",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": true,
+        "observed_ms": 469
+      },
+      {
+        "action": "menu unpin",
+        "visible": [
+          "Stylus"
+        ],
+        "persisted": [
+          "Stylus"
+        ],
+        "detail_checked": false,
+        "observed_ms": 719
+      },
+      {
+        "action": "menu pin",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": true,
+        "observed_ms": 766
+      },
+      {
+        "action": "disabled",
+        "visible": [
+          "Stylus"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": null,
+        "observed_ms": 172
+      },
+      {
+        "action": "reenabled",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": null,
+        "observed_ms": 234
+      },
+      {
+        "action": "cold restore",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": null,
+        "observed_ms": 250
+      }
+    ],
+    "inputs": [
+      {
+        "name": "Stylus",
+        "version": "2.4.18",
+        "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+        "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+      },
+      {
+        "name": "Dark Reader",
+        "version": "4.9.135",
+        "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+        "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+      }
+    ],
+    "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+  },
+  "footprint": {
+    "bytes": 190350720,
+    "sha256": "8efbab8a4afbc7e20359b2aa9317ef55b168a4b22bd7fb9e698a4708fd50f962",
+    "stored_bytes": {
+      "other": 79128,
+      "pak": 2430433,
+      "icu": 9121744,
+      "dex": 1357996,
+      "native": 176949832,
+      "android_resources": 401183,
+      "container": 10404
+    },
+    "dex": {
+      "classes.dex": {
+        "method_ids": 8920,
+        "class_defs": 2086
+      }
+    },
+    "packs": {
+      "assets/chromorph_extension_runtime.pak": 1655705,
+      "assets/chromorph_strings_zh-CN.pak": 389532,
+      "assets/chromorph_strings_zh-TW.pak": 385196
+    },
+    "elf_sections": {
+      ".text": 157461636,
+      ".rodata": 15633059,
+      ".data.rel.ro": 2819624,
+      ".data": 474384
+    },
+    "mapped_input_bytes": {
+      "third_party/blink": 45950141,
+      "v8": 23947788,
+      "content": 12493746,
+      "net": 6463047,
+      "skia": 5674234,
+      "third_party/dawn": 5659962,
+      "services": 5139828,
+      "third_party/webrtc": 5001688,
+      "third_party/angle": 4983738,
+      "components": 4358302,
+      "third_party/rust": 3783302,
+      "media": 3294482,
+      "extensions": 3026741,
+      "third_party/tflite": 2531885,
+      "gpu": 2530897,
+      "third_party/icu": 2361608,
+      "cc": 2160416,
+      "ui": 1978831,
+      "third_party/perfetto": 1885779,
+      "base": 1820867,
+      "third_party/libaom": 1682837,
+      "third_party/harfbuzz": 1584696,
+      "third_party/ffmpeg": 1362423,
+      "third_party/boringssl": 1257705,
+      "third_party/spirv-tools": 1080863,
+      "third_party/libvpx": 1022680,
+      "engine": 449558
+    },
+    "gn_components": {
+      "third_party/devtools-frontend": 3782,
+      "components": 2331,
+      "services": 1753,
+      "third_party/perfetto": 1541,
+      "ui": 1082,
+      "third_party/blink": 837,
+      "third_party/webrtc": 773,
+      "base": 696,
+      "third_party/abseil-cpp": 543,
+      "third_party/androidx": 530,
+      "media": 469,
+      "content": 386,
+      "third_party/rust": 323,
+      "third_party/xnnpack": 264,
+      "build": 248,
+      "third_party/android_deps": 209,
+      "gpu": 187,
+      "device": 136
+    }
+  },
+  "before": {
+    "source_revision": "1fa2481c25621b95eac9823995a3298ade8f03fe",
+    "chrome": "159.0.8154.107",
+    "chrome_apks": {
+      "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+      "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+      "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+      "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+      "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+      "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+    },
+    "android": "17",
+    "abi": "arm64-v8a",
+    "loader_sha256": "1e4e6ad71b9ca348f544b3b6257b4bc7a3b59c28aa597b1174aa2ba2b27bfa13",
+    "runtime_sha256": "403e9fb546f7f3691d205c855f7a1661bc1e7f507b145b27fccfd383edf094e7",
+    "production_build_revision": "573525826d9745896edaae7283b4b8a72c653da3",
+    "pair": {
+      "runtime": {
+        "package": "org.chromorph.extension_runtime",
+        "version_code": "4718593",
+        "version_name": "0.9.0-alpha.1",
+        "debuggable": false,
+        "launchable_activity": false,
+        "bytes": 190743936,
+        "sha256": "403e9fb546f7f3691d205c855f7a1661bc1e7f507b145b27fccfd383edf094e7",
+        "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+        "schemes": [
+          "v2"
+        ],
+        "elf_build_ids": {
+          "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "c485ecb6a0f4341b"
+        }
+      },
+      "binding": {
+        "package": "org.chromorph.extension_runtime",
+        "action": "org.chromorph.extension_runtime.IPC",
+        "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+        "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+        "protocol_version": "1",
+        "runtime_sha256": "403e9fb546f7f3691d205c855f7a1661bc1e7f507b145b27fccfd383edf094e7"
+      },
+      "loader": {
+        "package": "org.cem.loader",
+        "version_code": "4718593",
+        "version_name": "0.9.0-alpha.1",
+        "debuggable": false,
+        "launchable_activity": false,
+        "bytes": 556298,
+        "sha256": "1e4e6ad71b9ca348f544b3b6257b4bc7a3b59c28aa597b1174aa2ba2b27bfa13",
+        "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+        "schemes": [
+          "v3"
+        ],
+        "elf_build_ids": {
+          "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+          "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+        }
+      }
+    },
+    "trial": {
+      "ok": true,
+      "id": "nhlpiangclljbhjcnjgljphkibpjfpoj",
+      "signed_packages": {
+        "1.0": "601645e015ac6bf894580af37fc7c2e0e50c38e3874b8e09224db316b051bd9d"
+      },
+      "steps": [
+        "three process-cold starts and idle PSS sampled",
+        "OOPIF tree and replacement verified",
+        "same-process tree and replacement verified"
+      ],
+      "trees": [
+        {
+          "remote": true,
+          "distinct_documents": 7,
+          "retired": 2,
+          "first_inline_saw_extension": 0,
+          "orders": {
+            "first,dom,start,end,load,idle,": 1,
+            "first,dom,load,start,end,idle,": 6
+          }
+        },
+        {
+          "remote": false,
+          "distinct_documents": 7,
+          "retired": 2,
+          "first_inline_saw_extension": 0,
+          "orders": {
+            "first,dom,start,load,end,idle,": 1,
+            "first,dom,load,start,end,idle,": 6
+          }
+        }
+      ],
+      "cost": {
+        "apk_directory_kib": 186518,
+        "cold": [
+          {
+            "session_observed_ms": 1218,
+            "runtime_pss_kib": 59164,
+            "stable_processes": {
+              "chrome": {
+                "count": 1,
+                "pss_kib": 185233
+              },
+              "runtime": {
+                "count": 1,
+                "pss_kib": 59164
+              },
+              "other_child": {
+                "count": 1,
+                "pss_kib": 42201
+              },
+              "zygote": {
+                "count": 1,
+                "pss_kib": 3508
+              },
+              "sandbox": {
+                "count": 1,
+                "pss_kib": 89113
+              }
+            }
+          },
+          {
+            "session_observed_ms": 1391,
+            "runtime_pss_kib": 59126,
+            "stable_processes": {
+              "chrome": {
+                "count": 1,
+                "pss_kib": 189920
+              },
+              "runtime": {
+                "count": 1,
+                "pss_kib": 59126
+              },
+              "other_child": {
+                "count": 1,
+                "pss_kib": 42417
+              },
+              "zygote": {
+                "count": 1,
+                "pss_kib": 3482
+              },
+              "sandbox": {
+                "count": 1,
+                "pss_kib": 89504
+              }
+            }
+          },
+          {
+            "session_observed_ms": 1563,
+            "runtime_pss_kib": 59372,
+            "stable_processes": {
+              "chrome": {
+                "count": 1,
+                "pss_kib": 190178
+              },
+              "runtime": {
+                "count": 1,
+                "pss_kib": 59372
+              },
+              "other_child": {
+                "count": 1,
+                "pss_kib": 42049
+              },
+              "zygote": {
+                "count": 1,
+                "pss_kib": 3461
+              },
+              "sandbox": {
+                "count": 1,
+                "pss_kib": 89422
+              }
+            }
+          }
+        ],
+        "pss_source": "smaps_rollup.Pss",
+        "idle_seconds": 4,
+        "content_worker_echo_ms": [
+          144.59,
+          132.48,
+          133.71,
+          121.97,
+          134.8,
+          129.69,
+          142.64,
+          129.36,
+          134.63,
+          133.69,
+          135.5,
+          132.8
+        ],
+        "medians": {
+          "host_launch_to_session_observed_ms": 1391,
+          "content_worker_echo_ms": 133.7,
+          "pss_kib": {
+            "chrome": 189920,
+            "runtime": 59164,
+            "other_child": 42201,
+            "zygote": 3482,
+            "sandbox": 89422
+          },
+          "runtime_with_children_pss_kib": 194304
+        }
+      }
+    },
+    "coexistence": {
+      "ok": true,
+      "steps": [
+        "connected",
+        "toolbar",
+        "menu",
+        "picker",
+        "prompt",
+        "permission warning",
+        "confirmed identity",
+        "approved",
+        "persisted 2.50.0 enabled",
+        "Violentmonkey installed",
+        "toolbar",
+        "menu",
+        "picker",
+        "prompt",
+        "permission warning",
+        "confirmed identity",
+        "approved",
+        "persisted 2026.1218.1630 enabled",
+        "uBlock Origin Lite installed",
+        "persisted 2.4.18 enabled",
+        "persisted 4.9.135 enabled",
+        "persisted 2.50.0 enabled",
+        "persisted 2026.1218.1630 enabled",
+        "four enabled preferences after cold start",
+        "retained style and theme on public HTTPS",
+        "toolbar",
+        "Violentmonkey actionable popup",
+        "toolbar",
+        "uBlock Origin Lite actionable popup",
+        "fresh HTTPS document after both popups",
+        "persisted 2.50.0 enabled",
+        "Violentmonkey host scheme observed",
+        "persisted 2026.1218.1630 enabled",
+        "uBlock Origin Lite host scheme observed"
+      ],
+      "retained": [
+        {
+          "name": "Stylus",
+          "version": "2.4.18",
+          "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+          "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+        },
+        {
+          "name": "Dark Reader",
+          "version": "4.9.135",
+          "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+          "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+        }
+      ],
+      "installed_inputs": {
+        "Violentmonkey": {
+          "id": "jinjaccalgkegednnccohejagnlnfdag",
+          "version": "2.50.0",
+          "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+        },
+        "uBlock Origin Lite": {
+          "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "version": "2026.1218.1630",
+          "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+        }
+      },
+      "signed_packages": {
+        "Violentmonkey": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+        "uBlock Origin Lite": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+      },
+      "public": {
+        "companion_ids": [
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ],
+        "additional_ids": [
+          "jinjaccalgkegednnccohejagnlnfdag",
+          "ddkjiahejlhfcafbddmgiahcphecmpfh"
+        ],
+        "observed": [],
+        "child_frame": false,
+        "samples": [
+          {
+            "step": "initial",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(232, 230, 227)",
+            "background": "rgb(24, 26, 27)",
+            "dynamic": true,
+            "styles": 10,
+            "letter_spacing": "7px"
+          },
+          {
+            "step": "after_popups",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(232, 230, 227)",
+            "background": "rgb(24, 26, 27)",
+            "dynamic": true,
+            "styles": 10,
+            "letter_spacing": "7px"
+          }
+        ],
+        "isolated_documents": 2,
+        "site": "https://www.iana.org/help/example-domains",
+        "tls": "TLS 1.3",
+        "security_state": "secure",
+        "status": 200,
+        "observed_world_ids": [
+          [
+            "clngdbkpkpeebahjckkjfobafhncgmne",
+            "ddkjiahejlhfcafbddmgiahcphecmpfh",
+            "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+          ],
+          [
+            "clngdbkpkpeebahjckkjfobafhncgmne",
+            "ddkjiahejlhfcafbddmgiahcphecmpfh",
+            "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+          ]
+        ]
+      },
+      "popups": {
+        "Violentmonkey": {
+          "ok": true,
+          "surface": true,
+          "ax_nodes": 26,
+          "clickable_nodes": 9
+        },
+        "uBlock Origin Lite": {
+          "ok": true,
+          "surface": true,
+          "ax_nodes": 26,
+          "clickable_nodes": 6
+        }
+      },
+      "host_popup": {
+        "Violentmonkey": {
+          "path": "popup/index.html",
+          "original_resource": true,
+          "host_equivalence_verified": false,
+          "navigation_error": "net::ERR_ABORTED",
+          "primary_frame_preserved": true,
+          "committed_new_loader": false,
+          "requested_url": false,
+          "unreachable": false,
+          "extension_origin": false,
+          "outcome": "no_verified_extension_document"
+        },
+        "uBlock Origin Lite": {
+          "path": "popup.html",
+          "original_resource": true,
+          "host_equivalence_verified": false,
+          "navigation_error": "net::ERR_ABORTED",
+          "primary_frame_preserved": true,
+          "committed_new_loader": false,
+          "requested_url": false,
+          "unreachable": false,
+          "extension_origin": false,
+          "outcome": "no_verified_extension_document"
+        }
+      }
+    },
+    "footprint": {
+      "bytes": 190743936,
+      "sha256": "403e9fb546f7f3691d205c855f7a1661bc1e7f507b145b27fccfd383edf094e7",
+      "stored_bytes": {
+        "other": 79128,
+        "pak": 2430433,
+        "icu": 9121744,
+        "dex": 1357996,
+        "native": 177343048,
+        "android_resources": 401183,
+        "container": 10404
+      },
+      "dex": {
+        "classes.dex": {
+          "method_ids": 8920,
+          "class_defs": 2086
+        }
+      },
+      "packs": {
+        "assets/chromorph_extension_runtime.pak": 1655705,
+        "assets/chromorph_strings_zh-CN.pak": 389532,
+        "assets/chromorph_strings_zh-TW.pak": 385196
+      },
+      "elf_sections": {
+        ".text": 157886876,
+        ".rodata": 15628131,
+        ".data.rel.ro": 2820728,
+        ".data": 474384
+      },
+      "mapped_input_bytes": {
+        "third_party/blink": 45948670,
+        "v8": 23947672,
+        "content": 12484494,
+        "net": 6458510,
+        "skia": 5673930,
+        "third_party/dawn": 5659338,
+        "services": 5139288,
+        "third_party/webrtc": 4999980,
+        "third_party/angle": 4982986,
+        "components": 4356435,
+        "third_party/rust": 3783302,
+        "extensions": 3428736,
+        "media": 3287390,
+        "third_party/tflite": 2530769,
+        "gpu": 2529753,
+        "third_party/icu": 2361608,
+        "cc": 2159632,
+        "ui": 1978891,
+        "third_party/perfetto": 1883135,
+        "base": 1819755,
+        "third_party/libaom": 1682849,
+        "third_party/harfbuzz": 1584696,
+        "third_party/ffmpeg": 1362423,
+        "third_party/boringssl": 1257841,
+        "third_party/spirv-tools": 1080863,
+        "third_party/libvpx": 1022680,
+        "engine": 502631
+      },
+      "gn_components": {
+        "third_party/devtools-frontend": 3782,
+        "components": 2331,
+        "services": 1753,
+        "third_party/perfetto": 1541,
+        "ui": 1082,
+        "third_party/blink": 837,
+        "third_party/webrtc": 773,
+        "base": 696,
+        "third_party/abseil-cpp": 543,
+        "third_party/androidx": 530,
+        "media": 469,
+        "content": 386,
+        "third_party/rust": 323,
+        "third_party/xnnpack": 264,
+        "build": 248,
+        "third_party/android_deps": 209,
+        "gpu": 187,
+        "device": 136
+      }
+    }
+  },
+  "first_build_only": {
+    "footprint": {
+      "bytes": 190743936,
+      "sha256": "2049aa00647cad4024e12d2bcbb0b9ba64c5e2efa28fcc0bae7b558bc365d79b",
+      "stored_bytes": {
+        "other": 79128,
+        "pak": 2430433,
+        "icu": 9121744,
+        "dex": 1357996,
+        "native": 177343048,
+        "android_resources": 401183,
+        "container": 10404
+      },
+      "dex": {
+        "classes.dex": {
+          "method_ids": 8920,
+          "class_defs": 2086
+        }
+      },
+      "packs": {
+        "assets/chromorph_extension_runtime.pak": 1655705,
+        "assets/chromorph_strings_zh-CN.pak": 389532,
+        "assets/chromorph_strings_zh-TW.pak": 385196
+      },
+      "elf_sections": {
+        ".text": 157840468,
+        ".rodata": 15628899,
+        ".data.rel.ro": 2820952,
+        ".data": 474384
+      },
+      "mapped_input_bytes": {
+        "third_party/blink": 45949338,
+        "v8": 23947616,
+        "content": 12486042,
+        "net": 6459499,
+        "skia": 5673906,
+        "third_party/dawn": 5659262,
+        "services": 5139724,
+        "third_party/webrtc": 5000264,
+        "third_party/angle": 4983614,
+        "components": 4356702,
+        "third_party/rust": 3783302,
+        "extensions": 3429419,
+        "media": 3291454,
+        "third_party/tflite": 2530769,
+        "gpu": 2529753,
+        "third_party/icu": 2361608,
+        "cc": 2159632,
+        "ui": 1979027,
+        "third_party/perfetto": 1884295,
+        "base": 1820131,
+        "third_party/libaom": 1682849,
+        "third_party/harfbuzz": 1584696,
+        "third_party/ffmpeg": 1362423,
+        "third_party/boringssl": 1257841,
+        "third_party/spirv-tools": 1080863,
+        "third_party/libvpx": 1022680,
+        "engine": 449498
+      },
+      "gn_components": {
+        "third_party/devtools-frontend": 3782,
+        "components": 2331,
+        "services": 1753,
+        "third_party/perfetto": 1541,
+        "ui": 1082,
+        "third_party/blink": 837,
+        "third_party/webrtc": 773,
+        "base": 696,
+        "third_party/abseil-cpp": 543,
+        "third_party/androidx": 530,
+        "media": 469,
+        "content": 386,
+        "third_party/rust": 323,
+        "third_party/xnnpack": 264,
+        "build": 248,
+        "third_party/android_deps": 209,
+        "gpu": 187,
+        "device": 136
+      }
+    },
+    "scope": "Local embedder C++ size flags only. APK size unchanged after alignment. Never installed."
+  },
+  "method": [
+    "Same signed frame fixture installed via Chrome menu on a disposable profile. Fresh copies for each pair. Per-process cold starts include adb launch and session polling. No cache flush.",
+    "Install directory du -sk excludes application data. Stable process PSS from smaps_rollup at four seconds. Chrome main process only. Runtime includes its own native services and zygote.",
+    "Twelve in-page sequential content-script / worker echo round trips include message transport and scheduling. Not isolated Binder latency.",
+    "Two seven-document trees, one cross-process. Each includes a child subtree replacement, targeted Port replies, a stale sender rejection and retained sibling.",
+    "Two original action popups via production menu and two ordinary Chrome navigations to their manifest resources, repeated per pair. The host-equivalence experiment failed before an extension origin could commit.",
+    "Input sizes are selected LLD file-backed sections. Not disjoint removable sizes. Compare actual packaged bytes."
+  ],
+  "limits": [
+    "Native document_start still fails. First inline script won in every sampled frame.",
+    "No official Chrome version change on device. APK matching and fresh handshakes on this build only. Simulated update invalidation in CapabilityIpcTest.",
+    "No Chrome-owned extension principal, API, storage, message, input or lifecycle equivalence. No renderer dependency removed. No result for a different host navigation provider.",
+    "Small cold and echo samples describe this run only. The Loader and Runtime both changed.",
+    "No sync account interaction, Store, broad DNR, MV2, USER cascade or cross-version acceptance claim."
+  ]
+}

@@ -55,11 +55,23 @@ COMPONENTS = [
             "build/config/android/rules.gni",
             "build/config/android/internal_rules.gni",
             "build/config/android/config.gni",
+            "extensions/BUILD.gn",
+            "extensions/browser/BUILD.gn",
+            "extensions/common/BUILD.gn",
+            "extensions/common/api/BUILD.gn",
+            "extensions/renderer/BUILD.gn",
+            "tools/json_schema_compiler/json_schema_api.gni",
+            "build/config/compiler/BUILD.gn",
         ],
-        "local": ["engine/extension_apk/BUILD.gn"],
+        "local": [
+            "engine/extension_apk/BUILD.gn",
+            "engine/configs/cem_extension_runtime.args.gn",
+        ],
         "notes": [
             "Use android_apk R8 optimization and manifest and JNI keep rules. "
-            "Preserve names and the native bootstrap. No upstream edits.",
+            "Preserve names and the native bootstrap. Patch 0011 opts in to -Oz for "
+            "the Android extension core and generated types in the standalone build. "
+            "Keep common engine, media, TLS, allocator and isolation flags unchanged.",
         ],
     },
     {
@@ -126,6 +138,17 @@ COMPONENTS = [
             "third_party/blink/renderer/bindings/core/v8/isolated_world_csp.cc",
             "extensions/renderer/isolated_world_manager.cc",
             "extensions/browser/api/scripting/scripting_api.cc",
+            "extensions/browser/api/scripting/scripting_api.h",
+            "extensions/browser/scripting_utils.cc",
+            "extensions/browser/script_executor.cc",
+            "extensions/common/mojom/code_injection.mojom",
+            "extensions/renderer/script_injection.cc",
+            "third_party/blink/public/devtools_protocol/domains/CSS.pdl",
+            "third_party/inspector_protocol/crdtp/status.cc",
+            "third_party/blink/renderer/core/inspector/inspector_css_agent.cc",
+            "third_party/blink/renderer/core/inspector/inspector_style_sheet.cc",
+            "third_party/blink/renderer/core/css/style_engine.cc",
+            "third_party/blink/renderer/core/css/style_sheet_collection.cc",
             "extensions/renderer/extension_injection_host.cc",
             "extensions/renderer/user_script_set.cc",
             "extensions/renderer/user_script_injector.cc",
@@ -150,12 +173,16 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptBundle.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptPlan.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/DocumentInjection.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/DocumentRequests.java",
             "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrFetchExecutor.java",
             "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrTargetSessions.java",
             "loader/lsposed/src/main/assets/engine/content-transport.js",
         ],
         "notes": [
+            "Patch 0010 delegates native scripting requests to a verified host frame and returns "
+            "ScriptExecutor frame results. Use native injection keys and isolated per-document "
+            "sheet ownership. Inspector sheets have distinct cascade order from InjectSheet. "
             "Patch 0009 validates active primary and child FrameData on the authenticated path. "
             "Match all_frames with UserScript::MatchesDocument, route explicit recipients with "
             "the same logical IDs as webNavigation and revoke replaced document ports. "
@@ -313,6 +340,10 @@ COMPONENTS = [
             "content/public/android/java/src/org/chromium/content_public/browser/LoadCommittedDetails.java",
             "content/browser/renderer_host/render_frame_host_impl.cc",
             "content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsObserverProxy.java",
+            "content/browser/android/navigation_handle_proxy.cc",
+            "content/browser/android/page_proxy.cc",
+            "content/public/android/java/src/org/chromium/content_public/browser/NavigationHandle.java",
+            "content/public/android/java/src/org/chromium/content/browser/framehost/PageImpl.java",
             "third_party/blink/renderer/core/html/html_html_element.cc",
             "third_party/blink/renderer/core/loader/frame_loader.cc",
             "extensions/renderer/extension_frame_helper.cc",
@@ -344,6 +375,7 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/ExtensionTabPlacement.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameQuery.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ChildHistory.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/PageHistory.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameTree.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameSessions.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
@@ -352,6 +384,9 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
         ],
         "notes": [
+            "On primary Page activation require the same observed PageImpl, WebContents and "
+            "RenderFrameHost. Retire the current generation on renderer loss. Rejoin retained "
+            "isolated contexts using one-use native tickets and a new authenticated lease. "
             "Register upstream LanguagePrefs on the independent extension profile before "
             "PrefService creation. Repack the upstream component locale settings for the default "
             "and localized runtime resources consumed by i18n.getAcceptLanguages. "
@@ -585,6 +620,7 @@ COMPONENTS = [
         "id": "extension_action_popup",
         "derivation": "adapted-port",
         "upstream": [
+            "extensions/browser/process_map.cc",
             "extensions/browser/extension_host.cc",
             "extensions/browser/view_type_utils.cc",
             "extensions/common/mojom/view_type.mojom",
@@ -603,6 +639,8 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPopupWindow.java",
         ],
         "notes": [
+            "Validate the primary frame against ExtensionRegistry, ProcessMap, its committed "
+            "origin and a live isolated process before recording a loaded action popup. "
             "The runtime hosts a real WebContents for the action popup and "
             "composites its cc::slim tree into a Surface passed to the host; "
             "the upstream popup contents/controller are the working reference. "

@@ -69,6 +69,10 @@ class PublicDualTrial(DualTrial):
                                                        **value))
                     return self.verify_spacing(step)
             time.sleep(.2)
+        if value:
+            self.report['failed_theme'] = dict(step=step, dynamic=value['dynamic'],
+                                               styles=value['styles'], secure=value['secure'],
+                                               leaked=value['leaked'])
         print('last public observation', step, value, self.target.evaluate("""({
             ready:document.readyState, type:document.contentType,
             count:document.body?.childElementCount,

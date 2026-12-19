@@ -1,5 +1,67 @@
 # Phase 9 通用扩展兼容性
 
+## Phase 9.7 宿主复用与更新
+
+### 四原包和冷启动复现
+
+[同配置对照](../../artifacts/official-chrome-phase9-four-originals-reuse.json)从 Phase 8.6 保留 7px 样式的副本开始。经 Chrome 菜单安装两个待测签名包，在原版详情页授予用户脚本权限。分别从原版弹窗打开新脚本，通过 Android 输入法在编辑器录入仓库中的 `phase9-gm.user.js` 和 `phase9-network-input.user.js`，使用 Save & Close。每次独立试验使用完整的测试副本，不写入扩展内部数据库。第二次打开编辑器的受控网页也匹配首份脚本，计数仅在各组三次观测内部比较。
+
+在 `tests/official-chrome-acceptance/` 运行 `python run_four_originals.py --crx-directory <以扩展ID命名的原包目录> --stylus <原包> --dark-reader <原包> --retained-style --compare-filter --out <报告>`。需测试输入服务及隔离的测试副本。验证四包哈希和启用状态后，通过真实管理页切换过滤，分别在冷启动和刷新后点击用户脚本生成的按钮。核对 frame、loader、请求 ID、响应来源、TLS 和接收字节。随后检查 GM 调用、两个样式所有者和弹窗所在的独立进程。普通网络失败单列，不能计为规则命中。
+
+把上述两个测试开关替换为 `--cold-styles` 可单独测三次冷启动首个文档。该路径不预开管理页或弹窗。每次单独检查当前会话和宿主安装集，并保留超时样本。先前有三次在 15 秒内只出现一张暗色样式表。一个早期观测脚本还对第三次成功加载的文档重复检查了同一批上下文，被重用保护拒绝。后续驱动保留初次检查，按文档只执行一次。相同副本两版双包各三次及新增驱动三次均成功，仍需追踪间歇的动态主题启动失败。
+
+### Popup 的实际所有者
+
+使用 `run_original_coexistence.py --host-popup`，在保留样式配置的独立副本上，通过 Chrome 菜单安装两个未经改动的签名包。第一次走原生产路径。Chrome 的窗口接收 Surface 和真实输入，Runtime 创建带 `kExtensionPopup` 的 WebContents。主帧完成加载时检查活跃扩展、BrowserContext、渲染器存活及独立进程、上游 ProcessMap、已提交来源和完成加载的 URL。测试以新弹窗 ID、可操作 AX 节点和当前 Runtime 的新检查结果共同判定。再开公网 TLS 页面检查样式。
+
+第二次在官方 Chrome 单独打开的受控 WebContents 里请求同一原包 Manifest 声明的地址。先核对原包 SHA-256、版本和 ZIP 内资源，再观察导航错误、主帧、loader、提交地址及来源。两版双包上各试了 Violentmonkey 的 `popup/index.html` 与 uBlock Origin Lite 的 `popup.html`，四次均为 `net::ERR_ABORTED`，未提交新 loader。此结果只覆盖普通宿主导航。它无法证明官方 Chrome 已注册对应扩展或有权从 Runtime 读取资源。
+
+保留独立渲染器、管理页、扩展标签与 Worker。下一步需要宿主真实的扩展注册、协议服务、进程锁、绑定与权限委派。即便导航可用，仍须校验目标进程归属、API、存储、双向消息、输入和销毁。禁止转发裸对象、改写响应、伪造来源或给网页注入扩展 API。
+
+### Chrome 升级
+
+新进程重新扫描当前安装的 DEX。Loader 从 PackageManager 读取当前唯一签名者，重新计算 base 和全部 split 的 SHA-256，并将包名、版本名、版本码、进程 ABI、文件集合和原生构建 ID 与扫描清单比对。缺失、重复、冲突的文件以及不完整的身份阻止相应接口绑定。JNI 提供方和实际调用共用这份清单。能力失效后旧提供方不能自行恢复旧调用编号。Runtime 的调用方 ACL 仍独立核对官方包名和签名。
+
+`CapabilityIpcTest` 覆盖单字段变更、失效和过期会话。真机 `run_frame_ports.py --cost` 逐次匹配本次 Chrome 进程的握手和 ACTIVE 报告，核对设备独立计算的每个 APK 摘要，不发布会话标识。当前只有同版本三个新会话。下一版官方更新后应在相同双包上重新运行本节两项驱动及脚本、恢复、工具栏和原包回归，保存新构建身份。发现失败时保留普通浏览，禁用依赖该能力的入口。不能由当前版本推断新版可用。
+
+### 依赖和实际变化
+
+[同机记录](../../artifacts/official-chrome-phase9-runtime-reuse.json)含原始采样、各包摘要、ELF 分段、DEX、PAK、选取的链接输入与 GN 统计。第一轮只优化 Runtime 自身，代码段小了 46,408 字节，文件对齐后 APK 不变。补丁 0011 在独立 Android 生产构建中另对 extensions 的 browser_sources、common、generated_api_types 和 renderer 启用 `-Oz`，不导出编译参数。生产闭包 17,838 项，完整浏览器产品目标 0。Blink、V8 和 Content 的链接输入不能直接作为可移除大小。媒体、FFmpeg、网络和沙箱配置不变。没有证据表明移除这些共享代码能保持扩展页面与 Worker 能力。
+
+| 同一设备和签名夹具 | 优化前 | 优化后 |
+|---|---:|---:|
+| APK 字节 | 190,743,936 | 190,350,720 |
+| 原生库字节 | 177,343,048 | 176,949,832 |
+| ELF .text 字节 | 157,886,876 | 157,461,636 |
+| 安装目录 KiB | 186,518 | 186,134 |
+| 启动至观察到会话 ms | 1,391 | 1,281 |
+| Chrome 主进程 PSS KiB | 189,920 | 184,907 |
+| Runtime 主进程 PSS KiB | 59,164 | 57,883 |
+| Runtime 含相关进程 PSS KiB | 194,304 | 192,680 |
+| 内容脚本与 Worker 往返 ms | 133.70 | 133.87 |
+
+时间与内存使用中位数。每组 3 次进程冷启动，含 ADB 和观测开销，4 秒后从稳定 PID 集读取 smaps_rollup。安装目录不含用户数据。12 次往返包含消息分发和调度，无法分离 Binder 开销。双包均有变动，样本不足以推断性能趋势。ARM64 制品门禁同时检查 APK 和原生库未回到优化前大小。升级上游若超出基线，复测归因后再单独评审。
+
+## 真实标签的程序化执行
+
+生产补丁 0010 在上游 `scripting_api.cc` 完成参数解析、函数和文件准备、CSS 本地化及注入键计算后，交给独立运行时的文档执行器。扩展身份来自实际发起调用的 ExtensionFunction。保留上游 `ScriptExecutor::FrameResult` 和三个完成回调。独立服务不拥有官方 Chrome 的普通标签 WebContents，故在同一个已鉴权的内容世界里核对当前启用实例、scripting 权限、显式 PageAccess、标签及唯一接收者。拒绝空列表、多目标、冲突 ID、不可用站点授权和用户激活转发。默认目标是主框架。
+
+每个端点最多排队 8 个调用。请求和结果分别限制在 48 KiB，待答期限 10 秒。领取后不重发，结果同时核对 peer、世界、文档、调用随机数和当前权限。导航或释放会结束未决调用。宿主执行前后复核 frame tree、loader、来源和唯一上下文。MAIN 只使用默认上下文。ISOLATED 按需绑定同一扩展的消息端点。等待 Promise 时另行运行脚本，保持消息泵可用。
+
+仅为 AUTHOR 创建独立 Blink 检查器样式表，要求宿主识别 force，且本次创建事件、目标 frame 与返回的样式表 ID 对齐。每个扩展和文档最多分配 64 张。Blink 的 InspectorStyleSheetText 按 OwnerDocument 缓存最近编辑的文本，不能用初始读数为空证明所有权。按 Chromium 注入键倒序撤销同一份匹配样式，写入后回读。检查器样式表排在页面样式之后，原生作者注入排在之前，等权冲突不保证一致。暂不提供 USER、MV2、跨恢复的旧样式撤销和全帧广播。
+
+## 主文档激活与渲染器重建
+
+按锁定版 NavigationHandleProxy 的签名读取 IsPageActivation 与当前 Page。仅在相同普通标签中确认同一个 PageImpl、WebContents 和主 RFH 时保留文档 ID，同时创建新的导航与文档代次。每个标签最多记住 32 组弱引用。只匹配激活标志会误收预渲染，匹配历史位置或 URL 也无法证明文档仍在。
+
+恢复前核对私有证明世界的原标记、原隔离上下文 uniqueId 与会话代次。运行时最多保留 96 张一次性票据，逐一校验 peer、扩展实例、文档、标签、来源与脚本清单。卸载、权限变更及运行时关闭撤销票据。重新建立消息通道时不重新下发文件。受信任的 pagehide 关闭端口并清空旧请求，仅冻结的主隔离世界保留监听器。渲染器丢失时立即使当前提交失效，清理恢复记录。后续提交重新验证。
+
+复现时分别使用空测试配置运行 `run_script_phases.py --injections`、`--lifecycle --renderer` 和 `--stream --oopif --toggle`，各自提供 `--out`。渲染器实验仅对无 opener、无子帧、无 Service Worker 控制的独占隔离回环来源使用 Chromium 自带的终止测试 URL。核对两个不同 Android 子进程实际消失、Inspector 退出事件、V8 isolate 变更和 Chrome 主进程保留。两次均复用逻辑渲染宿主编号。[真机记录](../../artifacts/official-chrome-phase9-execution-lifecycle.json)保留初次失败和修正后的对照。
+
+## 解析器时序边界
+
+锁定版 HTMLHtmlElement::InsertedByParser 同步进入 FrameLoader、RenderFrameImpl 与 ChromeContentRendererClient::RunScriptsAtDocumentStart。后者受 ENABLE_EXTENSIONS_CORE 控制，依赖渲染器内部 ExtensionFrameHelper 回调。宿主 Java 的 primaryMainDocumentElementAvailable 通知跨进程返回，无法阻止解析器继续。合并发送根元素和首段脚本时页面在 313.3 ms 执行，扩展在 322.6 ms 执行。只有主动延迟网页的对照组提前。下一步仍需可验证的同步宿主渲染器入口及提交前权限与文档绑定。保持现有 CSP、隔离和禁止暂停解析器的门禁。
+
 ## 工具栏的固定状态
 
 管理页 `pin-to-toolbar` 与菜单均使用 ExtensionPrefs 的 `extensions.pinned_extensions`。监听 Chromium 的这份配置，在启用的扩展上发出 `kPinnedActionsChanged`。服务只向当前签名宿主发送无载荷的模型失效通知。接收端核对 peer 和代次，重新读取有序的启用动作。如果读取期间再发生变更，丢弃旧答案并合并后续读取。计算可见前缀时扣除地址栏与现有宿主按钮。窗口空间变化也参与刷新判断。

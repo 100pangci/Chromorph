@@ -19,7 +19,9 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.security.MessageDigest;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Builds the complete {@link HostIdentity} of the running host install.
@@ -37,7 +39,7 @@ import java.util.Locale;
 public final class HostIdentityFactory {
 
     private static final String TAG = "CEM";
-    public static final int RESOLVER_VERSION = 2;
+    public static final int RESOLVER_VERSION = 3;
 
     private HostIdentityFactory() {}
 
@@ -71,6 +73,7 @@ public final class HostIdentityFactory {
         }
 
         try {
+            Map<String, String> observed = new LinkedHashMap<>();
             PackageManager pm = context.getPackageManager();
             ApplicationInfo info = pm.getApplicationInfo(fingerprint.packageName, 0);
             if (info.sourceDir == null) {
@@ -81,11 +84,13 @@ public final class HostIdentityFactory {
                     builder.error("base APK unhashable");
                 } else {
                     builder.baseApk(digest);
+                    observed.put(new File(info.sourceDir).getName(), digest);
                 }
             }
             if (info.splitSourceDirs != null) {
                 for (String split : info.splitSourceDirs) {
                     if (split == null) {
+                        builder.error("missing split APK path");
                         continue;
                     }
                     File file = new File(split);
@@ -93,9 +98,19 @@ public final class HostIdentityFactory {
                     if (digest == null) {
                         builder.error("split APK unhashable: " + file.getName());
                     } else {
+                        if (observed.put(file.getName(), digest) != null) {
+                            builder.error("ambiguous APK in host install");
+                        }
                         builder.splitApk(file.getName(), digest);
                     }
                 }
+            }
+            // A Play update or split install can race the DEX scan. Bind
+            // the resolved methods only to the exact freshly observed set.
+            if (manifest == null || !manifest.matches(fingerprint.packageName,
+                    fingerprint.versionName, fingerprint.versionCode, fingerprint.primaryAbi,
+                    observed, new HostInterfaceResolver(context).hostBuildId())) {
+                builder.error("host changed during interface discovery");
             }
         } catch (Throwable t) {
             builder.error("ApplicationInfo unreadable: " + t.getClass().getSimpleName());
@@ -128,14 +143,12 @@ public final class HostIdentityFactory {
                 if (signing == null) {
                     return null;
                 }
-                signers = signing.hasMultipleSigners()
-                        ? signing.getApkContentsSigners()
-                        : signing.getSigningCertificateHistory();
+                signers = signing.getApkContentsSigners();
             } else {
                 info = pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES);
                 signers = info.signatures;
             }
-            if (signers == null || signers.length == 0) {
+            if (signers == null || signers.length != 1) {
                 return null;
             }
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
