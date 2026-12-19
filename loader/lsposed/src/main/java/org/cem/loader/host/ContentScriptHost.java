@@ -65,7 +65,7 @@ final class ContentScriptHost {
     private final Map<Integer, ContentScriptHost> children = new ConcurrentHashMap<>();
     private volatile String frameScope;
     private volatile boolean framesChanged = true;
-    private HostFrameQuery.Frames observed;
+    private volatile HostFrameQuery.Frames observed;
     private long checkFramesAt, renewFramesAt;
     private CdpClient.EventListener listener;
     private CdpClient client;
@@ -377,7 +377,8 @@ final class ContentScriptHost {
             for (World world : pending) {
                 try {
                     loadScripts(world);
-                    if (lifecycle.ready(element) >= ContentScriptPlan.START) {
+                    if ((owner == null || owner.observed != null)
+                            && lifecycle.ready(element) >= ContentScriptPlan.START) {
                         execute(world, ContentScriptPlan.START);
                     }
                 } catch (Exception e) {
@@ -400,9 +401,11 @@ final class ContentScriptHost {
         if (frameScope == null) return;
         long now = android.os.SystemClock.elapsedRealtime();
         try {
-            if (now >= renewFramesAt) {
+            if (observed != null && now >= renewFramesAt) {
                 if (!Boolean.TRUE.equals(exchange(frameCommand("renew")).get("ok"))) {
-                    throw new IOException();
+                    children.clear();
+                    frameScope = null;
+                    return;
                 }
                 renewFramesAt = now + 5000;
             }
@@ -447,11 +450,12 @@ final class ContentScriptHost {
             Map<String, Object> result = exchange(update);
             if (!Boolean.TRUE.equals(result.get("ok")) || !(result.get("additions") instanceof List)
                     || top != commit || !live()) throw new IOException();
-            observed = frames;
             children.entrySet().removeIf(entry -> {
                 HostFrameTree.Target target = byId.get(entry.getKey());
                 return target == null || !entry.getValue().target.row.equals(target.row);
             });
+            observed = frames;
+            renewFramesAt = now + 5000;
             for (Object raw : list(result.get("additions"))) {
                 Map<String, Object> addition = dict(raw);
                 int id = ((Number) addition.get("id")).intValue();
@@ -466,21 +470,11 @@ final class ContentScriptHost {
                 IO.execute(() -> child.prepare(null, addition));
             }
         } catch (Exception unavailable) {
-            // A failed full read cannot establish new execution authority.
-            // Existing worlds still require a live unique context and an
-            // unchanged RFH set. Never reuse a partial snapshot.
-            if (observed != null) {
-                HostFrameQuery.Frames last = observed;
-                FutureTask<Boolean> stillCurrent = new FutureTask<>(() -> live()
-                        && HostTabBridge.currentFrames(tabObject.get(), commit, last));
-                UI.post(stillCurrent);
-                try {
-                    if (!stillCurrent.get(500, TimeUnit.MILLISECONDS)) children.clear();
-                } catch (Exception invalid) {
-                    children.clear();
-                }
-            }
+            // A swap can make a whole-tree read fail before the replacement
+            // RFH exists. Suspend child exchanges until a complete proof
+            // reconciles identities. Do not renew a suspended lease.
             observed = null;
+            checkFramesAt = now + 300;
             Log.d("CEM", "CEM frame read unavailable " + unavailable.getClass().getSimpleName());
         }
     }
@@ -773,6 +767,10 @@ final class ContentScriptHost {
                 requests = null;
                 try { call("Fetch.disable", map()); } catch (IOException ignored) {}
             }
+        }
+        if (owner != null && owner.observed == null) {
+            UI.postDelayed(() -> IO.execute(this::tick), 100);
+            return;
         }
         if (frameScope != null) checkFrames();
         int ready = lifecycle.ready(element);
