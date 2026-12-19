@@ -152,12 +152,15 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     }
     const entries = await chrome.scripting.getRegisteredContentScripts({ids});
     const persisted = Object.fromEntries(entries.map(s => [s.id, s.persistAcrossSessions]));
-    const [incognito, file, windows, excluded] = await Promise.all([
+    const [incognito, file, windows, excluded, languages] = await Promise.all([
       chrome.extension.isAllowedIncognitoAccess(),
       chrome.extension.isAllowedFileSchemeAccess(),
       chrome.windows.getAll({populate: true, windowTypes: ['normal']}),
       chrome.windows.getAll({windowTypes: ['popup']}),
+      chrome.i18n.getAcceptLanguages(),
     ]);
+    const languageListValid = Array.isArray(languages) && languages.length > 0 &&
+      languages.every(value => typeof value === 'string' && value.trim().length > 0);
     const win = windows.find(w => w.tabs?.some(t =>
       t.id === current.tab && t.windowId === w.id && t.url === sender.url));
     if (windows.length !== 1 || !win || win.incognito || excluded.length) {
@@ -172,7 +175,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     }
     reply({id: sender.id, ...current, stale, persisted, frames, toTab,
       files: entries.filter(s => s.id === id).map(entry => entry.js),
-      policy: {incognito, file, rejected, snapshot: same.id === win.id &&
+      policy: {incognito, file, rejected, languageListValid, snapshot: same.id === win.id &&
         same.type === 'normal' && !('tabs' in same)}});
   })().catch(e => reply({failure: e.name}));
   return true;

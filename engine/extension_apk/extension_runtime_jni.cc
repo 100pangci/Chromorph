@@ -56,6 +56,7 @@
 #include "base/values.h"
 #include "components/crx_file/id_util.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/language/core/browser/language_prefs.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/pref_service_factory.h"
@@ -1329,6 +1330,9 @@ std::string StartExtensionRuntime(const std::string& extension_dir_utf8,
       base::MakeRefCounted<user_prefs::PrefRegistrySyncable>();
   extensions::ExtensionPrefs::RegisterProfilePrefs(registry.get());
   extensions::PermissionsManager::RegisterProfilePrefs(registry.get());
+  // i18n.getAcceptLanguages reads this profile as soon as a worker starts.
+  // Use Chromium's localized defaults before constructing the PrefService.
+  language::LanguagePrefs::RegisterProfilePrefs(registry.get());
   // The IPC management surface is this profile's developer mode: there is no
   // user-facing extensions UI to toggle the preference. Register the same
   // persisted key Chrome uses so the profile stays compatible and the

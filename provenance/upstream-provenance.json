@@ -5,9 +5,9 @@
       "id": "runtime_chromium_version",
       "local": [
         {
-          "bytes": 19389,
+          "bytes": 19431,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "f3ed32d577635cb986f1b8558965ebd2c7f1b8fc3736d44221a92993cbccd94a"
+          "sha256": "c05c5c681ce4e7d600bf25a0bbc415a2140ca4869f4f6ef6e163d5da0ec146d9"
         },
         {
           "bytes": 335,
@@ -572,14 +572,14 @@
           "sha256": "dd33fd1771dd3e1824820f906a880bac4907f84d44254c5bc640630828b50c28"
         },
         {
-          "bytes": 134140,
+          "bytes": 134418,
           "path": "engine/extension_apk/extension_runtime_jni.cc",
-          "sha256": "c26d32ddde3cb5d01a3a7f469a367e94f4a0a77a71a29068691bdfb31995eb93"
+          "sha256": "4a17ef67c2fc74f072692353b9dcc7d1df09575e950a8bccd0f95c91c83c6a6f"
         },
         {
-          "bytes": 19389,
+          "bytes": 19431,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "f3ed32d577635cb986f1b8558965ebd2c7f1b8fc3736d44221a92993cbccd94a"
+          "sha256": "c05c5c681ce4e7d600bf25a0bbc415a2140ca4869f4f6ef6e163d5da0ec146d9"
         }
       ],
       "notes": [
@@ -632,9 +632,9 @@
           "sha256": "85d0fae61d3dd216dbe87062df829a80d414bca2f4efaa7f92a03cb1ac2aafeb"
         },
         {
-          "bytes": 17865,
+          "bytes": 18215,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPackageInstaller.java",
-          "sha256": "edc05d24e725dd3743c2a8b5336be19d914ffc8c4d3f0db469e0a2b5f0caa29d"
+          "sha256": "283666463bbadc8f4cbcd3bfd2314a56c62b2555b65bb10a1566f87f1f52c5cc"
         },
         {
           "bytes": 6854,
@@ -672,9 +672,9 @@
           "sha256": "9b5907a5b48106c7c0333eecbec7c70a7fd5507a9ce5a23ed393077d4041df6d"
         },
         {
-          "bytes": 134140,
+          "bytes": 134418,
           "path": "engine/extension_apk/extension_runtime_jni.cc",
-          "sha256": "c26d32ddde3cb5d01a3a7f469a367e94f4a0a77a71a29068691bdfb31995eb93"
+          "sha256": "4a17ef67c2fc74f072692353b9dcc7d1df09575e950a8bccd0f95c91c83c6a6f"
         },
         {
           "bytes": 51650,
@@ -896,9 +896,9 @@
           "sha256": "1df6021761ed78d4a0820b99dcec210b3ed73c5cb33b612182f52304b3ed41a6"
         },
         {
-          "bytes": 134140,
+          "bytes": 134418,
           "path": "engine/extension_apk/extension_runtime_jni.cc",
-          "sha256": "c26d32ddde3cb5d01a3a7f469a367e94f4a0a77a71a29068691bdfb31995eb93"
+          "sha256": "4a17ef67c2fc74f072692353b9dcc7d1df09575e950a8bccd0f95c91c83c6a6f"
         },
         {
           "bytes": 14447,
@@ -947,7 +947,7 @@
         }
       ],
       "notes": [
-        "Project webNavigation.getFrame from the same verified tree as getAllFrames, requiring an explicit tab and matching every supplied frame and document ID.",
+        "Register upstream LanguagePrefs on the independent extension profile before PrefService creation. i18n.getAcceptLanguages uses the runtime locale resources. Project webNavigation.getFrame from the same verified tree as getAllFrames, requiring an explicit tab and matching every supplied frame and document ID.",
         "Limit explicit insertion to ChromeTabCreator's immediate successor of the verified active parent. Check placement before and after creation.",
         "Resolve runtime and management options URLs from OptionsPageInfo, sharing the authenticated Android host document ticket with tabs.create. Adapt the module access queries with enabled-instance checks. Use native AllowFileAccess and IsIncognitoEnabled. Filter get/getAll results only after verifying the single host window and scrubbing its tab data. Use generated tabs.get, tabs.create, tabs.query and windows parameters, URLPatternSet and PermissionsData. Match the ENABLE_EXTENSIONS guard in MatchesTab for the three TabLifecycleUnitExternal predicates. Allow only the caller's own foreground document in a new regular tab. Bind a one-use ticket to the authenticated host and TabCreator result. Restrict navigation and resolve tabs.getCurrent with the bound WebContents, enabled extension instance and a fresh host tab snapshot. Replace browser-window enumeration with a fresh authenticated Android TabModel read. Only one unambiguous regular window is supported. Require a verified single-process RenderFrameHost tree for webNavigation, resolve child edges via the authenticated primary document's Page.getFrameTree and use an opaque document token scoped to the host commit, never a native pointer."
       ],
@@ -1068,6 +1068,38 @@
           "patches": [],
           "path": "extensions/browser/api/runtime/runtime_api_delegate.h",
           "sha256": "4367927515ca81423d46304ca39bda6475c050d1669d36637598fa5c4a13ed6d"
+        },
+        {
+          "blob": "b5eaeae111e899c84564f56a5baa84f7f33db001",
+          "bytes": 2507,
+          "origin": "upstream",
+          "patches": [],
+          "path": "components/language/core/browser/BUILD.gn",
+          "sha256": "2709ea14a2b3ac69e94b42f8d36735738095398bbfe495b8988bdca0adaaa71d"
+        },
+        {
+          "blob": "5a1eea075e12787fcf83345505301882f5fa2999",
+          "bytes": 9295,
+          "origin": "upstream",
+          "patches": [],
+          "path": "components/language/core/browser/language_prefs.cc",
+          "sha256": "8e2b5eee9e346f62349096fb39371d9d783c28917555038fa993bfeaa0bf33d8"
+        },
+        {
+          "blob": "cce30846a6d0ca1227bed32bc2ec0866a2d40496",
+          "bytes": 4090,
+          "origin": "upstream",
+          "patches": [],
+          "path": "components/language/core/browser/language_prefs.h",
+          "sha256": "104562bd8c9db7c00f03d09061f9cf835580327907767616833a5a3d64e9697f"
+        },
+        {
+          "blob": "0cf138fc235ac3e4b5cc81b3406a2aa5f3567b9d",
+          "bytes": 2258,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/api/i18n/i18n_api.cc",
+          "sha256": "33aa322617cd7eb98552331ed666f6d8bd024ed4d57e7f13f3ee0f4317606050"
         },
         {
           "blob": "ab7feaf8f2e8acc5786ea5eb540b47a3a9e8342b",

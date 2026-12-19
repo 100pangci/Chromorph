@@ -16,6 +16,10 @@
       "name": "Chromium",
       "role": "engine-source",
       "phase9_references": [
+        "components/language/core/browser/BUILD.gn",
+        "components/language/core/browser/language_prefs.cc",
+        "components/language/core/browser/language_prefs.h",
+        "extensions/browser/api/i18n/i18n_api.cc",
         "content/browser/devtools/protocol/target_handler.cc",
         "content/public/browser/child_process_host.h",
         "content/browser/child_process_host_impl.cc",

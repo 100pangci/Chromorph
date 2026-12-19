@@ -1,0 +1,191 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "d0270c9da1d3be18cb3256c967a3b792ef60830f",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "d6abbf113733304d596f0f43f2208f69af23bf274c7dc80c444eeabf586605f5",
+  "runtime_sha256": "98c0f10405ae6bbeba7f6b15ce07269adbcfc4edbcb85835afc183bd6cbe108e",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 213202627,
+      "sha256": "98c0f10405ae6bbeba7f6b15ce07269adbcfc4edbcb85835afc183bd6cbe108e",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "0880b6321773053d"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "98c0f10405ae6bbeba7f6b15ce07269adbcfc4edbcb85835afc183bd6cbe108e"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 539914,
+      "sha256": "d6abbf113733304d596f0f43f2208f69af23bf274c7dc80c444eeabf586605f5",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "DNR requires a verified regular target, request identity and native policy": true,
+    "window and extension access queries require upstream policy": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17834 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "java_classes": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "trial": {
+    "ok": false,
+    "package": {
+      "name": "Tampermonkey",
+      "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+      "version": "5.5.1",
+      "size": 1718930,
+      "sha256": "b5167937817e636adeba462ed9bf9b32ff01c2888f78a9afc6aa4f8e655fe872",
+      "manifest": 3,
+      "static_scripts": 0,
+      "rulesets": 0,
+      "verified_spki_sha256": [
+        "b5e4096227b83f82101fc2aa49f2a251accde3d98471464dd17d1819b43786b0",
+        "373655aa417ca59e949cf1b3cfe15a5e0b3b21f464932156359f705531029c93",
+        "61f7f2a6bfcf74cd0bc1fe2497cc9b04254c658f79f2145392867ea8366367cf"
+      ],
+      "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Ddhdgffkkebhmkfjojejmpbldmpobfkfo%26uc",
+      "listing": "https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo"
+    },
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 5.5.1 enabled"
+    ],
+    "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+    "signed_packages": {
+      "5.5.1": "b5167937817e636adeba462ed9bf9b32ff01c2888f78a9afc6aa4f8e655fe872"
+    },
+    "enabled_after_restart": true,
+    "user_scripts_enabled": false
+  },
+  "manager_failure": {
+    "operation": "Open original popup via Chrome after cold start. Preferences still enabled. The original action was unavailable.",
+    "runtime_crash": "SIGABRT, components/prefs/pref_service.cc:690, unregistered pref intl.accept_languages",
+    "repeat_on_controlled_document": {
+      "action": "On regular controlled tab invoke the primary toolbar button",
+      "popup": false,
+      "reason": "Runtime SIGABRT, unregistered pref intl.accept_languages"
+    },
+    "failed_starts_observed": 8
+  },
+  "filter_attempt": {
+    "ok": false,
+    "package": {
+      "name": "AdGuard",
+      "id": "bgnkhhnnamicmpeenaelnjfhikgbkllg",
+      "version": "5.6.3.15",
+      "size": 32632479,
+      "sha256": "8e91ed052ee70fc613e0734558eea7bcd5f59167f7c6d54d283d1961bd23e299",
+      "manifest": 3,
+      "static_scripts": 5,
+      "rulesets": 54,
+      "verified_spki_sha256": [
+        "b5e4096227b83f82101fc2aa49f2a251accde3d98471464dd17d1819b43786b0",
+        "16da77dd0c82cf44d04bd9578a61abb660899757f2d4ff983fc5bea5a9e12449",
+        "61f7f2a6bfcf74cd0bc1fe2497cc9b04254c658f79f2145392867ea8366367cf"
+      ],
+      "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Dbgnkhhnnamicmpeenaelnjfhikgbkllg%26uc",
+      "listing": "https://chromewebstore.google.com/detail/adguard-adblocker/bgnkhhnnamicmpeenaelnjfhikgbkllg"
+    },
+    "input_provider": {
+      "id": "jinjaccalgkegednnccohejagnlnfdag",
+      "version": "2.50.0",
+      "size": 723325,
+      "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+      "manifest": 3,
+      "static_scripts": 0,
+      "rulesets": 0,
+      "signatures_verified": true,
+      "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Djinjaccalgkegednnccohejagnlnfdag%26uc"
+    },
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker"
+    ],
+    "id": "bgnkhhnnamicmpeenaelnjfhikgbkllg",
+    "signed_packages": {
+      "5.6.3.15": "8e91ed052ee70fc613e0734558eea7bcd5f59167f7c6d54d283d1961bd23e299"
+    }
+  },
+  "filter_error": "Chrome selected the signed AdGuard file. The upload failed with IpcException before a permission prompt. No coincident pref crash was observed. Cause unknown on this build.",
+  "limits": [
+    "No user-script or filtering success in these secondary probes.",
+    "An earlier clean-profile driver stopped on omitted settings before install. See 95485fd."
+  ]
+}

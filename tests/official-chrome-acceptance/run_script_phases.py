@@ -291,7 +291,8 @@ class PhaseTrial(Trial):
         sample['port_round_trips'] = {key: result.get(key) for key in ('toTab', 'toWorker')}
         if sample['port_round_trips'] != dict(toTab=2, toWorker=2):
             raise cd.ProbeError('port routing, sequence or disconnect failed')
-        if sample['policy'] != dict(incognito=False, file=False, rejected=True, snapshot=True):
+        if sample['policy'] != dict(incognito=False, file=False, rejected=True, snapshot=True,
+                                    languageListValid=True):
             raise cd.ProbeError('unexpected policy or window response')
         nested = action in ('read', 'reload')
         sample['frames'] = result.get('frames')

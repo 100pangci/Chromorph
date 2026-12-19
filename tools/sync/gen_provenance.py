@@ -265,6 +265,10 @@ COMPONENTS = [
             "chrome/browser/extensions/api/runtime/chrome_runtime_api_delegate.cc",
             "extensions/browser/api/runtime/runtime_api.cc",
             "extensions/browser/api/runtime/runtime_api_delegate.h",
+            "components/language/core/browser/BUILD.gn",
+            "components/language/core/browser/language_prefs.cc",
+            "components/language/core/browser/language_prefs.h",
+            "extensions/browser/api/i18n/i18n_api.cc",
             "extensions/common/manifest_handlers/options_page_info.cc",
             "chrome/browser/extensions/api/tabs/windows_util.cc",
             "chrome/browser/extensions/window_controller.cc",
@@ -302,6 +306,8 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
         ],
         "notes": [
+            "Register upstream LanguagePrefs on the independent extension profile before "
+            "PrefService creation. i18n.getAcceptLanguages uses the runtime locale resources. "
             "Project webNavigation.getFrame from the same verified tree as getAllFrames, "
             "requiring an explicit tab and matching every supplied frame and document ID.",
             "Limit explicit insertion to ChromeTabCreator's immediate successor of "
