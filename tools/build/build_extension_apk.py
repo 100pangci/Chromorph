@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -439,6 +440,19 @@ def write_artifact_manifest(out: Path, source: Path,
     )
 
 
+def check_apk_plan(plan: str) -> None:
+    lines = plan.splitlines()
+    if lines == ['ninja: no work to do.']:
+        return
+    if not 1 <= len(lines) <= 64 or any(not re.match(
+            r'^\[\d+/\d+\] (?:ACTION //engine/extension_apk:'
+            r'(?:extension_runtime_acl_assets|extension_runtime_java__(?:compile_java|dex)|'
+            r'chromorph_extension_runtime_apk__(?:merge_manifests|compile_resources|compile_java|java__dex|final_dex|create))\('
+            r'|COPY (?:obj|gen)/engine/extension_apk/chromorph_extension_runtime_apk)', line)
+            for line in lines):
+        raise cc.CemError(f'增量计划超出 APK 打包范围（{len(lines)} 步），需要全量构建资源')
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -453,6 +467,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="不重新构建，仅从现有制品重新生成清单与校验结果",
     )
+    parser.add_argument("--apk-incremental-only", action="store_true")
     parser.add_argument("--jobs", type=int, default=6)
     parser.add_argument(
         "--acceptance",
@@ -524,6 +539,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         if args.gen_only:
             return 0
+        if args.apk_incremental_only:
+            plan = subprocess.run([str(ninja), '-n', APK_TARGET], cwd=out,
+                                  env={**os.environ, 'NINJA_STATUS': '[%f/%t] '},
+                                  text=True, stdout=subprocess.PIPE, check=True)
+            check_apk_plan(plan.stdout)
         result = jrun.run_java(
             [str(ninja), "-C", str(out), "-j", str(args.jobs), APK_TARGET],
             timeout=6 * 3600,

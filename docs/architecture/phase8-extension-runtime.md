@@ -615,3 +615,7 @@ G5 修复三个阻断级问题：
 7. DNR 求值原无条件设置 `params.has_host_access[id]=true` 并传 `PageAccess::kAllowed`，绕过扩展自身 host 权限。现与 `RulesetManager::ShouldEvaluateRulesetForRequest` 及上游 `testMatchOutcome` 一致：经 `PermissionHelper` 与 `WebRequestPermissions::CanExtensionAccessURL` 计算真实 `PageAccess`，`WithHostAccess` 规则集在 denied 时不求值，block/allow 仍按上游可见性规则处理，并在结果中返回 `evaluated` 与 `page_access`。
 
 运行边界：运行时仍无 Activity、无浏览器产品符号、闭包 0 个浏览器产品目标；扩展→native messaging 显式 DISALLOW；生产 ACL 仅含官方 Chrome。动态 DNR、incognito UI 分支、扩展菜单/Popup/管理页与第三方 CRX 未在 G5 覆盖。 [G5 生产静态证据](../../artifacts/phase8-extension-g5-production-static.json) · [M2–M9 证据](../../artifacts/official-chrome-m2.json) · [M3b 禁用跨重启](../../artifacts/official-chrome-m3-disable-restore.json)
+
+### 发行构建的资源边界
+
+[发行预检](../RELEASE.md#全量与增量的资源预检)只为已有完整缓存的 APK 打包调整内存、磁盘和并发预算。原生编译和链接仍按全量资源检查。每次打包均保留生产 GN 闭包检查和最终双 APK 身份核验。开发工作区的演练不会产生发行缓存标记，也不能证明正式签名或真机验收通过。

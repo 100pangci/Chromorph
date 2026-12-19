@@ -82,6 +82,8 @@ def metadata(folder, product, commit, inputs, pins, gates, dry_run):
 
 
 def build(args):
+    if args.local_profile and (not args.dry_run or os.environ.get('GITHUB_ACTIONS')):
+        raise ValueError('开发缓存测量仅允许本机 --dry-run')
     product = version.load_version()
     config = signing.consume_environment(not args.dry_run)
     commit = runner.identity(args.tag, product, args.dry_run)
@@ -90,7 +92,9 @@ def build(args):
     destination = args.out.resolve()
     if not destination.is_relative_to(ROOT / 'artifacts') or destination.exists():
         raise ValueError('必须指定 artifacts 下不存在的新目录')
-    with runner.workspace(inputs), tempfile.TemporaryDirectory(dir=ROOT / 'artifacts') as work:
+    (ROOT / 'artifacts').mkdir(exist_ok=True)
+    with (runner.workspace(inputs, local_profile=args.local_profile) as (jobs, incremental),
+          tempfile.TemporaryDirectory(dir=ROOT / 'artifacts') as work):
         tc = build_module.Toolchain()
         if config and set(pins.values()) != {signing.validate_production_config(tc, config)}:
             raise ValueError('生产证书与双 APK 登记不符')
@@ -101,7 +105,8 @@ def build(args):
         run('tests/test_signing.py')
         if build_module.engine_asset_root().exists():
             raise ValueError('候选工作区不允许历史引擎资源目录')
-        run('tools/build/build_extension_apk.py')
+        run('tools/build/build_extension_apk.py', '--jobs', str(jobs),
+            *(['--apk-incremental-only'] if incremental else []))
         report = Path(work) / 'gates.json'
         run('tools/analysis/architecture_gates.py', '--strict', '--json', report)
         gates = json.loads(report.read_bytes())
@@ -135,6 +140,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tag', required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--local-profile', action='store_true')
     parser.add_argument('--dry-run', action='store_true')
     try:
         build(parser.parse_args())

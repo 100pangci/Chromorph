@@ -4,6 +4,8 @@
 
 **当前基线（2026-12-18 文档整理）**：生产环境为官方 Chrome `159.0.8154.107`（Android 17 / SDK 37 / arm64-v8a）+ release Loader + 生产扩展运行时 `org.chromorph.extension_runtime`；源码锁定 Chromium `159.0.8154.58`。第三方的当前结论只覆盖 Stylus 2.4.18 与 Dark Reader 4.9.135，均记作部分兼容。下文 Phase 8.4 之前及 §4–§5 的 M158/EngineHost/参考运行时内容保留为当时的历史基线，不表示当前生产栈的形态。安装与运行时配对见[安装指南](INSTALLATION.md)。
 
+`v0.9.0-alpha.1` 的本机构建资源测量不覆盖设备行为，未新增正式签名双包的真机兼容性结论。
+
 ## 第三方原包实测
 
 ### Phase 8.6 公网双扩展与本地安装
