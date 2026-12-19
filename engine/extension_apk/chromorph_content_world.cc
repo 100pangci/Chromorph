@@ -24,9 +24,17 @@
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/render_process_host.h"
 #include "engine/extension_apk/content_script_schedule.h"
+#include "extensions/browser/api/declarative_net_request/request_action.h"
+#include "extensions/browser/api/declarative_net_request/rules_monitor_service.h"
+#include "extensions/browser/api/declarative_net_request/ruleset_manager.h"
+#include "extensions/browser/api/declarative_net_request/utils.h"
 #include "extensions/browser/api/messaging/channel_endpoint.h"
 #include "extensions/browser/api/messaging/message_service.h"
+#include "extensions/browser/api/web_request/permission_helper.h"
+#include "extensions/browser/api/web_request/web_request_info.h"
+#include "extensions/browser/api/web_request/web_request_permissions.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
 #include "extensions/browser/extension_user_script_loader.h"
@@ -35,6 +43,7 @@
 #include "extensions/browser/user_script_world_configuration_manager.h"
 #include "extensions/common/api/messaging/message.h"
 #include "extensions/common/api/messaging/messaging_endpoint.h"
+#include "extensions/common/api/web_request/web_request_resource_type.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_resource.h"
 #include "extensions/common/manifest_handlers/content_scripts_handler.h"
@@ -79,6 +88,141 @@ base::DictValue Failure(const char* why) {
   base::DictValue result;
   result.Set("ok", false);
   result.Set("detail", why);
+  return result;
+}
+
+namespace dnr = extensions::declarative_net_request;
+
+// One authenticated Chrome document can submit network observations even
+// when no extension has a registered script on that site. The token is never
+// sent to a renderer. Chrome retains ownership of the real paused request.
+struct NetworkDocument {
+  raw_ptr<content::BrowserContext> owner;
+  std::string peer;
+  std::string key;
+  url::Origin origin;
+  ExtensionApiFrameIdMap::FrameData frame;
+  int process;
+  base::TimeTicks seen;
+  int last_sequence = 0;
+};
+
+std::map<int, NetworkDocument>& NetworkDocuments() {
+  static base::NoDestructor<std::map<int, NetworkDocument>> documents;
+  return *documents;
+}
+
+void PrepareNetwork(content::BrowserContext* context, const std::string& peer,
+                    int tab, int window, int process,
+                    ExtensionApiFrameIdMap::DocumentId document,
+                    const GURL& url, bool offered, base::DictValue& result) {
+  auto& documents = NetworkDocuments();
+  const auto now = base::TimeTicks::Now();
+  std::erase_if(documents, [&](const auto& entry) {
+    const auto& old = entry.second;
+    return entry.first == tab || old.peer != peer || now - old.seen >= kLease;
+  });
+  if (!offered || context->IsOffTheRecord() || !url.SchemeIs("https") ||
+      url.has_username() || url.has_password() || documents.size() >= 32) {
+    return;
+  }
+  const auto& enabled =
+      extensions::ExtensionRegistry::Get(context)->enabled_extensions();
+  for (const auto& extension : enabled) {
+    if (!dnr::HasAnyDNRPermission(*extension)) {
+      continue;
+    }
+    ExtensionApiFrameIdMap::FrameData frame;
+    frame.frame_id = ExtensionApiFrameIdMap::kTopFrameId;
+    frame.parent_frame_id = ExtensionApiFrameIdMap::kInvalidFrameId;
+    frame.tab_id = tab;
+    frame.window_id = window;
+    frame.document_id = document;
+    frame.frame_type = extensions::api::extension_types::FrameType::kOutermostFrame;
+    frame.document_lifecycle = extensions::api::extension_types::DocumentLifecycle::kActive;
+    auto key = Token();
+    documents.emplace(tab, NetworkDocument{context, peer, key,
+        url::Origin::Create(url), frame, process, now});
+    result.Set("networkKey", std::move(key));
+    return;
+  }
+}
+
+base::DictValue NetworkRequest(content::BrowserContext* context,
+                               const std::string& peer,
+                               const base::DictValue& request) {
+  auto& documents = NetworkDocuments();
+  auto it = documents.find(request.FindInt("tabId").value_or(-1));
+  if (it == documents.end() || it->second.peer != peer ||
+      it->second.owner != context || it->second.key != String(request, "key") ||
+      it->second.frame.document_id != ExtensionApiFrameIdMap::DocumentIdFromString(
+          String(request, "documentId"))) {
+    return Failure("no network document");
+  }
+  auto& document = it->second;
+  const auto now = base::TimeTicks::Now();
+  base::DictValue result;
+  result.Set("ok", true);
+  const auto action = String(request, "action");
+  if (action == "release") {
+    documents.erase(it);
+    return result;
+  }
+  if (now - document.seen >= kLease || context->IsOffTheRecord()) {
+    documents.erase(it);
+    return Failure("expired network document");
+  }
+  document.seen = now;
+  if (action == "renew") {
+    return result;
+  }
+  const int sequence = request.FindInt("sequence").value_or(0);
+  const GURL url(String(request, "url"));
+  const auto type = String(request, "type");
+  if (action != "evaluate" || sequence <= document.last_sequence ||
+      type != "Fetch" || String(request, "method") != "GET" ||
+      !url.is_valid() || !url.SchemeIs("https") || url.has_username() ||
+      url.has_password() || url.has_ref() ||
+      document.origin.Serialize() != String(request, "origin") ||
+      request.FindInt("processId") != document.process) {
+    return Failure("unverified network request");
+  }
+  document.last_sequence = sequence;
+  auto* service = dnr::RulesMonitorService::Get(context);
+  auto* permissions = extensions::PermissionHelper::Get(context);
+  if (!service || !service->ruleset_manager() || !permissions) {
+    return Failure("network policy unavailable");
+  }
+  // The verified child ID belongs to the other browser process. Reject any
+  // local collision. Never supply a local frame routing ID or look up an RFH
+  // using a remote identity. Top-level subresources use their true initiator.
+  auto child = content::ChildProcessId::FromUnsafeValue(document.process);
+  if (content::RenderProcessHost::FromID(child)) {
+    return Failure("ambiguous renderer identity");
+  }
+  extensions::WebRequestInfoInitParams params;
+  params.url = url;
+  params.method = "GET";
+  params.initiator = document.origin;
+  params.frame_data = document.frame;
+  params.global_id.child_id = child;
+  params.web_request_type = extensions::WebRequestResourceType::XHR;
+  params.is_async = true;
+  extensions::WebRequestInfo info(std::move(params));
+  if (WebRequestPermissions::HideRequest(permissions, info)) {
+    return Failure("hidden request");
+  }
+  const auto& actions = service->ruleset_manager()->EvaluateBeforeRequest(
+      info, /*is_incognito_context=*/false);
+  bool cancel = false;
+  if (actions.size() == 1 && actions.front().IsBlockOrCollapse()) {
+    const auto* winner = extensions::ExtensionRegistry::Get(context)
+        ->enabled_extensions().GetByID(actions.front().extension_id);
+    cancel = winner && dnr::HasAnyDNRPermission(*winner);
+  }
+  result.Set("cancel", cancel);
+  result.Set("sequence", sequence);
+  result.Set("documentId", document.frame.document_id.ToString());
   return result;
 }
 
@@ -486,7 +630,8 @@ void DidLoad(base::WeakPtr<World> world, std::vector<std::string> contents,
 
 base::DictValue Prepare(content::BrowserContext* context,
                         const std::string& peer, const base::DictValue& tab,
-                        bool staged, bool tab_ports, bool user_worlds) {
+                        bool staged, bool tab_ports, bool user_worlds,
+                        bool network) {
   const auto doc = ExtensionApiFrameIdMap::DocumentIdFromString(
       String(tab, "documentId"));
   const int tab_id = tab.FindInt("id").value_or(-1);
@@ -599,6 +744,8 @@ base::DictValue Prepare(content::BrowserContext* context,
   }
   base::DictValue response;
   response.Set("ok", true);
+  PrepareNetwork(context, peer, tab_id, window, *tab.FindInt("processId"),
+                 doc, url, staged && network, response);
   if (staged) {
     response.Set("securityOrigin", url::Origin::Create(url).Serialize());
   }
@@ -669,6 +816,9 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
   if (peer.empty()) {
     return Failure("missing peer");
   }
+  if (op == "network") {
+    return NetworkRequest(context, peer, request);
+  }
   if (op == "prepare") {
     const auto* tab = request.FindDict("tab");
     const bool staged = request.contains("scriptProtocol");
@@ -677,7 +827,8 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
     }
     return tab ? Prepare(context, peer, *tab, staged,
                          request.FindBool("tabPorts").value_or(false),
-                         request.FindBool("userWorlds").value_or(false))
+                         request.FindBool("userWorlds").value_or(false),
+                         request.FindBool("networkDocument").value_or(false))
                : Failure("missing tab");
   }
   const auto key = String(request, "key");
@@ -827,6 +978,7 @@ std::unique_ptr<MessagePort> HostContentReceiver(
 }
 
 void CloseContentWorlds(content::BrowserContext* context) {
+  NetworkDocuments().clear();
   while (!Worlds().empty()) {
     const std::string key = Worlds().begin()->first;
     Drop(context, key);

@@ -82,6 +82,17 @@ COMPONENTS = [
             "extensions/renderer/api/messaging/native_renderer_messaging_service.cc",
             "content/browser/devtools/protocol/target_handler.cc",
             "extensions/browser/api/declarative_net_request/ruleset_matcher_base.cc",
+            "extensions/browser/api/declarative_net_request/request_params.cc",
+            "extensions/browser/api/declarative_net_request/request_action.h",
+            "extensions/browser/api/declarative_net_request/ruleset_manager.cc",
+            "extensions/browser/api/declarative_net_request/rules_monitor_service.cc",
+            "extensions/browser/api/declarative_net_request/utils.cc",
+            "extensions/browser/api/web_request/web_request_info.cc",
+            "extensions/browser/api/web_request/web_request_permissions.cc",
+            "content/browser/devtools/protocol/fetch_handler.cc",
+            "content/browser/devtools/protocol/network_handler.cc",
+            "third_party/blink/public/devtools_protocol/domains/Network.pdl",
+            "third_party/blink/public/devtools_protocol/domains/Fetch.pdl",
             "extensions/browser/load_and_localize_file.cc",
             "extensions/browser/extension_user_script_loader.cc",
             "extensions/browser/extension_prefs.h",
@@ -117,6 +128,7 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptBundle.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptPlan.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/DocumentRequests.java",
             "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrFetchExecutor.java",
             "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrTargetSessions.java",
             "loader/lsposed/src/main/assets/engine/content-transport.js",
@@ -128,7 +140,9 @@ COMPONENTS = [
             "Chromium, preserving extension self sources. Require typed host CSP support and "
             "the configured messaging bit before attaching user-script transport. "
             "Preserve the existing persistent ID on partial updates through production patch 0006. "
-            "Only attach loopback interception for an explicitly matched default CDP context. "
+            "Retain the existing loopback executor. Separately join secure top-level GET Fetch "
+            "observations by verified renderer, document, frame, loader, session and network ID. "
+            "Use WebRequestPermissions and RulesetManager before cancelling a paused HTTPS fetch. "
             "Require a live target session and peer, cancel both BLOCK and COLLAPSE requests. "
             "For negotiated tab ports, use the original MessagePort::DispatchOnConnect "
             "sender and require its extension ID, origin and URL to agree with the receiver. "

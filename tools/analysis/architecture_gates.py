@@ -349,6 +349,9 @@ def permissions_stay_fail_closed(g: Gates) -> None:
 
 
 def network_target_scope(g: Gates) -> None:
+    host = (LOADER_JAVA / "host/ContentScriptHost.java").read_text(encoding="utf-8")
+    ledger = (LOADER_JAVA / "host/DocumentRequests.java").read_text(encoding="utf-8")
+    lease = (ENGINE_APK / "chromorph_content_world.cc").read_text(encoding="utf-8")
     executor = (LOADER_JAVA / "dnr/DnrFetchExecutor.java").read_text(encoding="utf-8")
     binding = (LOADER_JAVA / "dnr/DnrTargetSessions.java").read_text(encoding="utf-8")
     native = (ENGINE_APK / "extension_runtime_jni.cc").read_text(encoding="utf-8")
@@ -359,13 +362,33 @@ def network_target_scope(g: Gates) -> None:
                     'TARGET_SESSIONS.find(sessionId) != lease', 'TARGET_SESSIONS.bind(')),
         (binding, ('!regular.equals(info.get("browserContextId"))', 'targets.remove(lease.target, lease)',
                    '!"page".equals(info.get("type"))', 'sessions.containsKey(session)')),
+        (host, ('regular.equals(info.get("browserContextId"))', 'networkKey != null && secureRegularTarget',
+                '"Secure".equals(frame.get("secureContextType"))',
+                'active == requests && verified && live() && document == commit',
+                '"resourceType", "Fetch"', '"handleAuthRequests", false',
+                'document.documentId.equalsIgnoreCase', '"Network.requestWillBeSent"')),
+        (ledger, ('!frame.equals(event.get("frameId"))', '!loader.equals(event.get("loaderId"))',
+                  '!"Fetch".equals(event.get("type"))', 'event.containsKey("redirectResponse")',
+                  'pending.remove(paused.get("networkId"))', 'paused.containsKey("redirectedRequestId")',
+                  '!expected.equals(resource(paused.get("request")))', '!origin.equals(field.getValue())')),
+        (lease, ('it->second.peer != peer', 'it->second.frame.document_id !=',
+                 'now - document.seen >= kLease', 'sequence <= document.last_sequence',
+                 'document.origin.Serialize() != String(request, "origin")',
+                 'content::RenderProcessHost::FromID(child)', 'WebRequestPermissions::HideRequest(',
+                 'service->ruleset_manager()->EvaluateBeforeRequest(',
+                 'actions.size() == 1 && actions.front().IsBlockOrCollapse()',
+                 'enabled_extensions().GetByID(actions.front().extension_id)',
+                 'winner && dnr::HasAnyDNRPermission(*winner)')),
         (native.partition("dnr.evaluate request needs id and url")[2].partition(
             "CompositeMatcher* matcher")[0], ("registry->enabled_extensions().GetByID(*id)",)),
     ):
         for check in required:
             if check not in source:
                 problems.append("missing DNR scope check " + check)
-    g.check("loopback DNR requires a verified regular target and enabled extension", problems)
+    if any(x in host for x in ('"Network.setExtraHTTPHeaders"', '"Security.setIgnoreCertificateErrors"',
+                               '"Fetch.fulfillRequest"', '"Fetch.continueWithAuth"')):
+        problems.append("unexpected secure document request override")
+    g.check("DNR requires a verified regular target, request identity and native policy", problems)
 
 
 def host_access_queries(g: Gates) -> None:

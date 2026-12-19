@@ -30,6 +30,7 @@ public final class HostIntegrationContractTest {
     public static void main(String[] args) throws Exception {
         scriptTransfer();
         scriptPhases();
+        documentRequests();
         extensionTabPlacement();
         org.cem.loader.dnr.DnrTargetSessionsTest.run();
         frameTreeIdentity();
@@ -80,6 +81,49 @@ public final class HostIntegrationContractTest {
                 // Reject the complete grant, never fall back to default placement.
             }
         }
+    }
+
+    private static void documentRequests() {
+        var ledger = new DocumentRequests("main", "loader", "https://page.test");
+        String page = "https://page.test/";
+        String url = "https://asset.test/resource";
+        var request = Map.of("url", url, "method", "GET", "headers", Map.of());
+        var event = Map.<String, Object>of("requestId", "N", "frameId", "main",
+                "loaderId", "loader", "documentURL", page, "type", "Fetch", "request", request,
+                "initiator", Map.of("type", "script"));
+        var paused = Map.<String, Object>of("networkId", "N", "frameId", "main",
+                "resourceType", "XHR", "request", request);
+        ledger.observe(event, page);
+        expect("verified GET fetch", url, ledger.consume(paused));
+        expect("fetch consumed once", true, ledger.consume(paused) == null);
+        for (var key : List.of("requestId", "frameId", "loaderId", "type", "documentURL",
+                               "redirectResponse", "initiator")) {
+            var stale = new java.util.HashMap<>(event);
+            stale.put(key, "other");
+            ledger.observe(stale, page);
+            expect("deny changed " + key, true, ledger.consume(paused) == null);
+            // A different network ID is an independent, valid request.
+            ledger.finished(stale);
+        }
+        for (var key : List.of("networkId", "frameId", "resourceType", "redirectedRequestId",
+                               "request", "responseStatusCode")) {
+            ledger.observe(event, page);
+            var stale = new java.util.HashMap<>(paused);
+            stale.put(key, "other");
+            expect("deny paused " + key, true, ledger.consume(stale) == null);
+            ledger.finished(event);
+        }
+        var invalid = new java.util.HashMap<>(event);
+        invalid.put("request", Map.of("url", url, "method", "GET",
+                "headers", Map.of("origin", "https://other.test")));
+        ledger.observe(invalid, page);
+        expect("foreign origin", true, ledger.consume(paused) == null);
+        ledger.observe(event, page);
+        ledger.observe(event, page);
+        expect("ambiguous request", true, ledger.consume(paused) == null);
+        ledger.observe(event, page);
+        ledger.finished(event);
+        expect("late pause", true, ledger.consume(paused) == null);
     }
 
     private static void scriptPhases() throws Exception {

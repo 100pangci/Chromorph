@@ -37,6 +37,7 @@ import java.util.zip.ZipFile;
 final class ContentScriptHost {
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final ExecutorService IO = Executors.newFixedThreadPool(2);
+    private static final ExecutorService REQUESTS = Executors.newSingleThreadExecutor();
     private static final Map<Integer, ContentScriptHost> LIVE = new ConcurrentHashMap<>();
     private static final Object PREPARE = new Object();
     // Private to Chrome's proof world. A BFCache restore or IPC reconnect
@@ -62,6 +63,11 @@ final class ContentScriptHost {
     private volatile ContentScriptPlan.Lifecycle lifecycle;
     private volatile boolean invalidated;
     private volatile boolean verified;
+    private volatile DocumentRequests requests;
+    private String networkKey, securityOrigin;
+    private int process, sequence;
+    private long renewAt;
+    private boolean secureRegularTarget;
     private final HostFrameTree frameTree = new HostFrameTree();
 
     private static final class World {
@@ -197,7 +203,7 @@ final class ContentScriptHost {
             // the live() recheck so a queued old job cannot retire a new one.
             synchronized (PREPARE) {
                 result = exchange(map("op", "prepare", "tab", row, "scriptProtocol", 2,
-                        "tabPorts", true, "userWorlds", true));
+                        "tabPorts", true, "userWorlds", true, "networkDocument", true));
             }
             Set<String> seen = new HashSet<>();
             for (Object item : list(result.get("plans"))) {
@@ -207,7 +213,11 @@ final class ContentScriptHost {
                 }
                 worlds.add(world);
             }
-            if (worlds.isEmpty()) {
+            if (result.get("networkKey") instanceof String && commit.url.startsWith("https://")) {
+                networkKey = (String) result.get("networkKey");
+                process = ((Number) row.get("processId")).intValue();
+            }
+            if (worlds.isEmpty() && networkKey == null) {
                 LIVE.remove(tab, this);
                 return;
             }
@@ -233,7 +243,8 @@ final class ContentScriptHost {
             });
             if (!marked.await(2500, TimeUnit.MILLISECONDS) || !live()) throw new IOException();
             step = "target identity";
-            String verifiedContext = identify((String) result.get("securityOrigin"));
+            securityOrigin = (String) result.get("securityOrigin");
+            String verifiedContext = identify(securityOrigin);
             lifecycle = new ContentScriptPlan.Lifecycle(mainFrame, mainLoader);
             call("Page.enable", map());
             call("Page.setLifecycleEventsEnabled", map("enabled", true));
@@ -263,7 +274,7 @@ final class ContentScriptHost {
                     discard(world, "isolated context", e);
                 }
             }
-            if (worlds.isEmpty()) { close(); return; }
+            if (worlds.isEmpty() && networkKey == null) { close(); return; }
             // A cross-document navigation can race createIsolatedWorld while
             // preserving the target and frame IDs. Demand the same unique
             // context again before delivering any capabilities or source.
@@ -276,6 +287,18 @@ final class ContentScriptHost {
                             + "])return null;Object.defineProperty(globalThis," + claimed
                             + ",{value:true});return v})()", true))) throw new IOException();
             verified = true;
+            if (networkKey != null && secureRegularTarget) {
+                try {
+                    call("Network.enable", map());
+                    requests = new DocumentRequests(mainFrame, mainLoader, securityOrigin);
+                    call("Fetch.enable", map("patterns", Collections.singletonList(
+                            map("urlPattern", "https://*", "resourceType", "Fetch",
+                                    "requestStage", "Request")), "handleAuthRequests", false));
+                } catch (IOException unavailable) {
+                    requests = null;
+                    Log.w("CEM", "CEM document network observation unavailable");
+                }
+            }
             for (World world : new ArrayList<>(worlds)) {
                 try {
                     loadScripts(world);
@@ -296,6 +319,52 @@ final class ContentScriptHost {
         } catch (IOException e) {
             return ContentScriptPlan.recognizesPolicy(e.getMessage());
         }
+    }
+
+    private Map<String, Object> networkCommand(String action) {
+        return map("op", "network", "action", action, "tabId", tab,
+                "documentId", commit.documentId, "key", networkKey);
+    }
+
+    private void paused(Map<String, Object> event) {
+        Object id = event.get("requestId");
+        if (!(id instanceof String) || ((String) id).isEmpty()) return;
+        DocumentRequests active = requests;
+        String url = active == null ? null : active.consume(event);
+        HostTabBridge.CommitInfo document = commit;
+        REQUESTS.execute(() -> {
+            boolean cancel = false;
+            try {
+                if (url != null && active == requests && live() && verified && document == commit) {
+                    int serial = ++sequence;
+                    Map<String, Object> message = networkCommand("evaluate");
+                    message.putAll(map("sequence", serial, "type", "Fetch", "method", "GET",
+                            "origin", securityOrigin, "processId", process, "url", url));
+                    Map<String, Object> answer = peer.requestBlocking(
+                            "engine.content.exchange", message, 1500);
+                    cancel = Boolean.TRUE.equals(answer.get("ok")) &&
+                            Boolean.TRUE.equals(answer.get("cancel")) &&
+                            document.documentId.equalsIgnoreCase((String) answer.get("documentId")) &&
+                            answer.get("sequence") instanceof Number &&
+                            ((Number) answer.get("sequence")).longValue() == serial;
+                }
+            } catch (Exception unavailable) {
+                // No policy result can authorize cancellation.
+            }
+            try {
+                if (cancel && active == requests && verified && live() && document == commit) {
+                    call("Fetch.failRequest", map("requestId", id, "errorReason", "BlockedByClient"));
+                    return;
+                }
+            } catch (IOException unavailable) {
+                // Resume below if Chrome still has this request.
+            }
+            try {
+                call("Fetch.continueRequest", map("requestId", id));
+            } catch (IOException detached) {
+                // A detached target is no longer owned by this session.
+            }
+        });
     }
 
     private void loadScripts(World world) throws Exception {
@@ -343,7 +412,15 @@ final class ContentScriptHost {
         if (origin == null || origin.isEmpty() || "null".equals(origin)) throw new IOException();
         client.addListener((method, params, sid) -> {
             if (sid == null || !sid.equals(session)) return;
-            if ("Page.lifecycleEvent".equals(method)) {
+            DocumentRequests active = requests;
+            if ("Fetch.requestPaused".equals(method)) {
+                paused(params);
+            } else if (active != null && "Network.requestWillBeSent".equals(method)) {
+                active.observe(params, commit.url);
+            } else if (active != null && ("Network.loadingFinished".equals(method) ||
+                    "Network.loadingFailed".equals(method))) {
+                active.finished(params);
+            } else if ("Page.lifecycleEvent".equals(method)) {
                 ContentScriptPlan.Lifecycle document = lifecycle;
                 if (document != null) document.observe(params);
             } else if ("Runtime.executionContextCreated".equals(method)) {
@@ -370,8 +447,9 @@ final class ContentScriptHost {
                 }
             }
         });
-        Set<?> excluded = new HashSet<>(list(client.call("Target.getBrowserContexts",
-                map()).get("browserContextIds")));
+        Map<String, Object> browserContexts = client.call("Target.getBrowserContexts", map());
+        Set<?> excluded = new HashSet<>(list(browserContexts.get("browserContextIds")));
+        Object regular = browserContexts.get("defaultBrowserContextId");
         for (Object target : list(client.call("Target.getTargets", map()).get("targetInfos"))) {
             Map<String, Object> info = dict(target);
             if (!"page".equals(info.get("type")) || !commit.url.equals(info.get("url"))
@@ -396,6 +474,9 @@ final class ContentScriptHost {
                     if (!origin.equals(frame.get("securityOrigin")) || frame.containsKey("unreachableUrl")
                             || frame.containsKey("parentId")) throw new IOException();
                     mainContext = defaultContext(origin);
+                    secureRegularTarget = regular instanceof String && !((String) regular).isEmpty()
+                            && regular.equals(info.get("browserContextId")) && origin.startsWith("https://")
+                            && "Secure".equals(frame.get("secureContextType"));
                     Log.i("CEM", "CEM isolated document proof matched");
                     return uid;
                 }
@@ -430,11 +511,22 @@ final class ContentScriptHost {
     }
 
     private void tick() {
-        if (worlds.isEmpty() || !verified || !live()) {
+        if ((worlds.isEmpty() && requests == null) || !verified || !live()) {
             close();
             return;
         }
         boolean busy = false;
+        if (requests != null && android.os.SystemClock.elapsedRealtime() >= renewAt) {
+            try {
+                if (!Boolean.TRUE.equals(exchange(networkCommand("renew")).get("ok"))) {
+                    throw new IOException();
+                }
+                renewAt = android.os.SystemClock.elapsedRealtime() + 5000;
+            } catch (Exception expired) {
+                requests = null;
+                try { call("Fetch.disable", map()); } catch (IOException ignored) {}
+            }
+        }
         int ready = lifecycle.ready();
         for (int stage = ContentScriptPlan.START; stage <= ready; ++stage) {
             for (World world : new ArrayList<>(worlds)) {
@@ -479,7 +571,7 @@ final class ContentScriptHost {
             }
         }
         sentUrl = currentDocument.url;
-        if (worlds.isEmpty()) close();
+        if (worlds.isEmpty() && requests == null) close();
         else UI.postDelayed(() -> IO.execute(this::tick), busy ? 45 : 300);
     }
 
@@ -511,8 +603,16 @@ final class ContentScriptHost {
 
     private void close() {
         verified = false;
+        requests = null;
         LIVE.remove(tab, this);
         if (client != null) client.close();
+        if (networkKey != null && peer.isActive()) {
+            try {
+                peer.requestBlocking("engine.content.exchange", networkCommand("release"), 2000);
+            } catch (Exception ignored) {
+                // The document lease expires independently.
+            }
+        }
         for (World world : worlds) release(world);
         worlds.clear();
     }
