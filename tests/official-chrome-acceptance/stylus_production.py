@@ -91,7 +91,7 @@ class ProductionTrial(EditorTrial):
     def edit(self, popup, new, *, initial_rule=None, verify_saved=None):
         url = urlsplit(self.doc.url)
         label = self.doc.url.split(url.netloc, 1)[1] if new else '✏'
-        start = len(interaction.log_text(self.serial))
+        start = interaction.log_checkpoint(self.serial)
         self.click('View', label, popup)
         interaction.wait_log_after(self.serial, 'CEM extensions page opened:', start, 14)
         # For a URL prefix, the editor appends a non-root document path.
@@ -103,7 +103,7 @@ class ProductionTrial(EditorTrial):
         field = self.wait(lambda ns: find(ns, 'EditText', old_name), 'name')
         if self.doc.target.evaluate('document.visibilityState') != 'hidden':
             raise cd.ProbeError('web document still visible')
-        start = len(interaction.log_text(self.serial))
+        start = interaction.log_checkpoint(self.serial)
         interaction.activate_node(self.serial, field)
         self.input(start, old_name, name)
 
@@ -124,7 +124,7 @@ class ProductionTrial(EditorTrial):
                 return None
             return (left + right) // 2, (top + bottom) // 2
         x, y = self.wait(section, 'single section')
-        start = len(interaction.log_text(self.serial))
+        start = interaction.log_checkpoint(self.serial)
         cd.adb(self.serial, ['shell', 'input', 'tap', str(x), str(y)])
         self.wait(lambda ns: find(ns, 'EditText', self.doc.url), 'style URL')
         self.input(start, '' if new else css(COLOR), initial_rule or css(COLOR if new else SECOND))

@@ -13,7 +13,7 @@ import run_g7_interaction as interaction
 
 
 class Target:
-    def __init__(self, serial, socket_name):
+    def __init__(self, serial, socket_name, *, observe_network=None):
         self.serial = serial
         self.port = int(cd.adb(serial, ['forward', 'tcp:0', 'localabstract:' + socket_name]).stdout)
         self.host = f'127.0.0.1:{self.port}'
@@ -22,6 +22,7 @@ class Target:
         self.sequence = 0
         self.responses = {}
         self.contexts = {}
+        self.observe_network = observe_network
 
     def connect(self, expected, kind='page'):
         from websockets.sync.client import connect
@@ -51,6 +52,8 @@ class Target:
         self.ws.send(json.dumps(dict(id=self.sequence, method=method, params=params)))
         while True:
             reply = json.loads(self.ws.recv(timeout=12))
+            if self.observe_network and reply.get('method', '').startswith('Network.'):
+                self.observe_network(reply['method'], reply['params'])
             if reply.get('method') == 'Runtime.executionContextCreated':
                 context = reply['params']['context']
                 self.contexts[context['id']] = context
@@ -98,7 +101,7 @@ class PublicDocument:
         self.loader = None
 
     def open(self):
-        start = len(interaction.log_text(self.serial))
+        start = interaction.log_checkpoint(self.serial)
         cd.open_url(self.serial, self.url)
         interaction.wait_log_after(self.serial, 'CEM host commit commit{url=' + self.url + ',',
                                    start, 24)
@@ -111,7 +114,7 @@ class PublicDocument:
         # Android does not always emit visibleSecurityStateChanged. Check the
         # certificate-backed document response of a fresh, uncached reload.
         self.target.call('Network.enable')
-        before = len(interaction.log_text(self.serial))
+        before = interaction.log_checkpoint(self.serial)
         self.target.call('Page.reload', ignoreCache=True)
         interaction.wait_log_after(self.serial, 'CEM host commit commit{url=' + self.url + ',',
                                    before, 24)

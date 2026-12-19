@@ -1,0 +1,609 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "8af1b5cbeaa0c8db91e7bd73cd3f563305a0aa7a",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "44d100ec0edb2b6bb046972aaf7c0f906302ffcb1a811cac3f502ed493137e12",
+  "runtime_sha256": "3380f07560bcebbf334e309c76271960cb8a21a76608898f30d7736bfc2d531e",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 213202627,
+      "sha256": "3380f07560bcebbf334e309c76271960cb8a21a76608898f30d7736bfc2d531e",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "7cc127c3fa06da76"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "3380f07560bcebbf334e309c76271960cb8a21a76608898f30d7736bfc2d531e"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 539914,
+      "sha256": "44d100ec0edb2b6bb046972aaf7c0f906302ffcb1a811cac3f502ed493137e12",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "DNR requires a verified regular target, request identity and native policy": true,
+    "window and extension access queries require upstream policy": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17834 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "localized_accept_languages": true,
+    "java_classes": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "trial": {
+    "ok": true,
+    "network": {
+      "packages": [
+        {
+          "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+          "version": "2.4.18",
+          "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea",
+          "enabled": true
+        },
+        {
+          "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+          "version": "4.9.135",
+          "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d",
+          "enabled": true
+        },
+        {
+          "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "version": "2026.1218.1630",
+          "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569",
+          "enabled": true
+        },
+        {
+          "id": "jinjaccalgkegednnccohejagnlnfdag",
+          "version": "2.50.0",
+          "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+          "enabled": true
+        }
+      ],
+      "state": "enabled",
+      "input_sha256": "eed28895203c4a6dc7312c59227b6ff09ac75b848e1429e2cdad78262002caaa",
+      "requests": {
+        "https://static.cloudflareinsights.com/beacon.min.js": {
+          "main_frame": true,
+          "main_loader": true,
+          "type": "Fetch",
+          "method": "GET",
+          "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+          "reason": "inspector"
+        },
+        "https://www.google-analytics.com/analytics.js": {
+          "main_frame": true,
+          "main_loader": true,
+          "type": "Fetch",
+          "method": "GET",
+          "failed": "net::ERR_FAILED",
+          "reason": null
+        },
+        "https://example.com/?control": {
+          "main_frame": true,
+          "main_loader": true,
+          "type": "Fetch",
+          "method": "GET",
+          "status": 200,
+          "security": "secure",
+          "tls": "TLS 1.3",
+          "from_cache": false,
+          "loaded": true,
+          "bytes": 524
+        }
+      },
+      "page": {
+        "origin": "https://example.com",
+        "tls": "TLS 1.3",
+        "status": 200
+      },
+      "host_decisions": [
+        "true",
+        "false",
+        "false"
+      ],
+      "ok": true
+    },
+    "userscript": {
+      "extension": {
+        "id": "jinjaccalgkegednnccohejagnlnfdag",
+        "version": "2.50.0",
+        "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+      },
+      "script": "phase9-gm.user.js",
+      "script_input_sha256": "d55d210fe87b5fc9162c842f3ca25cfa6b7458d09106168713ef00a7b656181b",
+      "mode": "https://example.com/",
+      "samples": [
+        {
+          "order": "first,dom,load,vm,",
+          "runs": "1",
+          "before": "10",
+          "after": "11",
+          "gm": "function/function/function",
+          "leaked": false,
+          "control": "blocked",
+          "gm_error": false,
+          "status": 200,
+          "body_bytes": 577,
+          "body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+          "action": "cold-open",
+          "direct_body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+          "direct_status": 200,
+          "direct_security": "secure",
+          "direct_tls": "TLS 1.3"
+        },
+        {
+          "order": "first,dom,load,vm,",
+          "runs": "1",
+          "before": "11",
+          "after": "12",
+          "gm": "function/function/function",
+          "leaked": false,
+          "control": "blocked",
+          "gm_error": false,
+          "status": 200,
+          "body_bytes": 577,
+          "body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+          "action": "reload",
+          "spa_same_loader_one_run": true,
+          "excluded_no_marker_3s": true,
+          "direct_body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+          "direct_status": 200,
+          "direct_security": "secure",
+          "direct_tls": "TLS 1.3"
+        },
+        {
+          "order": "first,dom,load,vm,",
+          "runs": "1",
+          "before": "12",
+          "after": "13",
+          "gm": "function/function/function",
+          "leaked": false,
+          "control": "blocked",
+          "gm_error": false,
+          "status": 200,
+          "body_bytes": 577,
+          "body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+          "action": "cold-open",
+          "spa_same_loader_one_run": true,
+          "excluded_no_marker_3s": true,
+          "direct_body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+          "direct_status": 200,
+          "direct_security": "secure",
+          "direct_tls": "TLS 1.3"
+        }
+      ],
+      "ok": true
+    },
+    "styles": {
+      "steps": [
+        "style saved in original editor",
+        "independent live effects and reloads"
+      ],
+      "public": {
+        "companion_ids": [
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ],
+        "observed": [],
+        "child_frame": false,
+        "samples": [
+          {
+            "step": "initial",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(232, 230, 227)",
+            "background": "rgb(24, 26, 27)",
+            "dynamic": true,
+            "styles": 10,
+            "letter_spacing": "normal"
+          },
+          {
+            "step": "saved",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(232, 230, 227)",
+            "background": "rgb(24, 26, 27)",
+            "dynamic": true,
+            "styles": 10,
+            "letter_spacing": "7px"
+          },
+          {
+            "step": "off",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(0, 0, 0)",
+            "background": "oklch(0.95 0.005 220)",
+            "dynamic": false,
+            "styles": 0,
+            "letter_spacing": "7px"
+          },
+          {
+            "step": "off_reload",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(0, 0, 0)",
+            "background": "oklch(0.95 0.005 220)",
+            "dynamic": false,
+            "styles": 0,
+            "letter_spacing": "7px"
+          },
+          {
+            "step": "on",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(232, 230, 227)",
+            "background": "rgb(24, 26, 27)",
+            "dynamic": true,
+            "styles": 10,
+            "letter_spacing": "7px"
+          },
+          {
+            "step": "on_reload",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(232, 230, 227)",
+            "background": "rgb(24, 26, 27)",
+            "dynamic": true,
+            "styles": 10,
+            "letter_spacing": "7px"
+          },
+          {
+            "step": "style_off",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(232, 230, 227)",
+            "background": "rgb(24, 26, 27)",
+            "dynamic": true,
+            "styles": 10,
+            "letter_spacing": "normal"
+          },
+          {
+            "step": "style_on",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(232, 230, 227)",
+            "background": "rgb(24, 26, 27)",
+            "dynamic": true,
+            "styles": 10,
+            "letter_spacing": "7px"
+          }
+        ],
+        "isolated_documents": 3,
+        "site": "https://www.iana.org/help/example-domains",
+        "tls": "TLS 1.3",
+        "security_state": "secure",
+        "status": 200,
+        "isolated_owners": [
+          [
+            "clngdbkpkpeebahjckkjfobafhncgmne",
+            "ddkjiahejlhfcafbddmgiahcphecmpfh",
+            "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+            "jinjaccalgkegednnccohejagnlnfdag"
+          ],
+          [
+            "clngdbkpkpeebahjckkjfobafhncgmne",
+            "ddkjiahejlhfcafbddmgiahcphecmpfh",
+            "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+            "jinjaccalgkegednnccohejagnlnfdag"
+          ],
+          [
+            "clngdbkpkpeebahjckkjfobafhncgmne",
+            "ddkjiahejlhfcafbddmgiahcphecmpfh",
+            "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+            "jinjaccalgkegednnccohejagnlnfdag"
+          ]
+        ],
+        "theme_popup": {
+          "ok": true,
+          "surface": true,
+          "ax_nodes": 159,
+          "clickable_nodes": 63
+        },
+        "off_live": true,
+        "popup": {
+          "ok": true,
+          "surface": true,
+          "ax_nodes": 159,
+          "clickable_nodes": 63
+        },
+        "on_live": true,
+        "style_popup": {
+          "ok": true,
+          "surface": true,
+          "ax_nodes": 45,
+          "clickable_nodes": 10
+        }
+      },
+      "ime_commits": 2,
+      "back_to_original": 1,
+      "ime_restored": true,
+      "ok": true
+    }
+  },
+  "operations": [
+    "Continue the disposable Violentmonkey and uBlock Origin Lite profile from the signed HTTPS on/off/on check. The signed style packages had been installed via Chrome in the four-originals run. Restore the same pre-edit disposable profile for each repeat. Four original packages remain enabled throughout the final run. No extension file was edited.",
+    "After a cold start tap the input button on a new HTTPS document, record Network events. Compare with the two-package absent, disabled and enabled controls in official-chrome-phase9-https-fetch.json.",
+    "Visit the controlled GM page across cold start, reload and another cold start. Check SPA navigation, exclusion, storage and cross-origin response hash against official Chrome. The two user inputs were entered through the original manager editor.",
+    "Open an IANA HTTPS document. Use native accessibility actions in Chrome, enter the 7px rule via the production Stylus editor with Android IME. Switch Dark Reader off and on, reloading after each, then switch the Stylus rule off and on without reloading. Verify the current frame, TLS, distinct isolated owners and page results."
+  ],
+  "driver": "tests/official-chrome-acceptance/run_four_originals.py",
+  "limits": [
+    "The four packages remained enabled on one profile. Each function was exercised on its matching page in sequence. No claim of simultaneous operations on one network request or support for all sites.",
+    "Execution observed after load, with no native timing guarantee. No cross-process frame or private browsing claim. The failed analytics fetch also fails without the filter. Only the public beacon cancellation has independent controls.",
+    "Earlier runs emitted exchange IOExceptions during document changes. No attribution to a particular extension or guarantee about arbitrary message delivery. No account sync, network service restart, formal signing or store approval test."
+  ],
+  "first_attempt": {
+    "source_revision": "43f8a51c73f42b8e15f55449c8e5b8b5b7675b41",
+    "network": {
+      "https://static.cloudflareinsights.com/beacon.min.js": {
+        "main_frame": true,
+        "main_loader": true,
+        "type": "Fetch",
+        "method": "GET",
+        "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+        "reason": "inspector"
+      },
+      "https://www.google-analytics.com/analytics.js": {
+        "main_frame": true,
+        "main_loader": true,
+        "type": "Fetch",
+        "method": "GET",
+        "failed": "net::ERR_FAILED",
+        "reason": null
+      },
+      "https://example.com/?control": {
+        "main_frame": true,
+        "main_loader": true,
+        "type": "Fetch",
+        "method": "GET",
+        "status": 200,
+        "security": "secure",
+        "tls": "TLS 1.3",
+        "from_cache": false,
+        "loaded": true,
+        "bytes": 524
+      }
+    },
+    "gm_samples": [
+      {
+        "order": "first,dom,load,vm,",
+        "runs": "1",
+        "before": "10",
+        "after": "11",
+        "gm": "function/function/function",
+        "leaked": false,
+        "control": "blocked",
+        "gm_error": false,
+        "status": 200,
+        "body_bytes": 577,
+        "body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+        "action": "cold-open",
+        "direct_body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+        "direct_status": 200,
+        "direct_security": "secure",
+        "direct_tls": "TLS 1.3"
+      },
+      {
+        "order": "first,dom,load,vm,",
+        "runs": "1",
+        "before": "11",
+        "after": "12",
+        "gm": "function/function/function",
+        "leaked": false,
+        "control": "blocked",
+        "gm_error": false,
+        "status": 200,
+        "body_bytes": 577,
+        "body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+        "action": "reload",
+        "spa_same_loader_one_run": true,
+        "excluded_no_marker_3s": true,
+        "direct_body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+        "direct_status": 200,
+        "direct_security": "secure",
+        "direct_tls": "TLS 1.3"
+      },
+      {
+        "order": "first,dom,load,vm,",
+        "runs": "1",
+        "before": "12",
+        "after": "13",
+        "gm": "function/function/function",
+        "leaked": false,
+        "control": "blocked",
+        "gm_error": false,
+        "status": 200,
+        "body_bytes": 577,
+        "body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+        "action": "cold-open",
+        "spa_same_loader_one_run": true,
+        "excluded_no_marker_3s": true,
+        "direct_body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+        "direct_status": 200,
+        "direct_security": "secure",
+        "direct_tls": "TLS 1.3"
+      }
+    ],
+    "styles": {
+      "steps": [
+        "style saved in original editor"
+      ],
+      "public": {
+        "companion_ids": [
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ],
+        "observed": [],
+        "child_frame": false,
+        "samples": [
+          {
+            "step": "initial",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(232, 230, 227)",
+            "background": "rgb(24, 26, 27)",
+            "dynamic": true,
+            "styles": 10,
+            "letter_spacing": "normal"
+          },
+          {
+            "step": "saved",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(232, 230, 227)",
+            "background": "rgb(24, 26, 27)",
+            "dynamic": true,
+            "styles": 10,
+            "letter_spacing": "7px"
+          },
+          {
+            "step": "off",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(0, 0, 0)",
+            "background": "oklch(0.95 0.005 220)",
+            "dynamic": false,
+            "styles": 0,
+            "letter_spacing": "7px"
+          },
+          {
+            "step": "off_reload",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(0, 0, 0)",
+            "background": "oklch(0.95 0.005 220)",
+            "dynamic": false,
+            "styles": 0,
+            "letter_spacing": "7px"
+          }
+        ],
+        "isolated_documents": 2,
+        "site": "https://www.iana.org/help/example-domains",
+        "tls": "TLS 1.3",
+        "security_state": "secure",
+        "status": 200,
+        "isolated_owners": [
+          [
+            "clngdbkpkpeebahjckkjfobafhncgmne",
+            "ddkjiahejlhfcafbddmgiahcphecmpfh",
+            "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+            "jinjaccalgkegednnccohejagnlnfdag"
+          ],
+          [
+            "clngdbkpkpeebahjckkjfobafhncgmne",
+            "ddkjiahejlhfcafbddmgiahcphecmpfh",
+            "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+            "jinjaccalgkegednnccohejagnlnfdag"
+          ]
+        ],
+        "theme_popup": {
+          "ok": true,
+          "surface": true,
+          "ax_nodes": 159,
+          "clickable_nodes": 63
+        },
+        "off_live": true
+      },
+      "ime_commits": 2,
+      "back_to_original": 1,
+      "ime_restored": true
+    },
+    "failure": "Chrome AX control activation was rejected after turning off the theme and reloading. The updated driver checks control stability across two snapshots before one click."
+  },
+  "checks": {
+    "strict_passed": 39,
+    "static_language_defaults": {
+      "en-US": true,
+      "zh-CN": true,
+      "zh-TW": true
+    }
+  }
+}

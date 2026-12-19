@@ -12,6 +12,7 @@ import json
 import re
 import struct
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -145,6 +146,34 @@ def local_data_offset(apk: Path, item: zipfile.ZipInfo) -> int:
         header = source.read(30)
     fields = struct.unpack("<IHHHHHIIIHH", header)
     return item.header_offset + 30 + fields[9] + fields[10]
+
+
+def language_defaults(apk: Path, out: Path) -> dict[str, bool]:
+    """Compare the packaged defaults with GRIT output from this exact build."""
+    sys.path.insert(0, str(REPO_ROOT / "upstream/chromium/src/tools/grit"))
+    try:
+        from grit.format.data_pack import ReadDataPackFromString
+    finally:
+        sys.path.pop(0)
+    generated = out / "gen/components/strings"
+    header = (generated / "grit/components_locale_settings.h").read_text(encoding="utf-8")
+    [value] = re.findall(r"^#define IDS_ACCEPT_LANGUAGES (\d+)$", header, re.M)
+    resource_id = int(value)
+    checked = {}
+    with zipfile.ZipFile(apk) as archive:
+        for locale in ("en-US", "zh-CN", "zh-TW"):
+            name = ("chromorph_extension_runtime" if locale == "en-US"
+                    else f"chromorph_strings_{locale}")
+            source = generated / f"components_locale_settings_{locale}.pak"
+            original = ReadDataPackFromString(source.read_bytes())
+            expected = original.resources.get(resource_id)
+            entry = f"assets/{name}.pak"
+            checked[locale] = False
+            if expected and entry in archive.namelist():
+                pack = ReadDataPackFromString(archive.read(entry))
+                checked[locale] = (pack.encoding == original.encoding and
+                                   pack.resources.get(resource_id) == expected)
+    return checked
 
 
 def apk_layout(apk: Path) -> dict:
@@ -322,6 +351,7 @@ def main(argv: list[str] | None = None) -> int:
         "badging": badging(args.apk),
         "manifest_tree": manifest_tree(args.apk),
         "layout": apk_layout(args.apk),
+        "language_defaults": language_defaults(args.apk, args.gn_deps.parent),
         "signature": signature(args.apk),
         "elf": elf_evidence(args.so),
         "symbols": symbol_evidence(args.unstripped_so),
@@ -343,6 +373,7 @@ def main(argv: list[str] | None = None) -> int:
         and all(item["stored"] and item["sixteen_kb_aligned"]
                 for item in report["layout"]["libraries"]),
         "assets": all(report["layout"]["assets"].values()),
+        "localized_accept_languages": all(report["language_defaults"].values()),
         "java_classes": all(report["layout"]["java_classes"].values()),
         "signature_v2": report["signature"].get("schemes", {}).get("v2") is True,
         "elf_identity": report["elf"]["build_id"] is not None,

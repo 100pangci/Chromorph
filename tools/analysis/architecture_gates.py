@@ -185,9 +185,10 @@ def production_stack_is_minimal(g: Gates) -> None:
     problems = []
     declared = {entry["patch"] for entry in stack["patches"]}
     for name in ("0006-preserve-script-persistence-on-update.patch",
-                 "0007-commit-persistent-script-patterns.patch"):
+                 "0007-commit-persistent-script-patterns.patch",
+                 "0008-authenticated-user-script-ports.patch"):
         if "patches/chromorph/core/" + name not in declared:
-            problems.append(f"missing dynamic script persistence patch {name}")
+            problems.append(f"missing production script patch {name}")
     for entry in stack["patches"]:
         patch = entry["patch"]
         if "/legacy/" in patch:
@@ -339,6 +340,13 @@ def permissions_stay_fail_closed(g: Gates) -> None:
         if runtime.is_file() else ""
     if "active_permissions()" not in runtime_text:
         problems.append("runtime no longer reports PermissionsData active permissions")
+    register = runtime_text.find("language::LanguagePrefs::RegisterProfilePrefs(registry.get())")
+    if not 0 <= register < runtime_text.find("pref_service_factory.Create(registry)"):
+        problems.append("i18n requires upstream LanguagePrefs before creating PrefService")
+    gn = (ENGINE_APK / "BUILD.gn").read_text(encoding="utf-8")
+    for locale in ("en-US", "${locale}"):
+        if f"components/strings/components_locale_settings_{locale}.pak" not in gn:
+            problems.append(f"missing component locale settings for {locale}")
     menu = LOADER_JAVA / "ui/ExtensionsMenuBridge.java"
     menu_text = menu.read_text(encoding="utf-8", errors="replace") \
         if menu.is_file() else ""
@@ -348,6 +356,9 @@ def permissions_stay_fail_closed(g: Gates) -> None:
 
 
 def network_target_scope(g: Gates) -> None:
+    host = (LOADER_JAVA / "host/ContentScriptHost.java").read_text(encoding="utf-8")
+    ledger = (LOADER_JAVA / "host/DocumentRequests.java").read_text(encoding="utf-8")
+    lease = (ENGINE_APK / "chromorph_content_world.cc").read_text(encoding="utf-8")
     executor = (LOADER_JAVA / "dnr/DnrFetchExecutor.java").read_text(encoding="utf-8")
     binding = (LOADER_JAVA / "dnr/DnrTargetSessions.java").read_text(encoding="utf-8")
     native = (ENGINE_APK / "extension_runtime_jni.cc").read_text(encoding="utf-8")
@@ -358,13 +369,42 @@ def network_target_scope(g: Gates) -> None:
                     'TARGET_SESSIONS.find(sessionId) != lease', 'TARGET_SESSIONS.bind(')),
         (binding, ('!regular.equals(info.get("browserContextId"))', 'targets.remove(lease.target, lease)',
                    '!"page".equals(info.get("type"))', 'sessions.containsKey(session)')),
+        (host, ('regular.equals(info.get("browserContextId"))', 'networkKey != null && secureRegularTarget',
+                '"Secure".equals(frame.get("secureContextType"))',
+                'active == requests && verified && live() && document == commit',
+                '"resourceType", "Fetch"', '"handleAuthRequests", false',
+                'document.documentId.equalsIgnoreCase', '"Network.requestWillBeSent"',
+                'match.await(remaining)', 'cancel && match.valid()', 'new ArrayBlockingQueue<>(16)',
+                'client.resumeRequest(session, id)')),
+        (ledger, ('!frame.equals(event.get("frameId"))', '!loader.equals(event.get("loaderId"))',
+                  '!"Fetch".equals(event.get("type"))', 'event.containsKey("redirectResponse")',
+                  'entry(paused.get("networkId"))', 'paused.containsKey("redirectedRequestId")',
+                  'match.paused = resource(paused.get("request"))', 'expected.equals(paused)',
+                  'match.observed.getCount() == 0', 'match.paused != null', 'pending.size() < 128',
+                  '!origin.equals(field.getValue())')),
+        ((ENGINE_APK / "network_renderer.h").read_text(encoding="utf-8"),
+         ('active.owner == owner', 'active.peer == peer', 'active.process == process')),
+        (lease, ('it->second.peer != peer', 'it->second.frame.document_id !=',
+                 'now - document.seen >= kLease', 'sequence <= document.last_sequence',
+                 'request.FindInt("processId") != document.process',
+                 'NetworkRenderer(documents, context, peer, process,',
+                 'content::ChildProcessHost::GenerateChildProcessUniqueId', 'auto child = document.child',
+                 'document.origin.Serialize() != String(request, "origin")',
+                 'content::RenderProcessHost::FromID(child)', 'WebRequestPermissions::HideRequest(',
+                 'service->ruleset_manager()->EvaluateBeforeRequest(',
+                 'actions.size() == 1 && actions.front().IsBlockOrCollapse()',
+                 'enabled_extensions().GetByID(actions.front().extension_id)',
+                 'winner && dnr::HasAnyDNRPermission(*winner)')),
         (native.partition("dnr.evaluate request needs id and url")[2].partition(
             "CompositeMatcher* matcher")[0], ("registry->enabled_extensions().GetByID(*id)",)),
     ):
         for check in required:
             if check not in source:
                 problems.append("missing DNR scope check " + check)
-    g.check("loopback DNR requires a verified regular target and enabled extension", problems)
+    if any(x in host for x in ('"Network.setExtraHTTPHeaders"', '"Security.setIgnoreCertificateErrors"',
+                               '"Fetch.fulfillRequest"', '"Fetch.continueWithAuth"')):
+        problems.append("unexpected secure document request override")
+    g.check("DNR requires a verified regular target, request identity and native policy", problems)
 
 
 def host_access_queries(g: Gates) -> None:
@@ -421,8 +461,9 @@ def script_worlds_stay_scoped(g: Gates) -> None:
         policy = source.find("extensions::user_scripts_availability::CreateAvailabilityCheckMap()")
         if not 0 <= policy < source.find("extensions::ExtensionsClient::Set("):
             problems.append(name + " must initialize native user script policy before feature lookup")
-    if "Source::kDynamicUserScript" in native:
-        problems.append("user scripts require a separate world and authorization path")
+    # A user registration cannot follow either ordinary source path.
+    if native.count("Source::kDynamicUserScript") != 2:
+        problems.append("unexpected native user-script source path")
     for forbidden in ("CanRunContentScriptOnPage(", "CanAccessPage("):
         if forbidden in native:
             problems.append(f"{forbidden} also permits withheld access")
@@ -435,13 +476,25 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      "persistent && !match->tab_ports",
                      "world->source.frame.document_id ==",
                      "world->source.frame.tab_id == tab && world->Live(context)",
-                     "world.schedule.Claim(", "world->target == ExecutionWorld::kIsolated",
-                     "world.target != ExecutionWorld::kIsolated"):
+                     "world.schedule.Claim(", "world->CanMessage() && world->bound",
+                     "if (!world.CanMessage() ||", "return target == ExecutionWorld::kIsolated ||",
+                     "target == ExecutionWorld::kUserScript && user_policy &&",
+                     "user_policy->messaging", "user ? Source::kDynamicUserScript",
+                     "script->execution_world() != target", "script->world_id()",
+                     "(!user || CurrentUserPolicy(context, extension))",
+                     "CurrentUserPolicy(context, *extension) == user_policy",
+                     "APIPermissionID::kUserScripts", "!manager->AreUserScriptsAllowed(extension)",
+                     "GetUserScriptWorldInfo(extension.id(), std::nullopt)",
+                     "network::ParseContentSecurityPolicies(", "translated && list->allow_self",
+                     "MessagingEndpoint::ForUserScript(ext)", "(user && !user_worlds)"):
         if required not in native:
             problems.append("missing native script boundary " + required)
     for required in ('"uniqueContextId", uid', '"allowUnsafeEvalBlockedByCSP", false',
                      '"grantUniveralAccess", false', 'first == 0 && !world.plan.main',
-                     'world.context.equals(mainContext)', '"Page.lifecycleEvent"'):
+                     'world.context.equals(mainContext)', '"Page.lifecycleEvent"',
+                     'if (!policySupported) throw', 'params.put("contentSecurityPolicy", world.plan.csp)',
+                     'first == 0 && !world.plan.main && world.plan.messaging',
+                     'if (!world.plan.messaging || world.plan.position() == 0)'):
         if required not in host:
             problems.append("missing host script boundary " + required)
     for forbidden in ("Page.addScriptToEvaluateOnNewDocument", "Page.setBypassCSP"):

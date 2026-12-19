@@ -111,6 +111,7 @@ def need_closure_inputs() -> str | None:
 TESTS = [
     ("tests/test_release.py", [], None),
     ("tests/test_isolated_builder.py", [], None),
+    ("tests/test_public_fetch.py", [], None),
     ("tools/sync/gen_stack.py", ["--check"], None),
     ("tools/build/verify_exports.py", [], None),
     # The engine cannot be compiled here, so the host-facing lifetime rules
@@ -328,6 +329,7 @@ def test_host_integration_contract() -> tuple[bool, str]:
         str(host_root / "HostFrameTree.java"),
         str(host_root / "ContentScriptBundle.java"),
         str(host_root / "ContentScriptPlan.java"),
+        str(host_root / "DocumentRequests.java"),
         str(host_root / "ExtensionTabPlacement.java"),
         str(host_root.parent / "dnr" / "DnrTargetSessions.java"),
         str(REPO_ROOT / "tests" / "DnrTargetSessionsTest.java"),
@@ -546,6 +548,7 @@ def test_engine_host() -> tuple[bool, str]:
         + [str(p) for p in capability]
     cmd.append(str(REPO_ROOT / "tests" / "EngineHostTest.java"))
     cmd += [str(REPO_ROOT / "engine/extension_apk/java/src/org/chromorph/extension_runtime/CrxUpload.java"),
+            str(src_root / "org/cem/loader/ui/CrxUploadPacer.java"),
             str(REPO_ROOT / "tests/CrxUploadTest.java")]
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if proc.returncode != 0:

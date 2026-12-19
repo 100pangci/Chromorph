@@ -239,13 +239,30 @@ def log_text(serial: str) -> str:
     return cd.logcat(serial, LOG_TAGS)
 
 
-def wait_log_after(serial: str, needle: str, before_len: int,
+def log_checkpoint(serial: str) -> str:
+    # Preserve only a short suffix in memory. The byte length of the logcat
+    # ring is not monotonic. Missing or ambiguous anchors cannot prove input.
+    text = log_text(serial)
+    # Long layout records can have identical suffixes. Include the start of
+    # each record (timestamp and process) rather than slicing the payload.
+    anchor = ''.join(text.splitlines(keepends=True)[-3:])
+    if not anchor or text.count(anchor) != 1:
+        raise cd.ProbeError('no unique log checkpoint')
+    return anchor
+
+
+def wait_log_after(serial: str, needle: str, before_len: int | str,
                    timeout: float) -> str:
     deadline = time.time() + timeout
     last = ""
     while time.time() < deadline:
         text = log_text(serial)
-        tail = text[before_len:] if len(text) >= before_len else text
+        if isinstance(before_len, str):
+            if not before_len or text.count(before_len) != 1:
+                raise cd.ProbeError('lost log checkpoint')
+            tail = text.partition(before_len)[2]
+        else:
+            tail = text[before_len:] if len(text) >= before_len else text
         if needle in tail:
             return tail
         last = tail

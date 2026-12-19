@@ -1,0 +1,42 @@
+{
+  "schema": "chromorph.phase9.cross-check-inputs/1",
+  "source_revision": "ba4c708788e1a8009d487c265be76d58b24d7c5f",
+  "date": "2026-12-19",
+  "scope": "Unmodified CRX3 from the public update URL. Verified each RSA or ECDSA signature over the signed header and archive. The signed ID matches the listing ID and the first 128 bits of one verified SPKI SHA-256. No claim of store authorization or functional compatibility.",
+  "packages": [
+    {
+      "name": "Tampermonkey",
+      "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+      "version": "5.5.1",
+      "size": 1718930,
+      "sha256": "b5167937817e636adeba462ed9bf9b32ff01c2888f78a9afc6aa4f8e655fe872",
+      "manifest": 3,
+      "static_scripts": 0,
+      "rulesets": 0,
+      "verified_spki_sha256": [
+        "b5e4096227b83f82101fc2aa49f2a251accde3d98471464dd17d1819b43786b0",
+        "373655aa417ca59e949cf1b3cfe15a5e0b3b21f464932156359f705531029c93",
+        "61f7f2a6bfcf74cd0bc1fe2497cc9b04254c658f79f2145392867ea8366367cf"
+      ],
+      "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Ddhdgffkkebhmkfjojejmpbldmpobfkfo%26uc",
+      "listing": "https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo"
+    },
+    {
+      "name": "AdGuard",
+      "id": "bgnkhhnnamicmpeenaelnjfhikgbkllg",
+      "version": "5.6.3.15",
+      "size": 32632479,
+      "sha256": "8e91ed052ee70fc613e0734558eea7bcd5f59167f7c6d54d283d1961bd23e299",
+      "manifest": 3,
+      "static_scripts": 5,
+      "rulesets": 54,
+      "verified_spki_sha256": [
+        "b5e4096227b83f82101fc2aa49f2a251accde3d98471464dd17d1819b43786b0",
+        "16da77dd0c82cf44d04bd9578a61abb660899757f2d4ff983fc5bea5a9e12449",
+        "61f7f2a6bfcf74cd0bc1fe2497cc9b04254c658f79f2145392867ea8366367cf"
+      ],
+      "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Dbgnkhhnnamicmpeenaelnjfhikgbkllg%26uc",
+      "listing": "https://chromewebstore.google.com/detail/adguard-adblocker/bgnkhhnnamicmpeenaelnjfhikgbkllg"
+    }
+  ]
+}

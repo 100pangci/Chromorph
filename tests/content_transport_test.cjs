@@ -10,14 +10,14 @@ const assert = require('node:assert/strict');
 const source = fs.readFileSync(path.join(__dirname,
     '../loader/lsposed/src/main/assets/engine/content-transport.js'), 'utf8');
 
-function isolated(id, tabPorts = false) {
+function isolated(id, tabPorts = false, user = false) {
   const listeners = {};
   const world = vm.createContext({
     addEventListener(type, fn) { listeners[type] = fn; },
   });
   vm.runInContext('self = top = globalThis', world);
   const bind = vm.runInContext(source, world);
-  assert.equal(bind(id, 'chrome-extension://' + id + '/', 'testEndpoint', tabPorts), true);
+  assert.equal(bind(id, 'chrome-extension://' + id + '/', 'testEndpoint', tabPorts, user), true);
   assert.throws(() => bind(id, '', 'second'), /Invalid content world/);
   return {world, runtime: world.chrome.runtime, close: listeners.pagehide,
           tick: events => JSON.parse(JSON.stringify(world.testEndpoint(events || [])))};
@@ -26,6 +26,16 @@ function isolated(id, tabPorts = false) {
 async function test() {
   const a = isolated('a'), b = isolated('b');
   assert.equal(a.runtime.id, 'a');
+  const user = isolated('a', true, true);
+  assert.equal(user.runtime.id, 'a');
+  assert.equal(user.runtime.getURL, undefined);
+  assert.equal(a.runtime.getURL('test'), 'chrome-extension://a/test');
+  const add = user.runtime.onMessage.addListener;
+  user.runtime.onMessage.addListener = new Proxy(add, {});
+  user.runtime.onMessage.addListener(() => {});
+  assert.equal(user.runtime.onMessage.hasListeners(), true);
+  assert.equal(a.runtime.onMessage.hasListeners(), false);
+  user.close();
   assert.equal(b.runtime.id, 'b');
   assert.equal(a.runtime.onConnect, undefined);
   const tab = isolated('c', true);

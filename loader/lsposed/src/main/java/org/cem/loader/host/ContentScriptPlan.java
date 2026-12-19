@@ -9,13 +9,32 @@ import java.util.Map;
 /** One ordered native file list, scoped to one execution world. */
 final class ContentScriptPlan {
     static final int START = 0, END = 1, IDLE = 2;
-    final boolean main;
+    final boolean main, user, messaging;
+    final String csp;
     private final int[] stages;
     private int next;
 
     ContentScriptPlan(Map<String, Object> plan) throws IOException {
         main = "MAIN".equals(plan.get("world"));
-        if (!main && !"ISOLATED".equals(plan.get("world"))) throw new IOException("unknown world");
+        user = "USER_SCRIPT".equals(plan.get("world"));
+        if (user) {
+            if (!(plan.get("messaging") instanceof Boolean) ||
+                    !(plan.get("csp") instanceof String)) throw new IOException("missing user policy");
+            messaging = Boolean.TRUE.equals(plan.get("messaging"));
+            csp = (String) plan.get("csp");
+            if (csp.length() > 4096 || !csp.matches("[ -~]+") || csp.trim().isEmpty() ||
+                    csp.toLowerCase(java.util.Locale.ROOT).contains("'self'")) {
+                throw new IOException("unsafe user policy");
+            }
+        } else {
+            if ((!main && !"ISOLATED".equals(plan.get("world"))) ||
+                    plan.containsKey("csp") || plan.containsKey("messaging")) {
+                throw new IOException("invalid world policy");
+            }
+            csp = null;
+            messaging = !main;
+        }
+        if (!messaging && plan.containsKey("tabPorts")) throw new IOException("unexpected ports");
         Object raw = plan.get("stages");
         if (!(raw instanceof List)) throw new IOException("missing script phases");
         List<?> values = (List<?>) raw;
@@ -30,6 +49,13 @@ final class ContentScriptPlan {
             }
             stages[i] = (int) stage;
         }
+    }
+
+    // Unknown optional CDP parameters can be silently ignored. Only a typed
+    // deserialization failure for this exact field proves host support.
+    static boolean recognizesPolicy(String error) {
+        return error != null && error.contains("\"code\":-32602") &&
+                error.contains("params.contentSecurityPolicy - BINDINGS: string value expected");
     }
 
     void checkSize(int count) throws IOException {

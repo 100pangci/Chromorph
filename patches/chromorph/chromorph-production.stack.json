@@ -24,6 +24,12 @@
       "source": "chromorph",
       "required_for": "production",
       "note": "Schedule pending profile preference writes immediately after a dynamic script store update so Android process death does not leave the startup URL index on the normal deferred write timer."
+    },
+    {
+      "patch": "patches/chromorph/core/0008-authenticated-user-script-ports.patch",
+      "source": "chromorph",
+      "required_for": "production",
+      "note": "Accept a native, authenticated, same-extension user-script sender in the remote frame path from 0005. Preserve the sender type through upstream MessageService dispatch."
     }
   ],
   "conditions": {}

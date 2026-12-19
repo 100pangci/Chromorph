@@ -30,6 +30,7 @@ public final class HostIntegrationContractTest {
     public static void main(String[] args) throws Exception {
         scriptTransfer();
         scriptPhases();
+        documentRequests();
         extensionTabPlacement();
         org.cem.loader.dnr.DnrTargetSessionsTest.run();
         frameTreeIdentity();
@@ -82,6 +83,89 @@ public final class HostIntegrationContractTest {
         }
     }
 
+    private static String proof(DocumentRequests ledger, Map<String, Object> paused)
+            throws Exception {
+        DocumentRequests.Match match = ledger.pause(paused);
+        return match == null ? null : match.await(0);
+    }
+
+    private static void documentRequests() throws Exception {
+        var ledger = new DocumentRequests("main", "loader", "https://page.test");
+        String page = "https://page.test/";
+        String url = "https://asset.test/resource";
+        var request = Map.of("url", url, "method", "GET", "headers", Map.of());
+        var event = Map.<String, Object>of("requestId", "N", "frameId", "main",
+                "loaderId", "loader", "documentURL", page, "type", "Fetch", "request", request,
+                "initiator", Map.of("type", "script"));
+        var paused = Map.<String, Object>of("networkId", "N", "frameId", "main",
+                "resourceType", "XHR", "request", request);
+        ledger.observe(event, page);
+        expect("verified GET fetch", url, proof(ledger, paused));
+        expect("fetch consumed once", true, proof(ledger, paused) == null);
+        ledger.finished(event);
+        var first = ledger.pause(paused);
+        expect("pause alone", true, first.await(0) == null);
+        ledger.observe(event, page);
+        expect("pause before network", url, first.await(0));
+        ledger.finished(event);
+        expect("revoke during decision", false, first.valid());
+        var delayed = ledger.pause(paused);
+        var redirected = new java.util.HashMap<>(event);
+        redirected.put("redirectResponse", Map.of());
+        ledger.observe(redirected, page);
+        ledger.observe(event, page);
+        expect("redirect cannot rearm", true, delayed.await(0) == null);
+        ledger.finished(event);
+        for (var key : List.of("requestId", "frameId", "loaderId", "type", "documentURL",
+                               "redirectResponse", "initiator")) {
+            var stale = new java.util.HashMap<>(event);
+            stale.put(key, "other");
+            ledger.observe(stale, page);
+            expect("deny changed " + key, true, proof(ledger, paused) == null);
+            // A different network ID is an independent, valid request.
+            ledger.finished(stale);
+            ledger.finished(event);
+        }
+        for (var key : List.of("networkId", "frameId", "resourceType", "redirectedRequestId",
+                               "request", "responseStatusCode")) {
+            ledger.observe(event, page);
+            var stale = new java.util.HashMap<>(paused);
+            stale.put(key, "other");
+            expect("deny paused " + key, true, proof(ledger, stale) == null);
+            ledger.finished(event);
+            ledger.finished(Map.of("requestId", "other"));
+        }
+        var invalid = new java.util.HashMap<>(event);
+        invalid.put("request", Map.of("url", url, "method", "GET",
+                "headers", Map.of("origin", "https://other.test")));
+        ledger.observe(invalid, page);
+        expect("foreign origin", true, proof(ledger, paused) == null);
+        ledger.finished(event);
+        var different = new java.util.HashMap<>(paused);
+        different.put("request", Map.of("url", url + "2", "method", "GET", "headers", Map.of()));
+        ledger.observe(event, page);
+        expect("wrong resource", true, proof(ledger, different) == null);
+        ledger.finished(event);
+        ledger.observe(event, page);
+        ledger.observe(event, page);
+        ledger.observe(event, page);
+        expect("ambiguous request", true, proof(ledger, paused) == null);
+        ledger.finished(event);
+        ledger.observe(event, page);
+        ledger.finished(event);
+        expect("late pause", true, proof(ledger, paused) == null);
+        ledger.finished(event);
+        for (int i = 0; i < 128; i++) {
+            var pending = new java.util.HashMap<>(paused);
+            pending.put("networkId", "id" + i);
+            expect("bounded pending", true, ledger.pause(pending) != null);
+        }
+        expect("full ledger", true, ledger.pause(paused) == null);
+        ledger.finished(Map.of("requestId", "id0"));
+        ledger.observe(event, page);
+        expect("slot released", url, proof(ledger, paused));
+    }
+
     private static void scriptPhases() throws Exception {
         var clock = new ContentScriptPlan.Lifecycle("top", "new");
         for (var event : List.of(
@@ -124,6 +208,18 @@ public final class HostIntegrationContractTest {
         expect("completed", true, plan.done());
         var main = new ContentScriptPlan(Map.of("world", "MAIN", "stages", List.of(1L)));
         expect("default world", true, main.main);
+        expect("page has no transport", false, main.messaging);
+        var user = new ContentScriptPlan(Map.of("world", "USER_SCRIPT", "stages", List.of(0),
+                "csp", "script-src 'none'", "messaging", false));
+        expect("separate user world", true, user.user && !user.main);
+        expect("no implicit user messaging", false, user.messaging);
+        expect("policy retained", "script-src 'none'", user.csp);
+        String error = "{\"code\":-32602,\"data\":\"Failed to deserialize " +
+                "params.contentSecurityPolicy - BINDINGS: string value expected at position 39\"}";
+        expect("typed policy", true, ContentScriptPlan.recognizesPolicy(error));
+        expect("unsupported field", false, ContentScriptPlan.recognizesPolicy("No frame for given id"));
+        expect("other invalid argument", false,
+                ContentScriptPlan.recognizesPolicy(error.replace("contentSecurityPolicy", "frameId")));
         expect("end only", 1, main.phase());
         try {
             main.checkSize(2);
@@ -132,6 +228,13 @@ public final class HostIntegrationContractTest {
             expect("no partial consumption", 0, main.position());
         }
         for (var bad : List.of(Map.<String, Object>of(), Map.<String, Object>of("world", "other", "stages", List.of(0)),
+                Map.<String, Object>of("world", "USER_SCRIPT", "stages", List.of(0)),
+                Map.<String, Object>of("world", "MAIN", "stages", List.of(0), "messaging", true),
+                Map.<String, Object>of("world", "ISOLATED", "stages", List.of(0), "csp", "default-src *"),
+                Map.<String, Object>of("world", "USER_SCRIPT", "stages", List.of(0), "csp",
+                        "script-src 'SeLf'", "messaging", true),
+                Map.<String, Object>of("world", "USER_SCRIPT", "stages", List.of(0), "csp",
+                        "script-src 'none'", "messaging", false, "tabPorts", true),
                 Map.<String, Object>of("world", "MAIN", "stages", List.of()),
                 Map.<String, Object>of("world", "MAIN", "stages", List.of(2, 1)),
                 Map.<String, Object>of("world", "MAIN", "stages", List.of(-1)),

@@ -2,15 +2,31 @@
 
 本文只记录**实际发生并被验证**的兼容性事实。安装成功不等于兼容；进入 registry 不等于可运行；夹具通过不等于第三方扩展可用。
 
-**当前基线（2026-12-19 真机复验）** 使用官方 Chrome `159.0.8154.107`（Android 17 / SDK 37 / arm64-v8a）、release Loader 和生产扩展运行时 `org.chromorph.extension_runtime`。源码锁定 Chromium `159.0.8154.58`。已验证网页核心效果的第三方原包包括 Stylus 2.4.18 与 Dark Reader 4.9.135，均记作部分兼容。下文 Phase 8.4 之前及 §4–§5 的 M158/EngineHost/参考运行时内容保留为当时的历史基线，不表示当前生产栈的形态。安装与运行时配对见[安装指南](INSTALLATION.md)。
+**当前基线（2026-12-19 真机复验）** 使用官方 Chrome `159.0.8154.107`（Android 17 / SDK 37 / arm64-v8a）、release Loader 和生产扩展运行时 `org.chromorph.extension_runtime`。源码锁定 Chromium `159.0.8154.58`。Stylus、Dark Reader、Violentmonkey 和 uBlock Origin Lite 的原包均已验证部分功能，范围如下。下文 Phase 8.4 之前及 §4–§5 的 M158/EngineHost/参考运行时内容保留为当时的历史基线，不表示当前生产栈的形态。安装与运行时配对见[安装指南](INSTALLATION.md)。
 
 `v0.9.0-alpha.1` 的本机构建资源测量与断网沙箱验证不覆盖设备行为，未新增正式签名双包的真机兼容性结论。
 
 ## 第三方原包实测
 
+### Violentmonkey 2.50.0 默认注入模式
+
+[原包 GM 实测](../artifacts/official-chrome-phase9-gm.json)使用独立测试配置。完成生产菜单安装、用户授权、弹窗进入原版编辑器、新建和编辑。受控主文档在冷启动、刷新、双进程重启后分别读回 GM 计数 3、4、5 并递增。普通页面的跨源读取均失败，`GM_xmlhttpRequest` 读到的 example.com 正文与 Chrome 同址 TLS 1.3 直访的 577 字节正文逐次相同。SPA 导航未重复执行，带显式端口的排除页在 3 秒内未出现标记。两端口明文回环请求失败。尚未通过强制 content 注入、子框架和精确 run-at 验收。
+
+### uBlock Origin Lite 2026.1218.1630
+
+[冷启动及开关对照](../artifacts/official-chrome-phase9-https-fetch.json)使用生产菜单安装的原包。普通 HTTPS 主文档完成身份验证后，用户点击按钮发起跨站 GET Fetch，读取资源但不执行返回内容。未安装与停用时 Cloudflare 的 beacon 资源均返回 TLS 1.3、200 和 10,474 字节。启用与再次启用时，Chrome 均记录 `net::ERR_BLOCKED_BY_CLIENT.Inspector` 且没有响应。四轮同源对照均为 200。另一分析资源在未安装时也报错，未计入拦截。此处只确认这条请求的启停效果，未确认具体命中规则、页面首批资源、标签并发、主框架导航、XHR、响应头修改或全部规则集。
+
 ### Phase 9 四款同启用
 
-[签名安装与编辑器](../artifacts/official-chrome-phase9-production.json)、[原版弹窗入口](../artifacts/official-chrome-phase9-tabs.json)及[四款冷启动共存](../artifacts/official-chrome-phase9-frames.json)分属不同双包。保留配置的临时副本经菜单安装另外两个原包。四款冷启动后均启用，两个 IANA TLS 1.3 文档都观测到 Stylus、Dark Reader、uBlock Origin Lite 三个隔离世界。可归因的页面效果为 7px 字距和动态暗色主题。Violentmonkey 与 uBlock Origin Lite 的原版弹窗有可操作节点。尚无四款核心功能同时成立的证据。
+[最终双包复测](../artifacts/official-chrome-phase9-four-recheck.json)在语言偏好与大包上传修复后复现以下结果。两次独立复测都从同一份编辑前快照开始，GM 计数起点相同。试验没有验证跨快照累加。
+
+[四款原包复测](../artifacts/official-chrome-phase9-four-originals.json)在同一份独立配置中保持四款启用，在相应页面依次操作。uBlock Origin Lite 取消 Cloudflare 资源，普通对照加载成功。Violentmonkey 完成三轮 GM 读写与 HTTPS 校验。IANA 初次加载及两次刷新都出现四个独立扩展身份，主世界未观察到扩展 ID。Stylus 原版编辑器保存 7px 字距，开关实时生效。Dark Reader 实时关闭和开启，分别刷新后状态保持，字距均为 7px。此前的[签名安装与编辑器](../artifacts/official-chrome-phase9-production.json)、[原版弹窗入口](../artifacts/official-chrome-phase9-tabs.json)及[四款冷启动共存](../artifacts/official-chrome-phase9-frames.json)分属不同双包。
+
+### 独立原包交叉验证
+
+[两份原包来源与签名核验](../artifacts/phase9-cross-check-inputs.json)和[首次失败](../artifacts/official-chrome-phase9-cross-check-initial.json)分别记录离线结论与安装后的表现。Tampermonkey 5.5.1 曾在后台启动时触发未注册的语言偏好。补齐 Chromium 语言偏好和 GRIT 资源后，[冷启动与弹窗](../artifacts/official-chrome-phase9-language.json)通过，原版弹窗有 96 个无障碍节点和 18 个可点击节点。用户脚本授权仍保持默认关闭，未验证编辑、执行和 GM。
+
+AdGuard 5.6.3.15 的 32,632,479 字节原包最初触发 IPC 分块限流。调整发送节奏后，[上传、原生权限确认和冷启动](../artifacts/official-chrome-phase9-language-regression.json)通过。该配置中没有 uBlock Origin Lite。相同的 Cloudflare GET Fetch 仍返回 200。签名包里含该域名的静态阻止规则属于默认关闭的 ruleset_3，尚无实际生效规则的命中证据。
 
 ### 签名夹具的限定结果
 
@@ -224,13 +240,13 @@ python tests/official-chrome-acceptance/run_isolated_messaging.py \
 | 2 | 简单 Popup 扩展 | ❌ | ❌ | ❌ | ❌ | ❌ | 尚未单独选取该类别的原包。第三方弹窗交互见下行 |
 | 3 | Stylus 2.4.18 | ✅ | ✅ | 部分核实 | ✅ | 部分兼容 | 真机验证安装、弹窗、公网 HTTPS 主文档样式应用、撤销、刷新恢复、原版编辑器保存与删除；未逐项核实监听器、全部编辑器选项和所有网站 |
 | 3b | Dark Reader 4.9.135 | ✅ | ✅ | 部分核实 | ✅ | 部分兼容 | 真机验证安装、弹窗、受控 HTTP 与 IANA 公网 HTTPS 主文档动态主题独立切换、关闭/开启与刷新保持；未验证 MAIN world、`document_idle`、子框架、复杂网站和跨扩展外部消息 |
-| 4 | Violentmonkey 2.50.0 | ✅ | ✅ | 部分核实 | 弹窗与编辑器 | 编辑器部分通过 | [从原版弹窗进入编辑器](../artifacts/official-chrome-phase9-tabs.json)，[管理页路径创建、保存、重读与删除](../artifacts/official-chrome-phase9-production.json)。两个匹配文档未执行探针，GM、脚本时序、站点过滤待验 |
-| 4b | Tampermonkey | ❌ | ❌ | ❌ | ❌ | ❌ | 待独立交叉验证 |
-| 5 | AdGuard | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收；DNR PoC 只证明机制，不证明该扩展 |
-| 6 | uBlock Origin Lite 2026.1218.1630 | ✅ | ✅ | 规则集未确认 | 弹窗与隔离世界 | ❌ | [四包共存及 HTTPS 观测](../artifacts/official-chrome-phase9-frames.json)，无公网请求启停对照，不能据此判定过滤有效 |
+| 4 | Violentmonkey 2.50.0 | ✅ | ✅ | 部分核实 | 弹窗、编辑器与主文档用户脚本 | 部分兼容 | [创建与删除](../artifacts/official-chrome-phase9-production.json)、[主文档执行、GM 存储与 HTTPS 读取](../artifacts/official-chrome-phase9-gm.json)。实际晚于 load，尚无原生时序保证 |
+| 4b | Tampermonkey 5.5.1 | ✅ | ✅ | 部分核实 | 原版弹窗 | 未通过 | [冷启动和弹窗](../artifacts/official-chrome-phase9-language.json)，尚未独立验证用户脚本 |
+| 5 | AdGuard 5.6.3.15 | ✅ | 冷启动后启用 | 未确认 | 过滤未确认 | 未通过 | [大包安装与 HTTPS 观测](../artifacts/official-chrome-phase9-language-regression.json)，目标请求返回 200 |
+| 6 | uBlock Origin Lite 2026.1218.1630 | ✅ | ✅ | 部分核实 | 弹窗与公网 GET Fetch 过滤 | 部分兼容 | [未安装、启用、停用、重新启用实测](../artifacts/official-chrome-phase9-https-fetch.json)。已确认响应前取消，其他请求类型仍待验证 |
 | 7 | Bitwarden | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收 |
 
-截至 2026-12-19，Stylus 与 Dark Reader 仅限上述部分兼容范围。Violentmonkey 的脚本实际执行及 uBlock Origin Lite 的网络过滤均未通过核心功能验收。Tampermonkey、AdGuard 和 Bitwarden 尚未独立验证。
+截至 2026-12-19，四款原包的结论限于各自行内范围。Tampermonkey、AdGuard 的交叉验证止于上述步骤，Bitwarden 尚未独立验证。
 
 早期 G8 使用测试密钥签名的 CRX3 夹具完成 19 项回归。[2026-12-12 证据](../artifacts/phase8-extension-g8-crx-install.json) 记录了当时的夹具结果，本轮新增离线 sync 隔离检查。
 

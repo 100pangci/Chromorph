@@ -18,6 +18,7 @@ import android.widget.Toast;
 import org.cem.loader.R;
 import org.cem.loader.capability.CapabilityIds;
 import org.cem.loader.engine.HostAttachment;
+import org.cem.loader.ipc.IpcException;
 import org.cem.loader.ipc.IpcPeer;
 
 import java.io.File;
@@ -148,6 +149,7 @@ final class ExtensionPackageInstaller {
         File file = null;
         String id = null;
         String version = null;
+        String stage = "read";
         try {
             // Read the provider once. The bytes hashed here are the only bytes uploaded.
             file = File.createTempFile("extension-", ".tmp", app.getCacheDir());
@@ -172,11 +174,15 @@ final class ExtensionPackageInstaller {
                 hash.append(Character.forDigit(b & 15, 16));
             }
             begin.put("sha256", hash.toString());
+            stage = "begin";
             Map<String, Object> ack = send("begin", null, begin);
             id = (String) ack.get("upload_id");
             if (id == null || ((Number) ack.get("chunk_size")).intValue() != CHUNK) {
                 throw new IOException();
             }
+            stage = "append";
+            final String transferId = id;
+            CrxUploadPacer pacer = new CrxUploadPacer(Thread::sleep);
             try (FileInputStream input = new FileInputStream(file)) {
                 for (int pos = 0; pos < size; ) {
                     int count = Math.min(buffer.length, size - pos);
@@ -189,20 +195,23 @@ final class ExtensionPackageInstaller {
                     part.put("offset", pos);
                     part.put("data", Base64.getEncoder().encodeToString(
                             count == CHUNK ? buffer : java.util.Arrays.copyOf(buffer, count)));
-                    ack = send("append", id, part);
+                    ack = pacer.append(() -> send("append", transferId, part));
                     pos += count;
                     if (!id.equals(ack.get("upload_id"))
                             || ((Number) ack.get("offset")).intValue() != pos) throw new IOException();
                 }
             }
+            stage = "finish";
             Map<String, Object> result = send("finish", id, new LinkedHashMap<>());
             id = null;
             if (Boolean.TRUE.equals(result.get("ok")) && connected()) {
                 version = (String) result.get("version");
             }
         } catch (Exception failure) {
-            android.util.Log.w("CEM", "Extension upload failed: " +
-                    failure.getClass().getSimpleName());
+            // Never log the filename, provider URI, payload or remote details.
+            android.util.Log.w("CEM", "Extension upload failed: " + stage + " " +
+                    (failure instanceof IpcException ? ((IpcException) failure).code
+                            : failure.getClass().getSimpleName()));
         } finally {
             if (file != null) file.delete();
             if (id != null) {

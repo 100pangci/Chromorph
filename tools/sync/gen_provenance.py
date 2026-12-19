@@ -81,12 +81,34 @@ COMPONENTS = [
             "extensions/common/api/messaging/messaging_endpoint.h",
             "extensions/renderer/api/messaging/native_renderer_messaging_service.cc",
             "content/browser/devtools/protocol/target_handler.cc",
+            "content/public/browser/child_process_host.h",
+            "content/browser/child_process_host_impl.cc",
+            "content/browser/devtools/devtools_url_loader_interceptor.cc",
             "extensions/browser/api/declarative_net_request/ruleset_matcher_base.cc",
+            "extensions/browser/api/declarative_net_request/request_params.cc",
+            "extensions/browser/api/declarative_net_request/request_action.h",
+            "extensions/browser/api/declarative_net_request/ruleset_manager.cc",
+            "extensions/browser/api/declarative_net_request/rules_monitor_service.cc",
+            "extensions/browser/api/declarative_net_request/utils.cc",
+            "extensions/browser/api/web_request/web_request_info.cc",
+            "extensions/browser/api/web_request/web_request_permissions.cc",
+            "content/browser/devtools/protocol/fetch_handler.cc",
+            "content/browser/devtools/protocol/network_handler.cc",
+            "third_party/blink/public/devtools_protocol/domains/Network.pdl",
+            "third_party/blink/public/devtools_protocol/domains/Fetch.pdl",
             "extensions/browser/load_and_localize_file.cc",
             "extensions/browser/extension_user_script_loader.cc",
             "extensions/browser/extension_prefs.h",
             "components/prefs/pref_service.h",
             "extensions/browser/user_script_manager.cc",
+            "extensions/browser/user_script_world_configuration_manager.cc",
+            "extensions/browser/api/user_scripts/user_scripts_api.cc",
+            "extensions/renderer/api/messaging/messaging_util.cc",
+            "extensions/common/manifest_handlers/csp_info.cc",
+            "services/network/public/cpp/content_security_policy/content_security_policy.cc",
+            "third_party/blink/public/devtools_protocol/domains/Page.pdl",
+            "third_party/blink/renderer/bindings/core/v8/isolated_world_csp.cc",
+            "extensions/renderer/isolated_world_manager.cc",
             "extensions/browser/api/scripting/scripting_api.cc",
             "extensions/renderer/extension_injection_host.cc",
             "extensions/renderer/user_script_set.cc",
@@ -103,19 +125,31 @@ COMPONENTS = [
             "engine/extension_apk/chromorph_content_world.cc",
             "engine/extension_apk/chromorph_content_world.h",
             "engine/extension_apk/content_script_schedule.h",
+            "engine/extension_apk/network_renderer.h",
+            "loader/lsposed/src/main/java/org/cem/loader/cdp/CdpClient.java",
             "engine/extension_apk/chromorph_extensions_browser_client.cc",
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptBundle.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptPlan.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/DocumentRequests.java",
             "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrFetchExecutor.java",
             "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrTargetSessions.java",
             "loader/lsposed/src/main/assets/engine/content-transport.js",
         ],
         "notes": [
+            "Patch 0008 preserves native user-script endpoints under the same remote-frame ACL. "
+            "Select the default USER_SCRIPT world from Chromium registrations only with an active "
+            "permission, per-extension toggle and allowed page. Validate the isolated CSP through "
+            "Chromium, preserving extension self sources. Require typed host CSP support and "
+            "the configured messaging bit before attaching user-script transport. "
             "Preserve the existing persistent ID on partial updates through production patch 0006. "
-            "Only attach loopback interception for an explicitly matched default CDP context. "
+            "Retain the existing loopback executor. Separately join secure top-level GET Fetch "
+            "observations by verified renderer, document, frame, loader, session and network ID. "
+            "Accept either event order and release unverified pauses unchanged. Reserve embedder "
+            "child IDs through ChildProcessHost for the lifetime of the authenticated renderer mapping. "
+            "Use WebRequestPermissions and RulesetManager before cancelling a paused HTTPS fetch. "
             "Require a live target session and peer, cancel both BLOCK and COLLAPSE requests. "
             "For negotiated tab ports, use the original MessagePort::DispatchOnConnect "
             "sender and require its extension ID, origin and URL to agree with the receiver. "
@@ -172,6 +206,7 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuCoordinator.java",
             "loader/lsposed/src/main/res/layout/extensions_menu_footer.xml",
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPackageInstaller.java",
+            "loader/lsposed/src/main/java/org/cem/loader/ui/CrxUploadPacer.java",
             "loader/lsposed/src/main/java/org/cem/loader/capability/CapabilityIds.java",
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabGraft.java",
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabPage.java",
@@ -231,6 +266,13 @@ COMPONENTS = [
             "chrome/browser/extensions/api/runtime/chrome_runtime_api_delegate.cc",
             "extensions/browser/api/runtime/runtime_api.cc",
             "extensions/browser/api/runtime/runtime_api_delegate.h",
+            "components/language/core/browser/BUILD.gn",
+            "components/language/core/browser/language_prefs.cc",
+            "components/language/core/browser/language_prefs.h",
+            "components/strings/BUILD.gn",
+            "components/components_locale_settings.grd",
+            "tools/grit/grit/format/data_pack.py",
+            "extensions/browser/api/i18n/i18n_api.cc",
             "extensions/common/manifest_handlers/options_page_info.cc",
             "chrome/browser/extensions/api/tabs/windows_util.cc",
             "chrome/browser/extensions/window_controller.cc",
@@ -268,6 +310,9 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
         ],
         "notes": [
+            "Register upstream LanguagePrefs on the independent extension profile before "
+            "PrefService creation. Repack the upstream component locale settings for the default "
+            "and localized runtime resources consumed by i18n.getAcceptLanguages. "
             "Project webNavigation.getFrame from the same verified tree as getAllFrames, "
             "requiring an explicit tab and matching every supplied frame and document ID.",
             "Limit explicit insertion to ChromeTabCreator's immediate successor of "

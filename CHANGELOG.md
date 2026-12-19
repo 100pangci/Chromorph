@@ -7,6 +7,24 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-19　Phase 9 原包交叉验证
+
+- 注册 Chromium 语言偏好并校验本地化资源，修复后台读取语言列表导致的启动崩溃。Tampermonkey 原版弹窗已通过真机检查。
+- 在原 IPC 限额内调节 CRX 上传分块节奏。AdGuard 原包安装、启用和冷启动通过，未确认过滤效果。
+
+### 2026-12-19　Phase 9 四款原包同启用
+
+- [同一生产配置复测](artifacts/official-chrome-phase9-four-originals.json)覆盖 Violentmonkey 的 GM 读写、uBlock Origin Lite 公网请求取消、Stylus 编辑保存和 Dark Reader 实时主题切换。能力范围见[兼容性矩阵](docs/COMPATIBILITY.md)。
+
+### 2026-12-19　Phase 9 公网 HTTPS
+
+- 通过 Chromium 原生 RulesetManager 对已验证普通主文档的 HTTPS GET Fetch 判定，宿主仅执行阻止动作。改用独立的宿主渲染进程映射，支持两种请求事件顺序，拒绝重复、重定向和失效文档。
+- uBlock Origin Lite 签名原包通过[公网请求启停对照](artifacts/official-chrome-phase9-https-fetch.json)。主文档及页面早期请求、响应修改、其他资源类别仍未验收。
+
+### 2026-12-19　Phase 9 用户脚本与 GM
+
+- 接入默认 USER_SCRIPT 注册、上游授权与原生消息发送方类型。官方 Chrome 真机已验证 Violentmonkey 原包的主文档脚本、GM 存储、HTTPS 读取、刷新和冷启动。精确时序、子框架以及明文回环跨源读取仍有缺口。
+
 ### 2026-12-19　Phase 9 生产双包限项实测
 
 - 修复动态注册部分更新丢失持久化选择、Android 停止服务时 URL 模式延迟写入的问题，新增生产补丁 0006 和 0007。

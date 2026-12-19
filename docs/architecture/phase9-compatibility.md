@@ -1,5 +1,27 @@
 # Phase 9 通用扩展兼容性
 
+## 四款签名原包复测
+
+语言资源与上传节奏修复后的[最终双包复测](../../artifacts/official-chrome-phase9-four-recheck.json)覆盖同一配置中的四款原包。第一次在主题关闭后遇到无障碍动作拒绝。驱动改为在两次节点快照中确认目标唯一且位置稳定，单次触发，重新从编辑前快照完整复测。网络启停四态和本次同启用验收的双包哈希不同，分别保留证据。
+
+[生产双包实测](../../artifacts/official-chrome-phase9-four-originals.json)在同一配置保留四款扩展，在不同页面依次验收各自功能。复现从同时启用两款脚本管理和网络过滤原包的临时配置开始，先通过原版编辑器保存本文下列两个用户输入，再运行 [run_four_originals.py](../../tests/official-chrome-acceptance/run_four_originals.py)。使用 `--crx-directory` 提供按 ID 命名的两个原包，`--stylus` 和 `--dark-reader` 分别提供原始签名文件。首次执行指定 `--install-styles`，`--out` 写到本地报告。安装前核对哈希，安装时检查身份和权限提示。输入服务需要支持 Chrome 无障碍节点与真实 Android IME。
+
+驱动在冷启动及各项验收之间复核四个签名身份、版本及启用状态。网络和 GM 按下文的请求和文档对照判定。样式试验通过原生菜单的唯一主操作控件打开原版弹窗，进入编辑器保存规则。以页面计算样式、三份新文档各自的隔离世界身份和实际开关为准。此前的日志定位失败、坐标点击误选、输入服务恢复均记录在证据中。观察到文档切换时 IPC 交换异常，未据此推断全链路恢复或任意消息送达。
+
+## 交叉验证发现的运行时问题
+
+Tampermonkey 首次启动触发 `PrefService` 对未注册的 `intl.accept_languages` 的检查。Runtime 在创建独立 PrefService 之前调用 `language::LanguagePrefs::RegisterProfilePrefs`。默认值来自 Chromium 的 components_locale_settings，随英文回退包和两套中文资源一同重打包。静态检查用本次生成的 GRIT 头定位 `IDS_ACCEPT_LANGUAGES`，比对 APK 内三份数据的编码与原文。故障 APK 三份均缺，修复后全部一致。脚本夹具的 Worker 在每个文档调用原生 i18n API，只回传列表有效性。此配置不会获取或同步官方浏览器的个人语言设置。
+
+AdGuard 原包需要 332 次分块发送。IPC 端继续限制共享请求窗口，保留 32 MiB 上限、96 KiB 分块、严格顺序、摘要及原生签名检查。Loader 在独立 IO 线程上将块间隔限制为至少 10 ms。只有 `IpcPeer` 明确在派发前返回 `RATE_LIMITED` 的 append 允许等一个限流窗口后重试，整次上传最多两次，重发前复核同一连接及代次。超时、断连、取消、其他错误以及 finish 均不重放。用 [交叉验证驱动](../../tests/official-chrome-acceptance/run_cross_check.py) 在独立配置复现。脚本管理器使用空配置，过滤器使用仅装有提供输入的 Violentmonkey 的配置。
+
+## 9.4 默认用户脚本世界复测
+
+基于 `main@8f8335d`。宿主必须在协议 2 中显式提供 `userWorlds`。Runtime 只为拥有生效的 userScripts 权限、上游用户开关和明确站点权限的已启用扩展选择默认 USER_SCRIPT 注册。按 ExtensionUserScriptLoader 的顺序合并文件和内联来源，分阶段认领时复查注册内容。会话、实例、文档、权限或世界配置变化均使旧通道失效。普通内容脚本、命名世界及 MAIN 不能借用该授权。
+
+Blink 的检查器世界沿用文档安全来源。Runtime 用 Chromium CSP 解析器检查可表达的来源列表，将 self 显式绑定到扩展来源，拒绝缺失策略、歧义和依赖继承协议的来源。宿主先用不存在的 frame 和类型不匹配的策略探测参数支持，再将策略交给全新隔离世界。禁止通用访问和绕过 CSP 的求值。此路径没有把网页来源改成扩展来源。只有开启消息的 USER_SCRIPT 才接入同扩展 JSON 通道，其绑定不提供 getURL。生产补丁 0008 保留上游用户脚本发送方类型，交由 MessageService 派发。遇到多个可接收世界时拒绝投递。
+
+[原包真机结果](../../artifacts/official-chrome-phase9-gm.json)显示脚本在 load 后执行。复现时使用隔离测试配置和原始签名包，通过详情页授权，在原版编辑器保存 [用户脚本](../../tests/official-chrome-acceptance/phase9-gm.user.js)，再运行 `python tests/official-chrome-acceptance/run_userscript_gm.py --crx <原包> --out <本地报告>`。驱动会停止并重新启动两端应用。默认比较公网 HTTPS 正文与直访结果。`--loopback` 独立检查两个明文回环来源。不能由上述结果推断程序化 execute、子框架、站点撤权或四包并发已通过。
+
 ## 9.0 基线与判定
 
 审计以 `origin/main@a8a3b12` 及其直接后继 `8a648c0` 为基线。后者包含设备已验证的只读库与内核版本修复。开发分支为 `phase9/compatibility`。Chromium `dddaafb376caed960222ec039fe068737c3bb2db`、Thorium `95f35c9152e0f8ee83f9d9d795a6aa59663377e4` 与锁文件相符。Thorium 的 Android 扩展开关及 UI 补丁作用于构建树，无法为已发布的宿主 renderer 增补扩展观察器。
@@ -27,8 +49,8 @@
 | permissions、host_permissions、activeTab、无痕隔离 | 已实现但部分兼容 | 菜单的三态决策与脚本路径有差异，缺少可靠的临时授权时拒绝 |
 | tabs、windows、webNavigation | 已实现但部分兼容 | 普通窗口、有限查询、前台自有标签与事件子集，需补全真实字段和导航事件 |
 | contextMenus | 需要结构性重构 | MenuManager 与宿主 Android 菜单委派，不能引入浏览器产品目标 |
-| DNR 静态 block、allow、redirect | 已实现但部分兼容 | G5 和 M8 只验证 loopback，当前按扩展取首个动作 |
-| 动态和会话规则、modifyHeaders、多扩展仲裁、公网 HTTP(S) 与网络服务恢复 | 需要结构性重构 | 需真实请求、响应、发起源、tab、frame 和 RulesetManager 全局决策，不能扩大现有 Fetch 匹配范围代替 |
+| DNR 静态 block、allow、redirect | 已实现但部分兼容 | 回环 HTTP 保留单扩展夹具路径。公网 HTTPS GET Fetch 走 RulesetManager，仅验证原包启停下的请求取消 |
+| 动态和会话规则、modifyHeaders、多扩展仲裁、网络服务恢复 | 需要结构性重构 | 回环 HTTP 有动态及会话规则对照。公网缺少这些动作的逐项证据、响应阶段以及争用规则的真实对照 |
 | CWS 页面与授权、自动更新及权限提升后的回滚 | 当前技术条件下无法可靠支持 | webstorePrivate 显式拒绝，缺可信服务、安装来源与更新后端，保留本地签名路径 |
 
 ## 执行顺序与安全边界
@@ -109,6 +131,18 @@ TargetHandler::GetBrowserContexts 提供 defaultBrowserContextId。缺失、非�
 | 重新启用 | 7 | 4 | 3 |
 
 [复测](../../artifacts/official-chrome-phase9-network.json)覆盖单扩展、已挂接目标、回环 HTTP、静态 block 与更高优先级 allow、脚本、图片、CSS、fetch 和 XHR。普通浏览流量未扩大。还需真实请求来源、tab 与 frame、响应阶段和网络服务生命周期，以及上游 RulesetManager 的多扩展仲裁。当前单扩展 CompositeMatcher 逐个求值并使用首个动作，不能外推至公网、重定向、modifyHeaders、首个主文档请求或原版广告过滤。
+
+### 公网 HTTPS GET Fetch
+
+生产路径使用独立的主文档会话。Chrome 必须提供普通浏览上下文、真实 tab、window、主框架进程号、文档 ID 和可信提交。宿主复核隔离世界挑战、唯一上下文、主框架、loader、HTTPS 来源和 Secure 状态。仅在已启用扩展拥有 DNR 权限时，Runtime 才发放绑定 Binder 会话和文档的短期凭据。页面和脚本均拿不到该凭据。无痕、无法判定上下文、文档变化、过期和跨会话请求不能取得取消权。
+
+Chrome 与 Runtime 的 child ID 分配器互相独立。[早期试验](../../artifacts/official-chrome-phase9-https-order.json)发现相同的进程编号可指向另一端的本地 renderer。Runtime 现在通过 Chromium 的 `ChildProcessHost::GenerateChildProcessUniqueId` 分配宿主映射编号。只有相同 BrowserContext、鉴权会话和真实进程号的存活文档可以共用它。请求仍须匹配原始进程号、来源、递增序列和文档凭据。拒绝映射到本地 RenderProcessHost，不合成本地帧路由。
+
+宿主用同一目标会话的 `Network.requestWillBeSent.requestId` 和 `Fetch.requestPaused.networkId` 关联两份事件，要求相同主框架、文档 loader、脚本发起的 Fetch、GET 与同一无重定向 HTTPS 资源。发起源取自挑战核验后的主框架，出现 Origin 头时必须一致。只保存核对所需字段。拒绝响应阶段、请求体、重复事件、异源头、iframe 和过期文档。两个事件可以倒序到达，300 ms 只限制等候证据的时长。每份文档最多保留 128 项，策略队列最多排队 16 项。证据不足、过载、IPC 失败时原样放行，浏览器不依赖运行时持续在线。
+
+Runtime 将真实发起源、URL、请求种类与 frame data 交给 `WebRequestPermissions::HideRequest` 和 `RulesetManager::EvaluateBeforeRequest`。只执行唯一且仍有权限的已启用扩展获胜的 block 或 collapse。返回时再次核对序列、文档、会话与请求是否有效，由 Chrome 的 Fetch 通道取消请求。Chromium 的 DevToolsURLLoaderInterceptor 为此路径附加 kInspector，驱动要求对应的错误和原因且没有响应。此处没有移植 Network Service，不能支持首段脚本前请求、导航、普通 XHR、重定向、响应修改或完整 webRequest 事件。
+
+复现时在隔离测试配置里用原版编辑器保存[输入脚本](../../tests/official-chrome-acceptance/phase9-network-input.user.js)，通过生产菜单安装签名包。运行 `python tests/official-chrome-acceptance/run_public_fetch.py --crx-directory <以扩展ID命名的原包目录> --state enabled --out <报告>`。安装前可测 `absent`。使用测试输入服务时，可分别指定 `--toggle --state disabled` 和 `--toggle --state enabled`。驱动通过原生管理页开关、冷启动、刷新并点击按钮，读取 Chrome 的网络事件。脚本不执行下载内容。对照见[首次失败](../../artifacts/official-chrome-phase9-https-initial.json)与[启停复测](../../artifacts/official-chrome-phase9-https-fetch.json)。
 
 ## 9.6 商店服务边界
 
