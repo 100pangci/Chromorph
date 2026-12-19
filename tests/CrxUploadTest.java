@@ -73,7 +73,7 @@ public final class CrxUploadTest {
 
     private Map<String, Object> send(CrxUpload upload, Map<String, Object> op, boolean cancel)
             throws IpcException {
-        return upload.handle(root, op, () -> cancel, path -> {
+        return upload.handle(root, op, () -> cancel, false, path -> {
             try {
                 if (!Arrays.equals(bytes, Files.readAllBytes(Path.of(path)))) {
                     throw new AssertionError("different installer input");
@@ -114,6 +114,15 @@ public final class CrxUploadTest {
         Map<String, Object> valid = begin(bytes.length, digest);
         reject(peer, begin(0, digest), invalid);
         reject(peer, begin(CrxUpload.MAX_BYTES + 1, digest), invalid);
+        long available = 3L * Wire.CRX_MENU_LIMIT;
+        if (!Wire.fitsCrxStaging(Wire.CRX_MENU_LIMIT, available, true)
+                || Wire.fitsCrxStaging(Wire.CRX_MENU_LIMIT, available, false)
+                || Wire.fitsCrxStaging(Wire.CRX_MENU_LIMIT, available - 1, true)
+                || Wire.fitsCrxStaging(Wire.CRX_MENU_LIMIT + 1L, available, true)
+                || Wire.fitsCrxStaging(Long.MAX_VALUE, Long.MAX_VALUE, true)
+                || Wire.fitsCrxStaging(0, available, true)) {
+            throw new AssertionError("invalid staging budget");
+        }
         reject(peer, begin(1, "bad"), invalid);
         reject(peer, Map.of("path", "/tmp", "crx_upload", "begin"), invalid);
         Object id = send(peer, valid, false).get("upload_id");

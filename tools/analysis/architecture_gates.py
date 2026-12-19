@@ -235,6 +235,15 @@ def production_safety_defaults(g: Gates) -> None:
         problems.append("loader does not strip acceptance entries in release")
     if "verify_apk(" not in loader:
         problems.append("loader has no release APK static gate")
+    runtime = ENGINE_APK / "java/src/org/chromorph/extension_runtime"
+    for path, check in (
+        (runtime / "NativeExtensionEngineRuntime.java", "token, !session.isEmpty(),"),
+        (runtime / "CrxUpload.java", "Wire.fitsCrxStaging(length, root.getUsableSpace(), menu)"),
+        (LOADER_JAVA / "ui/ExtensionPackageInstaller.java", "Wire.fitsCrxStaging("),
+        (LOADER_JAVA / "ipc/Wire.java", "available >= 3L * CRX_MENU_LIMIT"),
+    ):
+        if check not in path.read_text(encoding="utf-8"):
+            problems.append(f"missing bounded CRX staging check in {path.name}")
     g.check("production safety defaults", problems)
 
 

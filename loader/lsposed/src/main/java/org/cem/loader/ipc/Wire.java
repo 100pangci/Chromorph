@@ -36,6 +36,16 @@ public final class Wire {
     // keeps one frame comfortably inside the budget. Larger transfers must use
     // a future chunked API rather than raising this number.
     public static final int MAX_PAYLOAD = 256 * 1024;
+    // These bounds apply to staged file transfers, never a single message.
+    public static final int CRX_CHUNK = 96 * 1024;
+    public static final int CRX_LEGACY_LIMIT = 32 * 1024 * 1024;
+    public static final int CRX_MENU_LIMIT = 64 * 1024 * 1024;
+
+    public static boolean fitsCrxStaging(long bytes, long available, boolean menu) {
+        if (bytes <= 0 || bytes > (menu ? CRX_MENU_LIMIT : CRX_LEGACY_LIMIT)) return false;
+        // Keep space for both private staging files and a full extra copy.
+        return bytes <= CRX_LEGACY_LIMIT || available >= 3L * CRX_MENU_LIMIT;
+    }
 
     private Wire() {}
 

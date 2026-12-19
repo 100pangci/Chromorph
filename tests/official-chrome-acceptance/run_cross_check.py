@@ -92,7 +92,7 @@ def run(serial, directory, name, install, report):
     prior = interaction.secure_get(serial, 'accessibility_enabled')
     try:
         interaction.set_enabled_services(serial, original, (interaction.MENU_SERVICE_COMPONENT,))
-        popup, _, report['popup'] = FourPage.open_action(serial, name)
+        popup, _, report['popup'] = FourPage.open_action(serial, row.get('menu_title', name))
         cd.press_back(serial)
         interaction.wait_log_after(serial, 'CEM popup surface detached: ' + popup, 0, 8)
     finally:
@@ -104,7 +104,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--serial')
     parser.add_argument('--crx-directory', type=Path, required=True)
-    parser.add_argument('--name', choices=['Tampermonkey', 'AdGuard'], required=True)
+    parser.add_argument('--name', choices=['Tampermonkey', 'AdGuard', 'Bitwarden'], required=True)
     parser.add_argument('--install', action='store_true')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()

@@ -37,6 +37,25 @@
       ],
       "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Dbgnkhhnnamicmpeenaelnjfhikgbkllg%26uc",
       "listing": "https://chromewebstore.google.com/detail/adguard-adblocker/bgnkhhnnamicmpeenaelnjfhikgbkllg"
+    },
+    {
+      "name": "Bitwarden",
+      "id": "nngceckbapebfimnlniiiahkandclblb",
+      "version": "2026.11.2",
+      "size": 34949722,
+      "sha256": "d6a45622bbfc74831db3975435f4ffe75bddbf3edd0c79453b0186866819bce7",
+      "manifest": 3,
+      "static_scripts": 2,
+      "rulesets": 0,
+      "verified_spki_sha256": [
+        "b5e4096227b83f82101fc2aa49f2a251accde3d98471464dd17d1819b43786b0",
+        "dd6242a10f4158cdbd88807a0d32b1b17dff823ad0d500825a999c8a1458bdf0",
+        "61f7f2a6bfcf74cd0bc1fe2497cc9b04254c658f79f2145392867ea8366367cf"
+      ],
+      "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Dnngceckbapebfimnlniiiahkandclblb%26uc",
+      "listing": "https://chromewebstore.google.com/detail/bitwarden-password-manage/nngceckbapebfimnlniiiahkandclblb",
+      "menu_title": "Bitwarden Password Manager",
+      "source_revision": "7bc27da"
     }
   ]
 }

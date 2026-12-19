@@ -20,6 +20,7 @@ import org.cem.loader.capability.CapabilityIds;
 import org.cem.loader.engine.HostAttachment;
 import org.cem.loader.ipc.IpcException;
 import org.cem.loader.ipc.IpcPeer;
+import org.cem.loader.ipc.Wire;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -47,8 +48,7 @@ final class ExtensionPackageInstaller {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     private static final Set<Method> HOOKED = new HashSet<>();
-    private static final int LIMIT = 32 * 1024 * 1024;
-    private static final int CHUNK = 96 * 1024;
+    private static final int CHUNK = Wire.CRX_CHUNK;
     private static ExtensionPackageInstaller current;
     // The upstream installer can complete the file operation while the
     // separate permissions-increase confirmation is still on screen.
@@ -160,7 +160,12 @@ final class ExtensionPackageInstaller {
                  FileOutputStream out = new FileOutputStream(file)) {
                 if (input == null) throw new IOException();
                 for (int n; (n = input.read(buffer)) != -1; ) {
-                    if (n <= 0 || size + n > LIMIT || !connected()) throw new IOException();
+                    if (n <= 0 || !connected()) throw new IOException();
+                    if (size + n > Wire.CRX_LEGACY_LIMIT
+                            && !Wire.fitsCrxStaging(
+                                    (long) size + n, file.getUsableSpace(), true)) {
+                        throw new IOException("CRX staging limit");
+                    }
                     digest.update(buffer, 0, n);
                     out.write(buffer, 0, n);
                     size += n;

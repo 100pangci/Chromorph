@@ -164,9 +164,9 @@
           "sha256": "4303c0e9a48f4e254619019c97a92bcbcca7673e512cb44087ce5d1275883b9b"
         },
         {
-          "bytes": 51650,
+          "bytes": 51690,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
-          "sha256": "5ff5bed1b4b8e08811851028f90e02de998ced318416fd40b57d0d08034e6a31"
+          "sha256": "e6d1476119fbbe01a4a2a0e66cf563b71b8c149af3a65191d00303b276fe2bdd"
         },
         {
           "bytes": 47894,
@@ -702,9 +702,19 @@
           "sha256": "85d0fae61d3dd216dbe87062df829a80d414bca2f4efaa7f92a03cb1ac2aafeb"
         },
         {
-          "bytes": 18355,
+          "bytes": 18602,
           "path": "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPackageInstaller.java",
-          "sha256": "749a89346d4523d9a5e3b1e6c8145add524bb70add2a5cf88a07079d0f77bd4b"
+          "sha256": "83911be2ad36f96715ecdda3f22e26fe1eb4e787b1cf825ff976b3dd5015fa9f"
+        },
+        {
+          "bytes": 7185,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/ipc/Wire.java",
+          "sha256": "1bae2305bcd87b084d41f3445489742b4c3db8ed064aad32e638d62201ac8095"
+        },
+        {
+          "bytes": 6911,
+          "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/CrxUpload.java",
+          "sha256": "468b10f303e13068c076eb49f6817a796556f735ee629274984b9862a9f533b2"
         },
         {
           "bytes": 1291,
@@ -752,9 +762,9 @@
           "sha256": "4a17ef67c2fc74f072692353b9dcc7d1df09575e950a8bccd0f95c91c83c6a6f"
         },
         {
-          "bytes": 51650,
+          "bytes": 51690,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
-          "sha256": "5ff5bed1b4b8e08811851028f90e02de998ced318416fd40b57d0d08034e6a31"
+          "sha256": "e6d1476119fbbe01a4a2a0e66cf563b71b8c149af3a65191d00303b276fe2bdd"
         },
         {
           "bytes": 35557,

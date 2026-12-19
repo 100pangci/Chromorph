@@ -226,6 +226,8 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsMenuCoordinator.java",
             "loader/lsposed/src/main/res/layout/extensions_menu_footer.xml",
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPackageInstaller.java",
+            "loader/lsposed/src/main/java/org/cem/loader/ipc/Wire.java",
+            "engine/extension_apk/java/src/org/chromorph/extension_runtime/CrxUpload.java",
             "loader/lsposed/src/main/java/org/cem/loader/ui/CrxUploadPacer.java",
             "loader/lsposed/src/main/java/org/cem/loader/capability/CapabilityIds.java",
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabGraft.java",

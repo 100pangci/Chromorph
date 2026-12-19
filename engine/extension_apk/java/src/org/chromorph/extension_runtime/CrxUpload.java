@@ -5,6 +5,7 @@ package org.chromorph.extension_runtime;
 
 import org.cem.loader.ipc.IpcException;
 import org.cem.loader.ipc.IpcPeer;
+import org.cem.loader.ipc.Wire;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -23,8 +24,8 @@ import java.util.concurrent.TimeUnit;
  * responsible for all signature, manifest, permission and install decisions.
  */
 final class CrxUpload {
-    static final int CHUNK = 96 * 1024;
-    static final int MAX_BYTES = 32 * 1024 * 1024;
+    static final int CHUNK = Wire.CRX_CHUNK;
+    static final int MAX_BYTES = Wire.CRX_LEGACY_LIMIT;
     private static final long TTL = TimeUnit.MINUTES.toNanos(2);
 
     interface Installer {
@@ -41,7 +42,7 @@ final class CrxUpload {
     private long started;
 
     Map<String, Object> handle(File root, Map<String, Object> params,
-                               IpcPeer.CancelToken token, Installer installer)
+                               IpcPeer.CancelToken token, boolean menu, Installer installer)
             throws IpcException {
         final File complete;
         synchronized (this) {
@@ -56,7 +57,8 @@ final class CrxUpload {
                         "one CRX transfer is already in progress");
                 long length = integer(params.get("size"));
                 Object sha = params.get("sha256");
-                if (length <= 0 || length > MAX_BYTES || !(sha instanceof String)
+                if (!Wire.fitsCrxStaging(length, root.getUsableSpace(), menu)
+                        || !(sha instanceof String)
                         || !((String) sha).matches("[0-9a-f]{64}")) {
                     throw invalid("invalid CRX length or SHA-256");
                 }
