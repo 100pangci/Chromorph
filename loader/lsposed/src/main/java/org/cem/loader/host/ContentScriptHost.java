@@ -810,7 +810,7 @@ final class ContentScriptHost {
                     } catch (IOException e) {
                         String error = e.getMessage();
                         if (error == null || !error.contains("\"code\":-32602") ||
-                                !error.contains("params.force - BINDINGS: boolean value expected")) throw e;
+                                !error.contains("params.force - BINDINGS: bool value expected")) throw e;
                     }
                     stylesEnabled = true;
                 }

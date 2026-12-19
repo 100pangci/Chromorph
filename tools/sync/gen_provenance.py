@@ -132,6 +132,7 @@ COMPONENTS = [
             "extensions/common/mojom/code_injection.mojom",
             "extensions/renderer/script_injection.cc",
             "third_party/blink/public/devtools_protocol/domains/CSS.pdl",
+            "third_party/inspector_protocol/crdtp/status.cc",
             "third_party/blink/renderer/core/inspector/inspector_css_agent.cc",
             "third_party/blink/renderer/core/css/style_engine.cc",
             "third_party/blink/renderer/core/css/style_sheet_collection.cc",
