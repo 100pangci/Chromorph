@@ -1,5 +1,7 @@
 # 引擎能力矩阵（Chromium M159）
 
+**Phase 9.7 增量**　[同机真机记录](../artifacts/official-chrome-phase9-runtime-reuse.json)中，宿主普通 WebContents 无法提交两款原包的扩展来源。Runtime 的扩展渲染器与进程映射保留。宿主接口按当前安装集复核并随新进程重新发现。跨版本升级、宿主扩展绑定与原生首脚本前执行均未验收。
+
 **证据基线**：Chromium `159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`，本仓库 `upstream/chromium/src`。
 **方法**：逐 API 族读上游源码，定位“数据/决策在哪、必须执行在哪、宿主缺什么”，再与真机参考运行时已有的运行时证据对齐。除“运行时验证”一列外，本文条目均为源码级结论；源码级结论**不等于**已在官方 Chrome 上验证。
 **配套文档**：`docs/architecture/engine-host-graft.md`（Phase 7 边界规则）、`docs/architecture/phase8-extension-runtime.md`（Phase 8 当前架构与错配边界）、`docs/COMPATIBILITY.md`（当前兼容性）、`docs/NATIVE_FEASIBILITY.md`（路线判定）。

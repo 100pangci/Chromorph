@@ -1,5 +1,9 @@
 # Chromorph 状态报告
 
+**Phase 9.7 宿主复用实验**　[生产双包真机对照](../artifacts/official-chrome-phase9-runtime-reuse.json)绑定 `ace4975`。官方 Chrome 159.0.8154.107 直接导航到两个原版 Popup 地址均返回 `net::ERR_ABORTED`，没有获得扩展来源。保留 Runtime 的扩展 WebContents、渲染进程和 Surface。两款弹窗的原生来源与进程检查、四包共存、真实工具栏联动、程序化注入、两棵嵌套树、BFCache 与两次渲染器重建已复测。14 份文档的首段内联脚本仍全部先执行。
+
+**体积和 Chrome 更新**　对扩展专用目标启用体积优化，arm64 APK 从 181.91 降至 181.53 MiB。Loader 核对当前签名、完整 APK 集、ABI 和原生构建，并在新进程重新发现接口。三次冷启动记录均与独立读取的六份 APK 哈希及新会话相符。跨版本替换只有自动化失效测试，未在用户手机上更换 Chrome。详见[架构和复现](architecture/phase9-compatibility.md#phase-97-宿主复用与更新)。
+
 **PR #14 执行与恢复**　基于 #13 合并点 `4df2f03`。生产双包源码 `5735258`，渲染器验收驱动 `da72113`。[官方 Chrome 真机证据](../artifacts/official-chrome-phase9-execution-lifecycle.json)覆盖单目标动态脚本、作者样式逐次撤销、主文档 BFCache 消息恢复和两次渲染器退出重建。宿主 Chrome 159.0.8154.107，Android 17，arm64，开发证书、非调试双包。严格回归 0 失败，GN 17,838 项中完整浏览器目标为 0，APK 静态检查 17/17。
 
 **原生 document_start 未通过**　普通响应及合并送达的 13 份文档均未早于网页首段脚本。仅服务器明确延后内联脚本的对照通过。此次签名夹具不代表第三方原包已通过这些 API 的验收。

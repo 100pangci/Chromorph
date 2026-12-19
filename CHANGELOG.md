@@ -7,6 +7,10 @@ software at present.
 
 ## [Unreleased]
 
+- Revalidate the current Chrome signer, base and split APKs and native build before binding discovered host calls. Exercise invalidation on identity changes and verify live session reports against installed APKs.
+- Verify the popup's committed origin and extension process. Direct Chrome navigations to two original popup resources failed, so the production path retains the Runtime renderer.
+- Apply size optimization to extension-only Android targets and guard ARM64 package and ELF sizes. The measured production APK shrank by 384 KiB.
+
 - Routed Chromium scripting calls to a verified active document. Tested isolated and main-world execution, Promise replies, duplicate author CSS and removal by native key. Inspector stylesheet order still differs from native injection.
 - Rejoined retained primary isolated worlds on verified BFCache activation. Verified two renderer exits and fresh execution in the same Chrome tab. Native pre-inline script ordering remains open.
 

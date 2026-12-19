@@ -1,5 +1,17 @@
 # 扩展兼容性矩阵
 
+### Phase 9.7 宿主复用与升级
+
+[生产双包对照](../artifacts/official-chrome-phase9-runtime-reuse.json)覆盖 Android 17 arm64、Chrome 159.0.8154.107，两个软件包使用开发证书，均不可调试。
+
+| 项目 | 结论 | 范围 |
+|---|---|---|
+| 由 Chrome 自己渲染扩展 Popup | 仍缺少宿主连接 | 原包 Violentmonkey 2.50.0 和 uBlock Origin Lite 2026.1218.1630 的地址均未提交，未验证宿主内 API、输入和消息 |
+| Runtime 弹窗在 Chrome 内呈现 | 原包部分功能真机通过 | 同两款的独立渲染器、ProcessMap、扩展来源、可操作无障碍节点和关闭后继续浏览 |
+| 四包共存 | 有界复测通过 | 增装以上两个签名包，冷启动后两次公网 TLS 页面保留 Stylus 2.4.18 字距与 Dark Reader 4.9.135 配色 |
+| 升级后接口发现 | 同版本重启真机通过，跨版本未验收 | 3 个新会话匹配完整安装集，构建身份变化和旧会话拒绝有 JVM 测试 |
+| 动态注入与生命周期 | 签名夹具复测通过 | 两次执行与 CSS 撤销、跨进程和同进程树、主文档 BFCache 和两轮进程替换。14 份文档均未取得原生 document_start 时序 |
+
 ### Phase 9 执行与恢复
 
 [Chrome 159 真机记录与失败对照](../artifacts/official-chrome-phase9-execution-lifecycle.json)使用生产双包和三个独立签名夹具。下表只说明夹具实际覆盖的范围。
