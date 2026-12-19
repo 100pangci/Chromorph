@@ -1,5 +1,14 @@
 # 扩展兼容性矩阵
 
+### Phase 9 子帧增量
+
+| 实测项目 | 结果与范围 |
+|---|---|
+| all_frames、同进程及跨进程嵌套 | [签名夹具通过](../artifacts/official-chrome-phase9-frame-ports.json)。每类均验证五帧树和一次子树重载。主帧专用脚本未进入子帧 |
+| 定向消息及 Port | 校验 frameId、documentId、发送者、同 URL 兄弟隔离、错配拒收及旧端口断开。未覆盖广播和跨扩展消息 |
+| 原生 document_start | 未通过。两类树各 7 个独立文档，均晚于首段内联脚本 |
+| 不透明来源、BFCache、Renderer 重建 | 尚无本轮脚本执行验收。历史只读树查询不能证明脚本可运行 |
+
 本文只记录**实际发生并被验证**的兼容性事实。安装成功不等于兼容；进入 registry 不等于可运行；夹具通过不等于第三方扩展可用。
 
 **当前基线（2026-12-19 真机复验）** 使用官方 Chrome `159.0.8154.107`（Android 17 / SDK 37 / arm64-v8a）、release Loader 和生产扩展运行时 `org.chromorph.extension_runtime`。源码锁定 Chromium `159.0.8154.58`。Stylus、Dark Reader、Violentmonkey 和 uBlock Origin Lite 的原包均已验证部分功能，范围如下。下文 Phase 8.4 之前及 §4–§5 的 M158/EngineHost/参考运行时内容保留为当时的历史基线，不表示当前生产栈的形态。安装与运行时配对见[安装指南](INSTALLATION.md)。

@@ -1,0 +1,1037 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "76ce23fa0bfe9d6a2502a2b14acd2ba30b7652f9",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "1f26759ecf05c213eac8969ff599532c7a7dbc5c4c6dbe39bf17a5e562816a08",
+  "runtime_sha256": "49eed0abb84c32cef91b2f0858b87933742c12112bc6bbc296f69e00fb1a85ce",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 213202627,
+      "sha256": "49eed0abb84c32cef91b2f0858b87933742c12112bc6bbc296f69e00fb1a85ce",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "656f53d4772dc59f"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "49eed0abb84c32cef91b2f0858b87933742c12112bc6bbc296f69e00fb1a85ce"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 552202,
+      "sha256": "1f26759ecf05c213eac8969ff599532c7a7dbc5c4c6dbe39bf17a5e562816a08",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "DNR requires a verified regular target, request identity and native policy": true,
+    "window and extension access queries require upstream policy": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17834 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "localized_accept_languages": true,
+    "java_classes": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "trial": {
+    "ok": true,
+    "id": "imfhhilhhdamhcichipokhfccgbieemo",
+    "signed_packages": {
+      "1.0": "e4f6d94acd2ec590d21c4584b5b740e6be4dcb50a0c6da777aa80ecb56e56d8c"
+    },
+    "steps": [
+      "OOPIF tree and replacement verified",
+      "same-process tree and replacement verified"
+    ],
+    "trees": [
+      {
+        "remote": true,
+        "before": {
+          "complete": true,
+          "retired": 0,
+          "samples": [
+            {
+              "frameId": 0,
+              "documentId": "90C6AD2CC75C4822888F7977AA92A4C3",
+              "parent": -1,
+              "process": 5,
+              "order": "first,dom,start,end,load,idle,",
+              "start": 186.5,
+              "first": 90.5300000011921,
+              "dom": 92.57500000298023,
+              "load": 271.14000000059605,
+              "saw": false
+            },
+            {
+              "frameId": 1,
+              "documentId": "C37253AC36274D6FB763CD6A62C2C1AB",
+              "parent": 0,
+              "process": 7,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 524.3999999910593,
+              "first": 159.8999999910593,
+              "dom": 160.8999999910593,
+              "load": 177.29999999701977,
+              "saw": false
+            },
+            {
+              "frameId": 2,
+              "documentId": "19E35525679A47AE9081F6EBD5C4D853",
+              "parent": 0,
+              "process": 7,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 534.7000000029802,
+              "first": 155.20000000298023,
+              "dom": 156.79999999701977,
+              "load": 172.20000000298023,
+              "saw": false
+            },
+            {
+              "frameId": 3,
+              "documentId": "242E70FAA5904C11950D579D948C2DCC",
+              "parent": 1,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 398.09999999403954,
+              "first": 13.099999994039536,
+              "dom": 13.299999997019768,
+              "load": 13.599999994039536,
+              "saw": false
+            },
+            {
+              "frameId": 4,
+              "documentId": "D9BF7746374D46D98F0F37E2729C23DB",
+              "parent": 2,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 412.40000000596046,
+              "first": 11.400000005960464,
+              "dom": 11.600000008940697,
+              "load": 11.900000005960464,
+              "saw": false
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "retired": 2,
+          "samples": [
+            {
+              "frameId": 0,
+              "documentId": "90C6AD2CC75C4822888F7977AA92A4C3",
+              "parent": -1,
+              "process": 5,
+              "order": "first,dom,start,end,load,idle,",
+              "start": 186.5,
+              "first": 90.5300000011921,
+              "dom": 92.57500000298023,
+              "load": 271.14000000059605,
+              "saw": false
+            },
+            {
+              "frameId": 1,
+              "documentId": "C37253AC36274D6FB763CD6A62C2C1AB",
+              "parent": 0,
+              "process": 7,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 524.3999999910593,
+              "first": 159.8999999910593,
+              "dom": 160.8999999910593,
+              "load": 177.29999999701977,
+              "saw": false
+            },
+            {
+              "frameId": 2,
+              "documentId": "A2AD06E6D624456CAF52C44AEAF83DBA",
+              "parent": 0,
+              "process": 7,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 111.19999998807907,
+              "first": 27.099999994039536,
+              "dom": 30.69999998807907,
+              "load": 44.599999994039536,
+              "saw": false
+            },
+            {
+              "frameId": 3,
+              "documentId": "242E70FAA5904C11950D579D948C2DCC",
+              "parent": 1,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 398.09999999403954,
+              "first": 13.099999994039536,
+              "dom": 13.299999997019768,
+              "load": 13.599999994039536,
+              "saw": false
+            },
+            {
+              "frameId": 5,
+              "documentId": "8BF4E6ED8F234B73A97489152AF0D4AD",
+              "parent": 2,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 77,
+              "first": 10.700000002980232,
+              "dom": 11,
+              "load": 11.299999997019768,
+              "saw": false
+            }
+          ]
+        }
+      },
+      {
+        "remote": false,
+        "before": {
+          "complete": true,
+          "retired": 5,
+          "samples": [
+            {
+              "frameId": 0,
+              "documentId": "E55FD657475E4712A4FD73219511086E",
+              "parent": -1,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 122.1499999910593,
+              "first": 37.06999999284744,
+              "dom": 39.17499999701977,
+              "load": 117.07500000298023,
+              "saw": false
+            },
+            {
+              "frameId": 6,
+              "documentId": "9D09DDEF32D54FFFA50EB646084F4DE8",
+              "parent": 0,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 126.37000000476837,
+              "first": 48.939999997615814,
+              "dom": 50.28499999642372,
+              "load": 72.76500000059605,
+              "saw": false
+            },
+            {
+              "frameId": 7,
+              "documentId": "AFA5BAE960B44A2D8400F427E4D8CEBF",
+              "parent": 6,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 82.47499999403954,
+              "first": 22.444999992847443,
+              "dom": 22.644999995827675,
+              "load": 22.944999992847443,
+              "saw": false
+            },
+            {
+              "frameId": 8,
+              "documentId": "FC548B199DC946929BBCA91C4ACCF92A",
+              "parent": 0,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 143.5849999934435,
+              "first": 53.894999995827675,
+              "dom": 57.19999998807907,
+              "load": 78.31999999284744,
+              "saw": false
+            },
+            {
+              "frameId": 9,
+              "documentId": "F0E51D443290428B9E4D1C4A44C4AE30",
+              "parent": 8,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 94.39499999582767,
+              "first": 23.12999999523163,
+              "dom": 23.33499999344349,
+              "load": 23.674999997019768,
+              "saw": false
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "retired": 2,
+          "samples": [
+            {
+              "frameId": 0,
+              "documentId": "E55FD657475E4712A4FD73219511086E",
+              "parent": -1,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 122.1499999910593,
+              "first": 37.06999999284744,
+              "dom": 39.17499999701977,
+              "load": 117.07500000298023,
+              "saw": false
+            },
+            {
+              "frameId": 6,
+              "documentId": "CEB638930BF74831BBA4F326C289365A",
+              "parent": 0,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 179.08500000834465,
+              "first": 38.37999999523163,
+              "dom": 40.6000000089407,
+              "load": 71.74500000476837,
+              "saw": false
+            },
+            {
+              "frameId": 10,
+              "documentId": "95441C4CA9D74336AE768731A3BFCA85",
+              "parent": 6,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 147.01999999582767,
+              "first": 31.625,
+              "dom": 31.83499999344349,
+              "load": 32.20999999344349,
+              "saw": false
+            },
+            {
+              "frameId": 8,
+              "documentId": "FC548B199DC946929BBCA91C4ACCF92A",
+              "parent": 0,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 143.5849999934435,
+              "first": 53.894999995827675,
+              "dom": 57.19999998807907,
+              "load": 78.31999999284744,
+              "saw": false
+            },
+            {
+              "frameId": 9,
+              "documentId": "F0E51D443290428B9E4D1C4A44C4AE30",
+              "parent": 8,
+              "process": 5,
+              "order": "first,dom,load,start,end,idle,",
+              "start": 94.39499999582767,
+              "first": 23.12999999523163,
+              "dom": 23.33499999344349,
+              "load": 23.674999997019768,
+              "saw": false
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "input": {
+    "path": "tests/fixtures/extensions/frame-ports",
+    "type": "signed MV3 fixture, version 1.0",
+    "driver": "tests/official-chrome-acceptance/run_frame_ports.py",
+    "installation": "Chrome toolbar and native extension menu. Cold starts use a copy of the same installed profile."
+  },
+  "attempts": [
+    {
+      "source_revision": "8541c106865338b4a23b3e783fd66a749bd20402",
+      "chrome": "159.0.8154.107",
+      "chrome_apks": {
+        "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+        "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+        "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+        "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+        "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+        "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+      },
+      "android": "17",
+      "abi": "arm64-v8a",
+      "loader_sha256": "57e3fd4733a955a62f9d02b5c1bc5b3e21cb600ced1c20e2b008789579e796d3",
+      "runtime_sha256": "49eed0abb84c32cef91b2f0858b87933742c12112bc6bbc296f69e00fb1a85ce",
+      "steps": [
+        "connected",
+        "toolbar",
+        "menu",
+        "picker",
+        "prompt",
+        "permission warning",
+        "confirmed identity",
+        "approved",
+        "persisted 1.0 enabled"
+      ],
+      "result": "OOPIF initial five recipients passed. On one subtree reload four ports disconnected instead of two. Whole-set invalidation removed the unchanged sibling.",
+      "observed": {
+        "frames": 5,
+        "clients": 3,
+        "reports": 3,
+        "retired": 2,
+        "gone": 4
+      }
+    },
+    {
+      "source_revision": "ed153d9940b38ad924aba01a71f5826107817081",
+      "chrome": "159.0.8154.107",
+      "chrome_apks": {
+        "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+        "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+        "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+        "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+        "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+        "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+      },
+      "android": "17",
+      "abi": "arm64-v8a",
+      "loader_sha256": "6333cdc2167d9b876a1de802b4956f110e98c7695385f692e8873d5a2cc5c8b2",
+      "runtime_sha256": "49eed0abb84c32cef91b2f0858b87933742c12112bc6bbc296f69e00fb1a85ce",
+      "result": "Reverified OOPIF replacement. Same-process five-frame run timed out. Two IPC exceptions observed during concurrent exchange. Earlier build did not record typed errors. Exact error code unknown.",
+      "verified": [
+        {
+          "remote": true,
+          "before": {
+            "complete": true,
+            "retired": 0,
+            "samples": [
+              {
+                "frameId": 0,
+                "documentId": "523E432A5E164086815A7976B4682AB3",
+                "parent": -1,
+                "process": 5,
+                "order": "first,dom,start,end,load,idle,",
+                "start": 182.1850000023842,
+                "first": 91.27500000596046,
+                "dom": 93.6799999922514,
+                "load": 249.01000000536442,
+                "saw": false
+              },
+              {
+                "frameId": 1,
+                "documentId": "0842F7563BD7480080D305216748FD1F",
+                "parent": 0,
+                "process": 7,
+                "order": "first,dom,load,start,end,idle,",
+                "start": 491.1000000089407,
+                "first": 138.20000000298023,
+                "dom": 141.6000000089407,
+                "load": 155.1000000089407,
+                "saw": false
+              },
+              {
+                "frameId": 2,
+                "documentId": "6721BB92E2134CFFB77B4673A2337ECD",
+                "parent": 0,
+                "process": 7,
+                "order": "first,dom,load,start,end,idle,",
+                "start": 503,
+                "first": 133.5,
+                "dom": 135.6000000089407,
+                "load": 154.70000000298023,
+                "saw": false
+              },
+              {
+                "frameId": 3,
+                "documentId": "10EB3988B84341F991736E67A2E60AF5",
+                "parent": 1,
+                "process": 5,
+                "order": "first,dom,load,start,end,idle,",
+                "start": 386.90000000596046,
+                "first": 12.200000002980232,
+                "dom": 12.400000005960464,
+                "load": 12.600000008940697,
+                "saw": false
+              },
+              {
+                "frameId": 4,
+                "documentId": "06DA18231C394535B112EBDE7B202058",
+                "parent": 2,
+                "process": 5,
+                "order": "first,dom,load,start,end,idle,",
+                "start": 414.59999999403954,
+                "first": 17.599999994039536,
+                "dom": 17.900000005960464,
+                "load": 18.200000002980232,
+                "saw": false
+              }
+            ]
+          },
+          "after": {
+            "complete": true,
+            "retired": 2,
+            "samples": [
+              {
+                "frameId": 0,
+                "documentId": "523E432A5E164086815A7976B4682AB3",
+                "parent": -1,
+                "process": 5,
+                "order": "first,dom,start,end,load,idle,",
+                "start": 182.1850000023842,
+                "first": 91.27500000596046,
+                "dom": 93.6799999922514,
+                "load": 249.01000000536442,
+                "saw": false
+              },
+              {
+                "frameId": 1,
+                "documentId": "0842F7563BD7480080D305216748FD1F",
+                "parent": 0,
+                "process": 7,
+                "order": "first,dom,load,start,end,idle,",
+                "start": 491.1000000089407,
+                "first": 138.20000000298023,
+                "dom": 141.6000000089407,
+                "load": 155.1000000089407,
+                "saw": false
+              },
+              {
+                "frameId": 2,
+                "documentId": "CBF82B282F0B4C4ABD0B65E61289AE4A",
+                "parent": 0,
+                "process": 7,
+                "order": "first,dom,load,start,end,idle,",
+                "start": 193.30000001192093,
+                "first": 48.1000000089407,
+                "dom": 52.20000000298023,
+                "load": 69.5,
+                "saw": false
+              },
+              {
+                "frameId": 3,
+                "documentId": "10EB3988B84341F991736E67A2E60AF5",
+                "parent": 1,
+                "process": 5,
+                "order": "first,dom,load,start,end,idle,",
+                "start": 386.90000000596046,
+                "first": 12.200000002980232,
+                "dom": 12.400000005960464,
+                "load": 12.600000008940697,
+                "saw": false
+              },
+              {
+                "frameId": 5,
+                "documentId": "B3ED4896C70847408220F86E119A3488",
+                "parent": 2,
+                "process": 5,
+                "order": "first,dom,load,start,end,idle,",
+                "start": 138.90000000596046,
+                "first": 16.5,
+                "dom": 16.700000002980232,
+                "load": 17.100000008940697,
+                "saw": false
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "checks": [
+    "Sender extension, origin, URL, top tab URL, frame and document IDs and lifecycle cross-checked with webNavigation.getAllFrames",
+    "Per isolated context nonce via runtime.connect and runtime.sendMessage, echoed separately by tabs.sendMessage using frame, document and both, and by tabs.connect",
+    "Reject sibling frame plus mismatched document and retired documents. Require old Port disconnect and retained sibling response.",
+    "all_frames phases once per observed document, primary-only file absent in children and no extension runtime ID or isolated marker visible at page milestones."
+  ],
+  "timing": {
+    "remote": {
+      "distinct_documents": 7,
+      "before_first_inline": 0,
+      "units": "milliseconds on each document performance.now() clock"
+    },
+    "local": {
+      "distinct_documents": 7,
+      "before_first_inline": 0,
+      "units": "milliseconds on each document performance.now() clock"
+    }
+  },
+  "limits": [
+    "No native document_start guarantee. Unheld first inline scripts preceded all 14 extension starts.",
+    "Controlled HTTP pages, explicit frame or document routing only. No untargeted fan-out, opaque origin fallback, BFCache, renderer death or third-party subframe claim.",
+    "Two transient whole-tree read failures observed in the passing run. Incomplete snapshots cannot create worlds."
+  ],
+  "script_regression": {
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 1.0 enabled",
+      "register verified",
+      "update verified",
+      "stream verified",
+      "burst verified",
+      "read verified",
+      "reload verified",
+      "fragment and replaceState retained the document",
+      "oopif verified",
+      "oopif-reload verified",
+      "oopif-entry verified",
+      "persisted 1.0 enabled",
+      "cold verified",
+      "toolbar",
+      "management",
+      "persisted 1.0 disabled",
+      "persisted 1.0 enabled",
+      "reenabled verified",
+      "unregister verified",
+      "after verified",
+      "persisted 1.0 enabled",
+      "cold-empty verified"
+    ],
+    "id": "afcmpaimohbnfifnbiagfifpgbniomif",
+    "signed_packages": {
+      "1.0": "17824d3761e633b753aea86973ea66574a1d2747e3e668a9ed0d3ff338a1cbc3"
+    },
+    "ok": true,
+    "joint_history": {
+      "position_changed": true,
+      "entry_changed": true,
+      "same_loader": true
+    },
+    "documents": [
+      {
+        "action": "register",
+        "order": [
+          "page-first",
+          "isolated-start",
+          "second-file",
+          "dom",
+          "main-end",
+          "isolated-end",
+          "load",
+          "isolated-idle"
+        ],
+        "before_first_page_script": false,
+        "clock_ms": {
+          "start": 96.59999999403954,
+          "page": 53.70000000298023,
+          "dom": 253.79999999701977,
+          "load": 522.3999999910593
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "old_document_rejected": null
+      },
+      {
+        "action": "update",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-original"
+        ],
+        "before_first_page_script": false,
+        "clock_ms": {
+          "start": 106.79999999701977,
+          "page": 49.79999999701977,
+          "dom": 91.09999999403954,
+          "load": 95.5
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "old_document_rejected": true
+      },
+      {
+        "action": "stream",
+        "order": [
+          "isolated-start",
+          "second-file",
+          "page-first",
+          "dom",
+          "load",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": true,
+        "clock_ms": {
+          "start": 384.40000000596046,
+          "page": 512.1000000089407,
+          "dom": 555.4000000059605,
+          "load": 560.5
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "old_document_rejected": true
+      },
+      {
+        "action": "burst",
+        "order": [
+          "page-first",
+          "isolated-start",
+          "second-file",
+          "dom",
+          "load",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "clock_ms": {
+          "start": 313.09999999403954,
+          "page": 306.09999999403954,
+          "dom": 318.5,
+          "load": 326.8999999910593
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "old_document_rejected": true
+      },
+      {
+        "action": "read",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "clock_ms": {
+          "start": 124.1000000089407,
+          "page": 27.400000005960464,
+          "dom": 56.400000005960464,
+          "load": 101.29999999701977
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "old_document_rejected": true
+      },
+      {
+        "action": "reload",
+        "order": [
+          "page-first",
+          "dom",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "load",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "clock_ms": {
+          "start": 126.20000000298023,
+          "page": 49.70000000298023,
+          "dom": 95.80000001192093,
+          "load": 142.70000000298023
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "old_document_rejected": true
+      },
+      {
+        "action": "oopif",
+        "order": [
+          "page-first",
+          "dom",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "load",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "clock_ms": {
+          "start": 177.15000000596046,
+          "page": 102.14500001072884,
+          "dom": 140.27500000596046,
+          "load": 240.5649999976158
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "old_document_rejected": true
+      },
+      {
+        "action": "oopif-reload",
+        "order": [
+          "page-first",
+          "dom",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "load",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "clock_ms": {
+          "start": 108.53999999165535,
+          "page": 56.58499999344349,
+          "dom": 94.64499999582767,
+          "load": 163.5249999910593
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "old_document_rejected": true
+      },
+      {
+        "action": "oopif-entry",
+        "order": [
+          "page-first",
+          "dom",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "load",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "clock_ms": {
+          "start": 135.95000000298023,
+          "page": 37.894999995827675,
+          "dom": 106.79999999701977,
+          "load": 241
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "old_document_rejected": true
+      },
+      {
+        "action": "cold",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "clock_ms": {
+          "start": 115.69999998807907,
+          "page": 54.8999999910593,
+          "dom": 71.3999999910593,
+          "load": 71.69999998807907
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "old_document_rejected": null
+      },
+      {
+        "action": "reenabled",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "clock_ms": {
+          "start": 80.20000000298023,
+          "page": 54.099999994039536,
+          "dom": 55.20000000298023,
+          "load": 55.8999999910593
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "old_document_rejected": null
+      },
+      {
+        "action": "unregister",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "clock_ms": {
+          "start": 78.8999999910593,
+          "page": 29.5,
+          "dom": 46.599999994039536,
+          "load": 51.29999999701977
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "old_document_rejected": true
+      },
+      {
+        "action": "after",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle"
+        ],
+        "before_first_page_script": false,
+        "clock_ms": {
+          "start": 97.29999999701977,
+          "page": 57.400000005960464,
+          "dom": 83.90000000596046,
+          "load": 88.90000000596046
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "old_document_rejected": true
+      },
+      {
+        "action": "cold-empty",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle"
+        ],
+        "before_first_page_script": false,
+        "clock_ms": {
+          "start": 135.20000000298023,
+          "page": 84.5,
+          "dom": 88.5,
+          "load": 88.79999999701977
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "old_document_rejected": null
+      }
+    ]
+  }
+}

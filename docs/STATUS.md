@@ -1,5 +1,7 @@
 # Chromorph 状态报告
 
+**Phase 9 子帧进展**　`76ce23f` 的[真机对照](../artifacts/official-chrome-phase9-frame-ports.json)验证了同进程和 OOPIF 嵌套文档上的签名夹具执行、双向定向消息及单子树更新。首段内联脚本在全部 14 个文档中先于扩展执行，原生时序仍待解决。下文较早的只读树结果保留为当时的范围。
+
 **日期**　2026-12-19（Phase 9 开发分支限项真机记录）
 **目标宿主**：`com.android.chrome` 159.0.8154.58（锁定）
 **实测宿主**　官方 Chrome `159.0.8154.107`，Android 17、SDK 37、arm64-v8a

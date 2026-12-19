@@ -7,6 +7,8 @@ software at present.
 
 ## [Unreleased]
 
+- Bound all-frame content scripts and explicit Chrome message recipients to verified same-process and out-of-process document trees. Added signed fixture checks for sibling isolation, nested frame replacement and port revocation. Native pre-inline ordering remains open.
+
 ### 2026-12-19　Phase 9 消息与原包时序
 
 - 修复提交帧消息后错误进入空闲轮询的问题，限制连续立即交换次数。[四原包真机回归](artifacts/official-chrome-phase9-dispatch.json)复验了 GM 存储、跨域请求、HTTPS Fetch 和嵌套框架，原版脚本管理器的 document-start 仍晚于 load。
