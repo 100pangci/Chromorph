@@ -99,20 +99,23 @@ def match_live(rows, report):
             scan['named_global_frame_id_getter'] is not True or
             scan['rfh_execute_string_callback'] != 1):
         raise ValueError('missing named frame methods for the measured document path')
-    recovery = report['recovery']
-    for observed in (report, recovery):
+    cycles = report.get('cycles', [report['recovery']])
+    if not cycles or cycles[-1] != report['recovery']:
+        raise ValueError('missing or inconsistent last recovery')
+    for observed in (report, *cycles):
         for probe in ('webcontents.is_incognito', 'webcontents.is_destroyed',
                       'host.browser_process', 'engine.health'):
             if observed['probes'].get(probe) != 'AVAILABLE':
                 raise ValueError('missing live probe: ' + probe)
-    document = recovery['document']
-    if (not all(recovery.get(k) is True for k in ('same_host_process', 'new_runtime_process',
-                'new_session', 'same_host_artifacts', 'preserved_loader'))
-            or not all(document.get(k) is True for k in ('new_document', 'old_document_rejected',
-                                                         'main_unprivileged', 'isolated'))
-            or document.get('leaked') is not False
-            or document['port_round_trips'] != {'toTab': 2, 'toWorker': 2}):
-        raise ValueError('incomplete rebind or stale-document proof')
+    for recovery in cycles:
+        document = recovery['document']
+        if (not all(recovery.get(k) is True for k in ('same_host_process', 'new_runtime_process',
+                    'new_session', 'same_host_artifacts', 'preserved_loader'))
+                or not all(document.get(k) is True for k in ('new_document', 'old_document_rejected',
+                                                             'main_unprivileged', 'isolated'))
+                or document.get('leaked') is not False
+                or document['port_round_trips'] != {'toTab': 2, 'toWorker': 2}):
+            raise ValueError('incomplete rebind or stale-document proof')
     for key, length in (('source_revision', 40), ('loader_sha256', 64), ('runtime_sha256', 64)):
         if not re.fullmatch('[0-9a-f]{%d}' % length, report[key]):
             raise ValueError('missing source or installed artifact identity')

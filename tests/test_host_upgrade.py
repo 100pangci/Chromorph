@@ -18,6 +18,7 @@ class UpgradeTests(unittest.TestCase):
         data = json.loads((ROOT / 'artifacts/official-chrome-phase97-host.json').read_text('utf8'))
         self.matrix = data['offline']['builds']
         self.live = data['start_order']
+        self.repeated = data['repeated_reconnect']
         self.current = next(r for r in self.matrix if r['version'] == self.live['chrome'])
 
     def test_recorded_build_only(self):
@@ -58,6 +59,13 @@ class UpgradeTests(unittest.TestCase):
             target[key] = value
             with self.subTest(key=key), self.assertRaises(ValueError):
                 compare_live(self.matrix, [copy])
+
+    def test_earlier_failures_are_not_masked_by_final_recovery(self):
+        self.assertEqual(5, len(self.repeated['cycles']))
+        self.assertEqual(1, len(compare_live(self.matrix, [self.repeated])))
+        self.repeated['cycles'][1]['same_host_process'] = False
+        with self.assertRaises(ValueError):
+            compare_live(self.matrix, [self.repeated])
 
     def test_synthetic_higher_build_requires_same_pair(self):
         # Mutations only exercise the comparison. Never emit them as device evidence.
