@@ -20,7 +20,7 @@ recordPhase('isolated-idle');
   }
   chrome.runtime.sendMessage({command}).then(async reply => {
     if (reply?.doc) reply.toWorker = await pingWorker(reply);
-    if (command === 'read' && reply?.frames?.nested) {
+    if (['read', 'oopif', 'oopif-entry'].includes(command) && reply?.frames?.nested) {
       await new Promise(resolve => {
         document.addEventListener('child-reloaded', resolve, {once: true});
         document.dispatchEvent(new Event('refresh-child'));

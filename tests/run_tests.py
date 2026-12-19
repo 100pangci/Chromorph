@@ -109,6 +109,7 @@ def need_closure_inputs() -> str | None:
 
 
 TESTS = [
+    ("tests/test_phase9_timing.py", [], None),
     ("tests/test_release.py", [], None),
     ("tests/test_isolated_builder.py", [], None),
     ("tests/test_public_fetch.py", [], None),
@@ -327,6 +328,7 @@ def test_host_integration_contract() -> tuple[bool, str]:
         str(host_root / "HostDex.java"),
         str(host_root / "HostTabContext.java"),
         str(host_root / "HostFrameTree.java"),
+        str(host_root / "ChildHistory.java"),
         str(host_root / "ContentScriptBundle.java"),
         str(host_root / "ContentScriptPlan.java"),
         str(host_root / "DocumentRequests.java"),
@@ -436,6 +438,8 @@ def test_capability_ipc() -> tuple[bool, str]:
     out.mkdir(parents=True, exist_ok=True)
     cmd = [str(javac), "-encoding", "UTF-8", "-d", str(out)]
     cmd += [str(p) for p in capability] + [str(p) for p in ipc]
+    cmd.append(str(src_root / "org" / "cem" / "loader" / "host" / "HostFrameTree.java"))
+    cmd.append(str(REPO_ROOT / "tests" / "HostFrameIpcFixture.java"))
     cmd.append(str(REPO_ROOT / "tests" / "CapabilityIpcTest.java"))
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if proc.returncode != 0:

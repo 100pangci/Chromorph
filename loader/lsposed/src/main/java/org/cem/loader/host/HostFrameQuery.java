@@ -8,14 +8,17 @@ import android.util.Log;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.WeakHashMap;
 
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 
-/** Evidence for a single, currently committed outermost frame on the host UI thread. */
+/** UI-thread evidence for a regular primary frame and its current descendants. */
 final class HostFrameQuery {
     private static final Map<Object, Integer> PROCESSES =
             Collections.synchronizedMap(new WeakHashMap<>());
@@ -88,14 +91,29 @@ final class HostFrameQuery {
         }
     }
 
+    static Object primaryFrame(Object contents) {
+        try {
+            return primaryProcess(contents, null) == null ? null : binding.main.invoke(contents);
+        } catch (ReflectiveOperationException | RuntimeException unavailable) {
+            return null;
+        }
+    }
+
     static boolean mark(Object contents, String key, String value) {
         try {
             if (primaryProcess(contents, null) == null) return false;
-            Object top = binding.main.invoke(contents);
+            return markFrame(binding.main.invoke(contents), key, value);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static boolean markFrame(Object frame, String key, String value) {
+        try {
             // Only use the host-provided isolated-world overload. R8 folds
             // Chrome's internal world ID into this method on some releases.
             Method execute = null;
-            for (Method method : top.getClass().getDeclaredMethods()) {
+            for (Method method : frame.getClass().getDeclaredMethods()) {
                 Class<?>[] params = method.getParameterTypes();
                 if (!method.getName().equals("executeJavaScriptInIsolatedWorld")
                         || method.getReturnType() != void.class || params.length != 2
@@ -106,7 +124,7 @@ final class HostFrameQuery {
             if (execute == null) return false;
             String name = org.cem.loader.ipc.Json.write(key);
             execute.setAccessible(true);
-            execute.invoke(top, "Object.defineProperty(globalThis," + name + ",{value:"
+            execute.invoke(frame, "Object.defineProperty(globalThis," + name + ",{value:"
                     + org.cem.loader.ipc.Json.write(value) + ",configurable:true});"
                     + "setTimeout(()=>delete globalThis[" + name + "],5000)", null);
             return true;
@@ -115,7 +133,47 @@ final class HostFrameQuery {
         }
     }
 
-    static Integer primaryProcess(Object contents, Map<String, Object> tree)
+    /** One query only. Keep the actual RFHs on the UI thread and bind a
+     * different random value to each descendant when targets are split. */
+    static final class Frames {
+        private final Map<Object, Integer> members = new IdentityHashMap<>();
+        private Object root;
+        final Map<String, Integer> challenges = new HashMap<>();
+        String key;
+
+        int size() { return members.size(); }
+
+        boolean current(Object contents) throws ReflectiveOperationException {
+            Frames now = new Frames();
+            if (collect(contents, now) == null || root != now.root || size() != now.size()) {
+                return false;
+            }
+            for (Map.Entry<Object, Integer> frame : members.entrySet()) {
+                if (!frame.getValue().equals(now.members.get(frame.getKey()))) return false;
+            }
+            return true;
+        }
+    }
+
+    static Integer primaryProcess(Object contents, Frames tree)
+            throws ReflectiveOperationException {
+        Integer process = collect(contents, tree);
+        if (process == null || tree == null) return process;
+        for (Integer child : tree.members.values()) {
+            if (process.equals(child)) continue;
+            tree.key = UUID.randomUUID().toString();
+            for (Map.Entry<Object, Integer> entry : tree.members.entrySet()) {
+                if (entry.getKey() == tree.root) continue;
+                String value = UUID.randomUUID().toString();
+                if (tree.challenges.put(value, entry.getValue()) != null
+                        || !markFrame(entry.getKey(), tree.key, value)) return null;
+            }
+            break;
+        }
+        return process;
+    }
+
+    private static Integer collect(Object contents, Frames tree)
             throws ReflectiveOperationException {
         HostFrameQuery api = binding;
         if (api == null || contents == null) return null;
@@ -128,17 +186,14 @@ final class HostFrameQuery {
         if (tree != null) {
             List<?> all = (List<?>) api.frames.invoke(top);
             if (all == null || all.isEmpty() || all.size() > 32 || all.get(0) != top) return null;
-            // The CDP session only owns same-process frames. Reject the whole
-            // tree if a child cannot be tied to this regular primary frame.
-            java.util.IdentityHashMap<Object, Boolean> seen = new java.util.IdentityHashMap<>();
+            tree.root = top;
             for (Object frame : all) {
-                if (frame == null || seen.put(frame, true) != null
+                Integer child = PROCESSES.get(frame);
+                if (frame == null || child == null || tree.members.put(frame, child) != null
                         || (boolean) api.privateFrame.invoke(frame)
                         || api.frameMain.invoke(frame) != top
-                        || api.lookup.invoke(contents, api.globalId.invoke(frame)) != frame
-                        || !process.equals(PROCESSES.get(frame))) return null;
+                        || api.lookup.invoke(contents, api.globalId.invoke(frame)) != frame) return null;
             }
-            tree.put("frameCount", all.size());
         }
         return process;
     }

@@ -560,7 +560,12 @@ public class ExtensionRuntimeService extends EngineIpcService {
     @CalledByNative
     private static boolean requestHostTabs(long requestId, int framesFor) {
         Map<String, Object> params = new LinkedHashMap<>();
-        if (framesFor >= 0) params.put("framesFor", framesFor);
+        if (framesFor >= 0) {
+            params.put("framesFor", framesFor);
+            // Old hosts reject additional fields. Never assume the primary
+            // renderer owns a child when the two APKs disagree.
+            params.put("frameProcesses", true);
+        }
         return requestTabOperation(requestId, CapabilityIds.HOST_TAB_SNAPSHOT, params);
     }
 

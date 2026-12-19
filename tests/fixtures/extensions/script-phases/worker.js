@@ -38,7 +38,10 @@ async function pingTab(sender) {
 }
 
 async function checkFrames(sender, previous, command) {
-  const nested = command === 'read' || command === 'child-reloaded';
+  const path = new URL(sender.url).pathname;
+  const deep = path.endsWith('/oopif-entry');
+  const split = deep || path.endsWith('/oopif');
+  const nested = split || command === 'read' || command === 'child-reloaded';
   const tabId = sender.tab.id;
   const all = await chrome.webNavigation.getAllFrames({tabId});
   const frame = filter => chrome.webNavigation.getFrame({tabId, ...filter});
@@ -75,12 +78,21 @@ async function checkFrames(sender, previous, command) {
   }
   if (nested) {
     const twins = all.filter(f => f.parentFrameId === 0 && f.url.endsWith('/child.html'));
-    if (all.length !== 6 || twins.length !== 2 || twins[0].url !== twins[1].url ||
+    if (all.length !== (deep ? 8 : 6) || twins.length !== 2 || twins[0].url !== twins[1].url ||
         !all.some(f => f.parentFrameId === 0 && f.url === 'about:blank') ||
         !twins.every(t => all.some(f => f.parentFrameId === t.frameId &&
             f.url === 'about:srcdoc' && f.parentDocumentId === t.documentId)) ||
         await frame({frameId: twins[0].frameId, documentId: twins[1].documentId}) !== null) {
       throw new RangeError('siblings');
+    }
+    if (!all.every(f => Number.isInteger(f.processId) && f.processId > 0) ||
+        !twins.every(t => (t.processId !== root.processId) === split &&
+          all.find(f => f.parentFrameId === t.frameId && f.url === 'about:srcdoc').processId ===
+            t.processId) ||
+        (deep && !twins.every(t => all.some(f => f.parentFrameId === t.frameId &&
+          f.url.endsWith('/grand.html') && f.processId !== t.processId))) ||
+        all.find(f => f.url === 'about:blank').processId !== root.processId) {
+      throw new RangeError('renderer identity');
     }
     for (const query of [{documentId: 'bad'}, {}]) {
       let rejected = false;
@@ -99,19 +111,25 @@ async function checkFrames(sender, previous, command) {
       if (replaced.length !== 1 || unchanged.length !== 1) throw new RangeError('child reload');
       const {frameId, documentId} = replaced[0];
       if (await frame({frameId, documentId}) !== null ||
-          await frame({documentId}) !== null ||
-          await frame({documentId: replaced[0].subdoc}) !== null ||
-          (await frame({documentId: unchanged[0].subdoc})).parentDocumentId !==
-              unchanged[0].documentId) throw new RangeError('old descendant');
-      return {reloaded: true, siblingPreserved: true, oldSubtreeMissing: true};
+          await frame({documentId}) !== null) throw new RangeError('old document');
+      for (const documentId of replaced[0].descendants) {
+        if (await frame({documentId}) !== null) throw new RangeError('old descendant');
+      }
+      for (const documentId of unchanged[0].descendants) {
+        if ((await frame({documentId}))?.parentDocumentId !== unchanged[0].documentId) {
+          throw new RangeError('changed sibling');
+        }
+      }
+      return {reloaded: true, siblingPreserved: true, oldSubtreeMissing: true, split};
     }
     await chrome.storage.session.set({tree: {
       tabId, root: root.documentId, twins: twins.map(({frameId, documentId}) => ({
-        frameId, documentId, subdoc: all.find(f => f.parentFrameId === frameId).documentId,
+        frameId, documentId, descendants: all.filter(f => f.parentFrameId === frameId)
+          .map(f => f.documentId),
       })),
     }});
   }
-  return {count: all.length, nested, old};
+  return {count: all.length, nested, old, split};
 }
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {

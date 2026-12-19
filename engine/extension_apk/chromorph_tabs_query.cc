@@ -497,8 +497,8 @@ class HostSnapshotFunction : public ExtensionFunction {
       Respond(Error(kUnavailable));
       return;
     }
-    // Chrome has checked each RFH and its process against the current primary
-    // frame. Child edges must form a complete, parent-first tree.
+    // Chrome checks each RFH against the primary frame and attests the
+    // renderer for each child. Require a complete, parent-first tree.
     const int count = row.FindInt("frameCount").value_or(-1);
     const auto* children = row.FindList("children");
     if (count < 1 || count > 32 ||
@@ -530,6 +530,7 @@ class HostSnapshotFunction : public ExtensionFunction {
         }
         const auto id = node->FindInt("id").value_or(-1);
         const auto parent = node->FindInt("parent").value_or(-1);
+        const auto child_process = node->FindInt("processId");
         const auto doc = FrameMap::DocumentIdFromString(*token);
         const GURL address(*child_url);
         const bool visible =
@@ -538,7 +539,8 @@ class HostSnapshotFunction : public ExtensionFunction {
              !address.has_password() &&
              (permissions->HasAPIPermission(extensions::mojom::APIPermissionID::kTab) ||
               permissions->HasHostPermission(address)));
-        if (!address.is_valid() || !visible || doc.is_empty() ||
+        if (!child_process || *child_process <= 0 ||
+            !address.is_valid() || !visible || doc.is_empty() ||
             id <= 0 || parents.contains(id) || !parents.contains(parent) ||
             !seen.insert(doc.ToString()).second) {
           Respond(Error(kUnavailable));
@@ -552,7 +554,7 @@ class HostSnapshotFunction : public ExtensionFunction {
         sub.parent_document_id = parents.at(parent);
         sub.frame_type = types::FrameType::kSubFrame;
         sub.document_lifecycle = types::DocumentLifecycle::kActive;
-        sub.process_id = *process;
+        sub.process_id = *child_process;
         sub.error_occurred = false;
         parents.emplace(id, sub.document_id);
       }

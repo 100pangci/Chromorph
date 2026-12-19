@@ -31,6 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -62,6 +63,7 @@ final class ContentScriptHost {
     private CdpClient client;
     private volatile String session;
     private String mainFrame;
+    private String regularContext;
     private String mainLoader;
     private String mainContext;
     private volatile ContentScriptPlan.Lifecycle lifecycle;
@@ -74,6 +76,7 @@ final class ContentScriptHost {
     private boolean secureRegularTarget;
     private int networkSamples;
     private final HostFrameTree frameTree = new HostFrameTree();
+    private final ContentScriptPlan.ExchangePacer pacer = new ContentScriptPlan.ExchangePacer();
 
     private static final class World {
         final String key, id, root;
@@ -124,10 +127,10 @@ final class ContentScriptHost {
         LIVE.remove(id);
     }
 
-    // HostFrameQuery checked every RFH against the primary process on the UI
-    // thread. Read parent edges from that document's own authenticated CDP
-    // session off-thread. Any mismatch denies the complete tree.
-    static void completeFrames(IpcPeer peer, Map<String, Object> snapshot) throws IOException {
+    // Query on the host executor, then check RFH membership again on the UI
+    // thread. A process swap or a different commit denies the entire result.
+    static void completeFrames(IpcPeer peer, Map<String, Object> snapshot,
+                               HostFrameQuery.Frames frames) throws Exception {
         for (Object item : list(snapshot.get("tabs"))) {
             Map<String, Object> row = dict(item);
             int count = (Integer) row.get("frameCount");
@@ -136,8 +139,23 @@ final class ContentScriptHost {
             if (host == null || !host.verified || host.peer != peer || !host.live()
                     || !host.commit.documentId.equals(row.get("documentId"))) throw new IOException();
             HostTabBridge.CommitInfo current = host.commit;
-            Map<String, Object> tree = dict(host.call("Page.getFrameTree", map()).get("frameTree"));
-            row.put("children", host.frameTree.children(tree, host.mainFrame, host.mainLoader, count));
+            int primary = (Integer) row.get("processId");
+            synchronized (host.frameTree) {
+                if (frames.key == null) {
+                    Map<String, Object> tree = dict(host.call("Page.getFrameTree", map()).get("frameTree"));
+                    row.put("children", host.frameTree.children(tree, host.mainFrame, host.mainLoader,
+                            count, primary));
+                } else {
+                    HostFrameSessions sessions = new HostFrameSessions(host.client, host.session,
+                            host.mainFrame, host.regularContext, host.contexts);
+                    row.put("children", host.frameTree.children(
+                            sessions.read(frames, host.mainLoader, primary)));
+                }
+            }
+            FutureTask<Boolean> check = new FutureTask<>(() -> host.live()
+                    && HostTabBridge.currentFrames(host.tabObject.get(), current, frames));
+            UI.post(check);
+            if (!check.get(500, TimeUnit.MILLISECONDS)) throw new IOException();
             if (host.commit != current || !host.live() || !host.verified
                     || Json.write(snapshot).getBytes(StandardCharsets.UTF_8).length
                             > Wire.MAX_PAYLOAD - 1024) throw new IOException();
@@ -286,11 +304,17 @@ final class ContentScriptHost {
             step = "document recheck";
             String key = Json.write(proof);
             String claimed = Json.write(CLAIMED);
-            if (!challenge.equals(evaluate(verifiedContext,
+            List<?> checked = list(evaluate(verifiedContext,
                     "(()=>{const v=globalThis[" + key + "];delete globalThis[" + key
                             + "];if(v!==" + Json.write(challenge) + "||globalThis[" + claimed
                             + "])return null;Object.defineProperty(globalThis," + claimed
-                            + ",{value:true});return v})()", true))) throw new IOException();
+                            + ",{value:true});return [v,document.documentElement!==null]})()", true));
+            if (checked.size() != 2 || !challenge.equals(checked.get(0))
+                    || !(checked.get(1) instanceof Boolean)) throw new IOException();
+            // The native event may predate attachment. Only a positive read
+            // in the proven, non-page context can supply a missed milestone.
+            if (Boolean.TRUE.equals(checked.get(1))) commit.element.observe();
+            if (!commit.element.present()) Log.d("CEM", "CEM verified document awaiting root");
             verified = true;
             Log.d("CEM", "CEM fetch policy offered=" + (networkKey != null)
                     + " secure=" + secureRegularTarget);
@@ -306,11 +330,17 @@ final class ContentScriptHost {
                     Log.w("CEM", "CEM document network observation unavailable");
                 }
             }
-            for (World world : new ArrayList<>(worlds)) {
+            // Do not make a start file wait for end-only or idle-only bundles.
+            List<World> pending = new ArrayList<>(worlds);
+            pending.sort((a, b) -> Integer.compare(a.plan.phase(), b.plan.phase()));
+            for (World world : pending) {
                 try {
                     loadScripts(world);
+                    if (lifecycle.ready(commit.element) >= ContentScriptPlan.START) {
+                        execute(world, ContentScriptPlan.START);
+                    }
                 } catch (Exception e) {
-                    discard(world, "script load", e);
+                    discard(world, "script load or start", e);
                 }
             }
             tick();
@@ -512,8 +542,9 @@ final class ContentScriptHost {
                     if (!origin.equals(frame.get("securityOrigin")) || frame.containsKey("unreachableUrl")
                             || frame.containsKey("parentId")) throw new IOException();
                     mainContext = defaultContext(origin);
-                    secureRegularTarget = regular instanceof String && !((String) regular).isEmpty()
-                            && regular.equals(info.get("browserContextId")) && origin.startsWith("https://")
+                    if (regular instanceof String && !((String) regular).isEmpty()
+                            && regular.equals(info.get("browserContextId"))) regularContext = (String) regular;
+                    secureRegularTarget = regularContext != null && origin.startsWith("https://")
                             && "Secure".equals(frame.get("secureContextType"));
                     Log.i("CEM", "CEM isolated document proof matched");
                     return uid;
@@ -553,7 +584,6 @@ final class ContentScriptHost {
             close();
             return;
         }
-        boolean busy = false;
         if (requests != null && android.os.SystemClock.elapsedRealtime() >= renewAt) {
             try {
                 if (!Boolean.TRUE.equals(exchange(networkCommand("renew")).get("ok"))) {
@@ -565,7 +595,8 @@ final class ContentScriptHost {
                 try { call("Fetch.disable", map()); } catch (IOException ignored) {}
             }
         }
-        int ready = lifecycle.ready();
+        ContentScriptPlan.Element element = commit.element;
+        int ready = lifecycle.ready(element);
         for (int stage = ContentScriptPlan.START; stage <= ready; ++stage) {
             for (World world : new ArrayList<>(worlds)) {
                 try {
@@ -598,9 +629,9 @@ final class ContentScriptHost {
                         + Json.write(events) + ")";
                 Object value = evaluate(world.context, expression, true);
                 if (!(value instanceof List)) throw new IOException("content context unloaded");
+                pacer.observe(!list(world.outbound).isEmpty(), !events.isEmpty(), !list(value).isEmpty());
                 world.outbound = value;
                 if (!events.isEmpty() || !list(value).isEmpty()) {
-                    busy = true;
                     Log.d("CEM", "CEM content exchange fromWorker=" + events.size()
                             + " fromFrame=" + list(value).size());
                 }
@@ -609,8 +640,24 @@ final class ContentScriptHost {
             }
         }
         sentUrl = currentDocument.url;
-        if (worlds.isEmpty() && requests == null) close();
-        else UI.postDelayed(() -> IO.execute(this::tick), busy ? 45 : 300);
+        if (worlds.isEmpty() && requests == null) {
+            close();
+        } else if (ready < ContentScriptPlan.START) {
+            // A native wake and a lease renewal can race. Only one schedules
+            // the next serial tick. A timeout never advances the lifecycle.
+            Runnable wake = () -> IO.execute(this::tick);
+            if (element.arm(wake)) {
+                UI.postDelayed(() -> {
+                    if (element.remove(wake)) wake.run();
+                }, 300);
+            } else {
+                wake.run();
+            }
+        } else {
+            int delay = pacer.nextDelayMillis();
+            if (delay == 0) IO.execute(this::tick);
+            else UI.postDelayed(() -> IO.execute(this::tick), delay);
+        }
     }
 
     private Object evaluate(String uid, String expression, boolean result) throws IOException {

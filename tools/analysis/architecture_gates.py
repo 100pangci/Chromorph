@@ -412,8 +412,23 @@ def host_access_queries(g: Gates) -> None:
     problems = []
     for filename, required in (
         ("HostTabQuery.java", ("grant.placement.acceptsParent(", "grant.placement.acceptsResult(",
+                               'Boolean.TRUE.equals(params.get("frameProcesses"))',
                                "at.invoke(selected, position) != created",
                                "position != (int) index.invoke(selected)")),
+        ("HostFrameQuery.java", ("api.frameMain.invoke(frame) != top",
+                                 "api.lookup.invoke(contents, api.globalId.invoke(frame)) != frame",
+                                 "markFrame(entry.getKey(), tree.key, value)",
+                                 "root != now.root", "now.members.get(frame.getKey())")),
+        ("HostFrameSessions.java", ('"waitForDebuggerOnStart", false', '"autoAttach", false',
+                                    '!"iframe".equals(info.get("type"))',
+                                    '!regular.equals(info.get("browserContextId"))',
+                                    '!owner.target.equals(info.get("parentId"))',
+                                    'field(info, "parentFrameId")', 'pending.remove(',
+                                    '!pending.isEmpty()', '!part.tree.equals(tree(part))',
+                                    '"allowUnsafeEvalBlockedByCSP", false')),
+        ("HostFrameTree.java", ("!parentTarget.equals(owners.get(parentFrame))",
+                                "processes.size() != count", "processes.put(id, process) != null",
+                                "local != processes.get(id).equals(processes.get(parent))")),
         ("ExtensionTabPlacement.java", ("position < 1 || opener < 0", "opener == active",
                                         "position == (long) current + 1",
                                         "inserted == position && parentAfter == position - 1")),
@@ -421,7 +436,7 @@ def host_access_queries(g: Gates) -> None:
         source = (LOADER_JAVA / "host" / filename).read_text(encoding="utf-8")
         for check in required:
             if check not in source:
-                problems.append(f"{filename} missing placement validation {check}")
+                problems.append(f"{filename} missing host validation {check}")
     manager = (ENGINE_APK / "chromorph_developer_private.cc").read_text(encoding="utf-8")
     for required in ("render_frame_host() != contents->GetPrimaryMainFrame()",
                      'GetLastCommittedURL().host() != "extensions"',
@@ -434,6 +449,7 @@ def host_access_queries(g: Gates) -> None:
                      'row->FindInt("id") != frame_tab_',
                      "registry->enabled_extensions().GetByID(extension()->id()) != extension()",
                      "parents.contains(id) || !parents.contains(parent)",
+                     '!child_process || *child_process <= 0', 'sub.process_id = *child_process',
                      "!seen.insert(doc.ToString()).second",
                      'position >= 0 && row->FindInt("index") != position',
                      'window >= 0 && row->FindInt("windowId") != window',
@@ -497,9 +513,30 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      'if (!world.plan.messaging || world.plan.position() == 0)'):
         if required not in host:
             problems.append("missing host script boundary " + required)
-    for forbidden in ("Page.addScriptToEvaluateOnNewDocument", "Page.setBypassCSP"):
-        if forbidden in host:
-            problems.append("unscoped host operation " + forbidden)
+    bridge = (LOADER_JAVA / "host/HostTabBridge.java").read_text(encoding="utf-8")
+    for required in ('"primaryMainDocumentElementAvailable", 0', 'commitOf(tab) != document',
+                     'OBSERVED_DOCUMENTS.get(param.thisObject)', 'document.element.observe()',
+                     '"navigationEntryCommitted", 1', 'ENTRY_DETAILS.remove(param.args[0])',
+                     'OBSERVED_DOCUMENTS.get(observer) != current', 'state.lastCommit != current',
+                     'current.primary, HostFrameQuery.primaryFrame(contents)',
+                     'retained ? sameDocument.element : new ContentScriptPlan.Element()'):
+        if required not in bridge:
+            problems.append("missing document element identity check " + required)
+    history = (LOADER_JAVA / "host/ChildHistory.java").read_text(encoding="utf-8")
+    for required in ('!main && !replaced && previous >= 0 && previous == recorded',
+                     'live != null && primary.get() == live', 'current < count && current != previous'):
+        if required not in history:
+            problems.append("missing child navigation identity check " + required)
+    for required in ('document.documentElement!==null', 'lifecycle.ready(commit.element)',
+                     'lifecycle.ready(element)', 'element.remove(wake)'):
+        if required not in host:
+            problems.append("missing start readiness check " + required)
+    for path in (LOADER_JAVA / "host").glob("*.java"):
+        source = path.read_text(encoding="utf-8")
+        for forbidden in ("Page.addScriptToEvaluateOnNewDocument", "Page.setBypassCSP",
+                          "Debugger.pause", "Debugger.setInstrumentationBreakpoint"):
+            if forbidden in source:
+                problems.append("unscoped host operation " + forbidden + " in " + path.name)
     g.check("content scripts require explicit access and document proof", problems)
 
 

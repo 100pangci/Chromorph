@@ -39,7 +39,8 @@ Blink 的检查器世界沿用文档安全来源。Runtime 用 Chromium CSP 解�
 | executeScript、insertCSS、removeCSS、MV2 tabs 对应接口、清单 CSS | 需要结构性重构 | scripting_utils 的 ScriptExecutor 需要真实 WebContents 和逐帧结果，CSS 需保留 origin、样式表键与撤销语义 |
 | 主框架 tabId、documentId、导航代次、刷新、同文档 SPA | 已实现但部分兼容 | NavigationHandle 与 CommitInfo，重载换文档，同文档保留，需覆盖晚到提交与进程退出 |
 | 同进程 iframe、嵌套树和 getAllFrames | 已实现但部分兼容 | HostFrameQuery 与 HostFrameTree 只读枚举，未向子框架投递 |
-| all_frames、跨域、OOPIF、about:blank、srcdoc、两类来源回退 | 需要结构性重构 | 需逐 RFH 与会话证明、真实祖先及发起来源，不能用父 URL 推算 |
+| OOPIF、跨域、about:blank、srcdoc 的只读查询 | 已实现但部分兼容 | 普通活动标签跨进程树与单子帧重载通过，任意导航仍受限 |
+| all_frames、子帧执行、两类来源回退 | 需要结构性重构 | 还需真实祖先及发起来源，不能用父 URL 推算 |
 | 重定向、前后退、BFCache 恢复、renderer 重建 | 宿主具备，但尚未嫁接 | 需关联提交、原文档恢复和上下文失效，区分恢复与重建 |
 | runtime.sendMessage、connect、Port、tabs.sendMessage、sender | 已实现但部分兼容 | MessageService 与 HostPort，主框架同扩展、超时和旧文档拒绝 |
 | tabs.connect、多框架消息、跨扩展与 externally_connectable | 需要结构性重构 | HostContentReceiver 限一个接收端，须保留原生 sender、外部授权和端口断开 |
@@ -61,6 +62,16 @@ Blink 的检查器世界沿用文档安全来源。Runtime 用 Chromium CSP 解�
 4. [签名包离线核验](../../artifacts/phase9-original-inputs.json)中两份 MV3 包都没有静态内容脚本。Violentmonkey 2.50.0 声明 userScripts，必须独立验证上游用户开关、执行世界及 GM 行为。uBlock Origin Lite 2026.1218.1630 声明 57 组规则，清单数量不能证明实际加载或网络效果。核验使用 Google 更新服务返回的原始字节、CRX3 signed header 与各签名公钥，复核扩展 ID 与公钥摘要的关系，不产生商店授权。
 5. 生产构建复用独立的开发缓存副本，严格检查 GN 闭包、补丁、ACL 和签名。正式签名、版本、发行工作流和缓存控制器保持原样。若将来需强制配对新的内容合同，须将能力协商与最低可用构建交给发行工程集成。
 
+## 9.2 跨进程框架树
+
+在空测试配置上使用 `run_script_phases.py --oopif`。[跨站试验](../../artifacts/official-chrome-phase9-oopif.json)的 127.0.0.1 主文档通过 COOP 和 COEP 启用跨源隔离。两个 localhost 子帧采用相同 URL，各含一个 srcdoc。主目标的 Page.getFrameTree 只返回本地 about:blank。夹具还要求跨站子帧进程与主帧不同，每个 srcdoc 和直接父帧同进程。浏览器可以在两个兄弟子树间复用进程。
+
+请求同时携带 `framesFor` 和 `frameProcesses=true`。混装不支持此合同的旧双包会拒绝树查询。Loader 从当前普通主 RFH 枚举并反查每个全局 RFH 身份。跨进程时给每个后代的 Android 私有世界放置不同的短期随机值。仅从已证明的普通主目标递归附加 iframe，不暂停执行。逐边核对父目标、嵌入 frame token、子目标和子树根，逐帧在隔离上下文中核对随机值，再复读整树和 UI 线程 RFH 集合。任何缺失、重复、换文档、进程不符或超时均拒绝整树。会话和原生对象留在 Chrome，Runtime 要求每个子帧都有正的 Chrome 子进程 ID，继续检查权限和文档筛选。
+
+首次给 iframe.src 重新赋值后，第二次查询被拒。子页面主动调用 location.reload() 的两轮测试通过。[同夹具前后对照](../../artifacts/official-chrome-phase9-joint-history.json)确认重新赋值时主 loader 保持不变，但联合会话历史的实际条目 ID 改变，位置从 0 变为 1。原有主框架导航回调无法观察这一变化，导致宿主拒绝旧条目。
+
+处理此路径时，Loader 按 navigationEntryCommitted 的参数类型定位 LoadCommittedDetails 构造签名，仅消费本次回调的同一个对象。要求原生标记为子帧、未替换历史条目、前一位置匹配，并核对同一观察者、普通标签、WebContents、主 RFH 和实际控制器条目。只从当前控制器读取新位置。导航代次递增，主文档 ID、文档代次及元素信号沿用。原始 6 帧对照复测通过。新增 8 帧测试让两个 localhost 子页面各自嵌回 127.0.0.1，检查每条跨站边的进程差异、旧后代失效与兄弟子树保留。没有验证任意历史遍历或 BFCache。查询不授予子帧扩展权限，也不投递脚本或消息。
+
 ## 9.1 普通活动主文档的分阶段执行
 
 配对版本在内容请求中协商 `scriptProtocol=2`，外层 Binder 协议未变。Runtime 从已启用实例的 ContentScriptsInfo 和 ExtensionUserScriptLoader 选择文件。动态来源限定为 `kDynamicContentScript`，不能把 userScripts 授权混入其中。按扩展和 world 分配执行计划，每一阶段交付前重新核对调用方、文档、实例、权限及脚本，并一次性认领。未确认的目标和已失效计划停止执行。旧 Runtime 缺少必要元数据时，新 Loader 不猜测阶段。
@@ -69,13 +80,19 @@ Blink 的检查器世界沿用文档安全来源。Runtime 用 Chromium CSP 解�
 
 | 清单阶段 | 宿主触发条件 | 实测范围 |
 | --- | --- | --- |
-| document_start | 提交后完成身份验证 | 6/6 次晚于页面首段脚本，未达标 |
+| document_start | 提交证明后等待主文档根元素 | 未延后页面脚本的 12 个文档均未抢先，未达标 |
 | document_end | 对应 frame、loader 的 DOMContentLoaded 信号 | 延迟资源页位于 DOMContentLoaded 和 load 之间，快页可晚于 load |
 | document_idle | 对应 load 信号之后 | 仅证明下界，未接入渲染器原生 idle 调度 |
 
 在已初始化的空测试配置上执行 `python tests/official-chrome-acceptance/run_script_phases.py --out report.json`。通过菜单安装签名夹具，脚本保留用于后续验证。测试页面用 defer 脚本与图片分开阻塞两个事件，快页取消阻塞。页面及两个执行世界自行写入事件序列，观察器只导航和读数。Worker 注册、更新、查询及注销持久脚本，向上一文档 ID 发消息并检查接收端不存在。片段与 replaceState 核对脚本状态，未覆盖所有 SPA。测试报告的 ok 只表示通过这些限定断言，早期注入独立读数见 [6 个文档和两款原包的实测](../../artifacts/official-chrome-phase9-scripts.json)。
 
-尚需证明宿主解析前回调、逐帧来源和销毁、样式表所有权、真实 ScriptExecutor 返回值及授权变更。无论一次投递多早到达，均不能据此解除这些约束。
+锁定版 HTMLHtmlElement::InsertedByParser 先通过 FrameLoader::DispatchDocumentElementAvailable 把主框架通知发往浏览器，再在渲染器同一调用链进入 RunScriptsAtDocumentElementAvailable。上游 ScriptInjectionManager 在 DidCreateDocumentElement 登记回调，由 ExtensionFrameHelper 在此执行。ChromeContentRendererClient 中的调用受 ENABLE_EXTENSIONS_CORE 限制。浏览器收到的 WebContentsObserverProxy.primaryMainDocumentElementAvailable 只能确认根元素出现，无法同步阻止解析器继续。Blink 对新文档预注册的命名世界会调用 GrantUniversalAccess，现有门禁继续拒绝此入口。
+
+Loader 按同一 NavigationHandle 和观察者实例关联真实提交。仅同文档导航共享根元素通知。附加较晚时可从已证明的私有环境确认元素存在，或等待同 frame、loader 的 DOMContentLoaded。通知与续期竞争时只有一个回调可以取出待执行任务，续期本身不放行。优先传输包含启动脚本的世界，每阶段仍由 Runtime 复验并认领。
+
+用 `run_script_phases.py --stream --oopif --toggle` 复现[双包记录](../../artifacts/official-chrome-phase9-element.json)。两次均在根元素缺失时完成证明。第一次发送根元素后，服务器等两份扩展文件实际执行再交付首段脚本。第二次将根元素与内联脚本一次写出，页面在 290.6 毫秒执行，扩展在 299.9 毫秒执行。页面首段脚本的独立读数、性能时钟和 DOM 顺序一致。真正的同步时序仍需宿主渲染器在解析器继续前提供可验证的执行入口，并在该入口复核权限和文档身份。
+
+尚需证明逐帧来源和销毁、样式表所有权、真实 ScriptExecutor 返回值及授权变更。
 
 ## 9.1 持久化及 9.3 选项页和权限
 
@@ -97,13 +114,19 @@ Chromium Android 的 ExtensionTabUtil 将 options_ui 和 options_page 打开在�
 
 ## 9.2 查询框架与替换子树
 
-锁定版 WebNavigationGetFrameFunction 能全局反查 RenderFrameHost 并核对 BrowserContext。当前跨进程桥仅能证明一个明确的普通标签。getFrame 和 getAllFrames 共用鉴权快照。宿主先核对活动文档、RFH 归属和进程，对齐主框架与 loader，再返回同进程树。Runtime 在回复时复验已启用实例、webNavigation 权限与 URL 可见性，校验全树的父边及唯一文档。单项查询要求 tabId 和至少一种选择条件。frameId 与 documentId 同时提供时须同时匹配。无匹配返回 null，非法文档 ID 报错，缺少标签的全局查询明确不可用。
+锁定版 WebNavigationGetFrameFunction 能全局反查 RenderFrameHost 并核对 BrowserContext。当前跨进程桥仅能证明一个明确的普通标签。getFrame 和 getAllFrames 共用鉴权快照。宿主核对活动文档、RFH 归属和进程，对齐主框架与 loader 后返回完整的已证明树。Runtime 在回复时复验已启用实例、webNavigation 权限与 URL 可见性，校验全树的父边及唯一文档。单项查询要求 tabId 和至少一种选择条件。frameId 与 documentId 同时提供时须同时匹配。无匹配返回 null，非法文档 ID 报错，缺少标签的全局查询明确不可用。
 
-[同 URL 兄弟与嵌套框架实验](../../artifacts/official-chrome-phase9-frames.json)中，每个受控树有一个主框架、两个同 URL 子框架、两个嵌套 srcdoc 和一个 about:blank。夹具把树保存在 storage.session，由受控网页单独刷新其中一个子框架，再次向宿主查询。被替换的框架保持 frameId，原文档和嵌套后代不再可达，兄弟子树身份保持。仅覆盖只读查询。OOPIF 会使整树不可用，不能将主进程 ID 套给其他进程。尚未向子框架注入，也没有根据父 URL 推断脚本权限。
+[同 URL 兄弟与嵌套框架实验](../../artifacts/official-chrome-phase9-frames.json)中，每个受控树有一个主框架、两个同 URL 子框架、两个嵌套 srcdoc 和一个 about:blank。夹具把树保存在 storage.session，由受控网页单独刷新其中一个子框架，再次向宿主查询。被替换的框架保持 frameId，原文档和嵌套后代不再可达，兄弟子树身份保持。此前版本在遇到 OOPIF 时拒绝整树。新版的逐帧进程核验见上文。
 
 同一轮暴露了另一条恢复失败路径。一次强制停止后，脚本库有更新文件名的字节，但 Preferences 缺少 persistent_script_url_patterns，重启时未加载注册。另一次注销后磁盘仍留有旧模式。锁定版 ExtensionUserScriptLoader 启动时先检查模式，更新时分别写入偏好和 StateStore。生产栈 0007 在排入脚本库写入后调用真实 PrefService::CommitPendingWrite，把偏好的延迟写入提前调度。[停止后的只读检查](../../artifacts/official-chrome-phase9-persistence.json)验证两个模式和注销后的空集合，并通过两个冷启动文档。两处写入仍异步，任意指令处被杀的原子性没有保证。
 
 ## 9.3 双向端口
+
+主文档一次交换会向 Runtime 提交上一轮 JS 批次，再把 Runtime 当前事件交给隔离环境，最后取回新的 JS 批次。旧调度只看后两项，刚提交请求而后台尚未响应时会等待 300 毫秒。现在按整份文档汇总三个方向的活动，允许排队批次至多连续一次立即发送，持续流量恢复 45 毫秒间隔。空闲等待仍为 300 毫秒。调度只影响传输，不参与导航判断、权限验证或脚本阶段认领。
+
+在原版 Violentmonkey 详情页明确允许用户脚本，使用原版编辑器保存 `phase9-start.user.js`，运行 `run_userscript_start.py --crx <原始包> --out <记录>`。测试页一次发出根元素与内联脚本，页面和用户脚本独立读取 performance.now()。观察成功只表示拿到了有效读数，抢先次数单列。对同一临时配置和用户脚本进行[调整前](../../artifacts/official-chrome-phase9-originals-parser.json)与[调整后](../../artifacts/official-chrome-phase9-dispatch.json)对照，三个样本的延迟均下降，仍全部晚于 load。样本不能用于推断一般延迟上限。
+
+对四原包配置，`run_public_fetch.py` 允许同时提供 `--stylus` 与 `--dark-reader` 原始包。配合 `--state disabled --toggle` 和 `--state enabled --toggle` 通过真实管理页开关进行冷启动对照。仅在核对签名包摘要、扩展状态和唯一控制项后切换。
 
 在 scriptProtocol 2 的准备请求中协商 tabPorts。只有双方支持并已经执行的 ISOLATED 世界可以接收标签端口。旧组合保留原有单次消息路径。上游 MessageService::OpenChannelToTabImpl 创建连接并提供扩展端点、来源和发起 URL。HostPort::DispatchOnConnect 拒绝来源、目标与已启用实例不一致的请求。传输层只转发该连接的结构化发送者、消息和关闭事件，扩展不能自行指定发送者。反向使用 OpenChannelToExtension 与已经证明的 RemoteFrame。两个方向仍限同扩展 JSON 和普通主框架。
 

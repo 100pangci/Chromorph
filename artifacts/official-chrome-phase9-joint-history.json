@@ -1,0 +1,1183 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "7bb35caa5754dc9a045d0c7e2e1f916990185021",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "8d87b473491d85460e601e216d82ad180f934e40f36559887ad81a5a73820ca6",
+  "runtime_sha256": "d7598c5dc98ec56fb53fb77dbdc5357009fc5f961c14a9367cfca55bf9cb23a7",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 213202627,
+      "sha256": "d7598c5dc98ec56fb53fb77dbdc5357009fc5f961c14a9367cfca55bf9cb23a7",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "0281f5de28563656"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "d7598c5dc98ec56fb53fb77dbdc5357009fc5f961c14a9367cfca55bf9cb23a7"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 548106,
+      "sha256": "8d87b473491d85460e601e216d82ad180f934e40f36559887ad81a5a73820ca6",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "DNR requires a verified regular target, request identity and native policy": true,
+    "window and extension access queries require upstream policy": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17834 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "localized_accept_languages": true,
+    "java_classes": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "trial": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 1.0 enabled",
+      "register verified",
+      "update verified",
+      "stream verified",
+      "burst verified",
+      "read verified",
+      "reload verified",
+      "fragment and replaceState retained the document",
+      "oopif verified",
+      "oopif-reload verified",
+      "oopif-entry verified",
+      "persisted 1.0 enabled",
+      "cold verified",
+      "toolbar",
+      "management",
+      "persisted 1.0 disabled",
+      "persisted 1.0 enabled",
+      "reenabled verified",
+      "unregister verified",
+      "after verified",
+      "persisted 1.0 enabled",
+      "cold-empty verified"
+    ],
+    "id": "gbacbihfabpadijajkbndfcglfklfldf",
+    "signed_packages": {
+      "1.0": "9fe55eaebb86c0e348ed865ef1e3e6f85661d2c78b026bb11711de6fb175032d"
+    },
+    "documents": [
+      {
+        "action": "register",
+        "order": [
+          "page-first",
+          "isolated-start",
+          "second-file",
+          "dom",
+          "main-end",
+          "isolated-end",
+          "load",
+          "isolated-idle"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "interactive",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 99.6,
+          "page": 60,
+          "dom": 207.2,
+          "load": 470.2
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": null,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [
+          [
+            "original.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": true,
+          "explicit": false
+        }
+      },
+      {
+        "action": "update",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-original"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 70.7,
+          "page": 24.8,
+          "dom": 47.6,
+          "load": 52.8
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": true,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "stream",
+        "order": [
+          "isolated-start",
+          "second-file",
+          "page-first",
+          "dom",
+          "load",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": true,
+        "start_ready_state": "loading",
+        "page_saw_start": true,
+        "clock_ms": {
+          "start": 307.4,
+          "page": 433.3,
+          "dom": 446.9,
+          "load": 452.1
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": true,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        },
+        "no_root_at_proof": true,
+        "held_inline_until_start": true
+      },
+      {
+        "action": "burst",
+        "order": [
+          "page-first",
+          "isolated-start",
+          "second-file",
+          "dom",
+          "load",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "interactive",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 288.7,
+          "page": 278,
+          "dom": 293.4,
+          "load": 298.7
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": true,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        },
+        "no_root_at_proof": true,
+        "held_inline_until_start": false
+      },
+      {
+        "action": "read",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 82.6,
+          "page": 20.8,
+          "dom": 51.5,
+          "load": 75.2
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 6,
+          "nested": true,
+          "old": true,
+          "split": false
+        },
+        "refresh": {
+          "reloaded": true,
+          "siblingPreserved": true,
+          "oldSubtreeMissing": true,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "reload",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 127.7,
+          "page": 52.4,
+          "dom": 81.5,
+          "load": 108.1
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 6,
+          "nested": true,
+          "old": true,
+          "split": false
+        },
+        "refresh": {
+          "reloaded": true,
+          "siblingPreserved": true,
+          "oldSubtreeMissing": true,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "oopif",
+        "order": [
+          "page-first",
+          "dom",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "load",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "interactive",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 156.245,
+          "page": 97.475,
+          "dom": 131.54,
+          "load": 229.57
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 6,
+          "nested": true,
+          "old": true,
+          "split": true
+        },
+        "local_children": 1,
+        "cross_origin_isolated": true,
+        "refresh": {
+          "reloaded": true,
+          "siblingPreserved": true,
+          "oldSubtreeMissing": true,
+          "split": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "oopif-reload",
+        "order": [
+          "page-first",
+          "dom",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "load",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "interactive",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 126.09,
+          "page": 75.785,
+          "dom": 115.015,
+          "load": 181.865
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 6,
+          "nested": true,
+          "old": true,
+          "split": true
+        },
+        "local_children": 1,
+        "cross_origin_isolated": true,
+        "refresh": {
+          "reloaded": true,
+          "siblingPreserved": true,
+          "oldSubtreeMissing": true,
+          "split": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "oopif-entry",
+        "order": [
+          "page-first",
+          "dom",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "load",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "interactive",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 145.855,
+          "page": 65.82,
+          "dom": 90.92,
+          "load": 227.935
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 8,
+          "nested": true,
+          "old": true,
+          "split": true
+        },
+        "local_children": 1,
+        "cross_origin_isolated": true,
+        "refresh": {
+          "reloaded": true,
+          "siblingPreserved": true,
+          "oldSubtreeMissing": true,
+          "split": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "cold",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 124.4,
+          "page": 81.6,
+          "dom": 89.8,
+          "load": 90.2
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": null,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "explicit": true
+        }
+      },
+      {
+        "action": "reenabled",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 93,
+          "page": 53.5,
+          "dom": 55.9,
+          "load": 56.3
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": null,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "explicit": true
+        }
+      },
+      {
+        "action": "unregister",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 136.1,
+          "page": 52.3,
+          "dom": 96.7,
+          "load": 102.4
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": true,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [],
+        "persistence": {}
+      },
+      {
+        "action": "after",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 65.6,
+          "page": 19.8,
+          "dom": 45.2,
+          "load": 50.5
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": true,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [],
+        "persistence": {}
+      },
+      {
+        "action": "cold-empty",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle"
+        ],
+        "before_first_page_script": false,
+        "start_ready_state": "complete",
+        "page_saw_start": false,
+        "clock_ms": {
+          "start": 124.9,
+          "page": 78.1,
+          "dom": 87.7,
+          "load": 89.8
+        },
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "languageListValid": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": null,
+          "split": false
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [],
+        "persistence": {}
+      }
+    ],
+    "last_order": [
+      "page-first",
+      "dom",
+      "load",
+      "isolated-start",
+      "second-file",
+      "main-end",
+      "isolated-end",
+      "isolated-idle"
+    ],
+    "joint_history": {
+      "position_changed": true,
+      "entry_changed": true,
+      "same_loader": true
+    },
+    "stopped_profile": [
+      {
+        "expected_count": 2,
+        "exact_patterns": true
+      },
+      {
+        "expected_count": 0,
+        "exact_patterns": true
+      }
+    ]
+  },
+  "actions": [
+    "In a copy of the same signed six-frame fixture profile, use the original src reassignment page from 01b36a2. Observe the actual controller history entry ID, position and primary loader before and after the child change. Compare old and new builds.",
+    "Install a fresh signed fixture from this commit through the Chrome menu and run --stream --oopif --toggle. For oopif-entry, both localhost children include srcdoc and a nested child back at 127.0.0.1. Assert different processes at each cross-site edge and recheck all selectors after assigning the first child its own src.",
+    "Check that the new controller entry and position still have the original primary loader, document ID and extension state. Recheck sibling and descendant identities from the extension worker."
+  ],
+  "six_frame_before_after": [
+    {
+      "source_revision": "5dc0377aef7dc27bd1d03ec00e94ee353b1f509c",
+      "chrome": "159.0.8154.107",
+      "chrome_apks": {
+        "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+        "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+        "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+        "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+        "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+        "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+      },
+      "android": "17",
+      "abi": "arm64-v8a",
+      "loader_sha256": "c3de3d1906cc9b2748edf2e51f2c5bcb62af0155085f1707396e7e141e6fcf73",
+      "runtime_sha256": "d7598c5dc98ec56fb53fb77dbdc5357009fc5f961c14a9367cfca55bf9cb23a7",
+      "signed_packages": {
+        "1.0": "ff661c51a07e9f977e18c5ca68db367f9c45c986f43a625c3891aece8725138b"
+      },
+      "id": "afnaeigpjbjhcffiaohdoikhbgagfeaa",
+      "steps": [
+        "persisted 1.0 enabled"
+      ],
+      "last_order": [
+        "page-first",
+        "isolated-start",
+        "second-file",
+        "dom",
+        "load",
+        "main-end",
+        "isolated-end",
+        "isolated-idle"
+      ],
+      "joint_history": {
+        "previous_position": 0,
+        "current_position": 1,
+        "entry_changed": true,
+        "same_loader": true,
+        "initial": {
+          "count": 6,
+          "nested": true,
+          "old": null,
+          "split": true
+        },
+        "refresh": {
+          "failure": "Error"
+        }
+      },
+      "observation_complete": true,
+      "refresh_passed": false
+    },
+    {
+      "source_revision": "7bb35caa5754dc9a045d0c7e2e1f916990185021",
+      "chrome": "159.0.8154.107",
+      "chrome_apks": {
+        "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+        "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+        "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+        "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+        "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+        "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+      },
+      "android": "17",
+      "abi": "arm64-v8a",
+      "loader_sha256": "8d87b473491d85460e601e216d82ad180f934e40f36559887ad81a5a73820ca6",
+      "runtime_sha256": "d7598c5dc98ec56fb53fb77dbdc5357009fc5f961c14a9367cfca55bf9cb23a7",
+      "signed_packages": {
+        "1.0": "ff661c51a07e9f977e18c5ca68db367f9c45c986f43a625c3891aece8725138b"
+      },
+      "id": "afnaeigpjbjhcffiaohdoikhbgagfeaa",
+      "steps": [
+        "persisted 1.0 enabled"
+      ],
+      "last_order": [
+        "page-first",
+        "isolated-start",
+        "second-file",
+        "dom",
+        "load",
+        "main-end",
+        "isolated-end",
+        "isolated-idle"
+      ],
+      "joint_history": {
+        "previous_position": 0,
+        "current_position": 1,
+        "entry_changed": true,
+        "same_loader": true,
+        "initial": {
+          "count": 6,
+          "nested": true,
+          "old": null,
+          "split": true
+        },
+        "refresh": {
+          "reloaded": true,
+          "siblingPreserved": true,
+          "oldSubtreeMissing": true,
+          "split": true
+        }
+      },
+      "observation_complete": true,
+      "refresh_passed": true
+    }
+  ],
+  "four_originals": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2.50.0 enabled",
+      "Violentmonkey installed",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2026.1218.1630 enabled",
+      "uBlock Origin Lite installed",
+      "persisted 2.4.18 enabled",
+      "persisted 4.9.135 enabled",
+      "persisted 2.50.0 enabled",
+      "persisted 2026.1218.1630 enabled",
+      "four enabled preferences after cold start",
+      "retained style and theme on public HTTPS",
+      "toolbar",
+      "Violentmonkey actionable popup",
+      "toolbar",
+      "uBlock Origin Lite actionable popup",
+      "fresh HTTPS document after both popups"
+    ],
+    "retained": [
+      {
+        "name": "Stylus",
+        "version": "2.4.18",
+        "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+        "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+      },
+      {
+        "name": "Dark Reader",
+        "version": "4.9.135",
+        "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+        "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+      }
+    ],
+    "installed_inputs": {
+      "Violentmonkey": {
+        "id": "jinjaccalgkegednnccohejagnlnfdag",
+        "version": "2.50.0",
+        "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+      },
+      "uBlock Origin Lite": {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "version": "2026.1218.1630",
+        "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+      }
+    },
+    "signed_packages": {
+      "Violentmonkey": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+      "uBlock Origin Lite": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+    },
+    "public": {
+      "companion_ids": [
+        "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+      ],
+      "additional_ids": [
+        "jinjaccalgkegednnccohejagnlnfdag",
+        "ddkjiahejlhfcafbddmgiahcphecmpfh"
+      ],
+      "observed": [],
+      "child_frame": false,
+      "samples": [
+        {
+          "step": "initial",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "after_popups",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        }
+      ],
+      "isolated_documents": 2,
+      "site": "https://www.iana.org/help/example-domains",
+      "tls": "TLS 1.3",
+      "security_state": "secure",
+      "status": 200,
+      "observed_world_ids": [
+        [
+          "clngdbkpkpeebahjckkjfobafhncgmne",
+          "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ],
+        [
+          "clngdbkpkpeebahjckkjfobafhncgmne",
+          "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ]
+      ]
+    },
+    "popups": {
+      "Violentmonkey": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 26,
+        "clickable_nodes": 9
+      },
+      "uBlock Origin Lite": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 26,
+        "clickable_nodes": 6
+      }
+    },
+    "actions": [
+      "Copy the retained Phase 8.6 profile, install both signed originals via the menu, and cold start both processes. Check the 7px style and dark theme over TLS before and after the original popup actions. Restore the untouched profile."
+    ]
+  },
+  "limits": [
+    "Ordinary active tab with a verified main content session. Frame queries only. No subframe injection, cross-frame messages, origin fallback, BFCache, general history traversal or renderer crash claim.",
+    "A held inline script yielded early execution. All 13 unheld documents still ran the first page script first. No native document_start guarantee.",
+    "Four-original coexistence alone cannot prove userscript execution or network filtering. Some host exchanges reported IOException during the restart sequence without disclosing document identity. The controlled page checks passed."
+  ]
+}

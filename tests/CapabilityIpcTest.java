@@ -26,6 +26,7 @@ import org.cem.loader.capability.HostSession;
 import org.cem.loader.capability.ProviderException;
 import org.cem.loader.capability.ProviderSelector;
 import org.cem.loader.capability.ProviderType;
+import org.cem.loader.host.HostFrameIpcFixture;
 import org.cem.loader.ipc.IpcException;
 import org.cem.loader.ipc.IpcPeer;
 import org.cem.loader.ipc.IpcScheduler;
@@ -689,8 +690,15 @@ public final class CapabilityIpcTest {
 
     private static void ipcRequestTests() throws Exception {
         Fixture reverse = new Fixture("engine-1", "engine-1", true);
+        Map<String, Object> projected = HostFrameIpcFixture.snapshot();
         reverse.client.allowHostRequest(CapabilityIds.HOST_TAB_SNAPSHOT,
-                (method, params, token) -> Collections.singletonMap("operation", "read"));
+                (method, params, token) -> {
+                    if (params.isEmpty()) return Collections.singletonMap("operation", "read");
+                    if (!params.equals(Map.of("framesFor", 46L, "frameProcesses", true))) {
+                        throw new IpcException(IpcException.Code.INVALID_ARGUMENT, "frame contract");
+                    }
+                    return projected;
+                });
         reverse.client.allowHostRequest(CapabilityIds.HOST_EXTENSION_TAB_CREATE,
                 (method, params, token) -> Collections.singletonMap("operation", "create"));
         try {
@@ -722,6 +730,35 @@ public final class CapabilityIpcTest {
             Object expected = "other".equals(method) ? IpcException.Code.UNKNOWN_METHOD
                     : CapabilityIds.HOST_TAB_SNAPSHOT.equals(method) ? "read" : "create";
             eq(expected, answer.get(), "only the correct explicit host handler is callable");
+        }
+        for (boolean negotiated : List.of(false, true)) {
+            AtomicReference<Object> reply = new AtomicReference<>();
+            Map<String, Object> request = new LinkedHashMap<>();
+            request.put("framesFor", 46);
+            if (negotiated) request.put("frameProcesses", true);
+            reverse.server.request(CapabilityIds.HOST_TAB_SNAPSHOT, request, 2000,
+                    new IpcPeer.Callback() {
+                        @Override public void onResponse(Map<String, Object> value) { reply.set(value); }
+                        @Override public void onFailure(IpcException error) { reply.set(error.code); }
+                    });
+            reverse.server.flushOutbound(2000);
+            deliver(reverse.serverTransport, reverse.client);
+            reverse.client.flushOutbound(2000);
+            deliver(reverse.clientTransport, reverse.server);
+            if (!negotiated) {
+                eq(IpcException.Code.INVALID_ARGUMENT, reply.get(), "no legacy renderer substitution");
+                continue;
+            }
+            check(!Json.write(reply.get()).contains("private-"), "debugger tokens stay in Chrome");
+            Map<?, ?> tab = (Map<?, ?>) ((List<?>) ((Map<?, ?>) reply.get()).get("tabs")).get(0);
+            List<?> children = (List<?>) tab.get("children");
+            Map<?, ?> child = (Map<?, ?>) children.get(0);
+            Map<?, ?> inner = (Map<?, ?>) children.get(1);
+            eq(8L, tab.get("processId"), "primary renderer on wire");
+            eq(27L, child.get("processId"), "remote renderer on wire");
+            eq(27L, inner.get("processId"), "remote local descendant renderer on wire");
+            eq(child.get("id"), inner.get("parent"), "parent edge on wire");
+            check(!child.get("document").equals(inner.get("document")), "distinct child documents");
         }
         reverse.close();
         Fixture fixture = new Fixture("engine-1", "engine-1", true);

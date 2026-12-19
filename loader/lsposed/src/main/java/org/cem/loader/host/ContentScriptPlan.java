@@ -3,6 +3,7 @@
 package org.cem.loader.host;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -73,12 +74,64 @@ final class ContentScriptPlan {
         while (!done() && phase() == stage) ++next;
     }
 
+    /** Transport pacing only. A frame request collected from JS is sent on
+     * the next exchange. Do not sleep as an idle document immediately after
+     * submitting it, even if the worker has not produced a reply yet. */
+    static final class ExchangePacer {
+        private boolean expedited;
+        private boolean traffic, queued;
+
+        void observe(boolean sent, boolean received, boolean pending) {
+            traffic |= sent || received || pending;
+            queued |= pending;
+        }
+
+        int nextDelayMillis() {
+            // At most one immediate follow-up, even for an extension that
+            // produces a new batch on every turn. Retain the idle interval.
+            expedited = queued && !expedited;
+            int delay = expedited ? 0 : traffic ? 45 : 300;
+            traffic = queued = false;
+            return delay;
+        }
+    }
+
+    /** One primary document. An observed element may wake a pending check,
+     * but never grant access or transfer a callback to the next document. */
+    static final class Element {
+        private volatile boolean present;
+        private final List<Runnable> waiting = new ArrayList<>();
+
+        boolean present() { return present; }
+
+        synchronized boolean arm(Runnable wake) {
+            if (present) return false;
+            waiting.add(wake);
+            return true;
+        }
+
+        synchronized boolean remove(Runnable wake) {
+            return waiting.remove(wake);
+        }
+
+        void observe() {
+            List<Runnable> resume;
+            synchronized (this) {
+                if (present) return;
+                present = true;
+                resume = new ArrayList<>(waiting);
+                waiting.clear();
+            }
+            for (Runnable wake : resume) wake.run();
+        }
+    }
+
     /** Blink reports completed milestones on enable, then live events.
      * Never infer one event from another, a time interval or a matching URL.
      */
     static final class Lifecycle {
         private final String frame, loader;
-        private volatile int ready = START;
+        private volatile int ready = -1;
 
         Lifecycle(String frame, String loader) throws IOException {
             if (frame == null || frame.isEmpty() || loader == null || loader.isEmpty()) {
@@ -88,13 +141,15 @@ final class ContentScriptPlan {
             this.loader = loader;
         }
 
-        int ready() { return ready; }
+        int ready(Element element) {
+            return ready < START && element.present() ? START : ready;
+        }
 
         void observe(Map<String, Object> params) {
             if (!frame.equals(params.get("frameId")) || !loader.equals(params.get("loaderId"))) {
                 return;
             }
-            if (ready == START && "DOMContentLoaded".equals(params.get("name"))) ready = END;
+            if (ready < END && "DOMContentLoaded".equals(params.get("name"))) ready = END;
             // Conservative post-load subset. Chromium's renderer also has
             // an earlier idle callback which cannot be observed here.
             if (ready == END && "load".equals(params.get("name"))) ready = IDLE;

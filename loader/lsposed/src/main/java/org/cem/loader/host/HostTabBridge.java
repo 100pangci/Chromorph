@@ -87,6 +87,8 @@ public final class HostTabBridge {
         public final String url;
         private final WeakReference<Object> contents;
         final String documentId;
+        final ContentScriptPlan.Element element;
+        final WeakReference<Object> primary;
 
         CommitInfo(long navigationGeneration, long documentGeneration, int entryIndex,
                    int entryCount, int transitionType, String url, Object webContents,
@@ -94,9 +96,12 @@ public final class HostTabBridge {
             contents = new WeakReference<>(webContents);
             // The independent runtime cannot own DocumentUserData on Chrome's
             // RenderFrameHost. Allocate an opaque ID on the observed commit.
-            documentId = sameDocument != null && sameDocument.contents.get() == webContents
-                    ? sameDocument.documentId
+            boolean retained = sameDocument != null && sameDocument.contents.get() == webContents;
+            documentId = retained ? sameDocument.documentId
                     : java.util.UUID.randomUUID().toString().replace("-", "");
+            element = retained ? sameDocument.element : new ContentScriptPlan.Element();
+            primary = retained ? sameDocument.primary :
+                    new WeakReference<>(HostFrameQuery.primaryFrame(webContents));
             this.navigationGeneration = navigationGeneration;
             this.documentGeneration = documentGeneration;
             this.entryIndex = entryIndex;
@@ -402,11 +407,15 @@ public final class HostTabBridge {
         if (peer != sPeer || !peer.isActive() || token.isCancelled()) {
             throw new IpcException(IpcException.Code.SESSION_INVALID, "inactive tab session");
         }
-        FutureTask<Map<String, Object>> snapshot = new FutureTask<>(() -> HostTabQuery.read(params));
+        // RFH references and per-query challenges stay in Chrome. Only the
+        // logical result of a completed proof can enter the response.
+        HostFrameQuery.Frames frames = new HostFrameQuery.Frames();
+        FutureTask<Map<String, Object>> snapshot =
+                new FutureTask<>(() -> HostTabQuery.read(params, frames));
         MAIN.post(snapshot);
         try {
             Map<String, Object> result = snapshot.get(1500, TimeUnit.MILLISECONDS);
-            if (params.containsKey("framesFor")) ContentScriptHost.completeFrames(peer, result);
+            if (params.containsKey("framesFor")) ContentScriptHost.completeFrames(peer, result, frames);
             if (peer != sPeer || !peer.isActive() || token.isCancelled()) {
                 throw new IpcException(IpcException.Code.SESSION_INVALID, "stale tab session");
             }
@@ -492,6 +501,8 @@ public final class HostTabBridge {
      */
     private static final Map<Object, NavInfo> NAVIGATIONS =
             Collections.synchronizedMap(new WeakHashMap<Object, NavInfo>());
+    private static final Map<Object, CommitInfo> OBSERVED_DOCUMENTS = new WeakHashMap<>();
+    private static final Map<Object, ChildHistory> ENTRY_DETAILS = new WeakHashMap<>();
 
     private static final class NavInfo {
         boolean inPrimaryMainFrame;
@@ -505,6 +516,7 @@ public final class HostTabBridge {
         int transition;
         Object webContents;
         boolean sawStart;
+        CommitInfo finished;
     }
 
     private static volatile Class<?> sNavigationHandleClass;
@@ -689,6 +701,8 @@ public final class HostTabBridge {
                     }
                 }
             });
+            installElementObserver(observer);
+            installEntryObserver(observer, gurl);
             XposedBridge.hookMethod(observerDidFinish, new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
@@ -696,6 +710,10 @@ public final class HostTabBridge {
                         return;
                     }
                     COMMIT_DEPTH.get()[0]++;
+                    NavInfo info = NAVIGATIONS.get(param.args[0]);
+                    if (info != null && info.finished != null) {
+                        OBSERVED_DOCUMENTS.put(param.thisObject, info.finished);
+                    }
                 }
 
                 @Override
@@ -724,6 +742,98 @@ public final class HostTabBridge {
             Log.w(TAG, "CEM navigation seam hook failed: " + t);
             return false;
         }
+    }
+
+    // This notification crosses a process boundary. It proves a lower bound
+    // on document_start, never that the parser has not run a page script.
+    private static void installElementObserver(Class<?> observer) {
+        try {
+            Method method = declaredMethod(observer, "primaryMainDocumentElementAvailable", 0);
+            if (method == null || method.getDeclaringClass() != observer
+                    || Modifier.isStatic(method.getModifiers()) || method.getReturnType() != void.class) {
+                return;
+            }
+            XposedBridge.hookMethod(method, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!sNavigationSeamActive) return;
+                    CommitInfo document = OBSERVED_DOCUMENTS.get(param.thisObject);
+                    if (document == null || document.element.present()) return;
+                    Object contents = document.contents.get();
+                    TabState state = stateForWebContents(contents);
+                    Object tab = state == null ? null : state.tab.get();
+                    if (tab == null || commitOf(tab) != document || regularTabId(tab) < 0
+                            || invoke(sGetWebContents, tab) != contents) return;
+                    document.element.observe();
+                }
+            });
+        } catch (Throwable unavailable) {
+            Log.w(TAG, "CEM primary element observation unavailable");
+        }
+    }
+
+    // A child can append to joint session history without a primary
+    // NavigationHandle. Read the actual native cause and the new controller
+    // index, never infer a transition from a URL or an index delta.
+    private static void installEntryObserver(Class<?> observer, Class<?> gurl) {
+        try {
+            Method entry = declaredMethod(observer, "navigationEntryCommitted", 1);
+            if (entry == null || entry.getDeclaringClass() != observer
+                    || Modifier.isStatic(entry.getModifiers()) || entry.getReturnType() != void.class) {
+                return;
+            }
+            Class<?> type = entry.getParameterTypes()[0];
+            Constructor<?> constructor = type.getDeclaredConstructor(int.class, gurl, boolean.class,
+                    boolean.class, boolean.class, int.class);
+            XposedBridge.hookMethod(constructor, new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    if (!sNavigationSeamActive || param.hasThrowable()
+                            || Looper.myLooper() != Looper.getMainLooper()) return;
+                    // @CalledByNative(previousIndex, previousMainFrameUrl,
+                    // didReplaceEntry, isSameDocument, isMainFrame, httpStatus).
+                    ENTRY_DETAILS.put(param.thisObject, new ChildHistory((int) param.args[0],
+                            (boolean) param.args[4], (boolean) param.args[2]));
+                }
+            });
+            XposedBridge.hookMethod(entry, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!sNavigationSeamActive || Looper.myLooper() != Looper.getMainLooper()) return;
+                    ChildHistory cause = ENTRY_DETAILS.remove(param.args[0]);
+                    CommitInfo current = OBSERVED_DOCUMENTS.get(param.thisObject);
+                    if (cause == null || current == null || !cause.matches(current.entryIndex)) return;
+                    updateChildEntry(param.thisObject, current, cause);
+                }
+            });
+        } catch (Throwable unavailable) {
+            Log.w(TAG, "CEM child history observation unavailable");
+        }
+    }
+
+    private static void updateChildEntry(Object observer, CommitInfo current, ChildHistory cause) {
+        Object contents = current.contents.get();
+        TabState state = stateForWebContents(contents);
+        Object tab = state == null ? null : state.tab.get();
+        if (tab == null || commitOf(tab) != current || regularTabId(tab) < 0) return;
+        EntrySnapshot entry = readCommittedEntry(tab, current.url);
+        if (entry == null || !cause.advances(current.entryIndex, entry.index, entry.count,
+                current.primary, HostFrameQuery.primaryFrame(contents))) return;
+        CommitInfo next = new CommitInfo(current.navigationGeneration + 1,
+                current.documentGeneration, entry.index, entry.count, current.transitionType,
+                current.url, contents, current);
+        synchronized (LOCK) {
+            if (state.removed || state.tab.get() != tab || state.webContents != contents
+                    || state.lastCommit != current || COMMITS.get(tab) != current
+                    || OBSERVED_DOCUMENTS.get(observer) != current) return;
+            COMMITS.put(tab, next);
+            OBSERVED_DOCUMENTS.put(observer, next);
+            state.navigationGeneration = next.navigationGeneration;
+            state.navigationEntryIndex = entry.index;
+            state.navigationEntryCount = entry.count;
+            state.lastCommit = next;
+        }
+        ContentScriptHost.sameDocument(tab, next);
     }
 
     private static void onNavigationStarted(@Nullable Object handle, @Nullable Object[] args) {
@@ -808,6 +918,7 @@ public final class HostTabBridge {
             commit = new CommitInfo(navGen, docGen, entryIndex, entryCount, transition, url,
                     info.webContents, sameDocument ? previous : null);
             COMMITS.put(tab, commit);
+            info.finished = commit;
             state.navigationGeneration = navGen;
             state.documentGeneration = docGen;
             state.navigationEntryIndex = entryIndex;
@@ -1407,12 +1518,17 @@ public final class HostTabBridge {
     }
 
     @Nullable
-    static Integer primaryFrameProcess(Object tab, CommitInfo commit, Map<String, Object> tree)
+    static Integer primaryFrameProcess(Object tab, CommitInfo commit, HostFrameQuery.Frames tree)
             throws ReflectiveOperationException {
         Object contents = commit.contents.get();
         if (contents == null || contents != invoke(sGetWebContents, tab)) return null;
         Integer process = HostFrameQuery.primaryProcess(contents, tree);
         return verifiedCommit(tab) == commit ? process : null;
+    }
+
+    static boolean currentFrames(Object tab, CommitInfo commit, HostFrameQuery.Frames frames)
+            throws ReflectiveOperationException {
+        return verifiedCommit(tab) == commit && frames.current(commit.contents.get());
     }
 
     static int regularTabId(Object tab) {

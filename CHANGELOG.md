@@ -7,6 +7,18 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-19　Phase 9 消息与原包时序
+
+- 修复提交帧消息后错误进入空闲轮询的问题，限制连续立即交换次数。[四原包真机回归](artifacts/official-chrome-phase9-dispatch.json)复验了 GM 存储、跨域请求、HTTPS Fetch 和嵌套框架，原版脚本管理器的 document-start 仍晚于 load。
+
+### 2026-12-19　Phase 9.1 主文档根元素
+
+- 接入主文档根元素回调，优先交付有启动脚本的执行环境。[流式和即时响应对照](artifacts/official-chrome-phase9-element.json)确认仍无法保证早于第一段网页脚本。
+
+### 2026-12-19　Phase 9.2 跨进程框架
+
+- webNavigation 只读查询支持逐帧证明的跨进程树。[签名夹具](artifacts/official-chrome-phase9-oopif.json)验证同 URL 子树、单独刷新和过期选择器拒绝。通过原生联合历史回调修复了子帧重新赋值 src 后的查询失败，[两层跨站的 8 帧树](artifacts/official-chrome-phase9-joint-history.json)通过。
+
 ### 2026-12-19　Phase 9 原包交叉验证
 
 - 注册 Chromium 语言偏好并校验本地化资源，修复后台读取语言列表导致的启动崩溃。Tampermonkey 原版弹窗已通过真机检查。

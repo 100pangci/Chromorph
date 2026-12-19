@@ -1,4 +1,7 @@
 (() => {
+  const root = document.documentElement.dataset;
+  root.startClock = String(performance.now());
+  root.startState = document.readyState;
   globalThis.phaseOwner = chrome.runtime.id;
   globalThis.recordPhase = name => {
     const data = document.documentElement.dataset;

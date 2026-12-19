@@ -278,6 +278,22 @@ COMPONENTS = [
             "chrome/browser/extensions/window_controller.cc",
             "extensions/browser/extension_util.cc",
             "chrome/browser/extensions/api/web_navigation/web_navigation_api.cc",
+            "content/browser/devtools/protocol/target_handler.cc",
+            "third_party/blink/renderer/core/inspector/inspector_page_agent.cc",
+            "content/browser/devtools/render_frame_devtools_agent_host.cc",
+            "content/browser/renderer_host/render_frame_host_android.cc",
+            "third_party/blink/public/devtools_protocol/domains/Target.pdl",
+            "third_party/blink/renderer/core/inspector/inspector_injected_script_manager.cc",
+            "chrome/renderer/chrome_content_renderer_client.cc",
+            "content/renderer/render_frame_impl.cc",
+            "content/browser/android/web_contents_observer_proxy.cc",
+            "content/browser/renderer_host/navigation_controller_impl.cc",
+            "content/public/android/java/src/org/chromium/content_public/browser/LoadCommittedDetails.java",
+            "content/browser/renderer_host/render_frame_host_impl.cc",
+            "content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsObserverProxy.java",
+            "third_party/blink/renderer/core/html/html_html_element.cc",
+            "third_party/blink/renderer/core/loader/frame_loader.cc",
+            "extensions/renderer/extension_frame_helper.cc",
             "extensions/browser/extension_api_frame_id_map.cc",
             "content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsImpl.java",
             "content/public/android/java/src/org/chromium/content/browser/framehost/RenderFrameHostImpl.java",
@@ -305,7 +321,11 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabQuery.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ExtensionTabPlacement.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameQuery.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/ChildHistory.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameTree.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameSessions.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
+            "loader/lsposed/src/main/java/org/cem/loader/cdp/CdpClient.java",
             "loader/lsposed/src/main/java/org/cem/loader/engine/EngineBridge.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
         ],
@@ -314,7 +334,13 @@ COMPONENTS = [
             "PrefService creation. Repack the upstream component locale settings for the default "
             "and localized runtime resources consumed by i18n.getAcceptLanguages. "
             "Project webNavigation.getFrame from the same verified tree as getAllFrames, "
-            "requiring an explicit tab and matching every supplied frame and document ID.",
+            "requiring an explicit tab and matching every supplied frame and document ID. "
+            "Join only direct iframe targets below a verified page, checking each remote "
+            "edge, RFH challenge, document loader and renderer before replying. "
+            "Associate the primary document element signal with the committing observer. "
+            "This browser notification is asynchronous with respect to the renderer parser. "
+            "Use LoadCommittedDetails, the current controller entry and the unchanged "
+            "primary RFH to follow a child's joint history commit.",
             "Limit explicit insertion to ChromeTabCreator's immediate successor of "
             "the verified active parent. Check placement before and after creation.",
             "Resolve runtime and management options URLs from OptionsPageInfo, sharing "
