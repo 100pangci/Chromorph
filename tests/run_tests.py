@@ -437,6 +437,8 @@ def test_capability_ipc() -> tuple[bool, str]:
     out.mkdir(parents=True, exist_ok=True)
     cmd = [str(javac), "-encoding", "UTF-8", "-d", str(out)]
     cmd += [str(p) for p in capability] + [str(p) for p in ipc]
+    cmd.append(str(src_root / "org" / "cem" / "loader" / "host" / "HostFrameTree.java"))
+    cmd.append(str(REPO_ROOT / "tests" / "HostFrameIpcFixture.java"))
     cmd.append(str(REPO_ROOT / "tests" / "CapabilityIpcTest.java"))
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if proc.returncode != 0:
