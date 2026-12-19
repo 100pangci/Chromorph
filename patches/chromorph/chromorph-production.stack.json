@@ -36,6 +36,12 @@
       "source": "chromorph",
       "required_for": "production",
       "note": "Accept verified active subframe senders with distinct child and parent frame and document identities. Keep the existing native-host and same-extension checks."
+    },
+    {
+      "patch": "patches/chromorph/core/0010-external-scripting-executor.patch",
+      "source": "chromorph",
+      "required_for": "production",
+      "note": "Route prepared scripting API injections to the embedder's authenticated document resolver and executor. Preserve upstream file loading, injection keys, result conversion and errors."
     }
   ],
   "conditions": {}

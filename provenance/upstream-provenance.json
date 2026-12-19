@@ -124,14 +124,14 @@
       "id": "host_isolated_content_messaging",
       "local": [
         {
-          "bytes": 45752,
+          "bytes": 54897,
           "path": "engine/extension_apk/chromorph_content_world.cc",
-          "sha256": "679b90c05ab70c0405d7634262db9066bf496fa0fd108e30fd28973487e0c3d9"
+          "sha256": "b91161e1737f69855cef0e68c11c13bba4b76ef3d12e51935c7804a175545857"
         },
         {
-          "bytes": 999,
+          "bytes": 1033,
           "path": "engine/extension_apk/chromorph_content_world.h",
-          "sha256": "282e75f88cf959dbdeda9f2e32635975c0b454921d23ff69929e51749266200f"
+          "sha256": "77fb0b99348109fd0d53e7a642801a7f0865e8beada88d2da70538621bbcc2b6"
         },
         {
           "bytes": 1273,
@@ -154,9 +154,9 @@
           "sha256": "e196245c2db54110b8f1ed9bb377a603d695cc8c2a18606dd6282abc97e0c759"
         },
         {
-          "bytes": 40155,
+          "bytes": 40186,
           "path": "engine/extension_apk/chromorph_extensions_browser_client.cc",
-          "sha256": "eda44516ceaf5c56f7e8e01eba1827faae7d33d28d3e52ef9954db83fd2483cb"
+          "sha256": "fc59e7fec3cd9796b2442bc748840e2c8386aef0ebda71cff07c7138cad56f45"
         },
         {
           "bytes": 35557,
@@ -169,9 +169,9 @@
           "sha256": "e6d1476119fbbe01a4a2a0e66cf563b71b8c149af3a65191d00303b276fe2bdd"
         },
         {
-          "bytes": 47907,
+          "bytes": 56077,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
-          "sha256": "c4f4e9cc21be8378e33d126b532f1525ce5eeaf818399d2101225225f5d2c66e"
+          "sha256": "3667f171a957e5cf7f420e988a26c6422884a41066ee4d93d0c72dd10075db52"
         },
         {
           "bytes": 3171,
@@ -179,9 +179,14 @@
           "sha256": "bb0e2ed0d45a1ede13746b1c0ad8406a46be7346b59ab85597bf1bb3d1180183"
         },
         {
-          "bytes": 6961,
+          "bytes": 7308,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptPlan.java",
-          "sha256": "3193085efc5f193a3b8c3b8770d9392e757a12858d23aa16a6031967e6fedb32"
+          "sha256": "964312cbb9210f7a65055f7cd3f517c0693d4e473a25bb557a3601d0a52139b7"
+        },
+        {
+          "bytes": 4548,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/host/DocumentInjection.java",
+          "sha256": "731b22a25d329c00dd749313a4086b671e844f2fd75c5b6f54f1791453cf8ba2"
         },
         {
           "bytes": 5425,
@@ -205,7 +210,7 @@
         }
       ],
       "notes": [
-        "Patch 0009 validates active primary and child FrameData on the authenticated path. Match all_frames with UserScript::MatchesDocument, route explicit recipients with the same logical IDs as webNavigation and revoke replaced document ports. Patch 0008 preserves native user-script endpoints under the same remote-frame ACL. Select the default USER_SCRIPT world from Chromium registrations only with an active permission, per-extension toggle and allowed page. Validate the isolated CSP through Chromium, preserving extension self sources. Require typed host CSP support and the configured messaging bit before attaching user-script transport. Preserve the existing persistent ID on partial updates through production patch 0006. Retain the existing loopback executor. Separately join secure top-level GET Fetch and XHR observations by verified renderer, document, frame, loader, session and network ID. Accept either event order and release unverified pauses unchanged. Reserve embedder child IDs through ChildProcessHost for the lifetime of the authenticated renderer mapping. Use WebRequestPermissions and RulesetManager before cancelling a paused HTTPS fetch. Require a live target session and peer, cancel both BLOCK and COLLAPSE requests. For negotiated tab ports, use the original MessagePort::DispatchOnConnect sender and require its extension ID, origin and URL to agree with the receiver. Patch 0007 schedules pending preference writes at the upstream dynamic-script store update boundary, including removal of the final persistent registration. Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
+        "Patch 0010 delegates native scripting requests to a verified host frame and returns ScriptExecutor frame results. Use native injection keys and isolated per-document sheet ownership. Inspector sheets have distinct cascade order from InjectSheet. Patch 0009 validates active primary and child FrameData on the authenticated path. Match all_frames with UserScript::MatchesDocument, route explicit recipients with the same logical IDs as webNavigation and revoke replaced document ports. Patch 0008 preserves native user-script endpoints under the same remote-frame ACL. Select the default USER_SCRIPT world from Chromium registrations only with an active permission, per-extension toggle and allowed page. Validate the isolated CSP through Chromium, preserving extension self sources. Require typed host CSP support and the configured messaging bit before attaching user-script transport. Preserve the existing persistent ID on partial updates through production patch 0006. Retain the existing loopback executor. Separately join secure top-level GET Fetch and XHR observations by verified renderer, document, frame, loader, session and network ID. Accept either event order and release unverified pauses unchanged. Reserve embedder child IDs through ChildProcessHost for the lifetime of the authenticated renderer mapping. Use WebRequestPermissions and RulesetManager before cancelling a paused HTTPS fetch. Require a live target session and peer, cancel both BLOCK and COLLAPSE requests. For negotiated tab ports, use the original MessagePort::DispatchOnConnect sender and require its extension ID, origin and URL to agree with the receiver. Patch 0007 schedules pending preference writes at the upstream dynamic-script store update boundary, including removal of the final persistent registration. Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
       ],
       "upstream": [
         {
@@ -540,10 +545,91 @@
             {
               "patch": "patches/chromorph/core/0006-preserve-script-persistence-on-update.patch",
               "sha256": "899ae9b5ea96daa0a397846001c89e7c518a13cfd05ce5b8949b8f9ea76bfbc3"
+            },
+            {
+              "patch": "patches/chromorph/core/0010-external-scripting-executor.patch",
+              "sha256": "bddbd3154c91881d1c5c63cb7592cf9a242883793085382c245516de68823a8b"
             }
           ],
           "path": "extensions/browser/api/scripting/scripting_api.cc",
           "sha256": "0f00dff2b0d669cb5bf8df1b4a85bcb6341b79cd08dbdc44f8f235f2aae01fe6"
+        },
+        {
+          "blob": "f86a0cec349499abf88e7cd3dbde2ced16adc1b7",
+          "bytes": 7287,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/chromorph/core/0010-external-scripting-executor.patch",
+              "sha256": "bddbd3154c91881d1c5c63cb7592cf9a242883793085382c245516de68823a8b"
+            }
+          ],
+          "path": "extensions/browser/api/scripting/scripting_api.h",
+          "sha256": "cf72dc3243a82d52a28d098fecf8981a98377af37ab047de0946c8d6ba6bba03"
+        },
+        {
+          "blob": "dcf14cf88ec048c5a7d26e73b7bcdf218d883475",
+          "bytes": 22529,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/scripting_utils.cc",
+          "sha256": "388dc50984e5fff0d5e9cc5387079b669fedbaed2063164fddd8ec12610e6182"
+        },
+        {
+          "blob": "fbaee3a91b167d2e077fcacae91ba758c8b25bfd",
+          "bytes": 22157,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/script_executor.cc",
+          "sha256": "330264333613c6309a1222143b5029e67f418b0df84f99d11e13c9e53219d7ba"
+        },
+        {
+          "blob": "98ac230f31d3719ffc7603b8eaa5864965317401",
+          "bytes": 2277,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/common/mojom/code_injection.mojom",
+          "sha256": "a8572f3d0d4836c84e376b8cdda3ee912d6cc8d6e4e408d7c166f51a47c49d30"
+        },
+        {
+          "blob": "4c032bed25466e13a829ccbc0cd6637c9dee45d6",
+          "bytes": 18195,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/renderer/script_injection.cc",
+          "sha256": "0838ba3a94107784d1ed662524ed2ad6e41dafc360b8ac9024964b7fecf538e7"
+        },
+        {
+          "blob": "3e3e4970c51d4caa7ad2363b54c3cf66fb3ec8bc",
+          "bytes": 43090,
+          "origin": "upstream",
+          "patches": [],
+          "path": "third_party/blink/public/devtools_protocol/domains/CSS.pdl",
+          "sha256": "c6a8ac34bdeff2c863d5e6a54d38ac1e0115d6052eba6ad33eb220230661f906"
+        },
+        {
+          "blob": "499b0e0d052f49449d38637d13bdb319852bd31a",
+          "bytes": 215400,
+          "origin": "upstream",
+          "patches": [],
+          "path": "third_party/blink/renderer/core/inspector/inspector_css_agent.cc",
+          "sha256": "58b5ba9b39a9517e390b9a9c39dabbb5edf2b43369b7fb3c0b3560929e3e165e"
+        },
+        {
+          "blob": "f36114d919f272df1766554f7d5cac3d5c09c7f4",
+          "bytes": 195780,
+          "origin": "upstream",
+          "patches": [],
+          "path": "third_party/blink/renderer/core/css/style_engine.cc",
+          "sha256": "87b313911e49c238b2dfe29419092e3acbae7f0786a8d52d4123b8f8bdc4e18f"
+        },
+        {
+          "blob": "da366d899a7e9574b0f4cbf776710f45e5ec3a7b",
+          "bytes": 9889,
+          "origin": "upstream",
+          "patches": [],
+          "path": "third_party/blink/renderer/core/css/style_sheet_collection.cc",
+          "sha256": "e09c970060ab47920effc952e6fedbca0d5e78ccabefbb94d25fa3952d6d462a"
         },
         {
           "blob": "e89596d1b38a685cb7e96f70bff1b74aececd46d",
@@ -894,9 +980,9 @@
       "id": "android_extension_font_list",
       "local": [
         {
-          "bytes": 40155,
+          "bytes": 40186,
           "path": "engine/extension_apk/chromorph_extensions_browser_client.cc",
-          "sha256": "eda44516ceaf5c56f7e8e01eba1827faae7d33d28d3e52ef9954db83fd2483cb"
+          "sha256": "fc59e7fec3cd9796b2442bc748840e2c8386aef0ebda71cff07c7138cad56f45"
         }
       ],
       "notes": [
@@ -936,9 +1022,9 @@
           "sha256": "666b4463103c276a6b2c53f1f0e7989c07f35b5ebc3cab1843732b3d0588621e"
         },
         {
-          "bytes": 40155,
+          "bytes": 40186,
           "path": "engine/extension_apk/chromorph_extensions_browser_client.cc",
-          "sha256": "eda44516ceaf5c56f7e8e01eba1827faae7d33d28d3e52ef9954db83fd2483cb"
+          "sha256": "fc59e7fec3cd9796b2442bc748840e2c8386aef0ebda71cff07c7138cad56f45"
         },
         {
           "bytes": 25223,
@@ -1031,9 +1117,9 @@
           "sha256": "dd399d80882163eae5a7cd931317ebb0918ded1476736b472b072169ec245db3"
         },
         {
-          "bytes": 47907,
+          "bytes": 56077,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
-          "sha256": "c4f4e9cc21be8378e33d126b532f1525ce5eeaf818399d2101225225f5d2c66e"
+          "sha256": "3667f171a957e5cf7f420e988a26c6422884a41066ee4d93d0c72dd10075db52"
         },
         {
           "bytes": 22134,
@@ -1698,9 +1784,9 @@
           "sha256": "7eb5f5b4a828c6f5d3232f1979799b493dfc5869067c51c1a1249f0afc8f5e4d"
         },
         {
-          "bytes": 40155,
+          "bytes": 40186,
           "path": "engine/extension_apk/chromorph_extensions_browser_client.cc",
-          "sha256": "eda44516ceaf5c56f7e8e01eba1827faae7d33d28d3e52ef9954db83fd2483cb"
+          "sha256": "fc59e7fec3cd9796b2442bc748840e2c8386aef0ebda71cff07c7138cad56f45"
         }
       ],
       "notes": [
@@ -2761,6 +2847,11 @@
       "patch": "patches/chromorph/core/0009-authenticated-child-frame-ports.patch",
       "required_for": "production",
       "sha256": "6cee58430c9367a4def8ecf81811314afca3cb540e89d2cef0ca6adaecf33b73"
+    },
+    {
+      "patch": "patches/chromorph/core/0010-external-scripting-executor.patch",
+      "required_for": "production",
+      "sha256": "bddbd3154c91881d1c5c63cb7592cf9a242883793085382c245516de68823a8b"
     }
   ],
   "schema_version": 1

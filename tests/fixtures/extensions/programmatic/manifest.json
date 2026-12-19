@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Chromorph document injection check",
+  "version": "1.0",
+  "permissions": [
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://127.0.0.1/chromorph-phase9/*"
+      ],
+      "js": [
+        "launch.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+--- a/extensions/browser/api/scripting/scripting_api.h
++++ b/extensions/browser/api/scripting/scripting_api.h
+@@ -22,6 +22,15 @@
+ static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
+
+ namespace extensions {
++
++// An embedder whose regular tabs belong to a separate authenticated host
++// may supply its own document/permission resolver and frame executor. Never
++// fall back to another browser context after a failed external lookup.
++using ExternalScriptingExecutor = bool (*)(
++    content::BrowserContext*, const Extension&, const scripting::InjectionTarget&,
++    mojom::CodeInjectionPtr, mojom::RunLocation,
++    ScriptExecutor::ScriptFinishedCallback, std::string* error);
++void SetExternalScriptingExecutor(ExternalScriptingExecutor executor);
+
+ class ScriptingExecuteScriptFunction : public ExtensionFunction {
+  public:
+--- a/extensions/browser/api/scripting/scripting_api.cc
++++ b/extensions/browser/api/scripting/scripting_api.cc
+@@ -44,6 +44,14 @@
+ namespace extensions {
+
+ namespace {
++ExternalScriptingExecutor g_external_executor = nullptr;
++}  // namespace
++
++void SetExternalScriptingExecutor(ExternalScriptingExecutor executor) {
++  g_external_executor = executor;
++}
++
++namespace {
+
+ constexpr char kEmptyMatchesError[] =
+     "Script with ID '*' must specify 'matches'.";
+@@ -363,6 +371,21 @@
+     std::string* error) {
+   scripting::InjectionTarget internal_injection_target =
+       ConvertToInternalInjectionTarget(std::move(injection_.target));
++  if (g_external_executor) {
++    return g_external_executor(
++        browser_context(), *extension(), internal_injection_target,
++        mojom::CodeInjection::NewJs(mojom::JSInjection::New(
++            std::move(sources), ConvertExecutionWorld(injection_.world), std::nullopt,
++            blink::mojom::WantResultOption::kWantResult,
++            user_gesture() ? blink::mojom::UserActivationOption::kActivate
++                           : blink::mojom::UserActivationOption::kDoNotActivate,
++            blink::mojom::PromiseResultOption::kAwait)),
++        injection_.inject_immediately.value_or(false)
++            ? mojom::RunLocation::kDocumentStart
++            : mojom::RunLocation::kDocumentIdle,
++        base::BindOnce(&ScriptingExecuteScriptFunction::OnScriptExecuted, this),
++        error);
++  }
+   ScriptExecutor* script_executor = nullptr;
+   ScriptExecutor::FrameScope frame_scope = ScriptExecutor::SPECIFIED_FRAMES;
+   std::set<int> frame_ids;
+@@ -496,6 +519,15 @@
+     std::string* error) {
+   scripting::InjectionTarget internal_injection_target =
+       ConvertToInternalInjectionTarget(std::move(injection_.target));
++  if (g_external_executor) {
++    return g_external_executor(
++        browser_context(), *extension(), internal_injection_target,
++        mojom::CodeInjection::NewCss(mojom::CSSInjection::New(
++            std::move(sources), ConvertStyleOriginToCSSOrigin(injection_.origin),
++            mojom::CSSInjection::Operation::kAdd)),
++        kCSSRunLocation,
++        base::BindOnce(&ScriptingInsertCSSFunction::OnCSSInserted, this), error);
++  }
+   ScriptExecutor* script_executor = nullptr;
+   ScriptExecutor::FrameScope frame_scope = ScriptExecutor::SPECIFIED_FRAMES;
+   std::set<int> frame_ids;
+@@ -553,13 +585,13 @@
+   ScriptExecutor::FrameScope frame_scope = ScriptExecutor::SPECIFIED_FRAMES;
+   std::set<int> frame_ids;
+   std::string error;
+-  if (!scripting::CanAccessTarget(
++  if (!g_external_executor &&
++      !scripting::CanAccessTarget(
+           *extension()->permissions_data(), internal_injection_target,
+           browser_context(), include_incognito_information(), &script_executor,
+           &frame_scope, &frame_ids, &error)) {
+     return RespondNow(Error(std::move(error)));
+   }
+-  DCHECK(script_executor);
+
+   mojom::HostID host_id(mojom::HostID::HostType::kExtensions,
+                         extension()->id());
+@@ -591,6 +623,20 @@
+                               InjectionKeyForCode(host_id, *injection.css)));
+   }
+
++  if (g_external_executor) {
++    if (!g_external_executor(
++            browser_context(), *extension(), internal_injection_target,
++            mojom::CodeInjection::NewCss(mojom::CSSInjection::New(
++                std::move(sources), ConvertStyleOriginToCSSOrigin(injection.origin),
++                mojom::CSSInjection::Operation::kRemove)),
++            kCSSRunLocation,
++            base::BindOnce(&ScriptingRemoveCSSFunction::OnCSSRemoved, this),
++            &error)) {
++      return RespondNow(Error(std::move(error)));
++    }
++    return RespondLater();
++  }
++  DCHECK(script_executor);
+   script_executor->ExecuteScript(
+       std::move(host_id),
+       mojom::CodeInjection::NewCss(mojom::CSSInjection::New(

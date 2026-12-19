@@ -30,6 +30,7 @@ public final class HostIntegrationContractTest {
     public static void main(String[] args) throws Exception {
         scriptTransfer();
         scriptPhases();
+        documentInjection();
         documentRequests();
         extensionTabPlacement();
         org.cem.loader.dnr.DnrTargetSessionsTest.run();
@@ -185,6 +186,70 @@ public final class HostIntegrationContractTest {
         ledger.finished(Map.of("requestId", "id0"));
         ledger.observe(event, page);
         expect("slot released", url, proof(ledger, paused));
+    }
+
+    private static void documentInjection() throws Exception {
+        String doc = "abcd".repeat(8), nonce = "F".repeat(32);
+        var plan = new ContentScriptPlan(Map.of("world", "ISOLATED", "stages", List.of(),
+                "programmatic", true, "tabPorts", true));
+        expect("passive executor has no implicit script", true, plan.done());
+        for (String world : List.of("MAIN", "USER_SCRIPT", "ISOLATED")) {
+            try {
+                new ContentScriptPlan(Map.of("world", world, "stages", List.of(),
+                        "programmatic", true, "tabPorts", !world.equals("ISOLATED")));
+                throw new AssertionError("unsafe endpoint");
+            } catch (IOException expected) { }
+        }
+        var packet = Map.of("id", nonce, "documentId", doc, "kind", "isolated",
+                "sources", List.of("one", "two"));
+        expect("source order", List.of("one", "two"),
+                new DocumentInjection(packet, doc.toUpperCase()).code);
+        try {
+            new DocumentInjection(packet, nonce);
+            throw new AssertionError("different document");
+        } catch (IOException expected) { }
+        for (var bad : List.of(
+                Map.of("id", nonce, "documentId", doc, "kind", "main", "sources", List.of(1)),
+                Map.of("id", nonce, "documentId", doc, "kind", "user", "sources", List.of("")),
+                Map.of("id", nonce, "documentId", doc, "kind", "insert", "sources", List.of("")),
+                Map.of("id", nonce, "documentId", doc, "kind", "remove", "sources",
+                        List.of(Map.of("key", "a", "text", "unexpected"))))) {
+            try {
+                new DocumentInjection(bad, doc);
+                throw new AssertionError("invalid injection");
+            } catch (IOException expected) { }
+        }
+        var add = new DocumentInjection(Map.of("id", nonce, "documentId", doc, "kind", "insert",
+                "sources", List.of(Map.of("key", "a", "text", "A"), Map.of("key", "b", "text", "B"))), doc);
+        var remove = new DocumentInjection(Map.of("id", nonce, "documentId", doc, "kind", "remove",
+                "sources", List.of(Map.of("key", "a"))), doc);
+        class Sheets implements DocumentInjection.StyleHost {
+            int next;
+            boolean fail;
+            final Map<String, String> values = new java.util.LinkedHashMap<>();
+            public String create() { return Integer.toString(++next); }
+            public void replace(String sheet, String text) throws IOException {
+                if (fail && "B".equals(text)) throw new IOException();
+                values.put(sheet, text);
+            }
+        }
+        var host = new Sheets();
+        var styles = new DocumentInjection.Styles();
+        styles.apply(add, host);
+        styles.apply(add, host);
+        new DocumentInjection.Styles().apply(remove, host);
+        expect("separate extension", "A", host.values.get("3"));
+        styles.apply(remove, host);
+        expect("last matching key", Map.of("1", "A", "2", "B", "3", "", "4", "B"), host.values);
+        host.fail = true;
+        try {
+            styles.apply(add, host);
+            throw new AssertionError("partial add");
+        } catch (IOException expected) { }
+        expect("rollback", "", host.values.get("5"));
+        expect("existing preserved", "A", host.values.get("1"));
+        styles.clear(host);
+        expect("access revoked", true, host.values.values().stream().allMatch(String::isEmpty));
     }
 
     private static void scriptPhases() throws Exception {

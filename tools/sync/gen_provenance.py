@@ -126,6 +126,15 @@ COMPONENTS = [
             "third_party/blink/renderer/bindings/core/v8/isolated_world_csp.cc",
             "extensions/renderer/isolated_world_manager.cc",
             "extensions/browser/api/scripting/scripting_api.cc",
+            "extensions/browser/api/scripting/scripting_api.h",
+            "extensions/browser/scripting_utils.cc",
+            "extensions/browser/script_executor.cc",
+            "extensions/common/mojom/code_injection.mojom",
+            "extensions/renderer/script_injection.cc",
+            "third_party/blink/public/devtools_protocol/domains/CSS.pdl",
+            "third_party/blink/renderer/core/inspector/inspector_css_agent.cc",
+            "third_party/blink/renderer/core/css/style_engine.cc",
+            "third_party/blink/renderer/core/css/style_sheet_collection.cc",
             "extensions/renderer/extension_injection_host.cc",
             "extensions/renderer/user_script_set.cc",
             "extensions/renderer/user_script_injector.cc",
@@ -150,12 +159,16 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptBundle.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptPlan.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/DocumentInjection.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/DocumentRequests.java",
             "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrFetchExecutor.java",
             "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrTargetSessions.java",
             "loader/lsposed/src/main/assets/engine/content-transport.js",
         ],
         "notes": [
+            "Patch 0010 delegates native scripting requests to a verified host frame and returns "
+            "ScriptExecutor frame results. Use native injection keys and isolated per-document "
+            "sheet ownership. Inspector sheets have distinct cascade order from InjectSheet. "
             "Patch 0009 validates active primary and child FrameData on the authenticated path. "
             "Match all_frames with UserScript::MatchesDocument, route explicit recipients with "
             "the same logical IDs as webNavigation and revoke replaced document ports. "

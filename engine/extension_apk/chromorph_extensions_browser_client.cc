@@ -711,6 +711,7 @@ ChromorphExtensionsBrowserClient::ChromorphExtensionsBrowserClient()
   AddAPIProvider(std::make_unique<ChromorphActionAPIProvider>());
   AddAPIProvider(std::make_unique<ChromorphWebstoreAPIProvider>());
   AddAPIProvider(std::make_unique<ChromorphDeveloperPrivateAPIProvider>());
+  InstallHostScriptExecutor();
 }
 
 ChromorphExtensionsBrowserClient::~ChromorphExtensionsBrowserClient() =

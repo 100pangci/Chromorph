@@ -34,6 +34,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipFile;
@@ -42,6 +43,8 @@ import java.util.zip.ZipFile;
 final class ContentScriptHost {
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final ExecutorService IO = Executors.newFixedThreadPool(2);
+    private static final ExecutorService SCRIPTS = new ThreadPoolExecutor(0, 4, 15,
+            TimeUnit.SECONDS, new SynchronousQueue<>());
     private static final ExecutorService REQUESTS = new ThreadPoolExecutor(1, 1, 0,
             TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(16));
     private static final Map<Integer, ContentScriptHost> LIVE = new ConcurrentHashMap<>();
@@ -84,6 +87,8 @@ final class ContentScriptHost {
     private int process, sequence;
     private long renewAt;
     private boolean secureRegularTarget;
+    private boolean stylesEnabled;
+    private final Set<String> createdSheets = new HashSet<>();
     private int networkSamples;
     private final HostFrameTree frameTree = new HostFrameTree();
     private final ContentScriptPlan.ExchangePacer pacer = new ContentScriptPlan.ExchangePacer();
@@ -96,6 +101,11 @@ final class ContentScriptHost {
         String context;
         List<?> scripts;
         Object outbound = Collections.emptyList();
+        boolean bound;
+        final DocumentInjection.Styles styles = new DocumentInjection.Styles();
+        FutureTask<String> pending;
+        String requestId;
+        HostTabBridge.CommitInfo requestDocument;
         World(Map<String, Object> item) throws IOException {
             plan = new ContentScriptPlan(item);
             tabPorts = plan.messaging && Boolean.TRUE.equals(item.get("tabPorts"));
@@ -261,7 +271,7 @@ final class ContentScriptHost {
                 synchronized (PREPARE) {
                     result = exchange(map("op", "prepare", "tab", row, "scriptProtocol", 2,
                             "tabPorts", true, "userWorlds", true, "networkDocument", true,
-                            "frameScripts", true));
+                            "frameScripts", true, "programmatic", true));
                 }
                 frameScope = (String) result.get("frameScope");
             }
@@ -375,10 +385,11 @@ final class ContentScriptHost {
             }
             // Do not make a start file wait for end-only or idle-only bundles.
             List<World> pending = new ArrayList<>(worlds);
-            pending.sort((a, b) -> Integer.compare(a.plan.phase(), b.plan.phase()));
+            pending.sort((a, b) -> Integer.compare(a.plan.done() ? 3 : a.plan.phase(),
+                    b.plan.done() ? 3 : b.plan.phase()));
             for (World world : pending) {
                 try {
-                    loadScripts(world);
+                    if (!world.plan.done()) loadScripts(world);
                     if ((owner == null || owner.observed != null)
                             && lifecycle.ready(element) >= ContentScriptPlan.START) {
                         execute(world, ContentScriptPlan.START);
@@ -624,12 +635,7 @@ final class ContentScriptHost {
         world.plan.claim(stage, response.get("stage"));
         if (!verified || document != commit || world.context == null) throw new IOException();
         if (first == 0 && !world.plan.main && world.plan.messaging) {
-            if (world.context.equals(mainContext)) throw new IOException();
-            String args = Json.write(world.id) + "," + Json.write(world.root)
-                    + "," + Json.write(world.endpoint) + "," + world.tabPorts + "," + world.plan.user
-                    + "," + (target != null);
-            Object ready = evaluate(world.context, bindings() + "(" + args + ")", true);
-            if (!Boolean.TRUE.equals(ready)) throw new IOException();
+            bind(world);
         }
         for (int i = first; i < world.plan.position(); i++) {
             if (document != commit || !verified) throw new IOException();
@@ -758,6 +764,146 @@ final class ContentScriptHost {
                 && "isolated".equals(aux.get("type"));
     }
 
+    private void bind(World world) throws IOException {
+        if (world.bound) return;
+        if (!world.plan.messaging || world.plan.main || world.context == null
+                || world.context.equals(mainContext)) throw new IOException();
+        String args = Json.write(world.id) + "," + Json.write(world.root)
+                + "," + Json.write(world.endpoint) + "," + world.tabPorts + "," + world.plan.user
+                + "," + (target != null);
+        if (!Boolean.TRUE.equals(evaluate(world.context, bindings() + "(" + args + ")", true))) {
+            throw new IOException();
+        }
+        world.bound = true;
+    }
+
+    private String documentId(HostTabBridge.CommitInfo document) {
+        return target == null ? document.documentId : (String) target.row.get("document");
+    }
+
+    private void checkDocument(HostTabBridge.CommitInfo document) throws IOException {
+        if (!verified || !live() || document != commit ||
+                (owner == null ? regularContext : owner.regularContext) == null) throw new IOException();
+        Map<String, Object> tree = dict(call("Page.getFrameTree", map()).get("frameTree"));
+        Map<String, Object> frame = dict(tree.get("frame"));
+        if (target == null ? (!mainFrame.equals(frame.get("id")) ||
+                !mainLoader.equals(frame.get("loaderId")) || frame.containsKey("parentId")
+                || frame.containsKey("unreachableUrl") || !securityOrigin.equals(frame.get("securityOrigin")))
+                : !target.present(tree)) throw new IOException("different frame");
+        if (!mainContext.equals(defaultContext(securityOrigin)) ||
+                !verified || !live() || document != commit) throw new IOException();
+    }
+
+    private DocumentInjection.StyleHost styleHost(HostTabBridge.CommitInfo document) {
+        return new DocumentInjection.StyleHost() {
+            @Override public String create() throws IOException {
+                checkDocument(document);
+                if (!stylesEnabled) {
+                    call("DOM.enable", map());
+                    call("CSS.enable", map());
+                    // An older agent could silently ignore force and hand us
+                    // another client's default sheet. Probe the typed field
+                    // with an invalid frame, so the probe cannot create one.
+                    try {
+                        call("CSS.createStyleSheet", map("frameId", "", "force", "invalid"));
+                        throw new IOException("missing force support");
+                    } catch (IOException e) {
+                        String error = e.getMessage();
+                        if (error == null || !error.contains("\"code\":-32602") ||
+                                !error.contains("params.force - BINDINGS: boolean value expected")) throw e;
+                    }
+                    stylesEnabled = true;
+                }
+                checkDocument(document);
+                Object id = call("CSS.createStyleSheet", map("frameId", mainFrame, "force", true))
+                        .get("styleSheetId");
+                checkDocument(document);
+                if (!(id instanceof String) || !createdSheets.add((String) id)
+                        || !"".equals(call("CSS.getStyleSheetText", map("styleSheetId", id)).get("text"))) {
+                    throw new IOException("unverified stylesheet");
+                }
+                return (String) id;
+            }
+
+            @Override public void replace(String sheet, String text) throws IOException {
+                checkDocument(document);
+                if (!createdSheets.contains(sheet)) throw new IOException();
+                call("CSS.setStyleSheetText", map("styleSheetId", sheet, "text", text));
+                checkDocument(document);
+                if (!text.equals(call("CSS.getStyleSheetText", map("styleSheetId", sheet)).get("text"))) {
+                    throw new IOException("unconfirmed stylesheet");
+                }
+            }
+        };
+    }
+
+    private String runScript(World world, DocumentInjection task, HostTabBridge.CommitInfo document)
+            throws IOException {
+        String uid = "main".equals(task.kind) ? mainContext : world.context;
+        Object value = null;
+        for (int i = 0; i < task.code.size(); ++i) {
+            checkDocument(document);
+            boolean last = i + 1 == task.code.size();
+            Map<String, Object> response = client.callOnSession(session, "Runtime.evaluate",
+                    map("uniqueContextId", uid, "expression", task.code.get(i), "silent", true,
+                            "allowUnsafeEvalBlockedByCSP", false, "returnByValue", last,
+                            "awaitPromise", last), 6000);
+            Map<String, Object> result = dict(response.get("result"));
+            if (response.containsKey("exceptionDetails") || !result.containsKey("type")
+                    || result.containsKey("unserializableValue")) throw new IOException();
+            value = result.get("value");
+        }
+        checkDocument(document);
+        String json = Json.write(value);
+        if (json.getBytes(StandardCharsets.UTF_8).length > 48 * 1024) throw new IOException();
+        return json;
+    }
+
+    private void inject(World world, Map<?, ?> packet, HostTabBridge.CommitInfo document)
+            throws IOException {
+        if (!world.plan.programmatic || world.pending != null) throw new IOException();
+        DocumentInjection task = new DocumentInjection(packet, documentId(document));
+        checkDocument(document);
+        world.pending = new FutureTask<>(() -> {
+            if (task.keys.isEmpty()) return runScript(world, task, document);
+            world.styles.apply(task, styleHost(document));
+            return "null";
+        });
+        world.requestId = task.id;
+        world.requestDocument = document;
+        if ("isolated".equals(task.kind)) bind(world);
+        if (!task.keys.isEmpty()) {
+            world.pending.run();
+        } else {
+            // An awaited promise can depend on runtime.sendMessage. Keep
+            // the exchange loop pumping while the renderer waits for it.
+            try {
+                SCRIPTS.execute(world.pending);
+            } catch (RejectedExecutionException busy) {
+                world.pending.cancel(false);
+            }
+        }
+    }
+
+    private void finishInjection(World world) throws Exception {
+        if (world.pending == null || !world.pending.isDone()) return;
+        Map<String, Object> response = map("op", "injectionResult", "key", world.key,
+                "documentId", documentId(world.requestDocument), "id", world.requestId);
+        try {
+            String json = world.pending.get();
+            checkDocument(world.requestDocument);
+            response.put("resultJson", json);
+            response.put("success", true);
+        } catch (Exception failure) {
+            response.put("success", false);
+        }
+        world.pending = null;
+        world.requestDocument = null;
+        world.requestId = null;
+        if (!Boolean.TRUE.equals(exchange(response).get("ok"))) throw new IOException();
+        pacer.observe(true, false, false);
+    }
+
     private void tick() {
         if ((worlds.isEmpty() && requests == null && frameScope == null) || !verified || !live()) {
             close();
@@ -796,15 +942,24 @@ final class ContentScriptHost {
         HostTabBridge.CommitInfo currentDocument = commit;
         for (World world : new ArrayList<>(worlds)) {
             try {
+                finishInjection(world);
                 Map<String, Object> request = map("op", "exchange",
                         "key", world.key, "events", world.outbound);
+                if (world.plan.programmatic && (owner == null ? regularContext : owner.regularContext) != null) {
+                    request.put("ready", ready);
+                    request.put("documentId", documentId(currentDocument));
+                }
                 if (target == null && !sentUrl.equals(currentDocument.url)) {
                     request.put("url", currentDocument.url);
                     request.put("documentId", currentDocument.documentId);
                 }
                 Map<String, Object> packet = exchange(request);
+                if (packet.containsKey("injection")) {
+                    inject(world, dict(packet.get("injection")), currentDocument);
+                    pacer.observe(false, true, true);
+                }
                 List<?> events = list(packet.get("events"));
-                if (!world.plan.messaging || world.plan.position() == 0) {
+                if (!world.plan.messaging || !world.bound) {
                     if (!events.isEmpty()) throw new IOException();
                     continue;
                 }
@@ -921,6 +1076,13 @@ final class ContentScriptHost {
     }
 
     private void discard(World world, String step, Exception e) {
+        if (verified && live()) {
+            try {
+                world.styles.clear(styleHost(commit));
+            } catch (IOException lostDocument) {
+                Log.w("CEM", "CEM document sheet cleanup unavailable");
+            }
+        }
         if (live()) Log.w("CEM", "CEM content unavailable at " + step + ": "
                 + (e instanceof IpcException ? ((IpcException) e).code.name() : e.getClass().getSimpleName()));
         worlds.remove(world);
@@ -928,6 +1090,7 @@ final class ContentScriptHost {
     }
 
     private void release(World world) {
+        if (world.pending != null) world.pending.cancel(true);
         if (!peer.isActive()) return;
         try {
             peer.requestBlocking("engine.content.exchange",

@@ -16,6 +16,7 @@ class BrowserContext;
 }
 
 namespace chromorph {
+void InstallHostScriptExecutor();
 base::DictValue ExchangeContent(content::BrowserContext* context,
                                 const base::DictValue& request);
 std::unique_ptr<extensions::MessagePort> HostContentReceiver(

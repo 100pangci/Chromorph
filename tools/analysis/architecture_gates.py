@@ -187,7 +187,8 @@ def production_stack_is_minimal(g: Gates) -> None:
     for name in ("0006-preserve-script-persistence-on-update.patch",
                  "0007-commit-persistent-script-patterns.patch",
                  "0008-authenticated-user-script-ports.patch",
-                 "0009-authenticated-child-frame-ports.patch"):
+                 "0009-authenticated-child-frame-ports.patch",
+                 "0010-external-scripting-executor.patch"):
         if "patches/chromorph/core/" + name not in declared:
             problems.append(f"missing production script patch {name}")
     for entry in stack["patches"]:
@@ -590,7 +591,15 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      "APIPermissionID::kUserScripts", "!manager->AreUserScriptsAllowed(extension)",
                      "GetUserScriptWorldInfo(extension.id(), std::nullopt)",
                      "network::ParseContentSecurityPolicies(", "translated && list->allow_self",
-                     "MessagingEndpoint::ForUserScript(ext)", "(user && !user_worlds)"):
+                     "MessagingEndpoint::ForUserScript(ext)", "(user && !user_worlds)",
+                     "extensions::SetExternalScriptingExecutor(&ExecuteInHost)",
+                     "world->extension.get() != &extension", "!world->confirmed",
+                     "APIPermissionID::kScripting", "!CanInject(extension, world->url)",
+                     "if (!CanInject(*world.extension, world.url))",
+                     'String(request, "id") != task.nonce', "!task.sent",
+                     "task.deadline <= base::TimeTicks::Now()", "world.injections.pop_front()",
+                     "css.css_origin != extensions::mojom::CSSOrigin::kAuthor",
+                     "js.user_gesture != blink::mojom::UserActivationOption::kDoNotActivate"):
         if required not in native:
             problems.append("missing native script boundary " + required)
     for required in ('"uniqueContextId", uid', '"allowUnsafeEvalBlockedByCSP", false',
@@ -598,7 +607,15 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      'world.context.equals(mainContext)', '"Page.lifecycleEvent"',
                      'if (!policySupported) throw', 'params.put("contentSecurityPolicy", world.plan.csp)',
                      'first == 0 && !world.plan.main && world.plan.messaging',
-                     'if (!world.plan.messaging || world.plan.position() == 0)'):
+                     'if (!world.plan.messaging || !world.bound)',
+                     'if (!world.plan.messaging || world.plan.main || world.context == null',
+                     'if ("isolated".equals(task.kind)) bind(world)',
+                     'if (!world.plan.programmatic || world.pending != null)',
+                     '!mainLoader.equals(frame.get("loaderId"))',
+                     '!mainContext.equals(defaultContext(securityOrigin))',
+                     'checkDocument(world.requestDocument)', '"awaitPromise", last',
+                     'if (!createdSheets.contains(sheet))', '"force", true',
+                     'params.force - BINDINGS: boolean value expected'):
         if required not in host:
             problems.append("missing host script boundary " + required)
     bridge = (LOADER_JAVA / "host/HostTabBridge.java").read_text(encoding="utf-8")

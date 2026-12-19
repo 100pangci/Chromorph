@@ -35,6 +35,16 @@ GITILES = "https://chromium.googlesource.com/chromium/src/+/{commit}/{path}?form
 # (patch file, upstream path it edits, expected inserted token)
 CASES = [
     (
+        "patches/chromorph/core/0010-external-scripting-executor.patch",
+        "extensions/browser/api/scripting/scripting_api.h",
+        "using ExternalScriptingExecutor = bool (*)(",
+    ),
+    (
+        "patches/chromorph/core/0010-external-scripting-executor.patch",
+        "extensions/browser/api/scripting/scripting_api.cc",
+        "void SetExternalScriptingExecutor(ExternalScriptingExecutor executor) {",
+    ),
+    (
         "patches/chromorph/core/0009-authenticated-child-frame-ports.patch",
         "extensions/browser/api/messaging/message_service.cc",
         "remote_frame->frame.parent_document_id.is_empty() ||",

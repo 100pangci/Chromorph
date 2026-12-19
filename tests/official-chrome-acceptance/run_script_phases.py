@@ -460,6 +460,51 @@ class PhaseTrial(Trial):
         self.step(action + ' verified')
 
 
+class InjectionTrial(PhaseTrial):
+    source = SOURCE.parent / 'programmatic'
+
+    def measure(self):
+        expected = dict(unknownFrame=True, conflict=True, isolated=dict(sum=22, api=True),
+                        main=dict(api=False, leaked=False), files=42, message=True,
+                        before=['', ''], added=['injected', 'installed'],
+                        oneLeft=['injected', 'installed'], fileOnly=['', 'installed'],
+                        after=['', ''])
+        sample = """(() => {
+          const d = document.documentElement?.dataset;
+          return d?.trace ? {...JSON.parse(d.trace), main: window.programmaticPage === 'actual',
+            misrouted: !!d.misrouted, leaked: !!window.privateMarker || !!window.chrome?.runtime?.id,
+            addedNodes: document.querySelectorAll('style').length} : null;
+        })()"""
+        self.report['injections'] = []
+        with site(self.serial) as (self.base, dom, load, _, _):
+            dom.set()
+            load.set()
+            try:
+                self.open_test('programmatic')
+                for reload in (False, True):
+                    if reload:
+                        self.go('programmatic', reload=True)
+                        expected['stale'] = True
+                    deadline = time.monotonic() + 40
+                    while time.monotonic() < deadline:
+                        if self.frame()['loaderId'] != self.loader:
+                            raise cd.ProbeError('unexpected loader before read')
+                        result = self.target.evaluate(sample)
+                        if self.frame()['loaderId'] != self.loader:
+                            raise cd.ProbeError('unexpected loader after read')
+                        if result:
+                            self.report['injections'].append(result)
+                            if result != dict(trace=expected, complete=True, main=True, misrouted=False,
+                                              leaked=False, addedNodes=0):
+                                raise cd.ProbeError('unexpected scripting trace')
+                            break
+                        time.sleep(.2)
+                    else:
+                        raise cd.ProbeError('no scripting report')
+            finally:
+                self.close_test()
+
+
 def identity(serial):
     def package_hash(package):
         paths = cd.adb(serial, ['shell', 'pm', 'path', package]).stdout.splitlines()
@@ -478,6 +523,8 @@ def identity(serial):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', required=True, type=Path)
+    parser.add_argument('--injections', action='store_true',
+                        help='Use the signed executeScript and CSS fixture on load and reload.')
     parser.add_argument('--oopif', action='store_true',
                         help='Require a separate renderer for two cross-site child subtrees.')
     parser.add_argument('--stream', action='store_true',
@@ -485,6 +532,8 @@ def main():
     parser.add_argument('--toggle', action='store_true',
                         help='Also disable and re-enable via the Chrome manager using the AX driver.')
     args = parser.parse_args()
+    if args.injections and (args.oopif or args.stream or args.toggle):
+        parser.error('injection and registered script fixtures require separate runs')
     serial = cd.device_serial(None)
     report = dict(schema='chromorph.script-phases/1', ok=False)
     try:
@@ -493,7 +542,7 @@ def main():
         prefs = cd.read_remote_text(serial, cd.ENGINE_PROFILE + '/Preferences')
         if not prefs or json.loads(prefs).get('extensions', {}).get('settings'):
             raise cd.ProbeError('requires initialized, empty test profile')
-        trial = PhaseTrial(serial, report)
+        trial = (InjectionTrial if args.injections else PhaseTrial)(serial, report)
         trial.toggle = args.toggle
         trial.oopif = args.oopif
         trial.stream = args.stream

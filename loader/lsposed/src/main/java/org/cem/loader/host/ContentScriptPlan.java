@@ -10,7 +10,7 @@ import java.util.Map;
 /** One ordered native file list, scoped to one execution world. */
 final class ContentScriptPlan {
     static final int START = 0, END = 1, IDLE = 2;
-    final boolean main, user, messaging;
+    final boolean main, user, messaging, programmatic;
     final String csp;
     private final int[] stages;
     private int next;
@@ -36,10 +36,17 @@ final class ContentScriptPlan {
             messaging = !main;
         }
         if (!messaging && plan.containsKey("tabPorts")) throw new IOException("unexpected ports");
+        programmatic = Boolean.TRUE.equals(plan.get("programmatic"));
+        if (plan.containsKey("programmatic") && (!programmatic || user || main
+                || !Boolean.TRUE.equals(plan.get("tabPorts")))) {
+            throw new IOException("invalid scripting endpoint");
+        }
         Object raw = plan.get("stages");
         if (!(raw instanceof List)) throw new IOException("missing script phases");
         List<?> values = (List<?>) raw;
-        if (values.isEmpty() || values.size() > 32) throw new IOException("invalid phase count");
+        if ((values.isEmpty() && !programmatic) || values.size() > 32) {
+            throw new IOException("invalid phase count");
+        }
         stages = new int[values.size()];
         for (int i = 0; i < stages.length; ++i) {
             Object value = values.get(i);
