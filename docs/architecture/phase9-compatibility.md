@@ -2,9 +2,17 @@
 
 ## 四款签名原包复测
 
+语言资源与上传节奏修复后的[最终双包复测](../../artifacts/official-chrome-phase9-four-recheck.json)覆盖同一配置中的四款原包。第一次在主题关闭后遇到无障碍动作拒绝。驱动改为在两次节点快照中确认目标唯一且位置稳定，单次触发，重新从编辑前快照完整复测。网络启停四态和本次同启用验收的双包哈希不同，分别保留证据。
+
 [生产双包实测](../../artifacts/official-chrome-phase9-four-originals.json)在同一配置保留四款扩展，在不同页面依次验收各自功能。复现从同时启用两款脚本管理和网络过滤原包的临时配置开始，先通过原版编辑器保存本文下列两个用户输入，再运行 [run_four_originals.py](../../tests/official-chrome-acceptance/run_four_originals.py)。使用 `--crx-directory` 提供按 ID 命名的两个原包，`--stylus` 和 `--dark-reader` 分别提供原始签名文件。首次执行指定 `--install-styles`，`--out` 写到本地报告。安装前核对哈希，安装时检查身份和权限提示。输入服务需要支持 Chrome 无障碍节点与真实 Android IME。
 
 驱动在冷启动及各项验收之间复核四个签名身份、版本及启用状态。网络和 GM 按下文的请求和文档对照判定。样式试验通过原生菜单的唯一主操作控件打开原版弹窗，进入编辑器保存规则。以页面计算样式、三份新文档各自的隔离世界身份和实际开关为准。此前的日志定位失败、坐标点击误选、输入服务恢复均记录在证据中。观察到文档切换时 IPC 交换异常，未据此推断全链路恢复或任意消息送达。
+
+## 交叉验证发现的运行时问题
+
+Tampermonkey 首次启动触发 `PrefService` 对未注册的 `intl.accept_languages` 的检查。Runtime 在创建独立 PrefService 之前调用 `language::LanguagePrefs::RegisterProfilePrefs`。默认值来自 Chromium 的 components_locale_settings，随英文回退包和两套中文资源一同重打包。静态检查用本次生成的 GRIT 头定位 `IDS_ACCEPT_LANGUAGES`，比对 APK 内三份数据的编码与原文。故障 APK 三份均缺，修复后全部一致。脚本夹具的 Worker 在每个文档调用原生 i18n API，只回传列表有效性。此配置不会获取或同步官方浏览器的个人语言设置。
+
+AdGuard 原包需要 332 次分块发送。IPC 端继续限制共享请求窗口，保留 32 MiB 上限、96 KiB 分块、严格顺序、摘要及原生签名检查。Loader 在独立 IO 线程上将块间隔限制为至少 10 ms。只有 `IpcPeer` 明确在派发前返回 `RATE_LIMITED` 的 append 允许等一个限流窗口后重试，整次上传最多两次，重发前复核同一连接及代次。超时、断连、取消、其他错误以及 finish 均不重放。用 [交叉验证驱动](../../tests/official-chrome-acceptance/run_cross_check.py) 在独立配置复现。脚本管理器使用空配置，过滤器使用仅装有提供输入的 Violentmonkey 的配置。
 
 ## 9.4 默认用户脚本世界复测
 

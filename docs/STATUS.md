@@ -16,6 +16,9 @@
 
 | 生产代码 | 限定结果 | 证据 |
 | --- | --- | --- |
+| `43f8a51`，驱动 `8af1b5c` | 语言资源与大包上传修复后的双包再次通过四原包同启用复测。第一次复测在主题关闭后因控件点击拒绝中断，第二次完整通过。严格回归 39 项，生产 APK 检查 16 项，GN 闭包 17,834 个目标，完整浏览器产品目标 0 个 | [最终双包复测](../artifacts/official-chrome-phase9-four-recheck.json) |
+| `43f8a51` | 9 个文档均通过真实 Worker 的语言列表检查，36 次双向端口往返、5 次旧文档拒绝、停用再启用和空注册重启通过。AdGuard 大包安装与重启通过，未观察到过滤 | [夹具与原包回归](../artifacts/official-chrome-phase9-language-regression.json) |
+| `6ef13ba` | Tampermonkey 修复后冷启动并显示可操作原版弹窗，未验收脚本。此前的中间构建因缺少语言资源启动失败 | [首次失败](../artifacts/official-chrome-phase9-cross-check-initial.json)、[资源缺失](../artifacts/official-chrome-phase9-locale-failure.json)、[弹窗复验](../artifacts/official-chrome-phase9-language.json) |
 | `28954df`，驱动 `bae80ea` | **同一配置四个原包均启用**。公网 Fetch 在响应前取消，GM 持久计数 10→11→12→13，三次 HTTPS 正文哈希与直访相同。IANA 三个文档均见四个独立身份，原版编辑器保存 7px 字距，主题和样式独立切换 | [四包实测与失败记录](../artifacts/official-chrome-phase9-four-originals.json) |
 | `28954df` | uBlock Origin Lite 2026.1218.1630 与 Violentmonkey 2.50.0 同启用。公网 HTTPS GET Fetch 在未安装和停用时收到 10,474 字节，启用与重新启用时在响应前取消。四轮正常对照均为 TLS 1.3 和 200 | [冷启动及开关对照](../artifacts/official-chrome-phase9-https-fetch.json)、[首次失败](../artifacts/official-chrome-phase9-https-initial.json)、[进程号碰撞和事件缺失](../artifacts/official-chrome-phase9-https-order.json) |
 | `c8d6d37` | Violentmonkey 2.50.0 原包编辑器保存脚本，3 个主文档各执行一次，GM 计数 3→4→5→6，3 次 HTTPS 正文与 Chrome 直访哈希相同。观察到脚本晚于 load，明文回环对照失败 | [原包 GM 复测](../artifacts/official-chrome-phase9-gm.json) |

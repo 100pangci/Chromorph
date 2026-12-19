@@ -4,15 +4,28 @@
 from pathlib import Path
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'official-chrome-acceptance'))
 from run_public_fetch import BEACON, CONTROL, Observer, blocked, cd, delivered
 import run_crx_package
 import run_g7_interaction as interaction
+from run_four_originals import FourPage
 
 
 class ObservationTest(unittest.TestCase):
+    @patch('run_four_originals.time.sleep')
+    def test_moving_menu(self, delay):
+        trial = Mock()
+        old = {'bounds': 'old'}
+        new = {'bounds': 'current'}
+        trial.nodes.side_effect = [[old], [], [new], [new]]
+        self.assertEqual(FourPage.stable_control(trial, list), new)
+        self.assertEqual(trial.nodes.call_count, 4)
+        trial.nodes.side_effect = [[old, new]]
+        with self.assertRaises(cd.ProbeError):
+            FourPage.stable_control(trial, list)
+
     def test_popup_after_rotation(self):
         log = ('CEM extension popup shown: unique extension\n'
                'CEM popup surface layout: unique size=320x400 at=16,72\n')

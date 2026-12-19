@@ -7,6 +7,11 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-19　Phase 9 原包交叉验证
+
+- 注册 Chromium 语言偏好并校验本地化资源，修复后台读取语言列表导致的启动崩溃。Tampermonkey 原版弹窗已通过真机检查。
+- 在原 IPC 限额内调节 CRX 上传分块节奏。AdGuard 原包安装、启用和冷启动通过，未确认过滤效果。
+
 ### 2026-12-19　Phase 9 四款原包同启用
 
 - [同一生产配置复测](artifacts/official-chrome-phase9-four-originals.json)覆盖 Violentmonkey 的 GM 读写、uBlock Origin Lite 公网请求取消、Stylus 编辑保存和 Dark Reader 实时主题切换。能力范围见[兼容性矩阵](docs/COMPATIBILITY.md)。
