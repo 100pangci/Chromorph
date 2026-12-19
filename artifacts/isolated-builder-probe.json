@@ -36,5 +36,27 @@
     },
     "quarantined": true,
     "receipt_written": false
+  },
+  "cold_experiment": {
+    "steps": 47503,
+    "elapsed_seconds": 8829,
+    "memory_max_gib": 13,
+    "memory_peak_gib_rounded": 12,
+    "swap_max": 0,
+    "ninja_jobs": 5,
+    "cpu_quota_percent": 650,
+    "final_output_bytes": 11317449286,
+    "gn_targets": 17833,
+    "browser_product_targets": 0,
+    "signing": "development",
+    "signing_tests_after_fix": 5,
+    "initial_failure": "new local debug certificate not rejected by standalone loader check",
+    "working_tree_signing_fix": true,
+    "checksums_verified": 10,
+    "sha256": {
+      "Chromorph-LSPosed-arm64.apk": "2b40c33dd71dae39a4ca8062491be36a87894ce26d61b9753621906ffc1ef8df",
+      "ChromorphExtensionRuntime-arm64.apk": "bbd52e45085d41d50ab7c8f0644a0f8d7ab1961a04dfb2e26c35d62044bf2858"
+    },
+    "trusted_cache": false
   }
 }

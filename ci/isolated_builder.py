@@ -84,6 +84,8 @@ if mode == 'reuse':
         raise SystemExit('发行缓存身份不匹配')
 cmd = [sys.executable,'-m','tools.release.package','--dry-run','--tag','v'+load_version().version_name,
        '--out','artifacts/isolated-'+run_id+'-'+mode+'-'+nonce]
+if mode == 'initialize':
+    cmd.append('--isolated-bootstrap')
 subprocess.run(cmd,check=True)
 if runner.environment(False) != inputs or (runner.OUT / '.chromorph-cache').read_text() != inputs['cache_key']:
     raise SystemExit('缓存身份变化')
@@ -181,7 +183,8 @@ def main():
             receipt.rename(root/('previous-'+secrets.token_hex(8)+'.json'))
         try:
             subprocess.run(['/usr/bin/systemd-run', '--user', '--wait', '--pipe', '--collect', '--quiet',
-                            '-p', 'RuntimeMaxSec=12h', '-p', 'TasksMax=2048', '-p', 'Nice=12', *cmd],
+                            '-p', 'RuntimeMaxSec=12h', '-p', 'TasksMax=1600', '-p', 'Nice=12',
+                            '-p', 'MemoryMax=16G', '-p', 'MemorySwapMax=0', '-p', 'CPUQuota=650%', *cmd],
                            cwd='/', stdin=subprocess.DEVNULL, check=True)
             digest = cache_digest(project) if args.mode != 'probe' else None
             require(authorize(args.run, args.commit) == attempt, '运行期间 CI 已变化')

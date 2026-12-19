@@ -149,6 +149,16 @@ class ReleaseTests(unittest.TestCase):
         with patch.object(runner.os, 'sched_getaffinity', create=True, return_value=range(8)), \
                 patch.object(runner.os, 'sysconf', create=True, side_effect=lambda k: 32 if k == 'SC_PHYS_PAGES' else 10**9), \
                 patch.object(runner.shutil, 'disk_usage') as disk, patch.object(runner, 'memory_available') as mem:
+            disk.return_value.free = 64 * 10**9
+            mem.return_value = 13
+            self.assertEqual(runner.build_jobs(host, False, bootstrap=True), 5)
+            with self.assertRaisesRegex(ValueError, '资源不足'):
+                runner.build_jobs(host, False)
+            for ram, storage in [(12, 64), (13, 63)]:
+                mem.return_value = ram
+                disk.return_value.free = storage * 10**9
+                with self.assertRaisesRegex(ValueError, '资源不足'):
+                    runner.build_jobs(host, False, bootstrap=True)
             disk.return_value.free = 20 * 10**9
             mem.return_value = 12
             self.assertEqual(runner.build_jobs(host, True, 10**9), 2)
@@ -164,6 +174,8 @@ class ReleaseTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform.startswith('linux'), '专属 Linux 构建机')
     def test_local_profile(self):
         from argparse import Namespace
+        with self.assertRaisesRegex(ValueError, '隔离冷启动'):
+            package.build(Namespace(local_profile=False, dry_run=False, isolated_bootstrap=True))
         for dry, actions in [(False, ''), (True, 'true')]:
             with patch.dict(os.environ, GITHUB_ACTIONS=actions), self.assertRaisesRegex(ValueError, '仅允许本机'):
                 package.build(Namespace(local_profile=True, dry_run=dry))
@@ -175,6 +187,8 @@ class ReleaseTests(unittest.TestCase):
         inputs = {'cache_key': 'test'}
         with patch.object(runner, 'output', return_value=''), patch.object(runner, 'SRC', src), patch.object(runner, 'OUT', out), \
                 patch.object(runner.platform, 'machine', return_value='x86_64'), patch.object(runner, 'build_jobs', return_value=1):
+            with self.assertRaisesRegex(ValueError, '全新的输出'), runner.workspace(inputs, bootstrap=True):
+                pass
             with runner.workspace(inputs, local_profile=True) as plan:
                 self.assertEqual(plan, (1, True))
             self.assertFalse(list(out.glob('.chromorph-*')))

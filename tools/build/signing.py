@@ -226,13 +226,17 @@ def certificate_sha256(tc, config: SigningConfig) -> str:
     return digest
 
 
+def is_development_certificate(tc, digest: str) -> bool:
+    return digest in DEBUG_CERTIFICATE_SHA256 or (DEBUG_KEYSTORE.is_file() and
+            digest == certificate_sha256(tc, debug_signing()))
+
+
 def validate_production_config(tc, config: SigningConfig) -> str:
     """Validate production credentials and return the certificate digest."""
     if not config.production:
         raise cc.CemError("validate_production_config requires production config")
     digest = certificate_sha256(tc, config)
-    if digest in DEBUG_CERTIFICATE_SHA256 or (DEBUG_KEYSTORE.is_file() and
-            digest == certificate_sha256(tc, debug_signing())):
+    if is_development_certificate(tc, digest):
         raise cc.CemError(
             "production signing refuses a development/debug certificate "
             f"(sha256={digest})")
@@ -376,7 +380,7 @@ def sign_apk(tc, aligned: Path, final: Path,
             raise cc.CemError(
                 "signed APK certificate mismatch: signed with "
                 f"{digest}, expected {expected_digest}")
-        if config.production and digest in DEBUG_CERTIFICATE_SHA256:
+        if config.production and is_development_certificate(tc, digest):
             raise cc.CemError("production signing produced a debug certificate")
         os.replace(tmp_out, final)
         if tmp_idsig.exists():

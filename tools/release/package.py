@@ -84,16 +84,24 @@ def metadata(folder, product, commit, inputs, pins, gates, dry_run):
 def build(args):
     if args.local_profile and (not args.dry_run or os.environ.get('GITHUB_ACTIONS')):
         raise ValueError('开发缓存测量仅允许本机 --dry-run')
+    if args.isolated_bootstrap:
+        if (not args.dry_run or args.local_profile or os.environ.get('GITHUB_ACTIONS') or ROOT != Path('/work')
+                or not Path('/proc/self/ns/net').exists()):
+            raise ValueError('隔离冷启动只允许专用沙箱中的无密钥演练')
+        import socket
+        if [name for _, name in socket.if_nameindex()] != ['lo']:
+            raise ValueError('隔离冷启动要求断网')
     product = version.load_version()
     config = signing.consume_environment(not args.dry_run)
     commit = runner.identity(args.tag, product, args.dry_run)
     pins = {} if args.dry_run else production_pins()
-    inputs = runner.environment(args.dry_run)
+    allow_unlocked_tools = args.dry_run and not args.isolated_bootstrap
+    inputs = runner.environment(allow_unlocked_tools)
     destination = args.out.resolve()
     if not destination.is_relative_to(ROOT / 'artifacts') or destination.exists():
         raise ValueError('必须指定 artifacts 下不存在的新目录')
     (ROOT / 'artifacts').mkdir(exist_ok=True)
-    with (runner.workspace(inputs, local_profile=args.local_profile) as (jobs, incremental),
+    with (runner.workspace(inputs, local_profile=args.local_profile, bootstrap=args.isolated_bootstrap) as (jobs, incremental),
           tempfile.TemporaryDirectory(dir=ROOT / 'artifacts') as work):
         tc = build_module.Toolchain()
         if config and set(pins.values()) != {signing.validate_production_config(tc, config)}:
@@ -131,7 +139,7 @@ def build(args):
                 shutil.copyfile(source, folder / name)
                 pins[role] = signing.apk_signer_sha256(tc, folder / name)
         metadata(folder, product, commit, inputs, pins, gates, args.dry_run)
-        if runner.identity(args.tag, product, args.dry_run) != commit or runner.environment(args.dry_run) != inputs:
+        if runner.identity(args.tag, product, args.dry_run) != commit or runner.environment(allow_unlocked_tools) != inputs:
             raise ValueError('构建期间输入发生变化')
         folder.rename(destination)
 
@@ -140,6 +148,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tag', required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--isolated-bootstrap', action='store_true')
     parser.add_argument('--local-profile', action='store_true')
     parser.add_argument('--dry-run', action='store_true')
     try:

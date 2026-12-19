@@ -117,12 +117,20 @@ def free_bytes(path):
     return shutil.disk_usage(path).free
 
 
-def build_jobs(host, incremental, apk_size=0):
-    limits = dict(host['incremental_apk' if incremental else 'min_requirements'])
+def build_jobs(host, incremental, apk_size=0, *, bootstrap=False):
+    profile = 'incremental_apk' if incremental else 'min_requirements'
+    if bootstrap:
+        if incremental:
+            raise ValueError('冷启动不能使用增量缓存')
+        profile = 'isolated_bootstrap'
+    limits = dict(host[profile])
     available = {'cpu_cores': len(os.sched_getaffinity(0)),
                  'ram_gb': os.sysconf('SC_PHYS_PAGES') * os.sysconf('SC_PAGE_SIZE') // 10**9,
                  'disk_gb': min(map(free_bytes, (ROOT, OUT, ROOT / 'artifacts'))) // 10**9}
     jobs = 6
+    if bootstrap:
+        jobs = limits.pop('max_jobs')
+        available['available_gb'] = memory_available()
     if incremental:
         available['available_gb'] = memory_available()
         jobs = min(limits.pop('max_jobs'), 1 + (available['available_gb'] >= 12))
@@ -130,12 +138,12 @@ def build_jobs(host, incremental, apk_size=0):
         limits['disk_gb'] += (8 * apk_size + 10**9 - 1) // 10**9
     if any(available[k] < v for k, v in limits.items()):
         raise ValueError(f'构建资源不足：{available}，要求 {limits}')
-    print(f'构建资源 {available}，增量={incremental}，Ninja 并发={jobs}', flush=True)
+    print(f'构建资源 {available}，策略={profile}，Ninja 并发={jobs}', flush=True)
     return jobs
 
 
 @contextmanager
-def workspace(inputs, *, local_profile=False):
+def workspace(inputs, *, local_profile=False, bootstrap=False):
     import fcntl
     host = cc.load_lock()['toolchain']['engine_build_host']
     if platform.system() != 'Linux' or platform.machine() != 'x86_64':
@@ -150,6 +158,8 @@ def workspace(inputs, *, local_profile=False):
             raise ValueError('不允许符号链接缓存')
         populated = OUT.exists() and any(OUT.iterdir())
         complete = all(p.is_file() and p.stat().st_size for p in required)
+        if bootstrap and (local_profile or OUT.exists()):
+            raise ValueError('隔离冷启动只允许全新的输出路径')
         if local_profile:
             if managed.exists() or stamp.exists() or not complete:
                 raise ValueError('本机测量仅接受完整、非发行的开发缓存')
@@ -161,7 +171,7 @@ def workspace(inputs, *, local_profile=False):
             raise ValueError('发行缓存要求干净的项目构建输入')
         matched = stamp.is_file() and stamp.read_text() == inputs['cache_key']
         incremental = matched and complete
-        jobs = build_jobs(host, incremental, apk.stat().st_size if incremental else 0)
+        jobs = build_jobs(host, incremental, apk.stat().st_size if incremental else 0, bootstrap=bootstrap)
         if populated and not matched:
             quarantine = Path(tempfile.mkdtemp(prefix='invalid-cache-', dir=OUT.parent))
             OUT.rename(quarantine / OUT.name)
