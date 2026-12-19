@@ -1,0 +1,441 @@
+{
+  "schema": "chromorph.official-chrome.phase86.in-place-upgrade/1",
+  "date": "2026-12-19",
+  "scope": "Official Chrome, development certificates, non-debuggable ARM64 pair. Local upgrade and same-version repair. No release attestation.",
+  "result": "passed for the repaired pair and the two retained samples",
+  "before": "artifacts/official-chrome-phase86-upgrade-baseline.json",
+  "environment": {
+    "android": "17",
+    "abi": "arm64-v8a",
+    "chrome": "159.0.8154.107",
+    "chrome_elf_build_id": "1291ae5a10324018e84b8c302bb0bef26c29a813",
+    "sdk": 37,
+    "chrome_base_signer_matches_production_acl": true
+  },
+  "source": {
+    "base_commit": "a8a3b12e1b62af8aa0b57be5bd753ca5ac84cb54",
+    "working_tree_sha256": {
+      "engine/extension_apk/BUILD.gn": "5f07f28b65f96176b9063f127c67d823910c492a4a00b8aaea8926cdf3015256",
+      "engine/extension_apk/java/ChromiumVersion.java.version": "35e044e5dccb32fad924a620184e7b5e9a12e8535df5745bc3d15e211228937e",
+      "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeApplication.java": "eaf8690df94336f3379f7afec3957e5d037a75261ae373635f3eab518d9ccf67",
+      "loader/lsposed/src/main/java/org/cem/loader/nativebridge/NativeLoader.java": "54eaab0e71a3f5bcc13b96c40d4f78a70633d241ba450085af144e670975f09e",
+      "loader/lsposed/src/main/java/org/cem/loader/nativebridge/HostNativeProbe.java": "85fc370b0172e65e941c139c32c5c4135bff6e56953e37b11255aaa1e8763110",
+      "loader/lsposed/src/main/java/org/cem/loader/nativebridge/ModuleNativeLibrary.java": "8992601e0f2f9a8d4de67f5fd7abdcf3b36ca817e357404e7ef270a917cc163d",
+      "tools/build/build_module.py": "d14e21a458b6265bbbe300f4e345e4a90089922bec1a2a1f71f701a7dfb4fa06",
+      "tools/build/build_extension_apk.py": "ad11e2d63ae2f4e2e90399bb93c31bd8954403bff8553db1717d90d0458f4e41"
+    },
+    "chromium_commit": "dddaafb376caed960222ec039fe068737c3bb2db",
+    "chromium_version": "159.0.8154.58",
+    "gn_args_sha256": "580ddbcb8d94ec816b77aa90d919aaa6b5037b6713871fdab2b8151a87a1ef64",
+    "build": "Linux development output copy, 12 APK steps planned. Unchanged native runtime ELF. Loader built on Windows and signed on the development host.",
+    "trusted_cache_used": false
+  },
+  "installation": {
+    "method": "adb install-multi-package -r",
+    "success_count": 2,
+    "verified_before_each_install": [
+      "package identities",
+      "installed and proposed signer SHA-256 per package",
+      "versionCode",
+      "runtime pin, SHA-256 and protocol",
+      "Chrome-only ACL",
+      "non-debuggable, no launcher",
+      "16 KiB alignment",
+      "retained profile"
+    ],
+    "after_each_install": "Both installed APK digests matched the proposed pair. The retained profile matched the baseline.",
+    "baseline_version_code": 1,
+    "baseline_sha256": {
+      "loader": "0d73f643dc6b548390e5965c6731cb1c6cff38e7bee39cb2a3d9b710e6f8e53a",
+      "runtime": "84f24049b33ae45b244ea70d779ed61f8c1981cc4d81a44adf66b9e14d097565"
+    },
+    "intermediate": {
+      "version_code": 4718593,
+      "sha256": {
+        "loader": "62fea39b81c6f56f9f20d82a7e727a76ed6cdd99729c0e02f3b8ce3b029418cc",
+        "runtime": "bbd52e45085d41d50ab7c8f0644a0f8d7ab1961a04dfb2e26c35d62044bf2858"
+      },
+      "loaded_read_only_both": true,
+      "runtime_elf": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "9a909d050af2aab5"
+      },
+      "attached": false,
+      "required_unmet": [
+        "engine.health"
+      ],
+      "error": "SIGABRT in MinimumChromeVersionChecker::Parse, minimum_chrome_version_checker.cc:43, NOTREACHED. Engine bind timed out.",
+      "cause": "Android version_info::GetVersion() read APK versionName 0.9.0-alpha.1 as a Chromium version during extension restore.",
+      "new_dex_check_rejects_this_apk": true,
+      "profile_preserved": true
+    },
+    "final": {
+      "runtime": {
+        "package": "org.chromorph.extension_runtime",
+        "version_code": "4718593",
+        "version_name": "0.9.0-alpha.1",
+        "debuggable": false,
+        "launchable_activity": false,
+        "bytes": 213202627,
+        "sha256": "f7b1b026a35c18a76960cb52720863bcbfdffc3f4620fe245681925a62a57644",
+        "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+        "schemes": [
+          "v2"
+        ],
+        "elf_build_ids": {
+          "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "9a909d050af2aab5"
+        }
+      },
+      "binding": {
+        "package": "org.chromorph.extension_runtime",
+        "action": "org.chromorph.extension_runtime.IPC",
+        "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+        "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+        "protocol_version": "1",
+        "runtime_sha256": "f7b1b026a35c18a76960cb52720863bcbfdffc3f4620fe245681925a62a57644"
+      },
+      "loader": {
+        "package": "org.cem.loader",
+        "version_code": "4718593",
+        "version_name": "0.9.0-alpha.1",
+        "debuggable": false,
+        "launchable_activity": false,
+        "bytes": 531722,
+        "sha256": "a1baa875389f95dbb9b02f1f7d2aa139aebe853f7cd4c4e056be6b4b4d9a40bb",
+        "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+        "schemes": [
+          "v3"
+        ],
+        "elf_build_ids": {
+          "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+          "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+        }
+      }
+    },
+    "same_version_replacement": true,
+    "signers_match_original": {
+      "loader": true,
+      "runtime": true
+    },
+    "chrome_replaced": false,
+    "uninstalled": false,
+    "data_cleared": false,
+    "extensions_reinstalled": false,
+    "sample_recreated": false
+  },
+  "jni_entry_sha256": {
+    "lib/arm64-v8a/libcem_loader.so": "ff4062719fcc045ac6252965285b6ad475e1efcb0970121aae062300eab7158a",
+    "lib/arm64-v8a/libcem_host_probe.so": "a0bd266b4d849d2d04ae57bd07dc4e0c4409a4ec486d1b7f8b9a96c03329711b"
+  },
+  "cold_start_method": "Force-stop Chrome and Runtime, confirm both processes absent, start official Chrome. Compare session identity, health, native executable maps, loaded file permissions and SHA-256 with the module APK.",
+  "cold_starts": [
+    {
+      "native_ready": true,
+      "committed_before_ack": true,
+      "active_health_check": true,
+      "engine_session": true,
+      "attachment_complete": true,
+      "registry_probe": [
+        2
+      ],
+      "toolbar_injected": true,
+      "errors": {
+        "BUILD_MISMATCH": 0,
+        "AUTH_DENIED": 0,
+        "NOT_HANDSHAKEN": 0,
+        "blocking call timed out": 0
+      },
+      "native": {
+        "libcem_loader": {
+          "mode": "400",
+          "sha256_equal": true,
+          "loaded": true,
+          "executable_mapping": true,
+          "mapped_count": 4
+        },
+        "libcem_host_probe": {
+          "mode": "400",
+          "sha256_equal": true,
+          "loaded": true,
+          "executable_mapping": true,
+          "mapped_count": 4
+        }
+      },
+      "forbidden_writable_log": 0,
+      "registry_restore": [
+        [
+          "2",
+          "2"
+        ]
+      ],
+      "different_session_from_baseline": true,
+      "profile_verified": true,
+      "identity_original_fields_equal": true,
+      "session_changed": true,
+      "original_tab_set_restored": true
+    },
+    {
+      "native_ready": true,
+      "committed_before_ack": true,
+      "active_health_check": true,
+      "engine_session": true,
+      "attachment_complete": true,
+      "registry_probe": [
+        2
+      ],
+      "toolbar_injected": true,
+      "errors": {
+        "BUILD_MISMATCH": 0,
+        "AUTH_DENIED": 0,
+        "NOT_HANDSHAKEN": 0,
+        "blocking call timed out": 0
+      },
+      "native": {
+        "libcem_loader": {
+          "mode": "400",
+          "sha256_equal": true,
+          "loaded": true,
+          "executable_mapping": true,
+          "mapped_count": 4
+        },
+        "libcem_host_probe": {
+          "mode": "400",
+          "sha256_equal": true,
+          "loaded": true,
+          "executable_mapping": true,
+          "mapped_count": 4
+        }
+      },
+      "forbidden_writable_log": 0,
+      "registry_restore": [
+        [
+          "2",
+          "2"
+        ]
+      ],
+      "different_session_from_baseline": true,
+      "profile_verified": true,
+      "identity_original_fields_equal": true,
+      "session_changed": true,
+      "original_tab_set_restored": true
+    }
+  ],
+  "report_both_starts": {
+    "host_complete": true,
+    "host_version": "159.0.8154.107",
+    "host_elf": "1291ae5a10324018e84b8c302bb0bef26c29a813",
+    "session": "ACTIVE",
+    "build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+    "protocol": 1,
+    "report_ok": true,
+    "required_unmet": [],
+    "engine_counts": {
+      "AVAILABLE": 18
+    },
+    "other": {
+      "webcontents.is_incognito": "AVAILABLE",
+      "webcontents.is_destroyed": "AVAILABLE",
+      "host.browser_process": "AVAILABLE",
+      "profile.regular": "AVAILABLE",
+      "profile.incognito": "RESOLVED",
+      "tabs.model_list": "AVAILABLE",
+      "tabs.model_active": "AVAILABLE",
+      "extensions.menu": "UNSUPPORTED",
+      "extensions.webui": "DEGRADED",
+      "cdp.browser": "AVAILABLE",
+      "cdp.target": "AVAILABLE"
+    }
+  },
+  "runtime_crash_buffer_matches_since_repair": 0,
+  "retained_profile": {
+    "comparison": "tests/official-chrome-acceptance/check_phase86_profile.py",
+    "checks": {
+      "registered_ids": true,
+      "pin_order": true,
+      "Stylus version": true,
+      "Stylus no disable reasons": true,
+      "Stylus active_permissions": true,
+      "Stylus granted_permissions": true,
+      "Dark Reader version": true,
+      "Dark Reader no disable reasons": true,
+      "Dark Reader active_permissions": true,
+      "Dark Reader granted_permissions": true
+    },
+    "additional_unchanged_fields": [
+      "first_install_time",
+      "last_update_time",
+      "manifest",
+      "location",
+      "withholding_permissions"
+    ],
+    "extensions": {
+      "Stylus": {
+        "version": "2.4.18",
+        "disable_reasons": [],
+        "pinned": true,
+        "permissions_stored": true,
+        "active_permissions_stored": true
+      },
+      "Dark Reader": {
+        "version": "4.9.135",
+        "disable_reasons": [],
+        "pinned": true,
+        "permissions_stored": true,
+        "active_permissions_stored": true
+      }
+    },
+    "pin_order": [
+      "Stylus",
+      "Dark Reader"
+    ],
+    "toolbar_one_button_each": true,
+    "sample": {
+      "name": "ChromorphIANA8.6",
+      "url_prefix": "https://www.iana.org/help/example-domains",
+      "rule": "h1{letter-spacing:7px!important}"
+    },
+    "editor_observed": {
+      "name": true,
+      "prefix": true,
+      "mode": true,
+      "property": true,
+      "value": true,
+      "sections": true,
+      "unchanged_editor": true
+    },
+    "popups": [
+      {
+        "name": "Stylus",
+        "host_chrome": true,
+        "surface": true,
+        "nodes": 45,
+        "roots": 1,
+        "actions": 10,
+        "error_text": false,
+        "sample_enabled": true
+      },
+      {
+        "name": "Dark Reader",
+        "host_chrome": true,
+        "surface": true,
+        "nodes": 169,
+        "roots": 1,
+        "actions": 66,
+        "error_text": false
+      }
+    ],
+    "native_page": {
+      "official_foreground": true,
+      "native_page_nodes": 1,
+      "graft": true,
+      "creator": true,
+      "surface_attached": 1,
+      "runtime_opened": 1,
+      "matched_entry": true,
+      "ax_nodes": 46,
+      "ax_roots": 1,
+      "ax_clicks": 16,
+      "visible_fields": {
+        "Stylus": {
+          "name": true,
+          "version": true,
+          "id": true
+        },
+        "Dark Reader": {
+          "name": true,
+          "version": true,
+          "id": true
+        }
+      },
+      "checkable_on": 4,
+      "resumed": true
+    },
+    "ui_observation": "Initial accessibility reads of the editor and manager exposed the container only. Rechecked after bringing Chrome back to the foreground. No edits or toggles."
+  },
+  "page": {
+    "url": "https://www.iana.org/help/example-domains",
+    "method": "Unique test target and main frame loader IDs. Uncached HTTPS reloads, distinct isolated execution contexts. Read-only checks after returning to the same document.",
+    "uncached_reloads": [
+      {
+        "tls": "TLS 1.3",
+        "status": 200,
+        "uncached_reload": true,
+        "document_identity_verified": true,
+        "secure_context": true,
+        "html": true,
+        "letter_spacing": "7px",
+        "foreground": "rgb(232, 230, 227)",
+        "background": "rgb(24, 26, 27)",
+        "dynamic_theme": true,
+        "dark_reader_style_nodes": 10,
+        "main_world_extension_id_present": false,
+        "fresh_contexts": true,
+        "isolated_owners": [
+          "Dark Reader",
+          "Stylus"
+        ],
+        "distinct_contexts": 2
+      },
+      {
+        "tls": "TLS 1.3",
+        "status": 200,
+        "uncached_reload": true,
+        "document_identity_verified": true,
+        "secure_context": true,
+        "html": true,
+        "letter_spacing": "7px",
+        "foreground": "rgb(232, 230, 227)",
+        "background": "rgb(24, 26, 27)",
+        "dynamic_theme": true,
+        "dark_reader_style_nodes": 10,
+        "main_world_extension_id_present": false,
+        "fresh_contexts": true,
+        "isolated_owners": [
+          "Dark Reader",
+          "Stylus"
+        ],
+        "distinct_contexts": 2
+      }
+    ],
+    "same_document_checks": {
+      "after_editor": {
+        "same_document": true,
+        "letter_spacing": "7px",
+        "dynamic_theme": true,
+        "distinct_contexts": 2
+      },
+      "after_manager": {
+        "same_document": true,
+        "letter_spacing": "7px",
+        "dynamic_theme": true,
+        "distinct_contexts": 2
+      },
+      "restarted_after_manager": {
+        "same_document": true,
+        "letter_spacing": "7px",
+        "dynamic_theme": true,
+        "distinct_contexts": 2
+      }
+    }
+  },
+  "checks": {
+    "tests_run_tests_py": 37,
+    "tests_test_signing_py": 5,
+    "linux_release_unit_tests": 16,
+    "strict_architecture_gates": 12,
+    "production_closure": "17834 targets, 0 browser product targets",
+    "jvm_read_only_replacement_and_corrupt_entry": "passed on Linux",
+    "final_pair_inspection": "passed including Chromium version marker"
+  },
+  "cleanup": {
+    "test_tabs_closed": true,
+    "keyguard_confirmed": true,
+    "screen_off": true
+  },
+  "uncovered": [
+    "Production release certificates and clean release build",
+    "A direct one-step install of the final pair over versionCode 1",
+    "Fresh CRX installation, extension updates and independent toggles after upgrade",
+    "Uninterrupted first-frame accessibility, picker freeze recovery and mismatch cases",
+    "Other Chrome builds, ABIs and extensions"
+  ]
+}

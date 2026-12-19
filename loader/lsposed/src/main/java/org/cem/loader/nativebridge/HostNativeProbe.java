@@ -11,16 +11,10 @@ import org.cem.loader.host.HostCapabilityReport;
 import org.cem.loader.host.HostInterfaceManifest;
 import org.cem.loader.host.HostInterfaceResolver;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 /**
  * Reaches a real host object from native code, using only the host's own JNI entries.
@@ -50,7 +44,6 @@ import java.util.zip.ZipFile;
  */
 public final class HostNativeProbe {
     private static final String TAG = "CEM";
-    private static final String LIB = "libcem_host_probe.so";
 
     /** {@code J/N.ZJ} switch number for {@code WebContentsImpl.isIncognito()}, from the host dex. */
     private static int sIncognitoSwitch = -1;
@@ -67,14 +60,7 @@ public final class HostNativeProbe {
 
     private HostNativeProbe() {}
 
-    /**
-     * Loads the probe library out of the module APK.
-     *
-     * <p>The host process's linker namespace does not contain the module's directory, and {@code
-     * System.loadLibrary} searches the host's {@code nativeLibraryDir}. Both were measured to fail
-     * on Chrome 158; extracting to a private directory and calling {@code System.load} with the
-     * absolute path is the only path that worked.
-     */
+    /** Load the probe from the same module APK and ABI as the loader. */
     public static synchronized boolean ensureLoaded(android.content.Context context) {
         if (sLoaded) {
             return true;
@@ -83,36 +69,8 @@ public final class HostNativeProbe {
             return false;
         }
         try {
-            String abi = NativeLoader.primaryAbi();
-            File dir = new File(context.getFilesDir(), "cem/native");
-            if (!dir.exists() && !dir.mkdirs()) {
-                throw new IOException("cannot create " + dir);
-            }
-            File target = new File(dir, "libcem_host_probe-" + abi + ".so");
-
-            String apk = moduleApkPath();
-            if (apk == null) {
-                throw new IOException("module APK path unavailable");
-            }
-            try (ZipFile zip = new ZipFile(apk)) {
-                ZipEntry entry = zip.getEntry("lib/" + abi + "/" + LIB);
-                if (entry == null) {
-                    entry = zip.getEntry("lib/arm64/" + LIB);
-                }
-                if (entry == null) {
-                    throw new IOException("no " + LIB + " for " + abi + " in module APK");
-                }
-                try (InputStream in = zip.getInputStream(entry);
-                     FileOutputStream out = new FileOutputStream(target)) {
-                    byte[] buf = new byte[64 * 1024];
-                    int n;
-                    while ((n = in.read(buf)) > 0) {
-                        out.write(buf, 0, n);
-                    }
-                }
-            }
-            System.load(target.getAbsolutePath());
-            sLoadedPath = target.getAbsolutePath();
+            sLoadedPath = ModuleNativeLibrary.HOST_PROBE.load(context.getFilesDir(),
+                    NativeLoader.moduleApkPath(), NativeLoader.primaryAbi());
             sLoaded = true;
             Log.i(TAG, "CEM host probe loaded from " + sLoadedPath);
             return true;
@@ -643,19 +601,6 @@ public final class HostNativeProbe {
 
     public static String describeLoad() {
         return sLoaded ? sLoadedPath : ("unavailable: " + sLoadError);
-    }
-
-    /**
-     * The module APK path, as observed by LSPosed.
-     *
-     * <p>{@code getProtectionDomain().getCodeSource()} returns a null code source inside a
-     * LSPosed-loaded process: the module dex was injected, not loaded from a URLClassLoader. The
-     * path {@code CemModule} received from {@code startupParam.modulePath} is the only reliable
-     * source, so it is recorded by the module and reused here. Measured on the test device: the
-     * code-source fallback produced {@code java.io.IOException: module APK path unavailable}.
-     */
-    private static String moduleApkPath() {
-        return NativeLoader.moduleApkPath();
     }
 
     private static native String nativeReadIsIncognito(

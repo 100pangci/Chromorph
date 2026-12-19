@@ -1,6 +1,80 @@
 {
   "components": [
     {
+      "derivation": "linked-upstream",
+      "id": "runtime_chromium_version",
+      "local": [
+        {
+          "bytes": 19330,
+          "path": "engine/extension_apk/BUILD.gn",
+          "sha256": "5f07f28b65f96176b9063f127c67d823910c492a4a00b8aaea8926cdf3015256"
+        },
+        {
+          "bytes": 335,
+          "path": "engine/extension_apk/java/ChromiumVersion.java.version",
+          "sha256": "35e044e5dccb32fad924a620184e7b5e9a12e8535df5745bc3d15e211228937e"
+        },
+        {
+          "bytes": 3626,
+          "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeApplication.java",
+          "sha256": "eaf8690df94336f3379f7afec3957e5d037a75261ae373635f3eab518d9ccf67"
+        }
+      ],
+      "notes": [
+        "Generate the embedded version from chrome/VERSION with process_version. Supply it through ApkInfo.setBrowserPackageInfo before native startup. Keep the APK product version and the upstream minimum version check independent."
+      ],
+      "upstream": [
+        {
+          "blob": "829505d66ec053a12f11fc6c530ebd55ff178496",
+          "bytes": 12635,
+          "origin": "upstream",
+          "patches": [],
+          "path": "base/android/java/src/org/chromium/base/ApkInfo.java",
+          "sha256": "a7c9986b80ab977b5c0c9f2cc050c32df8c9075cd747c0d9a55e2a520e8c1d5b"
+        },
+        {
+          "blob": "ddcdc758e354450c89c19368bc5ae041aa004aee",
+          "bytes": 4116,
+          "origin": "upstream",
+          "patches": [],
+          "path": "base/android/apk_info.cc",
+          "sha256": "851001c206435b92fc07ce6762a7e068f694229eddd5460fa8e363ef8510b34c"
+        },
+        {
+          "blob": "4b76dfc87b55e60f05b86dc6470d56831fda2db8",
+          "bytes": 957,
+          "origin": "upstream",
+          "patches": [],
+          "path": "base/version_info/version_info.cc",
+          "sha256": "bd67a7af2ccfd8a96eea631d143c743fa8ef9fa61e0441617242b03c4749cdf5"
+        },
+        {
+          "blob": "ef98f36ba69032e3e15943e0a393a5cce313cb6a",
+          "bytes": 1948,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/common/extensions/manifest_handlers/minimum_chrome_version_checker.cc",
+          "sha256": "17ee105af74baf148e4a62ba16e7f58526d473df15037218e1b915b6b7fb5837"
+        },
+        {
+          "blob": "3489bbaf4b94456e39efcae97cd575dff9535e71",
+          "bytes": 4201,
+          "origin": "upstream",
+          "patches": [],
+          "path": "build/util/process_version.gni",
+          "sha256": "3a6100ccadcda2a05722b748d669ab77cb8d6268bdfcc2957d622d66bf48a69f"
+        },
+        {
+          "blob": "a890a4464c22a9971122fdf2dc63e48c00be9db7",
+          "bytes": 38,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/VERSION",
+          "sha256": "4991b89149997cd5fe1dabe57c76a0f86ec3841ffd7cc8109a1f963e76b1d489"
+        }
+      ]
+    },
+    {
       "derivation": "adapted-copy",
       "id": "host_isolated_content_messaging",
       "local": [
@@ -164,9 +238,9 @@
           "sha256": "67e6e3e5acd3211f84ec37b842d0373fbbf0082bb97af126dbd8d3d6595a8247"
         },
         {
-          "bytes": 18768,
+          "bytes": 19330,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "2192e4c37a82fcc149589da1df4376de399594a7cc3394147513e7b36818ed35"
+          "sha256": "5f07f28b65f96176b9063f127c67d823910c492a4a00b8aaea8926cdf3015256"
         }
       ],
       "notes": [

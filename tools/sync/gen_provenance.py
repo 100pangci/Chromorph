@@ -49,6 +49,28 @@ PRODUCTION_STACK = "chromorph-production"
 #                         build, served verbatim by the runtime
 COMPONENTS = [
     {
+        "id": "runtime_chromium_version",
+        "derivation": "linked-upstream",
+        "upstream": [
+            "base/android/java/src/org/chromium/base/ApkInfo.java",
+            "base/android/apk_info.cc",
+            "base/version_info/version_info.cc",
+            "chrome/common/extensions/manifest_handlers/minimum_chrome_version_checker.cc",
+            "build/util/process_version.gni",
+            "chrome/VERSION",
+        ],
+        "local": [
+            "engine/extension_apk/BUILD.gn",
+            "engine/extension_apk/java/ChromiumVersion.java.version",
+            "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeApplication.java",
+        ],
+        "notes": [
+            "Generate the embedded version from chrome/VERSION with process_version. "
+            "Supply it through ApkInfo.setBrowserPackageInfo before native startup. "
+            "Keep the APK product version and the upstream minimum version check independent.",
+        ],
+    },
+    {
         "id": "host_isolated_content_messaging",
         "derivation": "adapted-copy",
         "upstream": [

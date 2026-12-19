@@ -6,7 +6,10 @@ package org.chromorph.extension_runtime;
 
 import android.app.Application;
 import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 
+import org.chromium.base.ApkInfo;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.CommandLine;
 import org.chromium.base.ContextUtils;
@@ -31,6 +34,9 @@ public class ExtensionRuntimeApplication extends Application {
     protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
         boolean isBrowserProcess = !ContextUtils.getProcessName().contains(":");
+        if (isBrowserProcess) {
+            initializeBrowserPackageInfo(base);
+        }
         ContextUtils.initApplicationContext(this);
         LibraryLoader.getInstance()
                 .setLibraryProcessType(
@@ -46,6 +52,25 @@ public class ExtensionRuntimeApplication extends Application {
                 CommandLine.initFromFile(COMMAND_LINE_FILE);
             }
         }
+    }
+
+    // Chromium on Android parses ApkInfo's browser version as a base::Version.
+    // Set it before the first ApkInfo lookup. Isolated children inherit the
+    // parent's IApkInfo and cannot query PackageManager themselves.
+    private static void initializeBrowserPackageInfo(Context context) {
+        PackageInfo installed;
+        try {
+            installed = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+        } catch (PackageManager.NameNotFoundException e) {
+            throw new IllegalStateException("Runtime package information unavailable", e);
+        }
+        // Keep the PackageManager's cached object and the APK's product identity intact.
+        PackageInfo browser = new PackageInfo();
+        browser.packageName = installed.packageName;
+        browser.applicationInfo = installed.applicationInfo;
+        browser.setLongVersionCode(installed.getLongVersionCode());
+        browser.versionName = ChromiumVersion.NUMBER;
+        ApkInfo.setBrowserPackageInfo(browser);
     }
 
     @Override

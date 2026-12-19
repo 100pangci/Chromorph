@@ -30,7 +30,6 @@ import java.util.Map;
 public final class NativeLoader {
 
     private static final String TAG = "CEM";
-    private static final String LOADER_LIB = "cem_loader";
 
     private static boolean sLoaded;
     private static String sLastReport = "not attempted";
@@ -85,14 +84,8 @@ public final class NativeLoader {
             return true;
         }
         try {
-            // System.loadLibrary searches the *host's* nativeLibraryDir, which
-            // contains libchrome.so and friends, never the module's .so. Inside
-            // an LSPosed process this module is not the APK that owns the
-            // process, so loadLibrary("cem_loader") would always fail with
-            // UnsatisfiedLinkError even though the library is packaged. Extract
-            // the module's own .so and load it by absolute path.
-            String path = extractLoaderLibrary(context);
-            System.load(path);
+            String path = ModuleNativeLibrary.LOADER.load(
+                    context.getFilesDir(), moduleApkPath(), primaryAbi());
             sLoaded = true;
             Log.i(TAG, "CEM native loader loaded from " + path);
             return true;
@@ -108,56 +101,6 @@ public final class NativeLoader {
         } catch (Throwable t) {
             Log.e(TAG, "CEM native loader failed to load", t);
             return false;
-        }
-    }
-
-    /**
-     * Copies {@code lib/<abi>/libcem_loader.so} out of the module APK and returns
-     * its absolute path.
-     *
-     * <p>Unlike the engine, the loader library ships compressed in the APK
-     * regardless of {@code android:extractNativeLibs}, and there is no
-     * module-managed nativeLibraryDir accessible from the host process.
-     * Extraction also lets an updated module replace a stale copy: the file is
-     * rewritten on every module version change.
-     */
-    @NonNull
-    private static String extractLoaderLibrary(@NonNull Context context) throws Exception {
-        String apkPath = resolveModuleApkPath();
-        if (apkPath == null) {
-            // Last resort: if the library happens to be available under the
-            // loader's own search path (e.g. a standalone test harness), let the
-            // platform resolve it.
-            System.loadLibrary(LOADER_LIB);
-            return LOADER_LIB;
-        }
-        String abi = preferredAbi();
-        String entryName = "lib/" + abi + "/libcem_loader.so";
-        File out = new File(context.getFilesDir(), "cem/native/libcem_loader-" + abi + ".so");
-        File outDir = out.getParentFile();
-        if (outDir != null) {
-            //noinspection ResultOfMethodCallIgnored
-            outDir.mkdirs();
-        }
-        java.util.zip.ZipFile apk = new java.util.zip.ZipFile(apkPath);
-        try {
-            java.util.zip.ZipEntry entry = apk.getEntry(entryName);
-            if (entry == null) {
-                throw new java.io.FileNotFoundException(entryName + " is not packaged in " + apkPath);
-            }
-            try (java.io.InputStream in = apk.getInputStream(entry);
-                 java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
-                byte[] buf = new byte[64 * 1024];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    fos.write(buf, 0, n);
-                }
-            }
-            //noinspection ResultOfMethodCallIgnored
-            out.setReadable(true, true);
-            return out.getAbsolutePath();
-        } finally {
-            apk.close();
         }
     }
 

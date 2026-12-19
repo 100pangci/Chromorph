@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 import("//build/config/android/rules.gni")
+import("//build/util/process_version.gni")
 import("//tools/grit/grit_rule.gni")
 import("//tools/grit/repack.gni")
 import("//third_party/jni_zero/jni_zero.gni")
@@ -51,8 +52,20 @@ grit("extensions_ui_resources") {
   ]
 }
 
+# Android's version_info::GetVersion() needs the embedded Chromium version,
+# independently of the product versionName stamped on the APK.
+_chromium_version_java =
+    "$target_gen_dir/java/org/chromorph/extension_runtime/ChromiumVersion.java"
+process_version("extension_runtime_chromium_version") {
+  process_only = true
+  template_file = "java/ChromiumVersion.java.version"
+  sources = [ "//chrome/VERSION" ]
+  output = _chromium_version_java
+}
+
 android_library("extension_runtime_java") {
   sources = [
+    _chromium_version_java,
     "java/src/org/chromorph/extension_runtime/ExtensionPopupController.java",
     "java/src/org/chromorph/extension_runtime/CrxUpload.java",
     "java/src/org/chromorph/extension_runtime/ExtensionRuntimeApplication.java",
@@ -87,6 +100,7 @@ android_library("extension_runtime_java") {
   ]
 
   deps = [
+    ":extension_runtime_chromium_version",
     "//base:base_java",
     # The browser process starts content services that JNI-call content,
     # media capture, device and UI Java. content_main_dex_java only covers the

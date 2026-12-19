@@ -357,32 +357,26 @@ def test_content_transport() -> tuple[bool, str]:
     return result.returncode == 0, (result.stdout + result.stderr).strip()
 
 
-def test_engine_manifest() -> tuple[bool, str]:
-    """The engine manifest, exercised on the JVM against a real temp file.
-
-    EngineManifest has no Android dependencies on purpose, so the tamper path
-    (same length, one bit changed; truncation) and every field/path rejection
-    can be asserted without a device. run_tests.py compiles it the same way the
-    module does and fails if any branch stops refusing.
-    """
+def native_bridge_jvm_test(name: str) -> tuple[bool, str]:
+    """Exercise the Android-independent staging code with real files on the JVM."""
     try:
         javac = cc.java_tool("javac")
         java = cc.java_tool("java")
     except cc.CemError as exc:
         return False, str(exc)
     src_root = REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java"
-    out = REPO_ROOT / "builds" / "tests" / "manifest" / "classes"
+    out = REPO_ROOT / "builds" / "tests" / name / "classes"
     out.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(
         [str(javac), "-encoding", "UTF-8", "-d", str(out),
-         str(src_root / "org" / "cem" / "loader" / "nativebridge" / "EngineManifest.java"),
-         str(REPO_ROOT / "tests" / "EngineManifestTest.java")],
+         str(src_root / "org" / "cem" / "loader" / "nativebridge" / f"{name}.java"),
+         str(REPO_ROOT / "tests" / f"{name}Test.java")],
         capture_output=True, text=True, timeout=300)
     if proc.returncode != 0:
         return False, "javac failed:\n" + proc.stdout + proc.stderr
     try:
         run = subprocess.run(
-            [str(java), "-cp", str(out), "org.cem.loader.nativebridge.EngineManifestTest"],
+            [str(java), "-cp", str(out), f"org.cem.loader.nativebridge.{name}Test"],
             capture_output=True, text=True, timeout=300)
     finally:
         jrun.sweep_orphans(quiet=True)
@@ -812,7 +806,8 @@ def main(argv=None) -> int:
         ("host dex parser", test_host_dex_parser),
         ("host integration contract", test_host_integration_contract),
         ("isolated content transport", test_content_transport),
-        ("engine manifest", test_engine_manifest),
+        ("engine manifest", lambda: native_bridge_jvm_test("EngineManifest")),
+        ("read-only JNI libraries", lambda: native_bridge_jvm_test("ModuleNativeLibrary")),
         ("capability framework + IPC", test_capability_ipc),
         ("engine host routing/honesty", test_engine_host),
         ("engine identity from checkout", test_engine_identity),

@@ -187,17 +187,22 @@ def step_dex(tc: Toolchain, out: Path, classes: Path) -> Path:
     class_files = sorted(classes.rglob("*.class"))
     if not class_files:
         raise cc.CemError("no class files produced")
+    # Hundreds of absolute paths exceed the Windows d8.bat command-line limit.
+    inputs = out / "d8.inputs"
+    inputs.write_text("".join(f"{c.as_posix()}\n" for c in class_files), encoding="utf-8")
     result = jrun.run_java([
         str(tc.d8),
         "--release",
         "--min-api", str(MIN_SDK),
         "--lib", str(tc.platform_jar),
         "--output", str(dex_dir),
-        *[str(c) for c in class_files],
+        f"@{inputs}",
     ])
     if not result.ok:
         raise cc.CemError(f"d8 failed:\n{result.tail()}")
     dexes = sorted(dex_dir.glob("classes*.dex"))
+    if not dexes:
+        raise cc.CemError("d8 produced no dex files")
     cc.ok(f"dexed into {', '.join(d.name for d in dexes)}")
     return dex_dir
 

@@ -1,0 +1,430 @@
+{
+  "schema": "chromorph.official-chrome.phase86.upgrade-baseline/1",
+  "date": "2026-12-19",
+  "inspection_checkout": "a8a3b12e1b62af8aa0b57be5bd753ca5ac84cb54",
+  "apk_reference": "artifacts/official-chrome-phase86.json#production_build",
+  "scope": "Existing development-signed Phase 8.6 production APKs. Real device before upgrade. No APK replacements.",
+  "result": "partial",
+  "upgrade_tested": false,
+  "environment": {
+    "android": "17",
+    "abi": "arm64-v8a",
+    "chrome": "159.0.8154.107",
+    "chrome_elf_build_id": "1291ae5a10324018e84b8c302bb0bef26c29a813",
+    "sdk": 37,
+    "chrome_base_signer_matches_production_acl": true
+  },
+  "apks": {
+    "loader": {
+      "package": "org.cem.loader",
+      "version_name": "2.0.0-alpha1",
+      "version_code": 1,
+      "sha256": "0d73f643dc6b548390e5965c6731cb1c6cff38e7bee39cb2a3d9b710e6f8e53a",
+      "phase86_production_sha256_match": true,
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "release_signer_match": false
+    },
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_name": "9999.0.9999.9999",
+      "version_code": 1,
+      "sha256": "84f24049b33ae45b244ea70d779ed61f8c1981cc4d81a44adf66b9e14d097565",
+      "phase86_production_sha256_match": true,
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "release_signer_match": false
+    }
+  },
+  "loader_pin": {
+    "engine_build_id": "chromorph-extension-runtime-g5-159",
+    "protocol_version": "1",
+    "matches_runtime_signer": true,
+    "includes_runtime_sha256": false
+  },
+  "initial": {
+    "profile": {
+      "registered": 0,
+      "known": {
+        "stylus": false,
+        "dark_reader": false
+      },
+      "pinned_count": 0,
+      "directory_entries": {
+        "extensions": 0,
+        "unpacked": 0,
+        "storage_local": null,
+        "storage_sync": null,
+        "indexeddb": null
+      }
+    },
+    "cold_start": {
+      "both_pids_changed": true,
+      "session_changed": true,
+      "native_ready": true,
+      "committed_before_ack": true,
+      "active_health_check": true,
+      "engine_session": true,
+      "attachment_complete": true,
+      "registry_probe": [
+        0
+      ],
+      "toolbar_injected": true,
+      "errors": {
+        "BUILD_MISMATCH": 0,
+        "AUTH_DENIED": 0,
+        "NOT_HANDSHAKEN": 0,
+        "blocking call timed out": 0
+      }
+    },
+    "menu": {
+      "toolbar_entry_count": 1,
+      "in_official_chrome": true,
+      "install_update_rows": 1,
+      "manage_rows": 1,
+      "known_action_buttons": 0,
+      "node_count": 24
+    },
+    "native_management": {
+      "official_foreground": true,
+      "native_page_nodes": 1,
+      "graft": true,
+      "opened": 1,
+      "surface_attached": 1,
+      "runtime_initial_entry": true,
+      "creator": true,
+      "unique_added_target": true,
+      "fresh_runtime_page": true,
+      "matched_entry": true,
+      "ax_nodes": 26,
+      "ax_roots": 1,
+      "ax_clicks": 9,
+      "empty_store_hint": true,
+      "developer_mode_control": true
+    },
+    "https_control": {
+      "target_retained": true,
+      "loader_changed": true,
+      "document_response_confirmed": true,
+      "state": "secure",
+      "protocol": "TLS 1.3",
+      "status": 200,
+      "secure_context": true,
+      "heading": true,
+      "letter_spacing": "normal",
+      "dark_reader_style_nodes": 0,
+      "dynamic_theme": false,
+      "main_world_extension_id_present": false,
+      "isolated_contexts_with_extension_id": 0
+    },
+    "preferences_unchanged_before_install": true
+  },
+  "installation": {
+    "source": "Official Chrome extensions menu, Android ACTION_OPEN_DOCUMENT, native permission prompt. SHA-256 checked before and after staging.",
+    "launch": {
+      "native_ready": true,
+      "committed_before_ack": true,
+      "active_health_check": true,
+      "engine_session": true,
+      "attachment_complete": true,
+      "registry_probe": [
+        0
+      ],
+      "toolbar_injected": true,
+      "errors": {
+        "BUILD_MISMATCH": 0,
+        "AUTH_DENIED": 0,
+        "NOT_HANDSHAKEN": 0,
+        "blocking call timed out": 0
+      },
+      "both_pids_changed": true,
+      "session_changed": true,
+      "restored": [
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "dialogs_and_results": {
+      "displayed": 2,
+      "approved": 2,
+      "runtime_success": 2
+    }
+  },
+  "extensions": {
+    "Stylus": {
+      "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+      "version": "2.4.18",
+      "crx_sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea",
+      "dialog_identity_confirmed": true,
+      "warning_rows": 1,
+      "install_approved": true,
+      "enabled": true,
+      "permissions_sha256": {
+        "active_permissions": "cf85b6d1d64ba6193998c09e29df7664b962dee87bf7ee5c9af85e9415972cdd",
+        "granted_permissions": "cf85b6d1d64ba6193998c09e29df7664b962dee87bf7ee5c9af85e9415972cdd"
+      }
+    },
+    "Dark Reader": {
+      "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+      "version": "4.9.135",
+      "crx_sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d",
+      "dialog_identity_confirmed": true,
+      "warning_rows": 1,
+      "install_approved": true,
+      "enabled": true,
+      "permissions_sha256": {
+        "active_permissions": "51baec36e6b28f8df8b233aca7c55b37bdc3659e11fa94c74eed8c8031707401",
+        "granted_permissions": "51baec36e6b28f8df8b233aca7c55b37bdc3659e11fa94c74eed8c8031707401"
+      }
+    }
+  },
+  "pin_order": [
+    "Stylus",
+    "Dark Reader"
+  ],
+  "profile_comparison": {
+    "script": "tests/official-chrome-acceptance/check_phase86_profile.py",
+    "permission_encoding": "SHA-256 over UTF-8 json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True)",
+    "before_upgrade_checks_matched": 10,
+    "in_memory_negative_cases_detected": 12,
+    "negative_cases": "For each extension, remove registration, change version, add disable reason, empty active permissions or remove granted permissions. Also reverse pin order and test an empty profile. All mutations were on in-memory copies.",
+    "post_upgrade": "untested"
+  },
+  "style": {
+    "name": "ChromorphIANA8.6",
+    "url_prefix": "https://www.iana.org/help/example-domains",
+    "rule": "h1{letter-spacing:7px!important}",
+    "via_original_editor": true,
+    "real_input_connection": true,
+    "code_commit_ok": true,
+    "state_exact": true,
+    "checked_after_restart": true,
+    "reopened_after_restart": {
+      "name": true,
+      "prefix": true,
+      "mode": true,
+      "property": true,
+      "value": true,
+      "sections": true,
+      "unchanged_editor": true
+    }
+  },
+  "public_main_document": {
+    "url": "https://www.iana.org/help/example-domains",
+    "uncached_responses": 5,
+    "status": 200,
+    "tls": "TLS 1.3",
+    "observation": "Unique test target and main frame loader checked. Uncached reloads matched secure document responses and fresh isolated contexts. Same-document rows retained the loader.",
+    "all_samples": {
+      "secure_html": true,
+      "distinct_isolated_runtime_ids": [
+        "Dark Reader",
+        "Stylus"
+      ],
+      "extension_id_in_main_world": false
+    },
+    "columns": [
+      "step",
+      "new_document",
+      "dynamic_theme",
+      "dark_reader_style_nodes",
+      "foreground",
+      "background",
+      "letter_spacing"
+    ],
+    "samples": [
+      ["pre_style", true, true, 10, "rgb(232, 230, 227)", "rgb(24, 26, 27)", "normal"],
+      ["saved_in_editor", false, true, 10, "rgb(232, 230, 227)", "rgb(24, 26, 27)", "7px"],
+      ["after_editor_back", false, true, 10, "rgb(232, 230, 227)", "rgb(24, 26, 27)", "7px"],
+      ["theme_off", false, false, 0, "rgb(0, 0, 0)", "oklch(0.95 0.005 220)", "7px"],
+      ["theme_off_reload", true, false, 0, "rgb(0, 0, 0)", "oklch(0.95 0.005 220)", "7px"],
+      ["theme_on", false, true, 10, "rgb(232, 230, 227)", "rgb(24, 26, 27)", "7px"],
+      ["theme_on_reload", true, true, 10, "rgb(232, 230, 227)", "rgb(24, 26, 27)", "7px"],
+      ["style_off", false, true, 10, "rgb(232, 230, 227)", "rgb(24, 26, 27)", "normal"],
+      ["style_on", false, true, 10, "rgb(232, 230, 227)", "rgb(24, 26, 27)", "7px"],
+      ["before_restart", true, true, 10, "rgb(232, 230, 227)", "rgb(24, 26, 27)", "7px"],
+      ["after_restart", true, true, 10, "rgb(232, 230, 227)", "rgb(24, 26, 27)", "7px"],
+      ["after_editor_reopened", false, true, 10, "rgb(232, 230, 227)", "rgb(24, 26, 27)", "7px"],
+      ["after_management", false, true, 10, "rgb(232, 230, 227)", "rgb(24, 26, 27)", "7px"]
+    ]
+  },
+  "popup_observations": {
+    "stylus_new_popup": {
+      "name": "Stylus",
+      "host_chrome": true,
+      "surface": true,
+      "nodes": 37,
+      "roots": 1,
+      "actions": 7,
+      "error_text": false
+    },
+    "dark_popup": {
+      "name": "Dark Reader",
+      "host_chrome": true,
+      "surface": true,
+      "nodes": 159,
+      "roots": 1,
+      "actions": 63,
+      "error_text": false
+    },
+    "stylus_saved_popup": {
+      "name": "Stylus",
+      "host_chrome": true,
+      "surface": true,
+      "nodes": 45,
+      "roots": 1,
+      "actions": 10,
+      "error_text": false
+    },
+    "after_restart_popup": {
+      "name": "Stylus",
+      "host_chrome": true,
+      "surface": true,
+      "nodes": 45,
+      "roots": 1,
+      "actions": 10,
+      "error_text": false
+    }
+  },
+  "after_restart": {
+    "launch": {
+      "native_ready": true,
+      "committed_before_ack": true,
+      "active_health_check": true,
+      "engine_session": true,
+      "attachment_complete": true,
+      "registry_probe": [
+        2
+      ],
+      "toolbar_injected": true,
+      "errors": {
+        "BUILD_MISMATCH": 0,
+        "AUTH_DENIED": 0,
+        "NOT_HANDSHAKEN": 0,
+        "blocking call timed out": 0
+      },
+      "both_pids_changed": true,
+      "session_changed": true,
+      "restored": [
+        [
+          2,
+          2
+        ]
+      ]
+    },
+    "registered": 2,
+    "same_registration_and_pin_order": true,
+    "compared_registration_fields": [
+      "manifest",
+      "active_permissions",
+      "granted_permissions",
+      "disable_reasons",
+      "first_install_time",
+      "last_update_time",
+      "location",
+      "withholding_permissions"
+    ],
+    "service": {
+      "bound_to_chrome": true,
+      "same_registration": true
+    },
+    "action_button_counts": {
+      "Stylus": 1,
+      "Dark Reader": 1
+    },
+    "native_management": {
+      "official_foreground": true,
+      "native_page_nodes": 1,
+      "graft": true,
+      "creator": true,
+      "surface_attached": 1,
+      "runtime_opened": 1,
+      "matched_entry": true,
+      "ax_nodes": 46,
+      "ax_roots": 1,
+      "ax_clicks": 16,
+      "visible_fields": {
+        "Stylus": {
+          "name": true,
+          "version": true,
+          "id": true
+        },
+        "Dark Reader": {
+          "name": true,
+          "version": true,
+          "id": true
+        }
+      }
+    },
+    "compatibility": {
+      "host_complete": true,
+      "host_version": "159.0.8154.107",
+      "host_elf": "1291ae5a10324018e84b8c302bb0bef26c29a813",
+      "session": "ACTIVE",
+      "build_id": "chromorph-extension-runtime-g5-159",
+      "protocol": 1,
+      "report_ok": false,
+      "required_unmet": [
+        "webcontents.is_destroyed"
+      ],
+      "engine_counts": {
+        "AVAILABLE": 18
+      },
+      "other": {
+        "webcontents.is_incognito": "UNSUPPORTED",
+        "webcontents.is_destroyed": "UNSUPPORTED",
+        "host.browser_process": "AVAILABLE",
+        "profile.regular": "AVAILABLE",
+        "profile.incognito": "RESOLVED",
+        "tabs.model_list": "AVAILABLE",
+        "tabs.model_active": "AVAILABLE",
+        "extensions.menu": "UNSUPPORTED",
+        "extensions.webui": "DEGRADED",
+        "cdp.browser": "AVAILABLE",
+        "cdp.target": "AVAILABLE"
+      }
+    }
+  },
+  "diagnostics": {
+    "native_load_error": "Attempt to load writable file",
+    "three_cold_starts": {
+      "libcem_loader": {
+        "mode": "600",
+        "writable_load_rejected": true,
+        "mapped": false
+      },
+      "libcem_host_probe": {
+        "mode": "600",
+        "writable_load_rejected": true,
+        "mapped": false
+      }
+    },
+    "extracted_bytes_match_loader_apk": {
+      "libcem_loader": true,
+      "libcem_host_probe": true
+    },
+    "host_probe_error": "host probe library unavailable",
+    "picker_attempts": [
+      "The temporary CRX did not initially appear in the recent list. Refreshing the timestamp of the staged copy and rescanning exposed the verified file.",
+      "Runtime exit reason FREEZER, subreason FREEZER BINDER TRANSACTION observed during initial selection. Binder send failed and Chrome reconnected.",
+      "A subsequent attempt returned Extension prompt decision: false and error_type=3, error_detail=22. No installation was registered. The exact rejected condition was not isolated.",
+      "After a clean restart the registry was empty. Both original CRX files were successfully installed through separate prompts."
+    ],
+    "editor_input": "The default IME converted CSS to other text. Replaced the unsaved value through the installed test IME and verified the exact field before saving.",
+    "sample_name": "Popup checkbox confirmed after restart. The action menu observation did not identify the name. The reopened original editor confirmed the exact name and URL prefix."
+  },
+  "cleanup": {
+    "apk_hashes_unchanged": true,
+    "staged_crx_removed": true,
+    "original_ime_and_enabled_list_restored": true,
+    "test_targets_closed_and_previous_target_sets_preserved_per_session": true,
+    "extensions_and_style_retained": true,
+    "device_locked": true
+  },
+  "uncovered": [
+    "APK upgrade and mixed versions",
+    "Release signatures and alpha acceptance",
+    "CRX updates, permission increases, uninstall and negative cases in this run",
+    "Full compatibility on other sites, frames, hosts or devices"
+  ]
+}
