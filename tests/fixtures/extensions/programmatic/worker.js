@@ -57,9 +57,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     const ping = await invoke('message', {func: () => chrome.runtime.sendMessage({ping: 19})});
     trace.message = ping.doc === doc && ping.value === 20;
     await sample('before');
-    step = 'insert';
+    step = 'insertFirst';
     await chrome.scripting.insertCSS({target, css});
+    step = 'insertDuplicate';
     await chrome.scripting.insertCSS({target, css});
+    step = 'insertFile';
     await chrome.scripting.insertCSS({target, files: ['style.css']});
     await sample('added');
     step = 'removeOne';

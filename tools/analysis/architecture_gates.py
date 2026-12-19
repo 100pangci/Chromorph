@@ -615,6 +615,8 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      '!mainContext.equals(defaultContext(securityOrigin))',
                      'checkDocument(world.requestDocument)', '"awaitPromise", last',
                      'if (!createdSheets.contains(sheet))', '"force", true',
+                     '"inspector".equals(header.get("origin"))', '!added.contains(id)',
+                     'mainFrame.equals(header.get("frameId"))',
                      'params.force - BINDINGS: bool value expected'):
         if required not in host:
             problems.append("missing host script boundary " + required)

@@ -169,9 +169,9 @@
           "sha256": "e6d1476119fbbe01a4a2a0e66cf563b71b8c149af3a65191d00303b276fe2bdd"
         },
         {
-          "bytes": 56074,
+          "bytes": 57272,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
-          "sha256": "ce3a4f6e42accc4ef1bf01fd6ca46d3e8ba1f200f5fc1ebac2a0a1876f7e283b"
+          "sha256": "e0e8a4b110ae607911f83e0aac6ff5f1e0b87bef958d7e2e968b3be5ac9e7b99"
         },
         {
           "bytes": 3171,
@@ -622,6 +622,14 @@
           "patches": [],
           "path": "third_party/blink/renderer/core/inspector/inspector_css_agent.cc",
           "sha256": "58b5ba9b39a9517e390b9a9c39dabbb5edf2b43369b7fb3c0b3560929e3e165e"
+        },
+        {
+          "blob": "c0e8d6662522514cc371feb4154e26b8f9923e2a",
+          "bytes": 110405,
+          "origin": "upstream",
+          "patches": [],
+          "path": "third_party/blink/renderer/core/inspector/inspector_style_sheet.cc",
+          "sha256": "7cc34f82e1b3d431b32eeefff3c34ca2e4ba10475a66cbe18fe3c47b498a4b71"
         },
         {
           "blob": "f36114d919f272df1766554f7d5cac3d5c09c7f4",
@@ -1125,9 +1133,9 @@
           "sha256": "dd399d80882163eae5a7cd931317ebb0918ded1476736b472b072169ec245db3"
         },
         {
-          "bytes": 56074,
+          "bytes": 57272,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
-          "sha256": "ce3a4f6e42accc4ef1bf01fd6ca46d3e8ba1f200f5fc1ebac2a0a1876f7e283b"
+          "sha256": "e0e8a4b110ae607911f83e0aac6ff5f1e0b87bef958d7e2e968b3be5ac9e7b99"
         },
         {
           "bytes": 22134,

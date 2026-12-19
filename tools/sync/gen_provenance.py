@@ -134,6 +134,7 @@ COMPONENTS = [
             "third_party/blink/public/devtools_protocol/domains/CSS.pdl",
             "third_party/inspector_protocol/crdtp/status.cc",
             "third_party/blink/renderer/core/inspector/inspector_css_agent.cc",
+            "third_party/blink/renderer/core/inspector/inspector_style_sheet.cc",
             "third_party/blink/renderer/core/css/style_engine.cc",
             "third_party/blink/renderer/core/css/style_sheet_collection.cc",
             "extensions/renderer/extension_injection_host.cc",

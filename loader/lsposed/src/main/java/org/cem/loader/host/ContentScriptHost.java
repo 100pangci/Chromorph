@@ -88,7 +88,8 @@ final class ContentScriptHost {
     private long renewAt;
     private boolean secureRegularTarget;
     private boolean stylesEnabled;
-    private final Set<String> createdSheets = new HashSet<>();
+    private final Set<String> createdSheets = ConcurrentHashMap.newKeySet();
+    private volatile Set<String> addingSheets;
     private int networkSamples;
     private final HostFrameTree frameTree = new HostFrameTree();
     private final ContentScriptPlan.ExchangePacer pacer = new ContentScriptPlan.ExchangePacer();
@@ -656,6 +657,19 @@ final class ContentScriptHost {
             if (session != null && "Target.detachedFromTarget".equals(method)
                     && session.equals(params.get("sessionId"))) invalidated = true;
             if (sid == null || !sid.equals(session)) return;
+            if ("CSS.styleSheetAdded".equals(method)) {
+                Set<String> pending = addingSheets;
+                Map<String, Object> header = dict(params.get("header"));
+                if (pending != null && mainFrame.equals(header.get("frameId"))
+                        && "inspector".equals(header.get("origin"))
+                        && Boolean.FALSE.equals(header.get("isInline"))
+                        && header.get("styleSheetId") instanceof String) {
+                    pending.add((String) header.get("styleSheetId"));
+                }
+            } else if ("CSS.styleSheetRemoved".equals(method)
+                    && params.get("styleSheetId") instanceof String) {
+                createdSheets.remove(params.get("styleSheetId"));
+            }
             if ("Page.frameAttached".equals(method) || "Page.frameDetached".equals(method)
                     || "Page.frameNavigated".equals(method) || "Page.frameStoppedLoading".equals(method)) {
                 (owner == null ? this : owner).framesChanged = true;
@@ -815,14 +829,21 @@ final class ContentScriptHost {
                     stylesEnabled = true;
                 }
                 checkDocument(document);
-                Object id = call("CSS.createStyleSheet", map("frameId", mainFrame, "force", true))
-                        .get("styleSheetId");
-                checkDocument(document);
-                if (!(id instanceof String) || !createdSheets.add((String) id)
-                        || !"".equals(call("CSS.getStyleSheetText", map("styleSheetId", id)).get("text"))) {
-                    throw new IOException("unverified stylesheet");
+                // InspectorStyleSheetText caches the last edited text by
+                // document, including on fresh sheets. Require a matching
+                // creation event from this frame in this exact session.
+                Set<String> added = ConcurrentHashMap.newKeySet();
+                addingSheets = added;
+                try {
+                    Object id = call("CSS.createStyleSheet", map("frameId", mainFrame, "force", true))
+                            .get("styleSheetId");
+                    checkDocument(document);
+                    if (!(id instanceof String) || !added.contains(id)
+                            || !createdSheets.add((String) id)) throw new IOException("unverified stylesheet");
+                    return (String) id;
+                } finally {
+                    addingSheets = null;
                 }
-                return (String) id;
             }
 
             @Override public void replace(String sheet, String text) throws IOException {
