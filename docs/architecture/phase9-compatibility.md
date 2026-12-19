@@ -122,6 +122,12 @@ Chromium Android 的 ExtensionTabUtil 将 options_ui 和 options_page 打开在�
 
 ## 9.3 双向端口
 
+主文档一次交换会向 Runtime 提交上一轮 JS 批次，再把 Runtime 当前事件交给隔离环境，最后取回新的 JS 批次。旧调度只看后两项，刚提交请求而后台尚未响应时会等待 300 毫秒。现在按整份文档汇总三个方向的活动，允许排队批次至多连续一次立即发送，持续流量恢复 45 毫秒间隔。空闲等待仍为 300 毫秒。调度只影响传输，不参与导航判断、权限验证或脚本阶段认领。
+
+在原版 Violentmonkey 详情页明确允许用户脚本，使用原版编辑器保存 `phase9-start.user.js`，运行 `run_userscript_start.py --crx <原始包> --out <记录>`。测试页一次发出根元素与内联脚本，页面和用户脚本独立读取 performance.now()。观察成功只表示拿到了有效读数，抢先次数单列。对同一临时配置和用户脚本进行[调整前](../../artifacts/official-chrome-phase9-originals-parser.json)与[调整后](../../artifacts/official-chrome-phase9-dispatch.json)对照，三个样本的延迟均下降，仍全部晚于 load。样本不能用于推断一般延迟上限。
+
+对四原包配置，`run_public_fetch.py` 允许同时提供 `--stylus` 与 `--dark-reader` 原始包。配合 `--state disabled --toggle` 和 `--state enabled --toggle` 通过真实管理页开关进行冷启动对照。仅在核对签名包摘要、扩展状态和唯一控制项后切换。
+
 在 scriptProtocol 2 的准备请求中协商 tabPorts。只有双方支持并已经执行的 ISOLATED 世界可以接收标签端口。旧组合保留原有单次消息路径。上游 MessageService::OpenChannelToTabImpl 创建连接并提供扩展端点、来源和发起 URL。HostPort::DispatchOnConnect 拒绝来源、目标与已启用实例不一致的请求。传输层只转发该连接的结构化发送者、消息和关闭事件，扩展不能自行指定发送者。反向使用 OpenChannelToExtension 与已经证明的 RemoteFrame。两个方向仍限同扩展 JSON 和普通主框架。
 
 执行 `python tests/official-chrome-acceptance/run_script_phases.py --toggle --out report.json` 需要已初始化的空测试配置和 AX 输入驱动。脚本由签名扩展实际执行。Worker 发起 tabs.sendMessage、tabs.connect，内容脚本发起 runtime.sendMessage、runtime.connect。两侧都核对各自可见的 sender 字段，端口各往返两次，以另一端的断开事件为结束条件。此测试没有覆盖长期休眠、跨扩展 externally_connectable、MV2 后台、跨框架广播或所有错误分支。

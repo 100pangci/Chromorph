@@ -8,6 +8,17 @@
 
 ## 第三方原包实测
 
+### Phase 9 本轮四原包回归
+
+| 受测能力 | 真机结果 | 边界 |
+| --- | --- | --- |
+| Violentmonkey 2.50.0 的 document-start | 三次各执行一次，均晚于 load | 不支持可靠抢先 |
+| GM_setValue、GM_getValue、GM_xmlhttpRequest | 两轮共 6 次，计数从 0 到 6，HTTPS 响应与独立读取摘要相符 | 开启真实用户脚本授权，隔离配置内测试 |
+| uBlock Origin Lite 2026.1218.1630 | 目标 GET Fetch 启用时取消，停用时 TLS 1.3 返回 200，重新启用后再次取消 | 仅已验证主文档，普通网络错误不算拦截 |
+| Stylus 2.4.18、Dark Reader 4.9.135 | 7px 字距与深色主题在两次公网 HTTPS 文档生效 | 两款原包弹窗操作前后观察，未重测样式编辑器全流程 |
+
+参见[四款共存、弹窗与样式](../artifacts/official-chrome-phase9-joint-history.json)、[用户脚本与网络开关](../artifacts/official-chrome-phase9-originals-parser.json)、[调整传输后的复验](../artifacts/official-chrome-phase9-dispatch.json)。每份记录单独绑定实际双包及源代码。开关对照与样式外观来自调整传输前的双包。
+
 ### Violentmonkey 2.50.0 默认注入模式
 
 [原包 GM 实测](../artifacts/official-chrome-phase9-gm.json)使用独立测试配置。完成生产菜单安装、用户授权、弹窗进入原版编辑器、新建和编辑。受控主文档在冷启动、刷新、双进程重启后分别读回 GM 计数 3、4、5 并递增。普通页面的跨源读取均失败，`GM_xmlhttpRequest` 读到的 example.com 正文与 Chrome 同址 TLS 1.3 直访的 577 字节正文逐次相同。SPA 导航未重复执行，带显式端口的排除页在 3 秒内未出现标记。两端口明文回环请求失败。尚未通过强制 content 注入、子框架和精确 run-at 验收。

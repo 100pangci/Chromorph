@@ -7,6 +7,10 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-19　Phase 9 消息与原包时序
+
+- 修复提交帧消息后错误进入空闲轮询的问题，限制连续立即交换次数。[四原包真机回归](artifacts/official-chrome-phase9-dispatch.json)复验了 GM 存储、跨域请求、HTTPS Fetch 和嵌套框架，原版脚本管理器的 document-start 仍晚于 load。
+
 ### 2026-12-19　Phase 9.1 主文档根元素
 
 - 接入主文档根元素回调，优先交付有启动脚本的执行环境。[流式和即时响应对照](artifacts/official-chrome-phase9-element.json)确认仍无法保证早于第一段网页脚本。
