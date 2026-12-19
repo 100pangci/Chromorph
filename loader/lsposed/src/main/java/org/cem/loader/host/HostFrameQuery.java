@@ -140,6 +140,10 @@ final class HostFrameQuery {
         private Object root;
         final Map<String, Integer> challenges = new HashMap<>();
         String key;
+        final boolean forScripts;
+
+        Frames() { this(false); }
+        Frames(boolean forScripts) { this.forScripts = forScripts; }
 
         int size() { return members.size(); }
 
@@ -160,7 +164,7 @@ final class HostFrameQuery {
         Integer process = collect(contents, tree);
         if (process == null || tree == null) return process;
         for (Integer child : tree.members.values()) {
-            if (process.equals(child)) continue;
+            if (tree.size() == 1 || (!tree.forScripts && process.equals(child))) continue;
             tree.key = UUID.randomUUID().toString();
             for (Map.Entry<Object, Integer> entry : tree.members.entrySet()) {
                 if (entry.getKey() == tree.root) continue;

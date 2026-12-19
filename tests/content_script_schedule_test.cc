@@ -3,12 +3,34 @@
 
 #include "engine/extension_apk/content_script_schedule.h"
 #include "engine/extension_apk/network_renderer.h"
+#include "engine/extension_apk/script_frame_tree.h"
 
 #include <cassert>
 #include <map>
 #include <string>
 
 int main() {
+  using Tree = chromorph::ScriptFrameTree;
+  Tree frames(1, "main");
+  assert(!frames.Add(1, 2, 2, "a", "u", "o"));
+  assert(!frames.Add(1, 0, 2, "main", "u", "o"));
+  assert(frames.Add(1, 0, 2, "a", "u", "o"));
+  assert(!frames.Add(1, 0, 2, "b", "u", "o"));
+  assert(!frames.Add(2, 1, 2, "a", "u", "o"));
+  assert(frames.Add(2, 1, 2, "b", "u", "o"));
+  assert(frames.nodes().at(2).parent_document == "a");
+  Tree next_tree(1, "main");
+  assert(next_tree.Add(1, 0, 2, "c", "u", "o"));
+  assert(next_tree.Add(2, 1, 2, "b", "u", "o"));
+  assert(!next_tree.Retains(1, frames.nodes().at(1)));
+  assert(!next_tree.Retains(2, frames.nodes().at(2)));
+  assert(Tree::Matches(2, "b", 2, ""));
+  assert(Tree::Matches(2, "b", -1, "b"));
+  assert(Tree::Matches(2, "b", 2, "b"));
+  assert(!Tree::Matches(2, "b", 1, "b"));
+  assert(!Tree::Matches(2, "b", 2, "a"));
+  assert(!Tree::Matches(2, "b", 0, ""));
+  assert(!Tree::Matches(2, "b", -2, ""));
   struct Document {
     int* owner;
     std::string peer;

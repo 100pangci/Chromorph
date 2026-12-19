@@ -35,6 +35,11 @@ GITILES = "https://chromium.googlesource.com/chromium/src/+/{commit}/{path}?form
 # (patch file, upstream path it edits, expected inserted token)
 CASES = [
     (
+        "patches/chromorph/core/0009-authenticated-child-frame-ports.patch",
+        "extensions/browser/api/messaging/message_service.cc",
+        "remote_frame->frame.parent_document_id.is_empty() ||",
+    ),
+    (
         "patches/chromorph/core/0008-authenticated-user-script-ports.patch",
         "extensions/browser/api/messaging/message_service.cc",
         "source_endpoint.type != MessagingEndpoint::Type::kUserScript)",
@@ -138,8 +143,8 @@ def run_case(root: Path, patch_file: str, upstream_path: str, token: str,
     saved_src = ap.SRC
     ap.SRC = src
     try:
-        prerequisite = None
-        if Path(patch_file).name.startswith("0008-"):
+        prerequisite = user = None
+        if Path(patch_file).name.startswith(("0008-", "0009-")):
             base = REPO_ROOT / "patches/chromorph/core/0005-authenticated-remote-content-ports.patch"
             prerequisite = root / "base.patch"
             prerequisite.write_text(extract_hunk(base.read_text(encoding="utf-8"), upstream_path),
@@ -147,6 +152,11 @@ def run_case(root: Path, patch_file: str, upstream_path: str, token: str,
             if ap.apply_one({"patch": "base.patch"}, prerequisite)["status"] != "applied":
                 cc.error("could not apply remote content port prerequisite")
                 return FAIL
+            if Path(patch_file).name.startswith("0009-"):
+                user = base.with_name("0008-authenticated-user-script-ports.patch")
+                if ap.apply_one({"patch": user.name}, user)["status"] != "applied":
+                    cc.error("could not apply user-script port prerequisite")
+                    return FAIL
         before = target.read_bytes()
         entry = {"patch": "one.patch"}
         probe = ap.probe(entry, hunk_file)
@@ -167,6 +177,9 @@ def run_case(root: Path, patch_file: str, upstream_path: str, token: str,
             return FAIL
         if target.read_bytes() != before:
             cc.error(f"{upstream_path}: revert changed the prerequisite")
+            return FAIL
+        if user and ap.apply_one({"patch": user.name}, user, reverse=True)["status"] != "reverted":
+            cc.error("could not reverse user-script port prerequisite")
             return FAIL
         if prerequisite:
             if ap.apply_one({"patch": "base.patch"}, prerequisite, reverse=True)["status"] != "reverted":

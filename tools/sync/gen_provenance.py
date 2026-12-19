@@ -76,6 +76,8 @@ COMPONENTS = [
         "upstream": [
             "extensions/browser/api/messaging/message_service.cc",
             "extensions/browser/api/messaging/message_service.h",
+            "extensions/browser/extension_api_frame_id_map.h",
+            "extensions/common/user_script.h",
             "extensions/browser/api/messaging/messaging_delegate.h",
             "extensions/browser/api/messaging/message_port.h",
             "extensions/common/api/messaging/messaging_endpoint.h",
@@ -125,6 +127,7 @@ COMPONENTS = [
             "engine/extension_apk/chromorph_content_world.cc",
             "engine/extension_apk/chromorph_content_world.h",
             "engine/extension_apk/content_script_schedule.h",
+            "engine/extension_apk/script_frame_tree.h",
             "engine/extension_apk/network_renderer.h",
             "loader/lsposed/src/main/java/org/cem/loader/cdp/CdpClient.java",
             "engine/extension_apk/chromorph_extensions_browser_client.cc",
@@ -139,6 +142,9 @@ COMPONENTS = [
             "loader/lsposed/src/main/assets/engine/content-transport.js",
         ],
         "notes": [
+            "Patch 0009 validates active primary and child FrameData on the authenticated path. "
+            "Match all_frames with UserScript::MatchesDocument, route explicit recipients with "
+            "the same logical IDs as webNavigation and revoke replaced document ports. "
             "Patch 0008 preserves native user-script endpoints under the same remote-frame ACL. "
             "Select the default USER_SCRIPT world from Chromium registrations only with an active "
             "permission, per-extension toggle and allowed page. Validate the isolated CSP through "

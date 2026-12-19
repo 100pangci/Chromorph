@@ -186,7 +186,8 @@ def production_stack_is_minimal(g: Gates) -> None:
     declared = {entry["patch"] for entry in stack["patches"]}
     for name in ("0006-preserve-script-persistence-on-update.patch",
                  "0007-commit-persistent-script-patterns.patch",
-                 "0008-authenticated-user-script-ports.patch"):
+                 "0008-authenticated-user-script-ports.patch",
+                 "0009-authenticated-child-frame-ports.patch"):
         if "patches/chromorph/core/" + name not in declared:
             problems.append(f"missing production script patch {name}")
     for entry in stack["patches"]:
@@ -490,7 +491,15 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      "*origin != world_->extension->origin()",
                      "!origin->IsSameOriginWith(source_url)",
                      "persistent && !match->tab_ports",
-                     "world->source.frame.document_id ==",
+                     "ScriptFrameTree::Matches(world->source.frame.frame_id,",
+                     "world->source.frame.document_id.ToString(), frame,",
+                     "document.empty() ? std::string() : target.ToString()",
+                     "script->MatchesDocument(url, child)",
+                     "world.source.frame.frame_id > 0) !=",
+                     "it->second.key != String(request, \"scope\")",
+                     "CurrentChild(context, peer, source.frame)",
+                     "node.origin != url::Origin::Create(child_url).Serialize()",
+                     "scope.tree.Retains(frame.frame_id, old.nodes().at(frame.frame_id))",
                      "world->source.frame.tab_id == tab && world->Live(context)",
                      "world.schedule.Claim(", "world->CanMessage() && world->bound",
                      "if (!world.CanMessage() ||", "return target == ExecutionWorld::kIsolated ||",
@@ -527,10 +536,17 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      'live != null && primary.get() == live', 'current < count && current != previous'):
         if required not in history:
             problems.append("missing child navigation identity check " + required)
-    for required in ('document.documentElement!==null', 'lifecycle.ready(commit.element)',
+    for required in ('document.documentElement!==null', 'element = commit.element',
+                     'element = new ContentScriptPlan.Element()', 'owner.children.get(target.row.get("id")) == this',
+                     'target.present(dict(call("Page.getFrameTree"', 'mainContext = defaultContext(origin)',
+                     'HostTabBridge.currentFrames(tabObject.get(), top, frames)',
                      'lifecycle.ready(element)', 'element.remove(wake)'):
         if required not in host:
             problems.append("missing start readiness check " + required)
+    binding = (cc.REPO_ROOT / "loader/lsposed/src/main/assets/engine/content-transport.js").read_text(
+        encoding="utf-8")
+    if "(self !== top) !== child" not in binding:
+        problems.append("transport must confirm the authenticated frame role")
     for path in (LOADER_JAVA / "host").glob("*.java"):
         source = path.read_text(encoding="utf-8")
         for forbidden in ("Page.addScriptToEvaluateOnNewDocument", "Page.setBypassCSP",

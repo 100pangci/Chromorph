@@ -1,0 +1,28 @@
+diff --git a/extensions/browser/api/messaging/message_service.cc b/extensions/browser/api/messaging/message_service.cc
+--- a/extensions/browser/api/messaging/message_service.cc
++++ b/extensions/browser/api/messaging/message_service.cc
+@@ -462,7 +462,23 @@
+        source_endpoint.extension_id != target_extension_id ||
+        !source_url.SchemeIsHTTPOrHTTPS() ||
+        remote_frame->frame.document_id.is_empty() ||
+-       remote_frame->frame.frame_id != ExtensionApiFrameIdMap::kTopFrameId ||
++       remote_frame->frame.document_lifecycle !=
++           api::extension_types::DocumentLifecycle::kActive ||
++       remote_frame->tab.FindBool("incognito").value_or(true) ||
++       (remote_frame->frame.frame_id == ExtensionApiFrameIdMap::kTopFrameId
++            ? (remote_frame->frame.frame_type !=
++                   api::extension_types::FrameType::kOutermostFrame ||
++               remote_frame->frame.parent_frame_id !=
++                   ExtensionApiFrameIdMap::kInvalidFrameId ||
++               !remote_frame->frame.parent_document_id.is_empty())
++            : (remote_frame->frame.frame_id < 1 ||
++               remote_frame->frame.frame_type !=
++                   api::extension_types::FrameType::kSubFrame ||
++               remote_frame->frame.parent_frame_id < 0 ||
++               remote_frame->frame.parent_frame_id == remote_frame->frame.frame_id ||
++               remote_frame->frame.parent_document_id.is_empty() ||
++               remote_frame->frame.parent_document_id ==
++                   remote_frame->frame.document_id)) ||
+        remote_frame->frame.tab_id < 0 ||
+        remote_frame->tab.FindInt("id") != remote_frame->frame.tab_id)) {
+     return;

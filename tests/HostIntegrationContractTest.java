@@ -284,7 +284,7 @@ public final class HostIntegrationContractTest {
     }
 
     private static Map<String, Object> branch(String id, String loader, String parent) {
-        return Map.of("frame", Map.of("id", id, "loaderId", loader,
+        return Map.of("frame", Map.of("id", id, "loaderId", loader, "securityOrigin", "https://example.test",
                 "parentId", parent, "url", "https://example.test/repeated"));
     }
 
@@ -319,6 +319,27 @@ public final class HostIntegrationContractTest {
                     s.prove("out", "nested", fault.equals("split local") ? 7 : 11);
                 List<Object> result = frames.children(s);
                 expect("unverified split tree", "ok", fault);
+                try {
+                    frames.targets(s);
+                    throw new AssertionError("script projection without challenges");
+                } catch (IOException expected) {
+                    // Successful query projection alone cannot authorize execution.
+                }
+                for (String id : List.of("local", "out", "nested", "back")) {
+                    s.challenge(id, "proof-" + id);
+                }
+                var targets = frames.targets(s);
+                expect("OOPIF owner", "out", targets.get(2).owner);
+                expect("exact embedded frame", true, targets.get(2).present(remote));
+                expect("child cannot move", false,
+                        targets.get(2).present(branch("nested", "N", "other")));
+                expect("replacement rejected", false,
+                        targets.get(2).present(branch("nested", "new", "out")));
+                expect("wrong sibling", false,
+                        targets.get(2).present(branch("other", "N", "out")));
+                expect("same logical ID as webNavigation", ((Map<?, ?>) result.get(1)).get("id"),
+                        targets.get(1).row.get("id"));
+                expect("proof remains private", false, targets.get(2).row.containsValue("proof-nested"));
                 for (int i = 0; i < result.size(); ++i) {
                     Map<?, ?> node = (Map<?, ?>) result.get(i);
                     expect("renderer " + i, i == 0 || i == 3 ? 7 : 11, node.get("processId"));
