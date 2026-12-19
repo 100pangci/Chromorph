@@ -431,6 +431,10 @@ jinja_template("chromorph_extension_runtime_manifest") {
 
 android_apk("chromorph_extension_runtime_apk") {
   apk_name = "ChromorphExtensionRuntime"
+  # Use the upstream APK shrinker and generated JNI and manifest keep rules.
+  # Preserve Java names for the native bootstrap and host diagnostics.
+  proguard_enabled = true
+  proguard_enable_obfuscation = false
   android_manifest = chromorph_extension_runtime_manifest
   android_manifest_dep = ":chromorph_extension_runtime_manifest"
 

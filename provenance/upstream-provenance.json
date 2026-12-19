@@ -5,9 +5,9 @@
       "id": "runtime_chromium_version",
       "local": [
         {
-          "bytes": 19873,
+          "bytes": 20085,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "659c2f9c3a10ef1af4707367f64e3077f97b7fbd635278506c85519b059055bd"
+          "sha256": "da48f95cf1b25996c0555c46bfa08d4704a6a3e7c0376d1d44bd870580276903"
         },
         {
           "bytes": 335,
@@ -602,9 +602,9 @@
           "sha256": "4a17ef67c2fc74f072692353b9dcc7d1df09575e950a8bccd0f95c91c83c6a6f"
         },
         {
-          "bytes": 19873,
+          "bytes": 20085,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "659c2f9c3a10ef1af4707367f64e3077f97b7fbd635278506c85519b059055bd"
+          "sha256": "da48f95cf1b25996c0555c46bfa08d4704a6a3e7c0376d1d44bd870580276903"
         }
       ],
       "notes": [
