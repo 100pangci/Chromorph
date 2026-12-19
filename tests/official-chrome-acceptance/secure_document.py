@@ -13,7 +13,7 @@ import run_g7_interaction as interaction
 
 
 class Target:
-    def __init__(self, serial, socket_name):
+    def __init__(self, serial, socket_name, *, observe_network=None):
         self.serial = serial
         self.port = int(cd.adb(serial, ['forward', 'tcp:0', 'localabstract:' + socket_name]).stdout)
         self.host = f'127.0.0.1:{self.port}'
@@ -22,6 +22,7 @@ class Target:
         self.sequence = 0
         self.responses = {}
         self.contexts = {}
+        self.observe_network = observe_network
 
     def connect(self, expected, kind='page'):
         from websockets.sync.client import connect
@@ -51,6 +52,8 @@ class Target:
         self.ws.send(json.dumps(dict(id=self.sequence, method=method, params=params)))
         while True:
             reply = json.loads(self.ws.recv(timeout=12))
+            if self.observe_network and reply.get('method', '').startswith('Network.'):
+                self.observe_network(reply['method'], reply['params'])
             if reply.get('method') == 'Runtime.executionContextCreated':
                 context = reply['params']['context']
                 self.contexts[context['id']] = context

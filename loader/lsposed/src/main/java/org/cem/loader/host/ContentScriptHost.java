@@ -68,6 +68,7 @@ final class ContentScriptHost {
     private int process, sequence;
     private long renewAt;
     private boolean secureRegularTarget;
+    private int networkSamples;
     private final HostFrameTree frameTree = new HostFrameTree();
 
     private static final class World {
@@ -287,6 +288,8 @@ final class ContentScriptHost {
                             + "])return null;Object.defineProperty(globalThis," + claimed
                             + ",{value:true});return v})()", true))) throw new IOException();
             verified = true;
+            Log.d("CEM", "CEM fetch policy offered=" + (networkKey != null)
+                    + " secure=" + secureRegularTarget);
             if (networkKey != null && secureRegularTarget) {
                 try {
                     call("Network.enable", map());
@@ -331,6 +334,7 @@ final class ContentScriptHost {
         if (!(id instanceof String) || ((String) id).isEmpty()) return;
         DocumentRequests active = requests;
         String url = active == null ? null : active.consume(event);
+        boolean trace = networkSamples++ < 4;
         HostTabBridge.CommitInfo document = commit;
         REQUESTS.execute(() -> {
             boolean cancel = false;
@@ -347,9 +351,21 @@ final class ContentScriptHost {
                             document.documentId.equalsIgnoreCase((String) answer.get("documentId")) &&
                             answer.get("sequence") instanceof Number &&
                             ((Number) answer.get("sequence")).longValue() == serial;
+                    if (trace) Log.d("CEM", "CEM fetch policy evaluated cancel=" + cancel);
+                } else if (trace) {
+                    Log.d("CEM", "CEM fetch policy no proof; networkId="
+                            + event.containsKey("networkId") + " pending="
+                            + (active != null && active.observedFetch));
                 }
             } catch (Exception unavailable) {
-                // No policy result can authorize cancellation.
+                if (trace) {
+                    String failure = String.valueOf(unavailable.getMessage());
+                    Log.d("CEM", "CEM fetch policy unavailable: " +
+                            (failure.contains("ambiguous renderer identity") ? "renderer collision"
+                            : failure.contains("hidden request") ? "hidden"
+                            : failure.contains("unverified network request") ? "request"
+                            : unavailable.getClass().getSimpleName()));
+                }
             }
             try {
                 if (cancel && active == requests && verified && live() && document == commit) {

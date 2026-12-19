@@ -10,6 +10,7 @@ import java.util.Map;
 final class DocumentRequests {
     private final String frame, loader, origin;
     private final Map<String, String> pending = new HashMap<>();
+    volatile boolean observedFetch;
 
     DocumentRequests(String frame, String loader, String origin) {
         this.frame = frame;
@@ -52,7 +53,10 @@ final class DocumentRequests {
                 !(event.get("initiator") instanceof Map) ||
                 !"script".equals(((Map<?, ?>) event.get("initiator")).get("type"))) return;
         String url = resource(event.get("request"));
-        if (url != null) pending.put((String) id, url);
+        if (url != null) {
+            pending.put((String) id, url);
+            observedFetch = true;
+        }
     }
 
     void finished(Map<String, Object> event) {
