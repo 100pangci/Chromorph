@@ -364,6 +364,12 @@ def host_access_queries(g: Gates) -> None:
         if required not in manager:
             problems.append("missing options caller check " + required)
     for required in ("OptionsPageInfo::GetOptionsPage(extension)",
+                     "frame_filter_ && item.frame_id != *frame_filter_",
+                     "document_filter_ && item.document_id != *document_filter_",
+                     'row->FindInt("id") != frame_tab_',
+                     "registry->enabled_extensions().GetByID(extension()->id()) != extension()",
+                     "parents.contains(id) || !parents.contains(parent)",
+                     "!seen.insert(doc.ToString()).second",
                      'position >= 0 && row->FindInt("index") != position',
                      'window >= 0 && row->FindInt("windowId") != window',
                      "!IsExtensionPage(*owner, url)", "context->IsOffTheRecord()",

@@ -56,6 +56,7 @@ namespace {
 namespace tabs = extensions::api::tabs;
 namespace windows = extensions::api::windows;
 namespace frames = extensions::api::web_navigation::GetAllFrames;
+namespace one_frame = extensions::api::web_navigation::GetFrame;
 namespace types = extensions::api::extension_types;
 using Reply = base::OnceCallback<void(const std::string&)>;
 using Pending = std::map<int64_t, Reply>;
@@ -294,18 +295,46 @@ class HostSnapshotFunction : public ExtensionFunction {
   ResponseAction QueryFrames() {
     auto params = frames::Params::Create(args());
     EXTENSION_FUNCTION_VALIDATE(params);
+    return RequestFrameTree(params->details.tab_id);
+  }
+
+  ResponseAction QueryFrame() {
+    auto params = one_frame::Params::Create(args());
+    EXTENSION_FUNCTION_VALIDATE(params);
+    const auto& details = params->details;
+    if (details.document_id) {
+      const auto document = extensions::ExtensionApiFrameIdMap::DocumentIdFromString(
+          *details.document_id);
+      if (!document) {
+        return RespondNow(Error("Invalid documentId."));
+      }
+      // The host only attests a tree for a specific regular tab. Never
+      // substitute the active tab for a global document lookup.
+      if (!details.tab_id) {
+        return RespondNow(Error("Global document lookup unavailable."));
+      }
+      document_filter_ = document.ToString();
+    } else if (!details.tab_id || !details.frame_id) {
+      return RespondNow(Error(
+          "Either documentId or both tabId and frameId must be specified."));
+    }
+    frame_filter_ = details.frame_id;
+    return RequestFrameTree(*details.tab_id);
+  }
+
+ private:
+  ResponseAction RequestFrameTree(int tab_id) {
     if (!extension() || !extension()->permissions_data()->HasAPIPermission(
                             extensions::mojom::APIPermissionID::kWebNavigation)) {
       return RespondNow(Error("Missing webNavigation permission."));
     }
-    frame_tab_ = params->details.tab_id;
+    frame_tab_ = tab_id;
     if (frame_tab_ < 0) {
       return RespondNow(WithArguments(base::Value()));
     }
     return Request();
   }
 
- private:
   ResponseAction Request() {
     const int64_t id = NextQuery();
     if (Queries().size() >= 32 ||
@@ -370,7 +399,9 @@ class HostSnapshotFunction : public ExtensionFunction {
           (permissions->HasAPIPermission(extensions::mojom::APIPermissionID::kTab) ||
            permissions->HasHostPermission(url) || extension()->origin().IsSameOriginWith(url));
       if (frame_tab_ >= 0) {
-        if (!visible || !url.SchemeIsHTTPOrHTTPS() || row->FindInt("id") != frame_tab_) {
+        if (!permissions->HasAPIPermission(extensions::mojom::APIPermissionID::kWebNavigation) ||
+            !visible || !url.SchemeIsHTTPOrHTTPS() || url.has_username() ||
+            url.has_password() || row->FindInt("id") != frame_tab_) {
           Respond(Error("Frame access unavailable for this tab."));
           return;
         }
@@ -526,6 +557,29 @@ class HostSnapshotFunction : public ExtensionFunction {
         parents.emplace(id, sub.document_id);
       }
     }
+    // Match only after validating every parent, document and URL in the
+    // authenticated snapshot. An old document cannot select a new occupant
+    // of the same frame. processId is deprecated and ignored by Chromium.
+    if (frame_filter_ || document_filter_) {
+      for (const auto& item : result) {
+        if ((frame_filter_ && item.frame_id != *frame_filter_) ||
+            (document_filter_ && item.document_id != *document_filter_)) {
+          continue;
+        }
+        one_frame::Results::Details details;
+        details.url = item.url;
+        details.error_occurred = item.error_occurred;
+        details.parent_frame_id = item.parent_frame_id;
+        details.document_id = item.document_id;
+        details.parent_document_id = item.parent_document_id;
+        details.frame_type = item.frame_type;
+        details.document_lifecycle = item.document_lifecycle;
+        Respond(ArgumentList(one_frame::Results::Create(details)));
+        return;
+      }
+      Respond(WithArguments(base::Value()));
+      return;
+    }
     Respond(ArgumentList(frames::Results::Create(result)));
   }
 
@@ -537,6 +591,8 @@ class HostSnapshotFunction : public ExtensionFunction {
   bool return_window_ = false;
   bool populate_ = false;
   int frame_tab_ = -1;
+  std::optional<int> frame_filter_;
+  std::optional<std::string> document_filter_;
   int requested_tab_ = -1;
   int current_tab_ = -1;
 };
@@ -650,6 +706,15 @@ class ChromorphWindowsGetLastFocusedFunction final : public HostSnapshotFunction
   ~ChromorphWindowsGetLastFocusedFunction() override = default;
 };
 
+class ChromorphGetFrameFunction final : public HostSnapshotFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("webNavigation.getFrame", WEBNAVIGATION_GETFRAME)
+  ResponseAction Run() override { return QueryFrame(); }
+
+ private:
+  ~ChromorphGetFrameFunction() override = default;
+};
+
 class ChromorphGetAllFramesFunction final : public HostSnapshotFunction {
  public:
   DECLARE_EXTENSION_FUNCTION("webNavigation.getAllFrames", WEBNAVIGATION_GETALLFRAMES)
@@ -688,6 +753,7 @@ void RegisterTabsQuery(ExtensionFunctionRegistry* registry) {
   registry->RegisterFunction<ChromorphWindowsGetCurrentFunction>();
   registry->RegisterFunction<ChromorphWindowsGetLastFocusedFunction>();
   registry->RegisterFunction<ChromorphGetAllFramesFunction>();
+  registry->RegisterFunction<ChromorphGetFrameFunction>();
 }
 
 void CompleteTabsQuery(int64_t request_id, const std::string& result) {

@@ -16,6 +16,7 @@
       "name": "Chromium",
       "role": "engine-source",
       "phase9_references": [
+        "chrome/browser/extensions/api/web_navigation/web_navigation_api.cc",
         "chrome/android/java/src/org/chromium/chrome/browser/tabmodel/ChromeTabCreator.java",
         "chrome/common/scoped_chrome_extensions_client.cc",
         "extensions/common/extensions_client.cc",

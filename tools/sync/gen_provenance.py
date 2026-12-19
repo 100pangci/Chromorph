@@ -255,6 +255,8 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
         ],
         "notes": [
+            "Project webNavigation.getFrame from the same verified tree as getAllFrames, "
+            "requiring an explicit tab and matching every supplied frame and document ID.",
             "Limit explicit insertion to ChromeTabCreator's immediate successor of "
             "the verified active parent. Check placement before and after creation.",
             "Resolve runtime and management options URLs from OptionsPageInfo, sharing "

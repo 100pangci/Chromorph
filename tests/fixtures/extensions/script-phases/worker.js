@@ -1,5 +1,56 @@
 const id = 'phase-check';
 const ids = [id, 'temporary', 'explicit'];
+
+async function checkFrames(sender, previous, nested) {
+  const tabId = sender.tab.id;
+  const all = await chrome.webNavigation.getAllFrames({tabId});
+  const frame = filter => chrome.webNavigation.getFrame({tabId, ...filter});
+  const root = all.find(f => f.frameId === 0);
+  if (!root || root.documentId !== sender.documentId || root.parentFrameId !== -1 ||
+      root.url !== sender.url || root.frameType !== 'outermost_frame' ||
+      new Set(all.map(f => f.documentId)).size !== all.length ||
+      new Set(all.map(f => f.frameId)).size !== all.length) {
+    throw new RangeError('root');
+  }
+  for (const f of all) {
+    const details = await frame({frameId: f.frameId, documentId: f.documentId});
+    if (!details || details.url !== f.url || details.documentId !== f.documentId ||
+        details.documentLifecycle !== 'active' || details.errorOccurred ||
+        details.frameType !== f.frameType || details.parentFrameId !== f.parentFrameId ||
+        details.parentDocumentId !== f.parentDocumentId || 'processId' in details ||
+        'frameId' in details) throw new TypeError('frame projection');
+    if (f !== root && (f.frameType !== 'sub_frame' || !all.some(parent =>
+        parent.frameId === f.parentFrameId && parent.documentId === f.parentDocumentId))) {
+      throw new TypeError('parent');
+    }
+  }
+  if ((await frame({frameId: 0})).documentId !== root.documentId ||
+      (await frame({documentId: root.documentId})).parentFrameId !== -1) {
+    throw new RangeError('selector');
+  }
+  let old = null;
+  if (previous && previous.tab === tabId && previous.doc !== root.documentId) {
+    old = await frame({frameId: 0, documentId: previous.doc}) === null;
+    if (!old) throw new RangeError('stale document');
+  }
+  if (nested) {
+    const twins = all.filter(f => f.parentFrameId === 0 && f.url.endsWith('/child.html'));
+    if (all.length !== 6 || twins.length !== 2 || twins[0].url !== twins[1].url ||
+        !all.some(f => f.parentFrameId === 0 && f.url === 'about:blank') ||
+        !twins.every(t => all.some(f => f.parentFrameId === t.frameId &&
+            f.url === 'about:srcdoc' && f.parentDocumentId === t.documentId)) ||
+        await frame({frameId: twins[0].frameId, documentId: twins[1].documentId}) !== null) {
+      throw new RangeError('siblings');
+    }
+    for (const query of [{documentId: 'bad'}, {}]) {
+      let rejected = false;
+      try { await frame(query); } catch { rejected = true; }
+      if (!rejected) throw new RangeError('invalid filter');
+    }
+  }
+  return {count: all.length, nested, old};
+}
+
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id || sender.frameId !== 0 ||
       !sender.documentId || !Number.isInteger(sender.tab?.id) ||
@@ -7,6 +58,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   (async () => {
     const command = message.command;
     const previous = (await chrome.storage.local.get('last')).last;
+    const frames = await checkFrames(sender, previous, command === 'read');
     let stale = null;
     if (previous && previous.tab === sender.tab.id && previous.doc !== sender.documentId) {
       try {
@@ -55,7 +107,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     } catch {
       rejected = true;
     }
-    reply({id: sender.id, ...current, stale, persisted,
+    reply({id: sender.id, ...current, stale, persisted, frames,
       files: entries.filter(s => s.id === id).map(entry => entry.js),
       policy: {incognito, file, rejected, snapshot: same.id === win.id &&
         same.type === 'normal' && !('tabs' in same)}});

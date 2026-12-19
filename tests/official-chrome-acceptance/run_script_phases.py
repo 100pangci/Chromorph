@@ -75,6 +75,11 @@ def site(serial):
                 self.send_error(404)
                 return
             data, mime = PAGE, 'text/html'
+            if self.path == prefix + 'read':
+                data += (b'<iframe src="child.html"></iframe><iframe src="child.html"></iframe>'
+                         b'<iframe src="about:blank"></iframe>')
+            if self.path == prefix + 'child.html':
+                data = b'<!doctype html><iframe srcdoc="nested"></iframe>'
             if self.path.endswith('barrier.js'):
                 dom.wait(25)
                 data, mime = b'/* deferred subresource */', 'text/javascript'
@@ -258,6 +263,10 @@ class PhaseTrial(Trial):
         sample['policy'] = result.get('policy')
         if sample['policy'] != dict(incognito=False, file=False, rejected=True, snapshot=True):
             raise cd.ProbeError('unexpected policy or window response')
+        nested = action in ('read', 'reload')
+        sample['frames'] = result.get('frames')
+        if sample['frames'] != dict(count=6 if nested else 1, nested=nested, old=result['stale']):
+            raise cd.ProbeError('frame identity or stale document mismatch')
         self.seen.add(result['doc'])
         self.previous = result
         sample.update(new_document=True, old_document_rejected=result['stale'],

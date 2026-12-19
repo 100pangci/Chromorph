@@ -588,9 +588,9 @@
       "id": "host_tabs_query",
       "local": [
         {
-          "bytes": 29250,
+          "bytes": 31983,
           "path": "engine/extension_apk/chromorph_tabs_query.cc",
-          "sha256": "61beceae392e93864e581d1f2658c9449fcf3ed7eea3ded34f77656f4c4c9db1"
+          "sha256": "c2986d6c7e6e94ba61647f4ca11389bc58a62f2819b6eef0fcdc6e90dcd63997"
         },
         {
           "bytes": 1624,
@@ -694,6 +694,7 @@
         }
       ],
       "notes": [
+        "Project webNavigation.getFrame from the same verified tree as getAllFrames, requiring an explicit tab and matching every supplied frame and document ID.",
         "Limit explicit insertion to ChromeTabCreator's immediate successor of the verified active parent. Check placement before and after creation.",
         "Resolve runtime and management options URLs from OptionsPageInfo, sharing the authenticated Android host document ticket with tabs.create. Adapt the module access queries with enabled-instance checks. Use native AllowFileAccess and IsIncognitoEnabled. Filter get/getAll results only after verifying the single host window and scrubbing its tab data. Use generated tabs.get, tabs.create, tabs.query and windows parameters, URLPatternSet and PermissionsData. Match the ENABLE_EXTENSIONS guard in MatchesTab for the three TabLifecycleUnitExternal predicates. Allow only the caller's own foreground document in a new regular tab. Bind a one-use ticket to the authenticated host and TabCreator result. Restrict navigation and resolve tabs.getCurrent with the bound WebContents, enabled extension instance and a fresh host tab snapshot. Replace browser-window enumeration with a fresh authenticated Android TabModel read. Only one unambiguous regular window is supported. Require a verified single-process RenderFrameHost tree for webNavigation, resolve child edges via the authenticated primary document's Page.getFrameTree and use an opaque document token scoped to the host commit, never a native pointer."
       ],

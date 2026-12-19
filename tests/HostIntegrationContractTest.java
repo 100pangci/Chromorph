@@ -168,6 +168,18 @@ public final class HostIntegrationContractTest {
                 first.get("document").equals(second.get("document")));
         Map<?, ?> again = (Map<?, ?>) frames.children(tree(List.of(child)), "main", "commit", 2).get(0);
         expect("stable aliases", first, again);
+        var nested = Map.<String, Object>of("frame", child.get("frame"),
+                "childFrames", List.of(branch("inner", "nested", "a")));
+        List<Object> moved = frames.children(tree(List.of(sibling, nested)), "main", "commit", 4);
+        expect("sibling identity after reorder", second, moved.get(0));
+        expect("parent identity after reorder", first, moved.get(1));
+        expect("nested frame references actual parent", first.get("id"),
+                ((Map<?, ?>) moved.get(2)).get("parent"));
+        var other = new HostFrameTree().children(tree(List.of(nested)), "main", "commit", 3);
+        expect("no document replay across host instances", false,
+                first.get("document").equals(((Map<?, ?>) other.get(0)).get("document")));
+        expect("no sibling alias across host instances", false,
+                first.get("id").equals(((Map<?, ?>) other.get(0)).get("id")));
         Map<?, ?> reloaded = (Map<?, ?>) frames.children(
                 tree(List.of(branch("a", "document3", "main"))), "main", "commit", 2).get(0);
         expect("frame survives reload", first.get("id"), reloaded.get("id"));
