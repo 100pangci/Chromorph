@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
+import re
 from pathlib import Path
 import secrets
 import subprocess
@@ -510,6 +511,14 @@ class LifecycleTrial(PhaseTrial):
         # crash dump. Only exercise it in our own single-frame isolated site.
         self.go('life-renderer')
         first = self.read_page('before_exit', 'life-renderer')
+        old_pid, fresh, first_proof = self.replace_renderer(first, 'rebuilt')
+        next_pid, _, second_proof = self.replace_renderer(fresh, 'rebuilt_again')
+        self.report['renderer'] = dict(distinct_android_renderers=old_pid != next_pid,
+                                       cycles=[first_proof, second_proof])
+        if old_pid == next_pid:
+            raise cd.ProbeError('renderer PID unexpectedly reused')
+
+    def replace_renderer(self, first, label):
         target = self.target
         origin = self.base.split('/chromorph-phase9/')[0]
         with target.http.open(f'http://{target.host}/json/list', timeout=5) as response:
@@ -525,6 +534,17 @@ class LifecycleTrial(PhaseTrial):
         before = cd.adb(self.serial, ['shell', 'pidof', cd.CHROME_PACKAGE]).stdout.strip()
         if not before.isdecimal():
             raise cd.ProbeError('missing host process')
+        isolate = target.call('Runtime.getIsolateId')['id']
+
+        def exits():
+            # Only extract the PID from Chromium's intentional test URL
+            # termination record. Never persist logs, PIDs or isolate IDs.
+            log = cd.adb(self.serial, ['logcat', '-d', '-v', 'brief', '-s', 'chromium:E']).stdout
+            return re.findall(r'E/chromium\(\s*(\d+)\): [^\n]*chrome_debug_urls.cc:\d+\] '
+                              'Intentionally terminating current process because user navigated '
+                              'to chrome://kill/', log)
+
+        previous = exits()
         target.call('Inspector.enable')
         target.sequence += 1
         target.ws.send(json.dumps(dict(id=target.sequence, method='Page.navigate',
@@ -538,18 +558,27 @@ class LifecycleTrial(PhaseTrial):
                 raise cd.ProbeError('renderer termination unavailable')
         else:
             raise cd.ProbeError('renderer exit not observed')
-        self.report['renderer'] = dict(exit_event=True, isolated_single_frame_origin=True)
+        ended = exits()
+        if not ended or ended[-1] in previous or ended[-1] == before:
+            raise cd.ProbeError('missing distinct renderer termination evidence')
+        gone = ended[-1]
+        if gone in cd.adb(self.serial, ['shell', 'ps', '-A', '-o', 'PID']).stdout.split():
+            raise cd.ProbeError('renderer has not exited')
         self.go('life-renderer', reload=True)
-        fresh = self.read_page('rebuilt', 'life-renderer')
-        self.report['renderer'].update(
+        fresh = self.read_page(label, 'life-renderer')
+        proof = dict(exit_event=True, android_process_gone=True, isolated_single_frame_origin=True,
+            new_isolate=isolate != target.call('Runtime.getIsolateId')['id'],
             host_preserved=before == cd.adb(self.serial, ['shell', 'pidof', cd.CHROME_PACKAGE]).stdout.strip(),
             same_tab=first['reply']['tab'] == fresh['reply']['tab'],
-            new_process=first['reply']['process'] != fresh['reply']['process'],
             new_document=first['reply']['doc'] != fresh['reply']['doc'],
             new_loader=first['loader'] != fresh['loader'],
             executed_once=fresh['starts'] == 1 and fresh['reply'].get('ok') is True)
-        if not all(self.report['renderer'].values()):
+        if not all(proof.values()):
             raise cd.ProbeError('renderer replacement not proven')
+        # webNavigation exposes a RenderProcessHost ID. The host can
+        # survive an OS child exit and be reused on reload.
+        proof['render_process_host_reused'] = first['reply']['process'] == fresh['reply']['process']
+        return gone, fresh, proof
 
     def measure(self):
         self.report['lifecycle'] = {}
