@@ -15,11 +15,18 @@ import cem_device as cd
 import run_g7_navigation as nav
 import run_g7_interaction as interaction
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'fixtures' / 'crx'))
-import build_crx3 as crx
+def fixture_crx():
+    """Load the signing dependency only when generating a disposable fixture."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'fixtures' / 'crx'))
+    try:
+        import build_crx3
+        return build_crx3
+    finally:
+        sys.path.pop(0)
 
 
 def packages(directory):
+    crx = fixture_crx()
     key = crx.rsa.generate_private_key(public_exponent=65537, key_size=2048)
     spki = key.public_key().public_bytes(crx.serialization.Encoding.DER,
                                         crx.serialization.PublicFormat.SubjectPublicKeyInfo)
@@ -274,6 +281,7 @@ class Trial:
 
 class RejectionTrial(Trial):
     def prepare(self, directory):
+        crx = fixture_crx()
         extension_id, paths = packages(directory)
         public_key, signature, signed, archive = crx.parse_crx(paths['1.0'].read_bytes())
         bad = signature[:-1] + bytes([signature[-1] ^ 1])

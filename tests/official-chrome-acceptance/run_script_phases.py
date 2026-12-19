@@ -18,7 +18,7 @@ import threading
 import time
 
 import cem_device as cd
-from run_package_ui import Trial, crx, interaction
+from run_package_ui import Trial, fixture_crx, interaction
 from secure_document import Target
 
 SOURCE = cd.REPO_ROOT / 'tests/fixtures/extensions/script-phases'
@@ -122,7 +122,7 @@ class PhaseTrial(Trial):
     source = SOURCE
 
     def prepare(self, directory):
-        meta = crx.build(self.source, directory)
+        meta = fixture_crx().build(self.source, directory)
         path = directory / ('Chromorph-' + secrets.token_hex(5) + '.crx')
         (directory / meta['crx']['file']).rename(path)
         return meta['extension']['id'], {'1.0': path}

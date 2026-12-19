@@ -17,14 +17,14 @@ import time
 
 import cem_device as cd
 import run_crx_package as package
-from run_package_ui import Trial, crx, interaction
+from run_package_ui import Trial, fixture_crx, interaction
 from run_script_phases import identity
 
 
 class PolicyTrial(Trial):
     def prepare(self, directory):
         source = cd.REPO_ROOT / 'tests/fixtures/extensions/user-script-policy'
-        meta = crx.build(source, directory)
+        meta = fixture_crx().build(source, directory)
         path = directory / ('Chromorph-' + secrets.token_hex(5) + '.crx')
         (directory / meta['crx']['file']).rename(path)
         return meta['extension']['id'], {'1.0': path}
