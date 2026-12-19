@@ -35,8 +35,8 @@ Blink 的检查器世界沿用文档安全来源。Runtime 用 Chromium CSP 解�
 | permissions、host_permissions、activeTab、无痕隔离 | 已实现但部分兼容 | 菜单的三态决策与脚本路径有差异，缺少可靠的临时授权时拒绝 |
 | tabs、windows、webNavigation | 已实现但部分兼容 | 普通窗口、有限查询、前台自有标签与事件子集，需补全真实字段和导航事件 |
 | contextMenus | 需要结构性重构 | MenuManager 与宿主 Android 菜单委派，不能引入浏览器产品目标 |
-| DNR 静态 block、allow、redirect | 已实现但部分兼容 | G5 和 M8 只验证 loopback，当前按扩展取首个动作 |
-| 动态和会话规则、modifyHeaders、多扩展仲裁、公网 HTTP(S) 与网络服务恢复 | 需要结构性重构 | 需真实请求、响应、发起源、tab、frame 和 RulesetManager 全局决策，不能扩大现有 Fetch 匹配范围代替 |
+| DNR 静态 block、allow、redirect | 已实现但部分兼容 | 回环 HTTP 保留单扩展夹具路径。公网 HTTPS GET Fetch 走 RulesetManager，仅验证原包启停下的请求取消 |
+| 动态和会话规则、modifyHeaders、多扩展仲裁、网络服务恢复 | 需要结构性重构 | 回环 HTTP 有动态及会话规则对照。公网缺少这些动作的逐项证据、响应阶段以及争用规则的真实对照 |
 | CWS 页面与授权、自动更新及权限提升后的回滚 | 当前技术条件下无法可靠支持 | webstorePrivate 显式拒绝，缺可信服务、安装来源与更新后端，保留本地签名路径 |
 
 ## 执行顺序与安全边界
@@ -117,6 +117,18 @@ TargetHandler::GetBrowserContexts 提供 defaultBrowserContextId。缺失、非�
 | 重新启用 | 7 | 4 | 3 |
 
 [复测](../../artifacts/official-chrome-phase9-network.json)覆盖单扩展、已挂接目标、回环 HTTP、静态 block 与更高优先级 allow、脚本、图片、CSS、fetch 和 XHR。普通浏览流量未扩大。还需真实请求来源、tab 与 frame、响应阶段和网络服务生命周期，以及上游 RulesetManager 的多扩展仲裁。当前单扩展 CompositeMatcher 逐个求值并使用首个动作，不能外推至公网、重定向、modifyHeaders、首个主文档请求或原版广告过滤。
+
+### 公网 HTTPS GET Fetch
+
+生产路径使用独立的主文档会话。Chrome 必须提供普通浏览上下文、真实 tab、window、主框架进程号、文档 ID 和可信提交。宿主复核隔离世界挑战、唯一上下文、主框架、loader、HTTPS 来源和 Secure 状态。仅在已启用扩展拥有 DNR 权限时，Runtime 才发放绑定 Binder 会话和文档的短期凭据。页面和脚本均拿不到该凭据。无痕、无法判定上下文、文档变化、过期和跨会话请求不能取得取消权。
+
+Chrome 与 Runtime 的 child ID 分配器互相独立。[早期试验](../../artifacts/official-chrome-phase9-https-order.json)发现相同的进程编号可指向另一端的本地 renderer。Runtime 现在通过 Chromium 的 `ChildProcessHost::GenerateChildProcessUniqueId` 分配宿主映射编号。只有相同 BrowserContext、鉴权会话和真实进程号的存活文档可以共用它。请求仍须匹配原始进程号、来源、递增序列和文档凭据。拒绝映射到本地 RenderProcessHost，不合成本地帧路由。
+
+宿主用同一目标会话的 `Network.requestWillBeSent.requestId` 和 `Fetch.requestPaused.networkId` 关联两份事件，要求相同主框架、文档 loader、脚本发起的 Fetch、GET 与同一无重定向 HTTPS 资源。发起源取自挑战核验后的主框架，出现 Origin 头时必须一致。只保存核对所需字段。拒绝响应阶段、请求体、重复事件、异源头、iframe 和过期文档。两个事件可以倒序到达，300 ms 只限制等候证据的时长。每份文档最多保留 128 项，策略队列最多排队 16 项。证据不足、过载、IPC 失败时原样放行，浏览器不依赖运行时持续在线。
+
+Runtime 将真实发起源、URL、请求种类与 frame data 交给 `WebRequestPermissions::HideRequest` 和 `RulesetManager::EvaluateBeforeRequest`。只执行唯一且仍有权限的已启用扩展获胜的 block 或 collapse。返回时再次核对序列、文档、会话与请求是否有效，由 Chrome 的 Fetch 通道取消请求。Chromium 的 DevToolsURLLoaderInterceptor 为此路径附加 kInspector，驱动要求对应的错误和原因且没有响应。此处没有移植 Network Service，不能支持首段脚本前请求、导航、普通 XHR、重定向、响应修改或完整 webRequest 事件。
+
+复现时在隔离测试配置里用原版编辑器保存[输入脚本](../../tests/official-chrome-acceptance/phase9-network-input.user.js)，通过生产菜单安装签名包。运行 `python tests/official-chrome-acceptance/run_public_fetch.py --crx-directory <以扩展ID命名的原包目录> --state enabled --out <报告>`。安装前可测 `absent`。使用测试输入服务时，可分别指定 `--toggle --state disabled` 和 `--toggle --state enabled`。驱动通过原生管理页开关、冷启动、刷新并点击按钮，读取 Chrome 的网络事件。脚本不执行下载内容。对照见[首次失败](../../artifacts/official-chrome-phase9-https-initial.json)与[启停复测](../../artifacts/official-chrome-phase9-https-fetch.json)。
 
 ## 9.6 商店服务边界
 

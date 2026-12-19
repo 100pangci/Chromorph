@@ -12,6 +12,10 @@
 
 [原包 GM 实测](../artifacts/official-chrome-phase9-gm.json)使用独立测试配置。完成生产菜单安装、用户授权、弹窗进入原版编辑器、新建和编辑。受控主文档在冷启动、刷新、双进程重启后分别读回 GM 计数 3、4、5 并递增。普通页面的跨源读取均失败，`GM_xmlhttpRequest` 读到的 example.com 正文与 Chrome 同址 TLS 1.3 直访的 577 字节正文逐次相同。SPA 导航未重复执行，带显式端口的排除页在 3 秒内未出现标记。两端口明文回环请求失败。尚未通过强制 content 注入、子框架和精确 run-at 验收。
 
+### uBlock Origin Lite 2026.1218.1630
+
+[冷启动及开关对照](../artifacts/official-chrome-phase9-https-fetch.json)使用生产菜单安装的原包。普通 HTTPS 主文档完成身份验证后，用户点击按钮发起跨站 GET Fetch，读取资源但不执行返回内容。未安装与停用时 Cloudflare 的 beacon 资源均返回 TLS 1.3、200 和 10,474 字节。启用与再次启用时，Chrome 均记录 `net::ERR_BLOCKED_BY_CLIENT.Inspector` 且没有响应。四轮同源对照均为 200。另一分析资源在未安装时也报错，未计入拦截。此处只确认这条请求的启停效果，未确认具体命中规则、页面首批资源、标签并发、主框架导航、XHR、响应头修改或全部规则集。
+
 ### Phase 9 四款同启用
 
 [签名安装与编辑器](../artifacts/official-chrome-phase9-production.json)、[原版弹窗入口](../artifacts/official-chrome-phase9-tabs.json)及[四款冷启动共存](../artifacts/official-chrome-phase9-frames.json)分属不同双包。保留配置的临时副本经菜单安装另外两个原包。四款冷启动后均启用，两个 IANA TLS 1.3 文档都观测到 Stylus、Dark Reader、uBlock Origin Lite 三个隔离世界。可归因的页面效果为 7px 字距和动态暗色主题。Violentmonkey 与 uBlock Origin Lite 的原版弹窗有可操作节点。尚无四款核心功能同时成立的证据。
@@ -231,7 +235,7 @@ python tests/official-chrome-acceptance/run_isolated_messaging.py \
 | 4 | Violentmonkey 2.50.0 | ✅ | ✅ | 部分核实 | 弹窗、编辑器与主文档用户脚本 | 部分兼容 | [创建与删除](../artifacts/official-chrome-phase9-production.json)、[主文档执行、GM 存储与 HTTPS 读取](../artifacts/official-chrome-phase9-gm.json)。实际晚于 load，尚无原生时序保证 |
 | 4b | Tampermonkey | ❌ | ❌ | ❌ | ❌ | ❌ | 待独立交叉验证 |
 | 5 | AdGuard | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收；DNR PoC 只证明机制，不证明该扩展 |
-| 6 | uBlock Origin Lite 2026.1218.1630 | ✅ | ✅ | 规则集未确认 | 弹窗与隔离世界 | ❌ | [四包共存及 HTTPS 观测](../artifacts/official-chrome-phase9-frames.json)，无公网请求启停对照，不能据此判定过滤有效 |
+| 6 | uBlock Origin Lite 2026.1218.1630 | ✅ | ✅ | 部分核实 | 弹窗与公网 GET Fetch 过滤 | 部分兼容 | [未安装、启用、停用、重新启用实测](../artifacts/official-chrome-phase9-https-fetch.json)。已确认响应前取消，其他请求类型仍待验证 |
 | 7 | Bitwarden | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收 |
 
 截至 2026-12-19，Stylus、Dark Reader 和 Violentmonkey 均限于各自行内范围，四款原包核心功能同时成立仍待验证。Tampermonkey、AdGuard 和 Bitwarden 尚未独立验证。

@@ -16,6 +16,7 @@
 
 | 生产代码 | 限定结果 | 证据 |
 | --- | --- | --- |
+| `28954df` | uBlock Origin Lite 2026.1218.1630 与 Violentmonkey 2.50.0 同启用。公网 HTTPS GET Fetch 在未安装和停用时收到 10,474 字节，启用与重新启用时在响应前取消。四轮正常对照均为 TLS 1.3 和 200 | [冷启动及开关对照](../artifacts/official-chrome-phase9-https-fetch.json)、[首次失败](../artifacts/official-chrome-phase9-https-initial.json)、[进程号碰撞和事件缺失](../artifacts/official-chrome-phase9-https-order.json) |
 | `c8d6d37` | Violentmonkey 2.50.0 原包编辑器保存脚本，3 个主文档各执行一次，GM 计数 3→4→5→6，3 次 HTTPS 正文与 Chrome 直访哈希相同。观察到脚本晚于 load，明文回环对照失败 | [原包 GM 复测](../artifacts/official-chrome-phase9-gm.json) |
 | `375f112` | 修复更新时省略持久标志后丢失注册。冷启动、停用再启用与注销后验证实际执行 | [生命周期](../artifacts/official-chrome-phase9-lifecycle.json) |
 | `53ffd97` | 真实用户脚本开关和注册夹具，原版编辑器写入、重读、删除。两个匹配文档未出现用户脚本效果。签名安装、拒绝、更新提权及撤销回归 | [生产试验](../artifacts/official-chrome-phase9-production.json) |
@@ -25,7 +26,7 @@
 | `c33124a` | 同扩展 Worker 与主框架双向端口，九个文档共 36 次往返、五次旧文档消息拒绝。另有两次 DNR 失败对照 | [消息与失败对照](../artifacts/official-chrome-phase9-ports.json) |
 | `754e57f` | DNR 默认上下文、目标会话和 COLLAPSE 网络取消。受控 HTTP 共 42 次请求，取消 18 次，服务端记录 24 次到达 | [生产双包与网络对照](../artifacts/official-chrome-phase9-network.json) |
 
-当前所有计时样本中，网页首段脚本都早于隔离脚本。未验证账号同步、无痕全链路、跨进程框架、BFCache、完整 Binder 故障恢复及公网网络拦截。历史版本上的回归项不能自动移用于本轮代码。
+当前所有计时样本中，网页首段脚本都早于隔离脚本。未验证账号同步、无痕全链路、跨进程框架、BFCache、完整 Binder 故障恢复及全类型公网网络拦截。历史版本上的回归项不能自动移用于本轮代码。
 
 ## 2026-12-19　Phase 9.1 主框架脚本
 

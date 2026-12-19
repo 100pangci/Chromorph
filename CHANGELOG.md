@@ -7,6 +7,11 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-19　Phase 9 公网 HTTPS
+
+- 通过 Chromium 原生 RulesetManager 对已验证普通主文档的 HTTPS GET Fetch 判定，宿主仅执行阻止动作。改用独立的宿主渲染进程映射，支持两种请求事件顺序，拒绝重复、重定向和失效文档。
+- uBlock Origin Lite 签名原包通过[公网请求启停对照](artifacts/official-chrome-phase9-https-fetch.json)。主文档及页面早期请求、响应修改、其他资源类别仍未验收。
+
 ### 2026-12-19　Phase 9 用户脚本与 GM
 
 - 接入默认 USER_SCRIPT 注册、上游授权与原生消息发送方类型。官方 Chrome 真机已验证 Violentmonkey 原包的主文档脚本、GM 存储、HTTPS 读取、刷新和冷启动。精确时序、子框架以及明文回环跨源读取仍有缺口。
