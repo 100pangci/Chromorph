@@ -154,7 +154,10 @@
   if (!globalThis.chrome) Object.defineProperty(globalThis, 'chrome', {value: {}});
   Object.defineProperty(chrome, 'runtime', {value: runtime});
   Object.defineProperty(globalThis, endpoint, {value: exchange});
-  addEventListener('pagehide', () => {
+  let frozen = false;
+  addEventListener('pagehide', event => {
+    if (!event.isTrusted) return;
+    frozen = event.persisted && !child && !user;
     live = false;
     for (const p of promises.values()) p.reject(new Error('Document unloaded'));
     for (const channel of ports.values())
@@ -162,8 +165,17 @@
     queue.length = 0;
     promises.clear();
     ports.clear();
-    listeners.clear();
-    connections.clear();
-  }, {once: true});
+    if (!frozen) {
+      listeners.clear();
+      connections.clear();
+    }
+  }, true);
+  addEventListener('pageshow', event => {
+    if (!event.isTrusted || !event.persisted || !frozen) return;
+    frozen = false;
+    // Delivery still needs a fresh authenticated document lease. No old
+    // port, callback, or message batch crosses the freeze.
+    live = true;
+  }, true);
   return true;
 })

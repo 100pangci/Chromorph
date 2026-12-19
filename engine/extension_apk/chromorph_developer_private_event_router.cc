@@ -12,6 +12,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/browser_context.h"
+#include "engine/extension_apk/chromorph_content_world.h"
 #include "engine/extension_apk/chromorph_developer_prefs.h"
 #include "engine/extension_apk/chromorph_extension_info_generator.h"
 #include "engine/extension_apk/chromorph_profile_info.h"
@@ -100,6 +101,7 @@ void ChromorphDeveloperPrivateEventRouter::OnExtensionUnloaded(
     content::BrowserContext* browser_context,
     const extensions::Extension* extension,
     extensions::UnloadedExtensionReason reason) {
+  RevokeSavedWorlds(extension->id());
   BroadcastItemStateChanged(developer::EventType::kUnloaded, extension->id());
   ::org::chromorph::extension_runtime::ExtensionRuntimeServiceJni::onToolbarChanged(
       base::android::AttachCurrentThread());
@@ -137,6 +139,7 @@ void ChromorphDeveloperPrivateEventRouter::OnExtensionPermissionsUpdated(
     const extensions::Extension& extension,
     const extensions::PermissionSet& permissions,
     extensions::PermissionsManager::UpdateReason reason) {
+  RevokeSavedWorlds(extension.id());
   BroadcastItemStateChanged(developer::EventType::kPermissionsChanged,
                             extension.id());
 }

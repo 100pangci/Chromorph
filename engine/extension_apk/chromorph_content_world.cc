@@ -511,6 +511,8 @@ struct World {
   bool programmatic = false;
   bool confirmed = false;
   bool injected = false;
+  bool restored = false;
+  bool saved = false;
   std::deque<Injection> injections;
   std::vector<File> files;
   ContentScriptSchedule schedule;
@@ -746,12 +748,31 @@ void DidLoad(base::WeakPtr<World> world, std::vector<std::string> contents,
   world->loaded = true;
 }
 
+// A frozen Page retains its isolated context, never a MessagePort or a
+// pending callback. A ticket can be redeemed once by the same authenticated
+// session and extension, for the same document and registration set.
+struct SavedWorld {
+  std::string ticket;
+  std::string peer;
+  scoped_refptr<const Extension> extension;
+  int tab;
+  ExtensionApiFrameIdMap::DocumentId document;
+  url::Origin origin;
+  std::vector<File> files;
+};
+
+std::deque<SavedWorld>& SavedWorlds() {
+  static base::NoDestructor<std::deque<SavedWorld>> saved;
+  return *saved;
+}
+
 base::DictValue Prepare(content::BrowserContext* context,
                         const std::string& peer, const base::DictValue& tab,
                         bool staged, bool tab_ports, bool user_worlds,
                         bool network, bool frame_scripts, bool programmatic,
                         int frame_id = 0,
-                        const ScriptFrameTree::Node* child = nullptr) {
+                        const ScriptFrameTree::Node* child = nullptr,
+                        const base::DictValue* resume = nullptr) {
   const auto doc = ExtensionApiFrameIdMap::DocumentIdFromString(
       child ? child->document : String(tab, "documentId"));
   const int tab_id = tab.FindInt("id").value_or(-1);
@@ -765,6 +786,9 @@ base::DictValue Prepare(content::BrowserContext* context,
     return Failure("Unverified host document");
   }
   if (!child) {
+    std::erase_if(SavedWorlds(), [&](const SavedWorld& item) {
+      return item.peer != peer;
+    });
     std::erase_if(Scopes(), [&](const auto& it) {
       return it.first == tab_id || it.second.peer != peer ||
              base::TimeTicks::Now() - it.second.seen >= kLease;
@@ -795,6 +819,23 @@ base::DictValue Prepare(content::BrowserContext* context,
       if ((selected.empty() && !executor) || selected.size() > 32) {
         continue;
       }
+      if (resume) {
+        if (!staged || !tab_ports || target != ExecutionWorld::kIsolated) {
+          continue;
+        }
+        const auto* ticket = resume->FindString(extension->id());
+        auto& saved = SavedWorlds();
+        auto found = std::ranges::find_if(saved, [&](const SavedWorld& item) {
+          return ticket && item.ticket == *ticket && item.peer == peer &&
+                 item.extension.get() == extension.get() && item.tab == tab_id &&
+                 item.document == doc && item.origin.IsSameOriginWith(url) &&
+                 item.files == selected;
+        });
+        if (found == saved.end()) {
+          continue;
+        }
+        saved.erase(found);
+      }
       std::optional<UserPolicy> policy;
       std::optional<std::string> host_csp;
       if (user) {
@@ -821,6 +862,7 @@ base::DictValue Prepare(content::BrowserContext* context,
       world->url = url;
       world->staged = staged;
       world->programmatic = executor;
+      world->restored = resume != nullptr;
       world->target = target;
       world->user_policy = std::move(policy);
       world->tab_ports = staged && tab_ports && world->CanMessage();
@@ -847,7 +889,7 @@ base::DictValue Prepare(content::BrowserContext* context,
       if (!child) {
         world->source.tab.Set("url", url.spec());
       }
-      if (world->files.empty()) {
+      if (world->restored || world->files.empty()) {
         world->loaded = true;
       } else if (files.empty()) {
         DidLoad(world->weak.GetWeakPtr(), {}, std::nullopt);
@@ -876,8 +918,12 @@ base::DictValue Prepare(content::BrowserContext* context,
           item.Set("tabPorts", true);
         }
         base::ListValue stages;
-        for (int stage : world->schedule.stages()) {
-          stages.Append(stage);
+        if (world->restored) {
+          item.Set("restored", true);
+        } else {
+          for (int stage : world->schedule.stages()) {
+            stages.Append(stage);
+          }
         }
         item.Set("stages", std::move(stages));
       }
@@ -889,7 +935,7 @@ base::DictValue Prepare(content::BrowserContext* context,
   if (!child) {
     const int process = *tab.FindInt("processId");
     PrepareNetwork(context, peer, tab_id, window, process, doc, url, staged && network, response);
-    if (frame_scripts && staged && tab_ports && user_worlds && Scopes().size() < 32 &&
+    if (!resume && frame_scripts && staged && tab_ports && user_worlds && Scopes().size() < 32 &&
         !url.has_username() && !url.has_password() && HasChildScripts(context)) {
       auto scope = Token();
       Scopes().emplace(tab_id, FrameScope{context, peer, scope, tab.Clone(),
@@ -1221,6 +1267,12 @@ void InstallHostScriptExecutor() {
   extensions::SetExternalScriptingExecutor(&ExecuteInHost);
 }
 
+void RevokeSavedWorlds(const std::string& extension_id) {
+  std::erase_if(SavedWorlds(), [&](const SavedWorld& item) {
+    return item.extension->id() == extension_id;
+  });
+}
+
 base::DictValue ExchangeContent(content::BrowserContext* context,
                                 const base::DictValue& request) {
   auto op = String(request, "op");
@@ -1240,12 +1292,16 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
     if (staged && request.FindInt("scriptProtocol") != 2) {
       return Failure("unsupported script protocol");
     }
+    if (request.contains("resume") && !request.FindDict("resume")) {
+      return Failure("invalid activation");
+    }
     return tab ? Prepare(context, peer, *tab, staged,
                          request.FindBool("tabPorts").value_or(false),
                          request.FindBool("userWorlds").value_or(false),
                          request.FindBool("networkDocument").value_or(false),
                          request.FindBool("frameScripts").value_or(false),
-                         request.FindBool("programmatic").value_or(false))
+                         request.FindBool("programmatic").value_or(false),
+                         0, nullptr, request.FindDict("resume"))
                : Failure("missing tab");
   }
   const auto key = String(request, "key");
@@ -1290,7 +1346,7 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
   if (op == "claim") {
     // Never release deferred files after a registration was changed or
     // removed, a permission revoked, or a different document took over.
-    if (!world.staged || !world.loaded || !world.scripts.empty() ||
+    if (!world.staged || world.restored || !world.loaded || !world.scripts.empty() ||
         !world.script_stream.empty() || request.contains("events") ||
         request.contains("scriptOffset") ||
         ExtensionApiFrameIdMap::DocumentIdFromString(String(request, "documentId")) !=
@@ -1350,7 +1406,7 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
     return Failure("invalid programmatic document");
   }
   if (!world.CanMessage() ||
-      (world.staged && !world.schedule.started() && !world.injected)) {
+      (world.staged && !world.schedule.started() && !world.injected && !world.restored)) {
     // A deferred phase may wait for a slow document. Renew the lease, but
     // never expose a MessageService endpoint to MAIN or a pending world.
     if (!events->empty()) {
@@ -1361,6 +1417,19 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
     return result;
   }
   world.bound = true;
+  if (!world.saved && request.FindBool("saveContext").value_or(false) &&
+      world.target == ExecutionWorld::kIsolated && world.tab_ports &&
+      world.source.frame.frame_id == 0) {
+    auto& saved = SavedWorlds();
+    if (saved.size() >= 96) {
+      saved.pop_front();
+    }
+    saved.push_back({Token(), peer, world.extension, world.source.frame.tab_id,
+                     world.source.frame.document_id, url::Origin::Create(world.url),
+                     world.files});
+    world.saved = true;
+    result.Set("ticket", saved.back().ticket);
+  }
   for (const auto& value : *events) {
     if (!value.is_dict() ||
         !Handle(context, world, value.GetDict())) {
@@ -1412,6 +1481,7 @@ std::unique_ptr<MessagePort> HostContentReceiver(
 }
 
 void CloseContentWorlds(content::BrowserContext* context) {
+  SavedWorlds().clear();
   NetworkDocuments().clear();
   Scopes().clear();
   while (!Worlds().empty()) {

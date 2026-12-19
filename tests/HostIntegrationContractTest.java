@@ -189,6 +189,18 @@ public final class HostIntegrationContractTest {
     }
 
     private static void documentInjection() throws Exception {
+        var history = new PageHistory<String>();
+        Object page = new String("same"), contents = new Object(), frame = new Object();
+        history.remember(page, contents, frame, "cached");
+        expect("no activation", null, history.activate(false, page, contents, frame));
+        expect("distinct Page", null, history.activate(true, new String("same"), contents, frame));
+        expect("swapped contents", null, history.activate(true, page, new Object(), frame));
+        expect("new renderer", null, history.activate(true, page, contents, new Object()));
+        expect("same Page and frame", "cached", history.activate(true, page, contents, frame));
+        history.clear();
+        expect("renderer gone", null, history.activate(true, page, contents, frame));
+        expect("resume with no new bundle", true, new ContentScriptPlan(Map.of("world", "ISOLATED",
+                "stages", List.of(), "tabPorts", true, "restored", true)).done());
         String doc = "abcd".repeat(8), nonce = "F".repeat(32);
         var plan = new ContentScriptPlan(Map.of("world", "ISOLATED", "stages", List.of(),
                 "programmatic", true, "tabPorts", true));

@@ -17,6 +17,7 @@ class BrowserContext;
 
 namespace chromorph {
 void InstallHostScriptExecutor();
+void RevokeSavedWorlds(const std::string& extension_id);
 base::DictValue ExchangeContent(content::BrowserContext* context,
                                 const base::DictValue& request);
 std::unique_ptr<extensions::MessagePort> HostContentReceiver(

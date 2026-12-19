@@ -94,11 +94,32 @@ final class ContentScriptHost {
     private final HostFrameTree frameTree = new HostFrameTree();
     private final ContentScriptPlan.ExchangePacer pacer = new ContentScriptPlan.ExchangePacer();
 
+    // Retained by the primary Page identity only. Do not retain a CDP
+    // session, peer, old message batch or in-flight callback across a freeze.
+    static final class DocumentState {
+        final String marker = UUID.randomUUID().toString();
+        final Map<String, SavedContext> saved = new ConcurrentHashMap<>();
+        volatile int ready = -1;
+    }
+
+    private static final class SavedContext {
+        final String ticket, context, endpoint;
+        final long generation;
+
+        SavedContext(String ticket, World world, long generation) {
+            this.ticket = ticket;
+            this.context = world.context;
+            this.endpoint = world.endpoint;
+            this.generation = generation;
+        }
+    }
+
     private static final class World {
         final String key, id, root;
         final ContentScriptPlan plan;
         final boolean tabPorts;
-        final String endpoint;
+        String endpoint;
+        boolean saved;
         String context;
         List<?> scripts;
         Object outbound = Collections.emptyList();
@@ -166,6 +187,15 @@ final class ContentScriptHost {
 
     static void removed(int id) {
         LIVE.remove(id);
+    }
+
+    static void rendererGone(Object object, HostTabBridge.CommitInfo document) {
+        document.state.saved.clear();
+        ContentScriptHost host = LIVE.get(HostTabBridge.regularTabId(object));
+        if (host != null && host.tabObject.get() == object && host.commit == document) {
+            host.invalidated = true;
+            LIVE.remove(host.tab, host);
+        }
     }
 
     // Query on the host executor, then check RFH membership again on the UI
@@ -270,15 +300,26 @@ final class ContentScriptHost {
             if (owner == null) {
                 // Only a live primary can retire previous leases for the tab.
                 synchronized (PREPARE) {
-                    result = exchange(map("op", "prepare", "tab", row, "scriptProtocol", 2,
+                    Map<String, Object> request = map("op", "prepare", "tab", row, "scriptProtocol", 2,
                             "tabPorts", true, "userWorlds", true, "networkDocument", true,
-                            "frameScripts", true, "programmatic", true));
+                            "frameScripts", true, "programmatic", true);
+                    if (commit.restored) {
+                        Map<String, Object> tickets = new LinkedHashMap<>();
+                        for (Map.Entry<String, SavedContext> saved : commit.state.saved.entrySet()) {
+                            if (saved.getValue().generation == generation) {
+                                tickets.put(saved.getKey(), saved.getValue().ticket);
+                            }
+                        }
+                        request.put("resume", tickets);
+                    }
+                    result = exchange(request);
                 }
                 frameScope = (String) result.get("frameScope");
             }
             Set<String> seen = new HashSet<>();
             for (Object item : list(result.get("plans"))) {
                 World world = new World(dict(item));
+                if (world.plan.restored != (target == null && commit.restored)) throw new IOException();
                 if (!seen.add(world.id + "/" + dict(item).get("world")) || seen.size() > 32) {
                     throw new IOException("ambiguous script world");
                 }
@@ -329,6 +370,17 @@ final class ContentScriptHost {
                     continue;
                 }
                 try {
+                    if (world.plan.restored) {
+                        SavedContext saved = commit.state.saved.remove(world.id);
+                        if (saved == null || saved.generation != generation ||
+                                regularContext == null || contexts.values().stream().noneMatch(c ->
+                                isolated(c) && saved.context.equals(c.get("uniqueId")))) {
+                            throw new IOException("isolated context not retained");
+                        }
+                        world.context = saved.context;
+                        world.endpoint = saved.endpoint;
+                        continue;
+                    }
                     String name = "Chromorph-" + UUID.randomUUID();
                     Map<String, Object> params = map("frameId", mainFrame,
                             "worldName", name, "grantUniveralAccess", false);
@@ -358,11 +410,15 @@ final class ContentScriptHost {
             }
             String key = Json.write(proof);
             String claimed = Json.write(CLAIMED);
+            String marker = Json.write(target == null ? commit.state.marker : challenge);
+            String ownership = target == null && commit.restored
+                    ? "if(globalThis[" + claimed + "]!==" + marker + ")return null;"
+                    : "if(globalThis[" + claimed + "])return null;Object.defineProperty(globalThis,"
+                            + claimed + ",{value:" + marker + "});";
             List<?> checked = list(evaluate(verifiedContext,
                     "(()=>{const v=globalThis[" + key + "];delete globalThis[" + key
-                            + "];if(v!==" + Json.write(challenge) + "||globalThis[" + claimed
-                            + "])return null;Object.defineProperty(globalThis," + claimed
-                            + ",{value:true});return [v,document.documentElement!==null]})()", true));
+                            + "];if(v!==" + Json.write(challenge) + ")return null;" + ownership
+                            + "return [v,document.documentElement!==null]})()", true));
             if (checked.size() != 2 || !challenge.equals(checked.get(0))
                     || !(checked.get(1) instanceof Boolean)) throw new IOException();
             // The native event may predate attachment. Only a positive read
@@ -390,7 +446,15 @@ final class ContentScriptHost {
                     b.plan.done() ? 3 : b.plan.phase()));
             for (World world : pending) {
                 try {
-                    if (!world.plan.done()) loadScripts(world);
+                    if (world.plan.restored) {
+                        checkDocument(commit);
+                        if (!Boolean.TRUE.equals(evaluate(world.context,
+                                "typeof globalThis[" + Json.write(world.endpoint)
+                                + "]==='function' && chrome.runtime.id===" + Json.write(world.id), true))) {
+                            throw new IOException("inactive isolated binding");
+                        }
+                        world.bound = true;
+                    } else if (!world.plan.done()) loadScripts(world);
                     if ((owner == null || owner.observed != null)
                             && lifecycle.ready(element) >= ContentScriptPlan.START) {
                         execute(world, ContentScriptPlan.START);
@@ -947,6 +1011,10 @@ final class ContentScriptHost {
         }
         if (frameScope != null) checkFrames();
         int ready = lifecycle.ready(element);
+        if (target == null) {
+            if (commit.restored) ready = Math.max(ready, commit.state.ready);
+            commit.state.ready = ready;
+        }
         for (int stage = ContentScriptPlan.START; stage <= ready; ++stage) {
             for (World world : new ArrayList<>(worlds)) {
                 try {
@@ -966,6 +1034,10 @@ final class ContentScriptHost {
                 finishInjection(world);
                 Map<String, Object> request = map("op", "exchange",
                         "key", world.key, "events", world.outbound);
+                if (!world.saved && world.bound && world.plan.done() && world.tabPorts
+                        && !world.plan.user && target == null && regularContext != null) {
+                    request.put("saveContext", true);
+                }
                 if (world.plan.programmatic && (owner == null ? regularContext : owner.regularContext) != null) {
                     request.put("ready", ready);
                     request.put("documentId", documentId(currentDocument));
@@ -975,6 +1047,13 @@ final class ContentScriptHost {
                     request.put("documentId", currentDocument.documentId);
                 }
                 Map<String, Object> packet = exchange(request);
+                if (packet.containsKey("ticket")) {
+                    String ticket = (String) packet.get("ticket");
+                    if (!request.containsKey("saveContext") || !ticket.matches("[A-F0-9]{32}")
+                            || currentDocument.state != commit.state || !live()) throw new IOException();
+                    currentDocument.state.saved.put(world.id, new SavedContext(ticket, world, generation));
+                    world.saved = true;
+                }
                 if (packet.containsKey("injection")) {
                     inject(world, dict(packet.get("injection")), currentDocument);
                     pacer.observe(false, true, true);

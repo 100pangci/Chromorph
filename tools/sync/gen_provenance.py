@@ -328,6 +328,10 @@ COMPONENTS = [
             "content/public/android/java/src/org/chromium/content_public/browser/LoadCommittedDetails.java",
             "content/browser/renderer_host/render_frame_host_impl.cc",
             "content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsObserverProxy.java",
+            "content/browser/android/navigation_handle_proxy.cc",
+            "content/browser/android/page_proxy.cc",
+            "content/public/android/java/src/org/chromium/content_public/browser/NavigationHandle.java",
+            "content/public/android/java/src/org/chromium/content/browser/framehost/PageImpl.java",
             "third_party/blink/renderer/core/html/html_html_element.cc",
             "third_party/blink/renderer/core/loader/frame_loader.cc",
             "extensions/renderer/extension_frame_helper.cc",
@@ -359,6 +363,7 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/ExtensionTabPlacement.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameQuery.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ChildHistory.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/PageHistory.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameTree.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameSessions.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
@@ -367,6 +372,9 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
         ],
         "notes": [
+            "On primary Page activation require the same observed PageImpl, WebContents and "
+            "RenderFrameHost. Retire the current generation on renderer loss. Rejoin retained "
+            "isolated contexts using one-use native tickets and a new authenticated lease. "
             "Register upstream LanguagePrefs on the independent extension profile before "
             "PrefService creation. Repack the upstream component locale settings for the default "
             "and localized runtime resources consumed by i18n.getAcceptLanguages. "

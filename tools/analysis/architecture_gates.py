@@ -594,6 +594,9 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      "MessagingEndpoint::ForUserScript(ext)", "(user && !user_worlds)",
                      "extensions::SetExternalScriptingExecutor(&ExecuteInHost)",
                      "world->extension.get() != &extension", "!world->confirmed",
+                     "item.ticket == *ticket && item.peer == peer", "item.tab == tab_id",
+                     "item.document == doc && item.origin.IsSameOriginWith(url)",
+                     "item.files == selected", "saved.erase(found)", "SavedWorlds().clear()",
                      "APIPermissionID::kScripting", "!CanInject(extension, world->url)",
                      "if (!CanInject(*world.extension, world.url))",
                      'String(request, "id") != task.nonce', "!task.sent",
@@ -617,11 +620,16 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      'if (!createdSheets.contains(sheet))', '"force", true',
                      '"inspector".equals(header.get("origin"))', '!added.contains(id)',
                      'mainFrame.equals(header.get("frameId"))',
+                     'saved.generation != generation', 'saved.context.equals(c.get("uniqueId"))',
+                     'commit.state.saved.remove(world.id)', 'world.plan.restored != (target == null && commit.restored)',
                      'params.force - BINDINGS: bool value expected'):
         if required not in host:
             problems.append("missing host script boundary " + required)
     bridge = (LOADER_JAVA / "host/HostTabBridge.java").read_text(encoding="utf-8")
     for required in ('"primaryMainDocumentElementAvailable", 0', 'commitOf(tab) != document',
+                     '"primaryMainFrameRenderProcessGone", 1', 'document.terminated = true',
+                     'state.history.activate(info.sawStart && info.activation',
+                     'state.history.remember(args[13], info.webContents, primary, commit)',
                      'OBSERVED_DOCUMENTS.get(param.thisObject)', 'document.element.observe()',
                      '"navigationEntryCommitted", 1', 'ENTRY_DETAILS.remove(param.args[0])',
                      'OBSERVED_DOCUMENTS.get(observer) != current', 'state.lastCommit != current',
@@ -630,6 +638,11 @@ def script_worlds_stay_scoped(g: Gates) -> None:
         if required not in bridge:
             problems.append("missing document element identity check " + required)
     history = (LOADER_JAVA / "host/ChildHistory.java").read_text(encoding="utf-8")
+    pages = (LOADER_JAVA / "host/PageHistory.java").read_text(encoding="utf-8")
+    for required in ("entry.page.get() == page", "entry.contents.get() == contents",
+                     "entry.frame.get() == frame", "if (!activation || page == null"):
+        if required not in pages:
+            problems.append("missing Page identity check " + required)
     for required in ('!main && !replaced && previous >= 0 && previous == recorded',
                      'live != null && primary.get() == live', 'current < count && current != previous'):
         if required not in history:
