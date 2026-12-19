@@ -160,9 +160,10 @@ public final class CdpClient implements Closeable {
         return callOnSession(sessionId, method, params, READ_TIMEOUT_MS);
     }
 
-    private Map<String, Object> callOnSession(String sessionId, String method,
-                                              Map<String, Object> params,
-                                              int timeoutMs) throws IOException {
+    public Map<String, Object> callOnSession(String sessionId, String method,
+                                             Map<String, Object> params,
+                                             int timeoutMs) throws IOException {
+        if (timeoutMs <= 0 || timeoutMs > READ_TIMEOUT_MS) throw new IOException("CDP deadline");
         if (closed) {
             throw new IOException("CDP connection is closed");
         }

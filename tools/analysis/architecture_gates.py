@@ -412,8 +412,23 @@ def host_access_queries(g: Gates) -> None:
     problems = []
     for filename, required in (
         ("HostTabQuery.java", ("grant.placement.acceptsParent(", "grant.placement.acceptsResult(",
+                               'Boolean.TRUE.equals(params.get("frameProcesses"))',
                                "at.invoke(selected, position) != created",
                                "position != (int) index.invoke(selected)")),
+        ("HostFrameQuery.java", ("api.frameMain.invoke(frame) != top",
+                                 "api.lookup.invoke(contents, api.globalId.invoke(frame)) != frame",
+                                 "markFrame(entry.getKey(), tree.key, value)",
+                                 "root != now.root", "now.members.get(frame.getKey())")),
+        ("HostFrameSessions.java", ('"waitForDebuggerOnStart", false', '"autoAttach", false',
+                                    '!"iframe".equals(info.get("type"))',
+                                    '!regular.equals(info.get("browserContextId"))',
+                                    '!owner.target.equals(info.get("parentId"))',
+                                    'field(info, "parentFrameId")', 'pending.remove(',
+                                    '!pending.isEmpty()', '!part.tree.equals(tree(part))',
+                                    '"allowUnsafeEvalBlockedByCSP", false')),
+        ("HostFrameTree.java", ("!parentTarget.equals(owners.get(parentFrame))",
+                                "processes.size() != count", "processes.put(id, process) != null",
+                                "local != processes.get(id).equals(processes.get(parent))")),
         ("ExtensionTabPlacement.java", ("position < 1 || opener < 0", "opener == active",
                                         "position == (long) current + 1",
                                         "inserted == position && parentAfter == position - 1")),
@@ -421,7 +436,7 @@ def host_access_queries(g: Gates) -> None:
         source = (LOADER_JAVA / "host" / filename).read_text(encoding="utf-8")
         for check in required:
             if check not in source:
-                problems.append(f"{filename} missing placement validation {check}")
+                problems.append(f"{filename} missing host validation {check}")
     manager = (ENGINE_APK / "chromorph_developer_private.cc").read_text(encoding="utf-8")
     for required in ("render_frame_host() != contents->GetPrimaryMainFrame()",
                      'GetLastCommittedURL().host() != "extensions"',
@@ -434,6 +449,7 @@ def host_access_queries(g: Gates) -> None:
                      'row->FindInt("id") != frame_tab_',
                      "registry->enabled_extensions().GetByID(extension()->id()) != extension()",
                      "parents.contains(id) || !parents.contains(parent)",
+                     '!child_process || *child_process <= 0', 'sub.process_id = *child_process',
                      "!seen.insert(doc.ToString()).second",
                      'position >= 0 && row->FindInt("index") != position',
                      'window >= 0 && row->FindInt("windowId") != window',

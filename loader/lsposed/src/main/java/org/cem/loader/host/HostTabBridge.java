@@ -402,11 +402,15 @@ public final class HostTabBridge {
         if (peer != sPeer || !peer.isActive() || token.isCancelled()) {
             throw new IpcException(IpcException.Code.SESSION_INVALID, "inactive tab session");
         }
-        FutureTask<Map<String, Object>> snapshot = new FutureTask<>(() -> HostTabQuery.read(params));
+        // RFH references and per-query challenges stay in Chrome. Only the
+        // logical result of a completed proof can enter the response.
+        HostFrameQuery.Frames frames = new HostFrameQuery.Frames();
+        FutureTask<Map<String, Object>> snapshot =
+                new FutureTask<>(() -> HostTabQuery.read(params, frames));
         MAIN.post(snapshot);
         try {
             Map<String, Object> result = snapshot.get(1500, TimeUnit.MILLISECONDS);
-            if (params.containsKey("framesFor")) ContentScriptHost.completeFrames(peer, result);
+            if (params.containsKey("framesFor")) ContentScriptHost.completeFrames(peer, result, frames);
             if (peer != sPeer || !peer.isActive() || token.isCancelled()) {
                 throw new IpcException(IpcException.Code.SESSION_INVALID, "stale tab session");
             }
@@ -1407,12 +1411,17 @@ public final class HostTabBridge {
     }
 
     @Nullable
-    static Integer primaryFrameProcess(Object tab, CommitInfo commit, Map<String, Object> tree)
+    static Integer primaryFrameProcess(Object tab, CommitInfo commit, HostFrameQuery.Frames tree)
             throws ReflectiveOperationException {
         Object contents = commit.contents.get();
         if (contents == null || contents != invoke(sGetWebContents, tab)) return null;
         Integer process = HostFrameQuery.primaryProcess(contents, tree);
         return verifiedCommit(tab) == commit ? process : null;
+    }
+
+    static boolean currentFrames(Object tab, CommitInfo commit, HostFrameQuery.Frames frames)
+            throws ReflectiveOperationException {
+        return verifiedCommit(tab) == commit && frames.current(commit.contents.get());
     }
 
     static int regularTabId(Object tab) {

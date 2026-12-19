@@ -75,16 +75,19 @@ def site(serial):
                 self.send_error(404)
                 return
             data, mime = PAGE, 'text/html'
-            if self.path == prefix + 'read':
-                data += (b'<iframe src="child.html"></iframe><iframe src="child.html"></iframe>'
-                         b'<iframe src="about:blank"></iframe>')
+            if self.path in (prefix + 'read', prefix + 'oopif'):
+                child = ('http://localhost:' + str(port) + prefix if self.path.endswith('/oopif')
+                         else '') + 'child.html'
+                data += (f'<iframe src="{child}"></iframe>' * 2 +
+                         '<iframe src="about:blank"></iframe>').encode('ascii')
                 data += b"""<script>
                   document.addEventListener('refresh-child', () => {
                     const child = document.querySelector('iframe');
                     child.addEventListener('load', () => {
                       document.dispatchEvent(new Event('child-reloaded'));
                     }, {once:true});
-                    child.contentWindow.location.reload();
+                    if (location.pathname.endsWith('/oopif')) child.src = child.src;
+                    else child.contentWindow.location.reload();
                   }, {once:true});
                 </script>"""
             if self.path == prefix + 'child.html':
@@ -99,6 +102,11 @@ def site(serial):
             self.send_header('Content-Type', mime)
             self.send_header('Content-Length', str(len(data)))
             self.send_header('Cache-Control', 'no-store')
+            if self.path == prefix + 'oopif' or self.headers.get('Host') == f'localhost:{port}':
+                self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
+                self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
+                self.send_header('Cross-Origin-Resource-Policy', 'cross-origin')
+                self.send_header('Origin-Agent-Cluster', '?1')
             self.end_headers()
             self.wfile.write(data)
 
@@ -119,6 +127,7 @@ def site(serial):
 
 class PhaseTrial(Trial):
     toggle = False
+    oopif = False
     source = SOURCE
 
     def prepare(self, directory):
@@ -160,6 +169,11 @@ class PhaseTrial(Trial):
                         json.loads(current['result'])['doc'] != self.previous['doc']):
                     raise cd.ProbeError('same-document navigation replaced the script state')
                 self.step('fragment and replaceState retained the document')
+                if self.oopif:
+                    self.go('oopif')
+                    self.observe('oopif', 'dynamic-updated', 'updated.js')
+                    self.go('oopif', reload=True)
+                    self.observe('oopif-reload', 'dynamic-updated', 'updated.js')
                 self.restart_with_patterns(['http://127.0.0.1/chromorph-phase9/*',
                                             'http://127.0.0.1/chromorph-never/*'])
                 self.open_test('cold')
@@ -295,13 +309,25 @@ class PhaseTrial(Trial):
         if sample['policy'] != dict(incognito=False, file=False, rejected=True, snapshot=True,
                                     languageListValid=True):
             raise cd.ProbeError('unexpected policy or window response')
-        nested = action in ('read', 'reload')
+        split = action in ('oopif', 'oopif-reload')
+        nested = split or action in ('read', 'reload')
         sample['frames'] = result.get('frames')
-        if sample['frames'] != dict(count=6 if nested else 1, nested=nested, old=result['stale']):
+        if sample['frames'] != dict(count=6 if nested else 1, nested=nested,
+                                    old=result['stale'], split=split):
             raise cd.ProbeError('frame identity or stale document mismatch')
+        if split:
+            tree = self.target.call('Page.getFrameTree')['frameTree']
+            children = tree.get('childFrames', [])
+            if (tree['frame']['loaderId'] != self.loader or len(children) != 1
+                    or children[0]['frame']['url'] != 'about:blank'
+                    or not self.target.evaluate('crossOriginIsolated')):
+                raise cd.ProbeError('missing isolated cross-site frame targets')
+            sample['local_children'] = len(children)
+            sample['cross_origin_isolated'] = True
         if nested:
             sample['refresh'] = result.get('refresh')
-            if sample['refresh'] != dict(reloaded=True, siblingPreserved=True, oldSubtreeMissing=True):
+            if sample['refresh'] != dict(reloaded=True, siblingPreserved=True,
+                                         oldSubtreeMissing=True, split=split):
                 raise cd.ProbeError('child reload lost frame identity or retained a stale document')
         self.seen.add(result['doc'])
         self.previous = result
@@ -340,6 +366,8 @@ def identity(serial):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', required=True, type=Path)
+    parser.add_argument('--oopif', action='store_true',
+                        help='Require a separate renderer for two cross-site child subtrees.')
     parser.add_argument('--toggle', action='store_true',
                         help='Also disable and re-enable via the Chrome manager using the AX driver.')
     args = parser.parse_args()
@@ -353,6 +381,7 @@ def main():
             raise cd.ProbeError('requires initialized, empty test profile')
         trial = PhaseTrial(serial, report)
         trial.toggle = args.toggle
+        trial.oopif = args.oopif
         trial.run()
         report['ok'] = True
     except Exception as exc:

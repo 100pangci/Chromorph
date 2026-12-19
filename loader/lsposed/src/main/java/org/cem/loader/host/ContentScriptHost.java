@@ -31,6 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -62,6 +63,7 @@ final class ContentScriptHost {
     private CdpClient client;
     private volatile String session;
     private String mainFrame;
+    private String regularContext;
     private String mainLoader;
     private String mainContext;
     private volatile ContentScriptPlan.Lifecycle lifecycle;
@@ -124,10 +126,10 @@ final class ContentScriptHost {
         LIVE.remove(id);
     }
 
-    // HostFrameQuery checked every RFH against the primary process on the UI
-    // thread. Read parent edges from that document's own authenticated CDP
-    // session off-thread. Any mismatch denies the complete tree.
-    static void completeFrames(IpcPeer peer, Map<String, Object> snapshot) throws IOException {
+    // Query on the host executor, then check RFH membership again on the UI
+    // thread. A process swap or a different commit denies the entire result.
+    static void completeFrames(IpcPeer peer, Map<String, Object> snapshot,
+                               HostFrameQuery.Frames frames) throws Exception {
         for (Object item : list(snapshot.get("tabs"))) {
             Map<String, Object> row = dict(item);
             int count = (Integer) row.get("frameCount");
@@ -136,8 +138,23 @@ final class ContentScriptHost {
             if (host == null || !host.verified || host.peer != peer || !host.live()
                     || !host.commit.documentId.equals(row.get("documentId"))) throw new IOException();
             HostTabBridge.CommitInfo current = host.commit;
-            Map<String, Object> tree = dict(host.call("Page.getFrameTree", map()).get("frameTree"));
-            row.put("children", host.frameTree.children(tree, host.mainFrame, host.mainLoader, count));
+            int primary = (Integer) row.get("processId");
+            synchronized (host.frameTree) {
+                if (frames.key == null) {
+                    Map<String, Object> tree = dict(host.call("Page.getFrameTree", map()).get("frameTree"));
+                    row.put("children", host.frameTree.children(tree, host.mainFrame, host.mainLoader,
+                            count, primary));
+                } else {
+                    HostFrameSessions sessions = new HostFrameSessions(host.client, host.session,
+                            host.mainFrame, host.regularContext, host.contexts);
+                    row.put("children", host.frameTree.children(
+                            sessions.read(frames, host.mainLoader, primary)));
+                }
+            }
+            FutureTask<Boolean> check = new FutureTask<>(() -> host.live()
+                    && HostTabBridge.currentFrames(host.tabObject.get(), current, frames));
+            UI.post(check);
+            if (!check.get(500, TimeUnit.MILLISECONDS)) throw new IOException();
             if (host.commit != current || !host.live() || !host.verified
                     || Json.write(snapshot).getBytes(StandardCharsets.UTF_8).length
                             > Wire.MAX_PAYLOAD - 1024) throw new IOException();
@@ -512,8 +529,9 @@ final class ContentScriptHost {
                     if (!origin.equals(frame.get("securityOrigin")) || frame.containsKey("unreachableUrl")
                             || frame.containsKey("parentId")) throw new IOException();
                     mainContext = defaultContext(origin);
-                    secureRegularTarget = regular instanceof String && !((String) regular).isEmpty()
-                            && regular.equals(info.get("browserContextId")) && origin.startsWith("https://")
+                    if (regular instanceof String && !((String) regular).isEmpty()
+                            && regular.equals(info.get("browserContextId"))) regularContext = (String) regular;
+                    secureRegularTarget = regularContext != null && origin.startsWith("https://")
                             && "Secure".equals(frame.get("secureContextType"));
                     Log.i("CEM", "CEM isolated document proof matched");
                     return uid;

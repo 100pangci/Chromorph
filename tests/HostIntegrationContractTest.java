@@ -260,32 +260,72 @@ public final class HostIntegrationContractTest {
                 "childFrames", children);
     }
 
+    private static void splitFrameTree(HostFrameTree frames) throws Exception {
+        var local = tree(List.of(branch("local", "L", "main")));
+        var remote = Map.<String, Object>of("frame", branch("out", "R", "local").get("frame"),
+                "childFrames", List.of(branch("nested", "N", "out")));
+        for (String fault : List.of("parent target", "embedding", "target", "duplicate",
+                "wrong session", "unknown", "missing", "same renderer", "split local",
+                "reused proof", "incomplete", "ok")) {
+            try {
+                var s = new HostFrameTree.Snapshot(local, "main", "commit", 5, 7);
+                s.attach(fault.equals("target") ? "other" : "out",
+                        fault.equals("parent target") ? "forged" : "main",
+                        fault.equals("embedding") ? "main" : "local", remote);
+                if (fault.equals("duplicate")) s.attach("out", "main", "local", remote);
+                if (!fault.equals("incomplete")) {
+                    s.attach("back", "out", "nested", branch("back", "B", "nested"));
+                    s.prove("back", "back", 7);
+                }
+                s.prove("main", "local", 7);
+                s.prove(fault.equals("wrong session") ? "main" : "out", "out",
+                        fault.equals("same renderer") ? 7 : 11);
+                if (fault.equals("unknown")) s.prove("out", "other", 11);
+                if (fault.equals("reused proof")) s.prove("out", "out", 11);
+                if (!fault.equals("missing"))
+                    s.prove("out", "nested", fault.equals("split local") ? 7 : 11);
+                List<Object> result = frames.children(s);
+                expect("unverified split tree", "ok", fault);
+                for (int i = 0; i < result.size(); ++i) {
+                    Map<?, ?> node = (Map<?, ?>) result.get(i);
+                    expect("renderer " + i, i == 0 || i == 3 ? 7 : 11, node.get("processId"));
+                    expect("actual parent " + i, i == 0 ? 0 : ((Map<?, ?>) result.get(i - 1)).get("id"),
+                            node.get("parent"));
+                    expect("opaque child row", 5, node.size());
+                }
+            } catch (java.io.IOException error) {
+                if (fault.equals("ok")) throw error;
+            }
+        }
+    }
+
     private static void frameTreeIdentity() throws Exception {
         HostFrameTree frames = new HostFrameTree();
+        splitFrameTree(frames);
         var child = branch("a", "document1", "main");
         var sibling = branch("b", "document2", "main");
-        List<Object> pair = frames.children(tree(List.of(child, sibling)), "main", "commit", 3);
+        List<Object> pair = frames.children(tree(List.of(child, sibling)), "main", "commit", 3, 7);
         Map<?, ?> first = (Map<?, ?>) pair.get(0);
         Map<?, ?> second = (Map<?, ?>) pair.get(1);
         expect("same URL different frame", false, first.get("id").equals(second.get("id")));
         expect("same URL different document", false,
                 first.get("document").equals(second.get("document")));
-        Map<?, ?> again = (Map<?, ?>) frames.children(tree(List.of(child)), "main", "commit", 2).get(0);
+        Map<?, ?> again = (Map<?, ?>) frames.children(tree(List.of(child)), "main", "commit", 2, 7).get(0);
         expect("stable aliases", first, again);
         var nested = Map.<String, Object>of("frame", child.get("frame"),
                 "childFrames", List.of(branch("inner", "nested", "a")));
-        List<Object> moved = frames.children(tree(List.of(sibling, nested)), "main", "commit", 4);
+        List<Object> moved = frames.children(tree(List.of(sibling, nested)), "main", "commit", 4, 7);
         expect("sibling identity after reorder", second, moved.get(0));
         expect("parent identity after reorder", first, moved.get(1));
         expect("nested frame references actual parent", first.get("id"),
                 ((Map<?, ?>) moved.get(2)).get("parent"));
-        var other = new HostFrameTree().children(tree(List.of(nested)), "main", "commit", 3);
+        var other = new HostFrameTree().children(tree(List.of(nested)), "main", "commit", 3, 7);
         expect("no document replay across host instances", false,
                 first.get("document").equals(((Map<?, ?>) other.get(0)).get("document")));
         expect("no sibling alias across host instances", false,
                 first.get("id").equals(((Map<?, ?>) other.get(0)).get("id")));
         Map<?, ?> reloaded = (Map<?, ?>) frames.children(
-                tree(List.of(branch("a", "document3", "main"))), "main", "commit", 2).get(0);
+                tree(List.of(branch("a", "document3", "main"))), "main", "commit", 2, 7).get(0);
         expect("frame survives reload", first.get("id"), reloaded.get("id"));
         expect("document expires on reload", false,
                 first.get("document").equals(reloaded.get("document")));
@@ -295,7 +335,7 @@ public final class HostIntegrationContractTest {
                 Map.<String, Object>of("frame", Map.of("id", "main", "loaderId", "stale"),
                         "childFrames", List.of(child)))) {
             try {
-                frames.children(invalid, "main", "commit", 2);
+                frames.children(invalid, "main", "commit", 2, 7);
                 expect("invalid tree accepted", true, false);
             } catch (java.io.IOException expected) {
                 // An incomplete or ambiguous tree is not a partial success.

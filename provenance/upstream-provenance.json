@@ -99,9 +99,9 @@
           "sha256": "371d757be1f92aa0a39acd077308ef6062305d56f482fb57a8cec5f6023be95b"
         },
         {
-          "bytes": 22039,
+          "bytes": 22134,
           "path": "loader/lsposed/src/main/java/org/cem/loader/cdp/CdpClient.java",
-          "sha256": "69db7c184cc2b352f8be3bea69c79cde4454799f85c31c3ff1eed23f774865ac"
+          "sha256": "e196245c2db54110b8f1ed9bb377a603d695cc8c2a18606dd6282abc97e0c759"
         },
         {
           "bytes": 40155,
@@ -109,9 +109,9 @@
           "sha256": "eda44516ceaf5c56f7e8e01eba1827faae7d33d28d3e52ef9954db83fd2483cb"
         },
         {
-          "bytes": 34783,
+          "bytes": 34996,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
-          "sha256": "1df6021761ed78d4a0820b99dcec210b3ed73c5cb33b612182f52304b3ed41a6"
+          "sha256": "9d55f7c3d2847b33c7547c93165ea55ff73d759e00de9051c8594b339827473d"
         },
         {
           "bytes": 51650,
@@ -119,9 +119,9 @@
           "sha256": "5ff5bed1b4b8e08811851028f90e02de998ced318416fd40b57d0d08034e6a31"
         },
         {
-          "bytes": 34003,
+          "bytes": 35008,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
-          "sha256": "a260e3dd272fbe32a09685a3633c74a2f49f7bc85a730ca8c11ce24abfedbfe6"
+          "sha256": "176fff0994b66fbc4f5ef78461df60e93b95fc9d33f1528a00336390413933a2"
         },
         {
           "bytes": 3171,
@@ -687,9 +687,9 @@
           "sha256": "5ff5bed1b4b8e08811851028f90e02de998ced318416fd40b57d0d08034e6a31"
         },
         {
-          "bytes": 34783,
+          "bytes": 34996,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
-          "sha256": "1df6021761ed78d4a0820b99dcec210b3ed73c5cb33b612182f52304b3ed41a6"
+          "sha256": "9d55f7c3d2847b33c7547c93165ea55ff73d759e00de9051c8594b339827473d"
         },
         {
           "bytes": 1319,
@@ -846,9 +846,9 @@
       "id": "host_tabs_query",
       "local": [
         {
-          "bytes": 31983,
+          "bytes": 32102,
           "path": "engine/extension_apk/chromorph_tabs_query.cc",
-          "sha256": "c2986d6c7e6e94ba61647f4ca11389bc58a62f2819b6eef0fcdc6e90dcd63997"
+          "sha256": "ac34e1aa2b08ebfd7dde47e8b545d70a510a96ccb7cb59437e72af24bcdac691"
         },
         {
           "bytes": 1624,
@@ -896,9 +896,9 @@
           "sha256": "31344127c9a1fb58b3a4fce65a74764a25d44f39d130a4a3671f49949a316e2f"
         },
         {
-          "bytes": 34783,
+          "bytes": 34996,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
-          "sha256": "1df6021761ed78d4a0820b99dcec210b3ed73c5cb33b612182f52304b3ed41a6"
+          "sha256": "9d55f7c3d2847b33c7547c93165ea55ff73d759e00de9051c8594b339827473d"
         },
         {
           "bytes": 134418,
@@ -921,9 +921,9 @@
           "sha256": "59369210011e716c38716c5aee03cd1a634c98da1a368c85de35405f48512dc3"
         },
         {
-          "bytes": 15352,
+          "bytes": 15425,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostTabQuery.java",
-          "sha256": "d8ae8c4d6caa05034d137ae0d3fe87204e0fd1ecf229435d768f2e8477b274b0"
+          "sha256": "c546503bfe71abea5c0ab1a3657a117db137851582e9981c99d587bcd70f96cc"
         },
         {
           "bytes": 1817,
@@ -931,14 +931,29 @@
           "sha256": "36686125be86dd4a027faa54718e590ac39a6f555c2bf241d2b8966468f1d963"
         },
         {
-          "bytes": 7333,
+          "bytes": 9081,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameQuery.java",
-          "sha256": "f0cd7abfbdb0889063960fd6beec4090667ec42520597f6d185e67c5e137bd19"
+          "sha256": "818ec153dfc803265cf66bb914a5dd3e5281b0973bd5970fb16d44303fc6f78c"
         },
         {
-          "bytes": 3411,
+          "bytes": 6136,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameTree.java",
-          "sha256": "a084bdb34a557c835f1412874eb1ea55102734086639fbbd12686ee886dd1e1c"
+          "sha256": "5db90a0c729595f55aa0c9f134c2b95f6d94e79f840e6abf6723ecbe734ffd94"
+        },
+        {
+          "bytes": 8078,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameSessions.java",
+          "sha256": "4eecf9b556597be717c8e8593c829a69f72ab4ac6e842391941473be8eda8754"
+        },
+        {
+          "bytes": 35008,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
+          "sha256": "176fff0994b66fbc4f5ef78461df60e93b95fc9d33f1528a00336390413933a2"
+        },
+        {
+          "bytes": 22134,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/cdp/CdpClient.java",
+          "sha256": "e196245c2db54110b8f1ed9bb377a603d695cc8c2a18606dd6282abc97e0c759"
         },
         {
           "bytes": 13924,
@@ -946,13 +961,13 @@
           "sha256": "a2cea98ede63138e5be457ab738ecb4ac4f9229bbc24a90df53a809697696c73"
         },
         {
-          "bytes": 126121,
+          "bytes": 126608,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
-          "sha256": "f36d4873c525b30add577ec9f98ef1e2aaa7d7a36f1e8e6591f590d9bea4d1d2"
+          "sha256": "e8c59a28dc301c9145b2b8fb7defb90bb3a68279c17449b9304dac0ccc13f528"
         }
       ],
       "notes": [
-        "Register upstream LanguagePrefs on the independent extension profile before PrefService creation. Repack the upstream component locale settings for the default and localized runtime resources consumed by i18n.getAcceptLanguages. Project webNavigation.getFrame from the same verified tree as getAllFrames, requiring an explicit tab and matching every supplied frame and document ID.",
+        "Register upstream LanguagePrefs on the independent extension profile before PrefService creation. Repack the upstream component locale settings for the default and localized runtime resources consumed by i18n.getAcceptLanguages. Project webNavigation.getFrame from the same verified tree as getAllFrames, requiring an explicit tab and matching every supplied frame and document ID. Join only direct iframe targets below a verified page, checking each remote edge, RFH challenge, document loader and renderer before replying.",
         "Limit explicit insertion to ChromeTabCreator's immediate successor of the verified active parent. Check placement before and after creation.",
         "Resolve runtime and management options URLs from OptionsPageInfo, sharing the authenticated Android host document ticket with tabs.create. Adapt the module access queries with enabled-instance checks. Use native AllowFileAccess and IsIncognitoEnabled. Filter get/getAll results only after verifying the single host window and scrubbing its tab data. Use generated tabs.get, tabs.create, tabs.query and windows parameters, URLPatternSet and PermissionsData. Match the ENABLE_EXTENSIONS guard in MatchesTab for the three TabLifecycleUnitExternal predicates. Allow only the caller's own foreground document in a new regular tab. Bind a one-use ticket to the authenticated host and TabCreator result. Restrict navigation and resolve tabs.getCurrent with the bound WebContents, enabled extension instance and a fresh host tab snapshot. Replace browser-window enumeration with a fresh authenticated Android TabModel read. Only one unambiguous regular window is supported. Require a verified single-process RenderFrameHost tree for webNavigation, resolve child edges via the authenticated primary document's Page.getFrameTree and use an opaque document token scoped to the host commit, never a native pointer."
       ],
@@ -1169,6 +1184,75 @@
           "patches": [],
           "path": "chrome/browser/extensions/api/web_navigation/web_navigation_api.cc",
           "sha256": "bd874f9542bac2a3b8f4c4314d82b4163a3338735d89ec7b288edf6a20038869"
+        },
+        {
+          "blob": "ab929ab0fc46fabe12904a4c62d0377f5d98385c",
+          "bytes": 65070,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/browser/devtools/protocol/target_handler.cc",
+          "sha256": "9d1d2896a073f7227a7e04abe5147824ec349f0a77bc333b594179c74ca2c9f0"
+        },
+        {
+          "blob": "970eb0cdf93bf78a1fd12d19cb1d20970b1a434d",
+          "bytes": 81980,
+          "origin": "upstream",
+          "patches": [],
+          "path": "third_party/blink/renderer/core/inspector/inspector_page_agent.cc",
+          "sha256": "365eff20e605b860f19e6e0ebe15fb0a8f6e866f070c6e83482d197fdf26174d"
+        },
+        {
+          "blob": "90f05282de9032f8ee20343f119b1af374f189e0",
+          "bytes": 48419,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/browser/devtools/render_frame_devtools_agent_host.cc",
+          "sha256": "9d9f01e57df91725dcb0651626958d15d079cc1c037ef27d90b788a3f2f57346"
+        },
+        {
+          "blob": "a2557bc4650a434fabd165a3f97d6a759297e5ec",
+          "bytes": 14545,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/browser/renderer_host/render_frame_host_android.cc",
+          "sha256": "a0501bc2128de73f73823ee50dfdf2fe49497fee58118603f17fce4a5aa590a0"
+        },
+        {
+          "blob": "222ac7602584eaab647ad3841b99ad9dfa735d2e",
+          "bytes": 14847,
+          "origin": "upstream",
+          "patches": [],
+          "path": "third_party/blink/public/devtools_protocol/domains/Target.pdl",
+          "sha256": "136ca4a240e64aa727e0b261cbe7ac853748154aaa8c4a86fe818d7c522535d6"
+        },
+        {
+          "blob": "ccc8df77f4c275bebc593ee1755b58395ec2d145",
+          "bytes": 4759,
+          "origin": "upstream",
+          "patches": [],
+          "path": "third_party/blink/renderer/core/inspector/inspector_injected_script_manager.cc",
+          "sha256": "aaadc589c01a6fc843d06fd559b1d28868f9dda7e7c7a21c8c7c17ba43f2ba90"
+        },
+        {
+          "blob": "52f120d73c45b9a7be1486e8c9c5de5cbf4e1a05",
+          "bytes": 73638,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-support.patch",
+              "sha256": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+            }
+          ],
+          "path": "chrome/renderer/chrome_content_renderer_client.cc",
+          "sha256": "f2f9d5fb71e89989b72285a41bfb051903c4dff5cf5899e5dc95c2ca5cc0d7ad"
+        },
+        {
+          "blob": "ca04d96bd8681ffb68f8fb0ac1f505c6916622bb",
+          "bytes": 315878,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/renderer/render_frame_impl.cc",
+          "sha256": "999a04c3e2e252111d16dd682dd6450abf6981d7d0f32b7ecbe43288ce097646"
         },
         {
           "blob": "1e6d37f3ee4766488194c9de9ce60ea5c4b9204b",

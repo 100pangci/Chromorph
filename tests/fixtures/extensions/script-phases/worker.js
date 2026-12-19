@@ -38,7 +38,8 @@ async function pingTab(sender) {
 }
 
 async function checkFrames(sender, previous, command) {
-  const nested = command === 'read' || command === 'child-reloaded';
+  const split = new URL(sender.url).pathname.endsWith('/oopif');
+  const nested = command === 'read' || command === 'oopif' || command === 'child-reloaded';
   const tabId = sender.tab.id;
   const all = await chrome.webNavigation.getAllFrames({tabId});
   const frame = filter => chrome.webNavigation.getFrame({tabId, ...filter});
@@ -82,6 +83,12 @@ async function checkFrames(sender, previous, command) {
         await frame({frameId: twins[0].frameId, documentId: twins[1].documentId}) !== null) {
       throw new RangeError('siblings');
     }
+    if (!all.every(f => Number.isInteger(f.processId) && f.processId > 0) ||
+        !twins.every(t => (t.processId !== root.processId) === split &&
+          all.find(f => f.parentFrameId === t.frameId).processId === t.processId) ||
+        all.find(f => f.url === 'about:blank').processId !== root.processId) {
+      throw new RangeError('renderer identity');
+    }
     for (const query of [{documentId: 'bad'}, {}]) {
       let rejected = false;
       try { await frame(query); } catch { rejected = true; }
@@ -103,7 +110,7 @@ async function checkFrames(sender, previous, command) {
           await frame({documentId: replaced[0].subdoc}) !== null ||
           (await frame({documentId: unchanged[0].subdoc})).parentDocumentId !==
               unchanged[0].documentId) throw new RangeError('old descendant');
-      return {reloaded: true, siblingPreserved: true, oldSubtreeMissing: true};
+      return {reloaded: true, siblingPreserved: true, oldSubtreeMissing: true, split};
     }
     await chrome.storage.session.set({tree: {
       tabId, root: root.documentId, twins: twins.map(({frameId, documentId}) => ({
@@ -111,7 +118,7 @@ async function checkFrames(sender, previous, command) {
       })),
     }});
   }
-  return {count: all.length, nested, old};
+  return {count: all.length, nested, old, split};
 }
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {

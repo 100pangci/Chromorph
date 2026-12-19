@@ -64,7 +64,7 @@ final class HostTabQuery {
             throws ReflectiveOperationException, IpcException {
         if (binding == null || Looper.myLooper() != Looper.getMainLooper())
             throw unavailable("no tab model binding");
-        return binding.snapshot(-1, false, new Grant(peer, request));
+        return binding.snapshot(-1, null, new Grant(peer, request));
     }
 
     static String documentTicket(Object tab, String url, IpcPeer peer) {
@@ -158,16 +158,12 @@ final class HostTabQuery {
         return new IpcException(IpcException.Code.NOT_AVAILABLE, reason);
     }
 
-    static Map<String, Object> read(Map<String, Object> params) throws IpcException {
-        return read(params, false);
-    }
-
     // Internal only. The framesFor IPC still requires the entire frame tree.
     static Map<String, Object> readContentTarget(int id) throws IpcException {
-        return read(Collections.singletonMap("framesFor", id), true);
+        return read(Collections.singletonMap("framesFor", id), null);
     }
 
-    private static Map<String, Object> read(Map<String, Object> params, boolean primaryOnly)
+    static Map<String, Object> read(Map<String, Object> params, HostFrameQuery.Frames frames)
             throws IpcException {
         HostTabQuery live = binding;
         if (live == null || Looper.myLooper() != Looper.getMainLooper()) {
@@ -177,20 +173,22 @@ final class HostTabQuery {
             int framesFor = -1;
             if (!params.isEmpty()) {
                 Object value = params.get("framesFor");
-                if (params.size() != 1 || !(value instanceof Long || value instanceof Integer)
+                if ((frames == null ? params.size() != 1 :
+                        params.size() != 2 || !Boolean.TRUE.equals(params.get("frameProcesses")))
+                        || !(value instanceof Long || value instanceof Integer)
                         || ((Number) value).longValue() < 0
                         || ((Number) value).longValue() > Integer.MAX_VALUE) {
                     throw new IpcException(IpcException.Code.INVALID_ARGUMENT, "invalid frame target");
                 }
                 framesFor = ((Number) value).intValue();
             }
-            return live.snapshot(framesFor, primaryOnly, null);
+            return live.snapshot(framesFor, frames, null);
         } catch (ReflectiveOperationException | RuntimeException e) {
             throw unavailable("tab model read failed " + e.getClass().getSimpleName());
         }
     }
 
-    private Map<String, Object> snapshot(int framesFor, boolean primaryOnly, Grant grant)
+    private Map<String, Object> snapshot(int framesFor, HostFrameQuery.Frames frames, Grant grant)
             throws ReflectiveOperationException, IpcException {
         List<Object> candidates = new ArrayList<>();
         synchronized (MODELS) {
@@ -288,8 +286,9 @@ final class HostTabQuery {
             HostTabBridge.CommitInfo commit = HostTabBridge.verifiedCommit(tab);
             if (framesFor >= 0) {
                 Integer process = commit == null ? null
-                        : HostTabBridge.primaryFrameProcess(tab, commit, primaryOnly ? null : row);
+                        : HostTabBridge.primaryFrameProcess(tab, commit, frames);
                 if (process == null) throw unavailable("unverified frame tree");
+                if (frames != null) row.put("frameCount", frames.size());
                 row.put("processId", process);
                 row.put("documentId", commit.documentId);
                 if (Integer.valueOf(1).equals(row.get("frameCount")))
