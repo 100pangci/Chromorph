@@ -2,6 +2,8 @@
 # Copyright 2026 The Chromorph Authors
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import json
+from statistics import median
 import sys
 import unittest
 from pathlib import Path
@@ -12,6 +14,40 @@ from tools.analysis.runtime_footprint import component, elf, group, link_inputs
 
 
 class FootprintTest(unittest.TestCase):
+    def test_production_comparison(self):
+        path = Path(__file__).resolve().parents[1] / 'artifacts' / (
+            'official-chrome-phase9-runtime-reuse.json')
+        current = json.loads(path.read_text(encoding='utf8'))
+        previous = current['before']
+        for key in ('chrome_apks', 'chrome', 'android', 'abi'):
+            self.assertEqual(previous[key], current[key])
+        for key in ('id', 'signed_packages'):
+            self.assertEqual(previous['trial'][key], current['trial'][key])
+        self.assertEqual(previous['coexistence']['signed_packages'],
+                         current['coexistence']['signed_packages'])
+        for run in (previous, current):
+            size = run['footprint']
+            self.assertEqual(sum(size['stored_bytes'].values()), size['bytes'])
+            self.assertEqual(run['runtime_sha256'], size['sha256'])
+            for package in ('loader', 'runtime'):
+                self.assertEqual(run[package + '_sha256'], run['pair'][package]['sha256'])
+                self.assertFalse(run['pair'][package]['debuggable'])
+            data = run['trial']['cost']
+            self.assertEqual(3, len(data['cold']))
+            self.assertEqual(12, len(data['content_worker_echo_ms']))
+            totals = []
+            for start in data['cold']:
+                groups = start['stable_processes']
+                self.assertEqual(1, groups['runtime']['count'])
+                self.assertEqual(start['runtime_pss_kib'], groups['runtime']['pss_kib'])
+                totals.append(sum(g['pss_kib'] for k, g in groups.items() if k != 'chrome'))
+            self.assertEqual(median(totals), data['medians']['runtime_with_children_pss_kib'])
+        self.assertTrue(all(row['active_session_and_apks_matched']
+                            for row in current['trial']['cost']['cold']))
+        self.assertLess(current['footprint']['bytes'], previous['footprint']['bytes'])
+        self.assertLess(current['footprint']['stored_bytes']['native'],
+                        previous['footprint']['stored_bytes']['native'])
+
     def test_accounting(self):
         self.assertEqual('dex', group('classes2.dex'))
         self.assertEqual('pak', group('assets/test.pak'))
