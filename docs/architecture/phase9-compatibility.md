@@ -78,13 +78,19 @@ Blink 的检查器世界沿用文档安全来源。Runtime 用 Chromium CSP 解�
 
 | 清单阶段 | 宿主触发条件 | 实测范围 |
 | --- | --- | --- |
-| document_start | 提交后完成身份验证 | 6/6 次晚于页面首段脚本，未达标 |
+| document_start | 提交证明后等待主文档根元素 | 未延后页面脚本的 12 个文档均未抢先，未达标 |
 | document_end | 对应 frame、loader 的 DOMContentLoaded 信号 | 延迟资源页位于 DOMContentLoaded 和 load 之间，快页可晚于 load |
 | document_idle | 对应 load 信号之后 | 仅证明下界，未接入渲染器原生 idle 调度 |
 
 在已初始化的空测试配置上执行 `python tests/official-chrome-acceptance/run_script_phases.py --out report.json`。通过菜单安装签名夹具，脚本保留用于后续验证。测试页面用 defer 脚本与图片分开阻塞两个事件，快页取消阻塞。页面及两个执行世界自行写入事件序列，观察器只导航和读数。Worker 注册、更新、查询及注销持久脚本，向上一文档 ID 发消息并检查接收端不存在。片段与 replaceState 核对脚本状态，未覆盖所有 SPA。测试报告的 ok 只表示通过这些限定断言，早期注入独立读数见 [6 个文档和两款原包的实测](../../artifacts/official-chrome-phase9-scripts.json)。
 
-尚需证明宿主解析前回调、逐帧来源和销毁、样式表所有权、真实 ScriptExecutor 返回值及授权变更。无论一次投递多早到达，均不能据此解除这些约束。
+锁定版 HTMLHtmlElement::InsertedByParser 先通过 FrameLoader::DispatchDocumentElementAvailable 把主框架通知发往浏览器，再在渲染器同一调用链进入 RunScriptsAtDocumentElementAvailable。上游 ScriptInjectionManager 在 DidCreateDocumentElement 登记回调，由 ExtensionFrameHelper 在此执行。ChromeContentRendererClient 中的调用受 ENABLE_EXTENSIONS_CORE 限制。浏览器收到的 WebContentsObserverProxy.primaryMainDocumentElementAvailable 只能确认根元素出现，无法同步阻止解析器继续。Blink 对新文档预注册的命名世界会调用 GrantUniversalAccess，现有门禁继续拒绝此入口。
+
+Loader 按同一 NavigationHandle 和观察者实例关联真实提交。仅同文档导航共享根元素通知。附加较晚时可从已证明的私有环境确认元素存在，或等待同 frame、loader 的 DOMContentLoaded。通知与续期竞争时只有一个回调可以取出待执行任务，续期本身不放行。优先传输包含启动脚本的世界，每阶段仍由 Runtime 复验并认领。
+
+用 `run_script_phases.py --stream --oopif --toggle` 复现[双包记录](../../artifacts/official-chrome-phase9-element.json)。两次均在根元素缺失时完成证明。第一次发送根元素后，服务器等两份扩展文件实际执行再交付首段脚本。第二次将根元素与内联脚本一次写出，页面在 290.6 毫秒执行，扩展在 299.9 毫秒执行。页面首段脚本的独立读数、性能时钟和 DOM 顺序一致。真正的同步时序仍需宿主渲染器在解析器继续前提供可验证的执行入口，并在该入口复核权限和文档身份。
+
+尚需证明逐帧来源和销毁、样式表所有权、真实 ScriptExecutor 返回值及授权变更。
 
 ## 9.1 持久化及 9.3 选项页和权限
 

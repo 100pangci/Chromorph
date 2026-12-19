@@ -32,6 +32,10 @@ AdGuard 5.6.3.15 的 32,632,479 字节原包最初触发 IPC 分块限流。调�
 
 [生产双包回归](../artifacts/official-chrome-phase9-network.json)覆盖同扩展双向端口、普通同进程子树查询、动态内容脚本恢复以及单扩展回环 HTTP 过滤。网络试验分别核对页面结果与服务器计数。该结果不适用于公网或任一第三方过滤扩展。
 
+### Phase 9.1 根元素与首段脚本
+
+[已绑定版本的时序试验](../artifacts/official-chrome-phase9-element.json)在流式页面验证了等待根元素的行为。仅服务器主动延后首段脚本的对照组观察到扩展先执行。未延后的 12 个文档里先执行的次数为 0。依赖早于网页首段脚本的扩展尚无可靠保证。
+
 ### Phase 9.2 框架查询
 
 [签名夹具实测](../artifacts/official-chrome-phase9-oopif.json)覆盖有已验证内容会话的普通标签。webNavigation.getAllFrames 返回主帧、本地 about:blank、两个跨进程子帧和各自的 srcdoc。getFrame 校验父子身份、文档筛选和单个子帧刷新。对子帧重新赋值 src 的首次实验失败，未验证子帧注入、来源回退、消息投递或第三方扩展的多框架功能。
