@@ -1,5 +1,7 @@
 # Chromorph 状态报告
 
+**工具栏与体积**　[真机固定状态](../artifacts/official-chrome-phase9-toolbar-pins.json)覆盖管理页与扩展菜单双向切换、停用、重启及恢复。两个原版动作均以 Chrome 工具栏的实际按钮为准。[体积和运行开销](../artifacts/official-chrome-phase9-runtime-footprint.json)记录同一设备生产 APK 从 203.33 MiB 降至 181.85 MiB。进程冷启动的观测中位数比原先高，未证明启动加速。
+
 **Phase 9 子帧进展**　`76ce23f` 的[真机对照](../artifacts/official-chrome-phase9-frame-ports.json)验证了同进程和 OOPIF 嵌套文档上的签名夹具执行、双向定向消息及单子树更新。首段内联脚本在全部 14 个文档中先于扩展执行，原生时序仍待解决。下文较早的只读树结果保留为当时的范围。
 
 **日期**　2026-12-19（Phase 9 开发分支限项真机记录）

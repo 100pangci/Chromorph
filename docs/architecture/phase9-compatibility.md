@@ -1,5 +1,24 @@
 # Phase 9 通用扩展兼容性
 
+## 工具栏的固定状态
+
+管理页 `pin-to-toolbar` 与菜单均使用 ExtensionPrefs 的 `extensions.pinned_extensions`。监听 Chromium 的这份配置，在启用的扩展上发出 `kPinnedActionsChanged`。服务只向当前签名宿主发送无载荷的模型失效通知。接收端核对 peer 和代次，重新读取有序的启用动作。如果读取期间再发生变更，丢弃旧答案并合并后续读取。计算可见前缀时扣除地址栏与现有宿主按钮。窗口空间变化也参与刷新判断。
+
+通过 `run_toolbar_pins.py --out <本地报告>` 在 8.6 的临时副本上复测。独立 AX 驱动操作真实菜单与上游详情控件，同时核对配置、在屏按钮的文本描述和左右顺序。[两份原包的操作及四包共存](../../artifacts/official-chrome-phase9-toolbar-pins.json)覆盖详情、菜单、停启和双进程冷启动。页面未暴露开关名称时仅允许匹配已核实的完整选项组及站点设置分隔行。
+
+## Runtime 体积与运行开销
+
+上游 android_apk 开启 R8 和资源优化，保留生成的 JNI 及 manifest 规则，关闭名称混淆。架构检查锁定构建设置。静态制品检查要求单 DEX 且 DEX 和 APK 均小于实测的优化前基线。复现命令为 `python tools/analysis/runtime_footprint.py --apk <apk> --map <so.map.gz> --deps <gn-deps-all.json> --out <报告>`，真机运行 `run_frame_ports.py --cost --out <报告>`。
+
+| [同一设备和签名夹具](../../artifacts/official-chrome-phase9-runtime-footprint.json) | 裁剪前 | R8 | R8 与工具栏事件 |
+|---|---:|---:|---:|
+| APK MiB | 203.33 | 181.85 | 181.85 |
+| Runtime 主进程空闲 PSS 中位数 KiB | 72101 | 59380 | 59231 |
+| 冷启动至观测到会话中位数 ms | 1234 | 1454 | 1375 |
+| 内容脚本到 worker 往返中位数 ms | 130.17 | 133.28 | 130.98 |
+
+每版 3 次强停后启动，观测包含 ADB 轮询开销。每版 12 次串行回显，包含调度、脚本和 IPC。没有据此推断纯 Binder 性能或启动改善。DEX 和 Android 资源分别从 23,139,012 和 1,051,720 字节降至 1,357,920 和 401,183 字节。原生库仍为 177,277,512 字节，已启用链接段回收和相同代码折叠。两个 GN 试算都移除了 FFmpeg 目标，同时关闭媒体层 libvpx 仍有 7 个 libvpx 依赖目标。锁定的 `media/filters/demuxer_manager.cc` 在关闭 FFmpeg 时返回 `DEMUXER_ERROR_PROGRESSIVE_DISABLED`。保留媒体配置，避免损失扩展页面能力。未执行 4430 或 4439 步重编译。
+
 ## 子帧执行与定向消息
 
 在 PR #12 合并点 `34e5429` 上继续。使用空测试配置和已解锁的授权设备运行 `python tests/official-chrome-acceptance/run_frame_ports.py --out <本地报告>`。驱动通过 Chrome 原生菜单安装签名夹具。测试站点在 127.0.0.1 和 localhost 间形成两棵同 URL 的兄弟子树，另测全同进程树。脚本和 worker 自行收发消息，驱动只在当前主文档读取结果。两类树都必须核对每条边的实际进程关系。

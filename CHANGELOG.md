@@ -7,6 +7,9 @@ software at present.
 
 ## [Unreleased]
 
+- Synchronized the upstream detail toggle, extension menu and live Chrome action buttons through the profile pin list. Retained pin order through disable and re-enable.
+- Enabled Chromium R8 and Android resource optimization, with a measured production APK layout check and on-device cost comparison.
+
 - Bound all-frame content scripts and explicit Chrome message recipients to verified same-process and out-of-process document trees. Added signed fixture checks for sibling isolation, nested frame replacement and port revocation. Native pre-inline ordering remains open.
 
 ### 2026-12-19　Phase 9 消息与原包时序
