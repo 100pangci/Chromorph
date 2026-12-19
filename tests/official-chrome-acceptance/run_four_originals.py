@@ -7,6 +7,8 @@ Start with the enabled two-package profile from run_public_fetch. Both test
 userscripts must have been saved in the original editor. --install-styles
 adds the two signed style packages via Chrome's menu. The style test creates
 a new rule in the original editor. Use a fresh test profile for each run.
+--retained-style instead checks the pre-existing 7px style and both popups.
+--compare-filter also disables and re-enables the filter via Chrome's UI.
 """
 import argparse
 import json
@@ -96,7 +98,9 @@ def check_profile(serial, styles):
         raise cd.ProbeError('unexpected extension state on disposable profile')
 
 
-def run(serial, directory, styles, install, report):
+def run(serial, directory, styles, install, report, *, retained=False, compare_filter=False):
+    if retained and install:
+        raise cd.ProbeError('retained style requires preinstalled packages')
     check_profile(serial, not install)
     if install:
         gm.cold_start(serial)
@@ -107,11 +111,36 @@ def run(serial, directory, styles, install, report):
     report['network'] = {}
     network.run(serial, directory, 'enabled', report['network'], styles=styles)
     report['network']['ok'] = True
+    if compare_filter:
+        for enabled in (False, True):
+            state = 'enabled' if enabled else 'disabled'
+            case = report['reenabled' if enabled else 'disabled'] = {}
+            network.set_filter_enabled(serial, enabled, case, styles=styles)
+            network.run(serial, directory, state, case, styles=styles)
+            case['ok'] = True
     check_profile(serial, True)
     report['userscript'] = {}
     gm.run(serial, directory / (gm.VM_ID + '.crx'), report['userscript'])
     report['userscript']['ok'] = True
     check_profile(serial, True)
+
+    if retained:
+        from run_original_coexistence import Coexistence
+        # network.run checked all four package hashes, versions and enabled state.
+        data = report['styles'] = {}
+        trial = Coexistence(serial, data, directory / (gm.VM_ID + '.crx'),
+                            directory / (network.UBOL_ID + '.crx'))
+        packages = {r['id']: r for r in report['network']['packages']}
+        data['retained'] = [packages[key] for _, _, key, _ in ORIGINALS]
+        trial.added = data['installed_inputs'] = {
+            'Violentmonkey': packages[gm.VM_ID],
+            'uBlock Origin Lite': packages[network.UBOL_ID],
+        }
+        trial.host_popup = True
+        trial.check_installed()
+        check_profile(serial, True)
+        data['ok'] = True
+        return
 
     original = interaction.secure_get(serial, 'enabled_accessibility_services')
     prior = interaction.secure_get(serial, 'accessibility_enabled')
@@ -133,7 +162,10 @@ if __name__ == '__main__':
     parser.add_argument('--crx-directory', type=Path, required=True)
     parser.add_argument('--stylus', type=Path, required=True)
     parser.add_argument('--dark-reader', type=Path, required=True)
-    parser.add_argument('--install-styles', action='store_true')
+    setup = parser.add_mutually_exclusive_group()
+    setup.add_argument('--install-styles', action='store_true')
+    setup.add_argument('--retained-style', action='store_true')
+    parser.add_argument('--compare-filter', action='store_true')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     device = cd.device_serial(args.serial)
@@ -141,7 +173,8 @@ if __name__ == '__main__':
     try:
         cd.require_unlocked(device)
         result.update(identity(device))
-        run(device, args.crx_directory, (args.stylus, args.dark_reader), args.install_styles, result)
+        run(device, args.crx_directory, (args.stylus, args.dark_reader), args.install_styles, result,
+            retained=args.retained_style, compare_filter=args.compare_filter)
         result['ok'] = True
     except Exception as exc:
         result['error'] = type(exc).__name__
