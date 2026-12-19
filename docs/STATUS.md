@@ -12,7 +12,9 @@
 
 ## v0.9.0-alpha.1 发行准备（未发布）
 
-[本次实验记录](../artifacts/release-0.9.0-alpha.1.json)：开发签名 ARM64 双 APK（4718593）已完成增量构建、绑定及目录摘要复验，正式证书校验正确拒绝。无本版真机结果。本地完整演练因内存与磁盘不足停止；[main 上的发行预检](https://github.com/100pangci/Chromorph/actions/runs/50217892255) 在检查 Runner 和环境审批配置时失败，未执行签名或草稿上传。
+2026-12-19 使用锁定 JDK `21.0.12.1` 和已有开发缓存完成[本机增量演练](../artifacts/release-incremental-profile.json)。单路和双路均通过，systemd 报告内存峰值分别为 2.8 GiB 和 2.5 GiB。测量覆盖现有 Runtime 缓存上的整条本地打包流程，不能外推至 Chromium 原生编译。两次 Loader 的 ZIP 条目内容相同，7 项时间戳不同，整包摘要不同。未注册生产 Runner，未将开发缓存提升为可信缓存。首次全量构建、可信发行缓存初始化及公开仓库任务隔离仍未解决。
+
+[本次实验记录](../artifacts/release-0.9.0-alpha.1.json)：开发签名 ARM64 双 APK（4718593）已完成增量构建、绑定及目录摘要复验，正式证书校验正确拒绝。无本版真机结果。此前全量预检因内存与磁盘不足停止；[main 上的发行预检](https://github.com/100pangci/Chromorph/actions/runs/50217892255) 在检查 Runner 和环境审批配置时失败，未执行签名或草稿上传。
 
 ## 2026-12-18　文档审查、运行时错配与许可证分发义务调研（无新真机）
 

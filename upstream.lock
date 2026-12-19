@@ -96,6 +96,13 @@
         "cpu_cores": 8,
         "ram_gb": 64,
         "disk_gb": 300
+      },
+      "incremental_apk": {
+        "cpu_cores": 8,
+        "ram_gb": 16,
+        "available_gb": 8,
+        "disk_gb": 12,
+        "max_jobs": 2
       }
     }
   },

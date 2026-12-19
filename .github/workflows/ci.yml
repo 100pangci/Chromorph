@@ -33,7 +33,7 @@ jobs:
       # are deliberately not in git (NDK, multi-GB analysis evidence, the
       # upstream Chromium tree) skip with an explicit reason.
       - name: Run tests
-        run: python tests/run_tests.py --verbose
+        run: python -X utf8 tests/run_tests.py --verbose
 
       - name: License files present
         shell: bash

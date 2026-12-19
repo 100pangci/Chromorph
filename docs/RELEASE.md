@@ -12,7 +12,19 @@
 
 - 使用独占 Linux x86_64 环境、完整 git 历史、可信 `origin/main` 和标签，按 `upstream.lock` 准备 CPU、内存、磁盘、JDK、SDK、NDK。安装 GNU readelf。同步 Chromium 的 DEPS、depot_tools 和其他锁定检出，按既有同步工具准备 `chromorph-production`，不直接修改上游文件。运行 `python tools/sync/verify_upstream.py` 和 `python tools/sync/apply_patches.py --verify-applied --stack chromorph-production`。
 - 专用 Runner 不接收任意分支、fork、PR 和普通构建，不与其他任务共享可写缓存；仅标签命名规则不能保护密钥。使用受限的 runner group、受保护 tag、环境审批和无凭据检出。普通任务只读，未来 Draft 上传任务单独授权 `contents: write`。禁止启用付费资源。现有自托管工作流未全部具备这些隔离，不能直接挂生产凭据。
-- `runner.py` 在源码检出上加互斥锁。缓存标识包含 Chromium 提交、锁、展开后的补丁及内容、GN 模板、ABI 和实际工具版本；只在成功结束后写标记。失败或切换锁时，已标记的发行缓存移到同级 `invalid-cache-*` 保留诊断，重新生成；未知缓存拒绝复用且不删除。该锁不能约束不调用此工具的任务。编译前检查本地空间，另须核对容器配额和依赖缓存；未自动验证所有 DEPS 子检出与 depot_tools 历史，禁止跨信任域恢复缓存。
+- `runner.py` 在源码检出上加互斥锁。缓存标识包含 Chromium 提交、锁、展开后的补丁及内容、GN 模板、ABI、实际工具版本以及 `engine`、`loader`、`tools` 和 `version.json` 的 Git 树条目；只在成功结束后写标记。失败或切换锁时，已标记的发行缓存移到同级 `invalid-cache-*` 保留诊断，重新生成；未知缓存拒绝复用且不删除。该锁不能约束不调用此工具的任务。编译前检查本地空间，另须核对容器配额和依赖缓存；未自动验证所有 DEPS 子检出与 depot_tools 历史，禁止跨信任域恢复缓存。
+
+### 全量与增量的资源预检
+
+首次构建、输入变化或缓存不完整时，仍要求 8 核、64 GB 内存和 300 GB 可用空间。只有专用工作区上次成功、身份匹配且 Ninja 文件与 Runtime APK 齐全，才自动选用 `upstream.lock` 的 `incremental_apk` 配置。该配置只覆盖 Runtime 的 Java、资源和 APK 打包。GN 生成后先运行 Ninja 预演，计划超过 64 步、涉及原生编译、链接或出现未知步骤时停止。需要在满足全量条件的独立空工作区重建。不要手工写入成功标记。
+
+增量要求 8 核、16 GB 物理内存、至少 8 GB 当前可用内存。物理内存按宿主计算，可用量取宿主 `MemAvailable` 与可见 cgroup v2 各级剩余配额中的最小值，不计交换空间，不额外加回可回收缓存。无法确认统一层级时拒绝增量构建。可用量不足 12 GB 时 Ninja 单路执行，否则最多两路。磁盘预算为 12 GB 加现有 Runtime APK 大小的八倍，向上取整到 GB。这些是保守的调度预算，仍需预留其他服务和文件系统配额的余量。签名、架构、来源、版本、最终双包绑定及审批要求保持不变。
+
+本机可使用已有开发工作区测量整条无密钥流程。该命令会更新开发构建输出，禁止与其他编译同时执行。它拒绝 GitHub Actions 和正式签名模式，不创建发行缓存标记，输出不得上传为发行制品。
+
+```bash
+python3 -m tools.release.package --dry-run --local-profile --tag v0.9.0-alpha.1 --out artifacts/local-profile-1
+```
 
 ## Actions 配置与重试
 

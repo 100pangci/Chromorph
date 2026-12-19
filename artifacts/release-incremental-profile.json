@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "version": "0.9.0-alpha.1",
+  "base_commit": "0dc7d66d44eeb7736100d080cf54d6ac575be249",
+  "working_tree_changes": true,
+  "lock_sha256": "25da301603c393066906831996969a7adaa30e8e09f45f2eaeb5a7057629428d",
+  "jdk": "21.0.12.1",
+  "dry_run": true,
+  "local_profile": true,
+  "scope": "Existing development cache, Runtime APK packaging only; filesystem free space sampled every 250 ms across the host, not exclusive process usage. Memory peak as reported by systemd.",
+  "signing": "development",
+  "production_pins_rejected": true,
+  "distribution_ready": false,
+  "device_acceptance": "untested",
+  "upstream_checks": 15,
+  "signing_tests": 5,
+  "failures": 0,
+  "optional_skips": 3,
+  "gn_targets": 17833,
+  "browser_product_targets": 0,
+  "checksums_per_run": 10,
+  "runs": [
+    {
+      "ninja_jobs": 1,
+      "memory_peak": "2.8G",
+      "filesystem_delta_peak_bytes": 355811328,
+      "apk_sha256": {
+        "Chromorph-LSPosed-arm64.apk": "130314f004efcef0f412f939ed0095cadb06159cc80383c37a477134547318c0",
+        "ChromorphExtensionRuntime-arm64.apk": "bbd52e45085d41d50ab7c8f0644a0f8d7ab1961a04dfb2e26c35d62044bf2858"
+      },
+      "memory_limit_gib": 9
+    },
+    {
+      "ninja_jobs": 2,
+      "memory_peak": "2.5G",
+      "filesystem_delta_peak_bytes": 375914496,
+      "apk_sha256": {
+        "Chromorph-LSPosed-arm64.apk": "8d1cf52fcdc66bed029c25071e63041aa99a3523ce06d08214ac0802da2d8ae4",
+        "ChromorphExtensionRuntime-arm64.apk": "bbd52e45085d41d50ab7c8f0644a0f8d7ab1961a04dfb2e26c35d62044bf2858"
+      },
+      "memory_limit_gib": 14
+    }
+  ]
+}

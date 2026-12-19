@@ -119,12 +119,90 @@ class ReleaseTests(unittest.TestCase):
             draft.upload(self.folder, self.tag, bundle.digest(sums))
             self.assertEqual(gh.call_count, len(bundle.FILES) + 2)
 
+    def test_apk_plan(self):
+        check_plan = package.runtime.check_apk_plan
+        action = '[1/1] ACTION //engine/extension_apk:extension_runtime_java__compile_java(toolchain)\n'
+        check_plan(action)
+        check_plan('[1/1] COPY gen/engine/extension_apk/chromorph_extension_runtime_apk__compile_resources_R.txt apks/ChromorphExtensionRuntime.apk.R.txt')
+        check_plan('ninja: no work to do.\n')
+        for plan in ('', action * 65, '[1/1] CXX obj/foo.o', '[1/1] LINK runtime.so',
+                     '[1/1] ACTION //engine/extension_apk:unknown(toolchain)', '[1/1] ACTION //other:build', '[1/1] Regenerating ninja files'):
+            with self.assertRaises(runner.cc.CemError):
+                check_plan(plan)
+
+    def test_cgroup_memory(self):
+        root = self.folder
+        (root / 'cgroup.controllers').write_text('memory')
+        (root / 'memory.max').write_text('100')
+        (root / 'memory.current').write_text('75')
+        self.assertEqual(runner.cgroup_memory(root, '0::/', 200), 25)
+        (root / 'child').mkdir()
+        (root / 'child/memory.max').write_text('max')
+        self.assertEqual(runner.cgroup_memory(root, '0::/child', 200), 25)
+        for membership in ['2:memory:/', '0::/../outside']:
+            with self.assertRaises(ValueError):
+                runner.cgroup_memory(root, membership, 200)
+        self.assertGreater(runner.free_bytes(root / 'missing/subdir'), 0)
+
+    def test_resource_budget(self):
+        host = runner.cc.load_lock()['toolchain']['engine_build_host']
+        with patch.object(runner.os, 'sched_getaffinity', create=True, return_value=range(8)), \
+                patch.object(runner.os, 'sysconf', create=True, side_effect=lambda k: 32 if k == 'SC_PHYS_PAGES' else 10**9), \
+                patch.object(runner.shutil, 'disk_usage') as disk, patch.object(runner, 'memory_available') as mem:
+            disk.return_value.free = 20 * 10**9
+            mem.return_value = 12
+            self.assertEqual(runner.build_jobs(host, True, 10**9), 2)
+            mem.return_value = 8
+            self.assertEqual(runner.build_jobs(host, True, 10**9), 1)
+            for incremental, size in [(True, 10**9 + 1), (False, 0)]:
+                with self.assertRaisesRegex(ValueError, '资源不足'):
+                    runner.build_jobs(host, incremental, size)
+            mem.return_value = 7
+            with self.assertRaisesRegex(ValueError, '资源不足'):
+                runner.build_jobs(host, True)
+
+    @unittest.skipUnless(sys.platform.startswith('linux'), '专属 Linux 构建机')
+    def test_local_profile(self):
+        from argparse import Namespace
+        for dry, actions in [(False, ''), (True, 'true')]:
+            with patch.dict(os.environ, GITHUB_ACTIONS=actions), self.assertRaisesRegex(ValueError, '仅允许本机'):
+                package.build(Namespace(local_profile=True, dry_run=dry))
+        src, out = self.folder / 'src', self.folder / 'out'
+        (src / '.git').mkdir(parents=True)
+        (out / 'apks').mkdir(parents=True)
+        for name in ('args.gn', 'build.ninja', '.ninja_log', '.ninja_deps', 'apks/ChromorphExtensionRuntime.apk'):
+            (out / name).write_bytes(b'x')
+        inputs = {'cache_key': 'test'}
+        with patch.object(runner, 'output', return_value=''), patch.object(runner, 'SRC', src), patch.object(runner, 'OUT', out), \
+                patch.object(runner.platform, 'machine', return_value='x86_64'), patch.object(runner, 'build_jobs', return_value=1):
+            with runner.workspace(inputs, local_profile=True) as plan:
+                self.assertEqual(plan, (1, True))
+            self.assertFalse(list(out.glob('.chromorph-*')))
+            with self.assertRaisesRegex(ValueError, '未知增量缓存'), runner.workspace(inputs):
+                pass
+            (out / '.chromorph-managed').touch()
+            (out / '.chromorph-cache').write_text('test')
+            with self.assertRaisesRegex(ValueError, '非发行'), runner.workspace(inputs, local_profile=True):
+                pass
+            with runner.workspace(inputs) as plan:
+                self.assertEqual(plan, (1, True))
+            with patch.object(runner, 'build_jobs', side_effect=ValueError('资源不足')) as preflight:
+                with self.assertRaisesRegex(ValueError, '资源不足'), runner.workspace({'cache_key': 'changed'}):
+                    pass
+                self.assertFalse(preflight.call_args.args[1])
+                self.assertEqual((out / '.chromorph-cache').read_text(), 'test')
+                self.assertFalse(list(self.folder.glob('invalid-cache-*')))
+            with patch.object(runner, 'output', side_effect=['', ' M version.json']):
+                with self.assertRaisesRegex(ValueError, '构建期间'), runner.workspace(inputs):
+                    pass
+            self.assertFalse((out / '.chromorph-cache').exists())
+
     @unittest.skipUnless(sys.platform.startswith('linux'), '专属 Linux 构建机')
     def test_cache_recovery(self):
         src = self.folder / 'src'
         (src / '.git').mkdir(parents=True)
         out = self.folder / 'gn'
-        with patch.object(runner, 'SRC', src), patch.object(runner, 'OUT', out), \
+        with patch.object(runner, 'output', return_value=''), patch.object(runner, 'SRC', src), patch.object(runner, 'OUT', out), \
                 patch.object(runner.cc, 'load_lock', return_value={'toolchain': {'engine_build_host': {'min_requirements': {}}}}), \
                 patch.object(runner.platform, 'machine', return_value='x86_64'):
             with self.assertRaises(RuntimeError):

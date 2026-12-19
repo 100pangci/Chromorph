@@ -18,6 +18,7 @@ ROOT = cc.REPO_ROOT
 SRC = ROOT / 'upstream/chromium/src'
 OUT = ROOT / 'builds/engine/extension-apk-arm64'
 TARGET = '//engine/extension_apk:chromorph_extension_runtime_apk'
+PROJECT_INPUTS = ('engine', 'loader', 'tools', 'version.json')
 
 
 def output(*cmd):
@@ -77,35 +78,98 @@ def environment(dry_run):
     inputs = {'tools': tools, 'abi': 'arm64-v8a', 'chromium': revision,
               'checkout_delta_sha256': checkout_delta(), 'stack_sha256': patch_hash(), 'lock_sha256': digest(ROOT / 'upstream.lock'),
               'gn_template_sha256': digest(ROOT / 'engine/configs/cem_extension_runtime.args.gn')}
+    # Git 树涵盖本仓库构建脚本、版本、ACL、共享 Java 和原生输入。
+    tree = output('git', 'ls-tree', 'HEAD', '--', *PROJECT_INPUTS)
+    inputs['project_tree_sha256'] = hashlib.sha256(tree.encode()).hexdigest()
     inputs['cache_key'] = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
     return inputs
 
 
-@contextmanager
-def workspace(inputs):
-    import fcntl
-    limits = cc.load_lock()['toolchain']['engine_build_host']['min_requirements']
-    if platform.system() != 'Linux' or platform.machine() != 'x86_64':
-        raise ValueError('需要 Linux x86_64 专用构建机')
+def cgroup_memory(root, membership, remaining):
+    group_path = next((line[3:] for line in membership.splitlines() if line.startswith('0::')), None)
+    if not group_path or '..' in Path(group_path).parts or not (root / 'cgroup.controllers').is_file():
+        raise ValueError('无法确认 cgroup v2 内存配额')
+    group = root / group_path.lstrip('/')
+    while True:
+        limit_file = group / 'memory.max'
+        # 宿主的统一层级根通常没有 memory.max，容器内可见的根可能有。
+        if group == root and not limit_file.exists():
+            return remaining
+        limit = limit_file.read_text().strip()
+        if limit != 'max':
+            remaining = min(remaining, int(limit) - int((group / 'memory.current').read_text()))
+        if group == root:
+            return remaining
+        group = group.parent
+
+
+def memory_available():
+    info = Path('/proc/meminfo').read_text()
+    remaining = int(re.search(r'MemAvailable:\s+(\d+)', info)[1]) * 1024
+    return cgroup_memory(Path('/sys/fs/cgroup'), Path('/proc/self/cgroup').read_text(), remaining) // 10**9
+
+
+def free_bytes(path):
+    while not path.exists():
+        if path == path.parent:
+            raise ValueError('无法确认构建目录所在磁盘')
+        path = path.parent
+    return shutil.disk_usage(path).free
+
+
+def build_jobs(host, incremental, apk_size=0):
+    limits = dict(host['incremental_apk' if incremental else 'min_requirements'])
     available = {'cpu_cores': len(os.sched_getaffinity(0)),
                  'ram_gb': os.sysconf('SC_PHYS_PAGES') * os.sysconf('SC_PAGE_SIZE') // 10**9,
-                 'disk_gb': shutil.disk_usage(ROOT).free // 10**9}
+                 'disk_gb': min(map(free_bytes, (ROOT, OUT, ROOT / 'artifacts'))) // 10**9}
+    jobs = 6
+    if incremental:
+        available['available_gb'] = memory_available()
+        jobs = min(limits.pop('max_jobs'), 1 + (available['available_gb'] >= 12))
+        # 为 APK 重建、候选副本、验包和加密归档额外预留八份空间。
+        limits['disk_gb'] += (8 * apk_size + 10**9 - 1) // 10**9
     if any(available[k] < v for k, v in limits.items()):
         raise ValueError(f'构建资源不足：{available}，要求 {limits}')
+    print(f'构建资源 {available}，增量={incremental}，Ninja 并发={jobs}', flush=True)
+    return jobs
+
+
+@contextmanager
+def workspace(inputs, *, local_profile=False):
+    import fcntl
+    host = cc.load_lock()['toolchain']['engine_build_host']
+    if platform.system() != 'Linux' or platform.machine() != 'x86_64':
+        raise ValueError('需要 Linux x86_64 专用构建机')
     with (SRC / '.git/chromorph-release.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         stamp = OUT / '.chromorph-cache'
-        if OUT.is_symlink() or stamp.is_symlink():
+        managed = OUT / '.chromorph-managed'
+        apk = OUT / 'apks/ChromorphExtensionRuntime.apk'
+        required = [apk, *(OUT / name for name in ('args.gn', 'build.ninja', '.ninja_log', '.ninja_deps'))]
+        if any(p.is_symlink() for p in [OUT, stamp, managed, apk.parent, *required]):
             raise ValueError('不允许符号链接缓存')
-        if OUT.exists() and any(OUT.iterdir()) and (not stamp.is_file() or stamp.read_text() != inputs['cache_key']):
-            if not (OUT / '.chromorph-managed').is_file():
-                raise ValueError('未知增量缓存，请换用干净的专用工作区')
+        populated = OUT.exists() and any(OUT.iterdir())
+        complete = all(p.is_file() and p.stat().st_size for p in required)
+        if local_profile:
+            if managed.exists() or stamp.exists() or not complete:
+                raise ValueError('本机测量仅接受完整、非发行的开发缓存')
+            yield build_jobs(host, True, apk.stat().st_size), True
+            return  # 开发缓存永远不写发行标记
+        if populated and not managed.is_file():
+            raise ValueError('未知增量缓存，请换用干净的专用工作区')
+        if output('git', 'status', '--porcelain', '--', *PROJECT_INPUTS):
+            raise ValueError('发行缓存要求干净的项目构建输入')
+        matched = stamp.is_file() and stamp.read_text() == inputs['cache_key']
+        incremental = matched and complete
+        jobs = build_jobs(host, incremental, apk.stat().st_size if incremental else 0)
+        if populated and not matched:
             quarantine = Path(tempfile.mkdtemp(prefix='invalid-cache-', dir=OUT.parent))
             OUT.rename(quarantine / OUT.name)
             print('已隔离失效的发行缓存：', quarantine.name)
-
         OUT.mkdir(parents=True, exist_ok=True)
-        (OUT / '.chromorph-managed').touch()
+        managed.touch()
         stamp.unlink(missing_ok=True)
-        yield
+        yield jobs, incremental
+        if output('git', 'status', '--porcelain', '--', *PROJECT_INPUTS):
+            raise ValueError('构建期间项目输入发生变化，拒绝写入发行缓存标记')
         stamp.write_text(inputs['cache_key'])
