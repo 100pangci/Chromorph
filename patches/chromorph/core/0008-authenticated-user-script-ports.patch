@@ -1,0 +1,13 @@
+diff --git a/extensions/browser/api/messaging/message_service.cc b/extensions/browser/api/messaging/message_service.cc
+--- a/extensions/browser/api/messaging/message_service.cc
++++ b/extensions/browser/api/messaging/message_service.cc
+@@ -457,7 +457,8 @@
+     const RemoteFrame* remote_frame) {
+   if (remote_frame &&
+       (!source.is_for_native_host() ||
+-       source_endpoint.type != MessagingEndpoint::Type::kContentScript ||
++       (source_endpoint.type != MessagingEndpoint::Type::kContentScript &&
++        source_endpoint.type != MessagingEndpoint::Type::kUserScript) ||
+        source_endpoint.extension_id != target_extension_id ||
+        !source_url.SchemeIsHTTPOrHTTPS() ||
+        remote_frame->frame.document_id.is_empty() ||

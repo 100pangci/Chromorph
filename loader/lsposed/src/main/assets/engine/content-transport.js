@@ -4,7 +4,7 @@
 // Wire adapter installed only in the new private execution context. No DOM
 // events, page-world objects, JS interfaces, or extension-supplied identity.
 // MessageService in the independent runtime opens and closes the actual ports.
-((id, root, endpoint, tabPorts) => {
+((id, root, endpoint, tabPorts, user) => {
   'use strict';
   if (self !== top || globalThis[endpoint] || globalThis.chrome?.runtime?.id)
     throw new Error('Invalid content world');
@@ -22,7 +22,7 @@
       throw new Error('Content port unavailable or over budget');
     queue.push({op, id: key, data});
   };
-  const event = set => Object.freeze({
+  const event = set => ({
     addListener(fn) {
       if (typeof fn !== 'function') throw new TypeError('Expected a listener');
       set.add(fn);
@@ -61,6 +61,7 @@
       return makePort(key, name);
     },
   };
+  if (user) delete runtime.getURL;
   if (tabPorts) runtime.onConnect = event(connections);
 
   function makePort(key, name, sender) {

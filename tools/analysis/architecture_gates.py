@@ -185,9 +185,10 @@ def production_stack_is_minimal(g: Gates) -> None:
     problems = []
     declared = {entry["patch"] for entry in stack["patches"]}
     for name in ("0006-preserve-script-persistence-on-update.patch",
-                 "0007-commit-persistent-script-patterns.patch"):
+                 "0007-commit-persistent-script-patterns.patch",
+                 "0008-authenticated-user-script-ports.patch"):
         if "patches/chromorph/core/" + name not in declared:
-            problems.append(f"missing dynamic script persistence patch {name}")
+            problems.append(f"missing production script patch {name}")
     for entry in stack["patches"]:
         patch = entry["patch"]
         if "/legacy/" in patch:
@@ -421,8 +422,9 @@ def script_worlds_stay_scoped(g: Gates) -> None:
         policy = source.find("extensions::user_scripts_availability::CreateAvailabilityCheckMap()")
         if not 0 <= policy < source.find("extensions::ExtensionsClient::Set("):
             problems.append(name + " must initialize native user script policy before feature lookup")
-    if "Source::kDynamicUserScript" in native:
-        problems.append("user scripts require a separate world and authorization path")
+    # A user registration cannot follow either ordinary source path.
+    if native.count("Source::kDynamicUserScript") != 2:
+        problems.append("unexpected native user-script source path")
     for forbidden in ("CanRunContentScriptOnPage(", "CanAccessPage("):
         if forbidden in native:
             problems.append(f"{forbidden} also permits withheld access")
@@ -435,13 +437,25 @@ def script_worlds_stay_scoped(g: Gates) -> None:
                      "persistent && !match->tab_ports",
                      "world->source.frame.document_id ==",
                      "world->source.frame.tab_id == tab && world->Live(context)",
-                     "world.schedule.Claim(", "world->target == ExecutionWorld::kIsolated",
-                     "world.target != ExecutionWorld::kIsolated"):
+                     "world.schedule.Claim(", "world->CanMessage() && world->bound",
+                     "if (!world.CanMessage() ||", "return target == ExecutionWorld::kIsolated ||",
+                     "target == ExecutionWorld::kUserScript && user_policy &&",
+                     "user_policy->messaging", "user ? Source::kDynamicUserScript",
+                     "script->execution_world() != target", "script->world_id()",
+                     "(!user || CurrentUserPolicy(context, extension))",
+                     "CurrentUserPolicy(context, *extension) == user_policy",
+                     "APIPermissionID::kUserScripts", "!manager->AreUserScriptsAllowed(extension)",
+                     "GetUserScriptWorldInfo(extension.id(), std::nullopt)",
+                     "network::ParseContentSecurityPolicies(", "translated && list->allow_self",
+                     "MessagingEndpoint::ForUserScript(ext)", "(user && !user_worlds)"):
         if required not in native:
             problems.append("missing native script boundary " + required)
     for required in ('"uniqueContextId", uid', '"allowUnsafeEvalBlockedByCSP", false',
                      '"grantUniveralAccess", false', 'first == 0 && !world.plan.main',
-                     'world.context.equals(mainContext)', '"Page.lifecycleEvent"'):
+                     'world.context.equals(mainContext)', '"Page.lifecycleEvent"',
+                     'if (!policySupported) throw', 'params.put("contentSecurityPolicy", world.plan.csp)',
+                     'first == 0 && !world.plan.main && world.plan.messaging',
+                     'if (!world.plan.messaging || world.plan.position() == 0)'):
         if required not in host:
             problems.append("missing host script boundary " + required)
     for forbidden in ("Page.addScriptToEvaluateOnNewDocument", "Page.setBypassCSP"):

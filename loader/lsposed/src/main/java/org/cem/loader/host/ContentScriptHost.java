@@ -74,13 +74,13 @@ final class ContentScriptHost {
         Object outbound = Collections.emptyList();
         World(Map<String, Object> item) throws IOException {
             plan = new ContentScriptPlan(item);
-            tabPorts = !plan.main && Boolean.TRUE.equals(item.get("tabPorts"));
+            tabPorts = plan.messaging && Boolean.TRUE.equals(item.get("tabPorts"));
             key = (String) item.get("key");
             id = (String) item.get("id");
             root = (String) item.get("root");
             if (key == null || key.isEmpty() || id == null || !id.matches("[a-p]{32}")
                     || !("chrome-extension://" + id + "/").equals(root)) throw new IOException();
-            endpoint = plan.main ? null : UUID.randomUUID().toString();
+            endpoint = plan.messaging ? UUID.randomUUID().toString() : null;
         }
     }
 
@@ -197,12 +197,12 @@ final class ContentScriptHost {
             // the live() recheck so a queued old job cannot retire a new one.
             synchronized (PREPARE) {
                 result = exchange(map("op", "prepare", "tab", row, "scriptProtocol", 2,
-                        "tabPorts", true));
+                        "tabPorts", true, "userWorlds", true));
             }
             Set<String> seen = new HashSet<>();
             for (Object item : list(result.get("plans"))) {
                 World world = new World(dict(item));
-                if (!seen.add(world.id + "/" + world.plan.main) || seen.size() > 32) {
+                if (!seen.add(world.id + "/" + dict(item).get("world")) || seen.size() > 32) {
                     throw new IOException("ambiguous script world");
                 }
                 worlds.add(world);
@@ -238,19 +238,32 @@ final class ContentScriptHost {
             call("Page.enable", map());
             call("Page.setLifecycleEventsEnabled", map("enabled", true));
             step = "isolated context";
-            for (World world : worlds) {
+            Boolean policySupported = null;
+            for (World world : new ArrayList<>(worlds)) {
                 if (world.plan.main) {
                     world.context = mainContext;
                     continue;
                 }
-                String name = "Chromorph-" + UUID.randomUUID();
-                Object id = call("Page.createIsolatedWorld", map("frameId", mainFrame,
-                        "worldName", name, "grantUniveralAccess", false)).get("executionContextId");
-                Map<String, Object> context = contexts.get(String.valueOf(id));
-                if (!isolated(context) || !name.equals(context.get("name"))) throw new IOException();
-                world.context = (String) context.get("uniqueId");
-                if (world.context == null || world.context.isEmpty()) throw new IOException();
+                try {
+                    String name = "Chromorph-" + UUID.randomUUID();
+                    Map<String, Object> params = map("frameId", mainFrame,
+                            "worldName", name, "grantUniveralAccess", false);
+                    if (world.plan.user) {
+                        if (policySupported == null) policySupported = supportsUserPolicy();
+                        if (!policySupported) throw new IOException("missing isolated CSP");
+                        params.put("contentSecurityPolicy", world.plan.csp);
+                    }
+                    Object id = call("Page.createIsolatedWorld", params).get("executionContextId");
+                    Map<String, Object> context = contexts.get(String.valueOf(id));
+                    if (!isolated(context) || !name.equals(context.get("name"))) throw new IOException();
+                    world.context = (String) context.get("uniqueId");
+                    if (world.context == null || world.context.isEmpty() ||
+                            world.context.equals(mainContext)) throw new IOException();
+                } catch (IOException e) {
+                    discard(world, "isolated context", e);
+                }
             }
+            if (worlds.isEmpty()) { close(); return; }
             // A cross-document navigation can race createIsolatedWorld while
             // preserving the target and frame IDs. Demand the same unique
             // context again before delivering any capabilities or source.
@@ -276,6 +289,15 @@ final class ContentScriptHost {
         }
     }
 
+    private boolean supportsUserPolicy() {
+        try {
+            call("Page.createIsolatedWorld", map("frameId", "", "contentSecurityPolicy", false));
+            return false;
+        } catch (IOException e) {
+            return ContentScriptPlan.recognizesPolicy(e.getMessage());
+        }
+    }
+
     private void loadScripts(World world) throws Exception {
         Map<String, Object> packet;
         int attempts = 0;
@@ -297,10 +319,10 @@ final class ContentScriptHost {
                 "stage", stage, "documentId", document.documentId, "url", document.url));
         world.plan.claim(stage, response.get("stage"));
         if (!verified || document != commit || world.context == null) throw new IOException();
-        if (first == 0 && !world.plan.main) {
+        if (first == 0 && !world.plan.main && world.plan.messaging) {
             if (world.context.equals(mainContext)) throw new IOException();
             String args = Json.write(world.id) + "," + Json.write(world.root)
-                    + "," + Json.write(world.endpoint) + "," + world.tabPorts;
+                    + "," + Json.write(world.endpoint) + "," + world.tabPorts + "," + world.plan.user;
             Object ready = evaluate(world.context, bindings() + "(" + args + ")", true);
             if (!Boolean.TRUE.equals(ready)) throw new IOException();
         }
@@ -309,7 +331,7 @@ final class ContentScriptHost {
             evaluate(world.context, (String) world.scripts.get(i), false);
         }
         if (world.plan.done()) world.scripts = null;
-        Log.i("CEM", "CEM " + (world.plan.main ? "main" : "isolated")
+        Log.i("CEM", "CEM " + (world.plan.main ? "main" : world.plan.user ? "user" : "isolated")
                 + " content scripts executed=" + (world.plan.position() - first)
                 + " phase=" + stage);
     }
@@ -418,7 +440,7 @@ final class ContentScriptHost {
             for (World world : new ArrayList<>(worlds)) {
                 try {
                     execute(world, stage);
-                    if (world.plan.main && world.plan.done()) {
+                    if (!world.plan.messaging && world.plan.done()) {
                         worlds.remove(world);
                         release(world);
                     }
@@ -438,7 +460,7 @@ final class ContentScriptHost {
                 }
                 Map<String, Object> packet = exchange(request);
                 List<?> events = list(packet.get("events"));
-                if (world.plan.main || world.plan.position() == 0) {
+                if (!world.plan.messaging || world.plan.position() == 0) {
                     if (!events.isEmpty()) throw new IOException();
                     continue;
                 }

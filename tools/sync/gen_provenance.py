@@ -87,6 +87,14 @@ COMPONENTS = [
             "extensions/browser/extension_prefs.h",
             "components/prefs/pref_service.h",
             "extensions/browser/user_script_manager.cc",
+            "extensions/browser/user_script_world_configuration_manager.cc",
+            "extensions/browser/api/user_scripts/user_scripts_api.cc",
+            "extensions/renderer/api/messaging/messaging_util.cc",
+            "extensions/common/manifest_handlers/csp_info.cc",
+            "services/network/public/cpp/content_security_policy/content_security_policy.cc",
+            "third_party/blink/public/devtools_protocol/domains/Page.pdl",
+            "third_party/blink/renderer/bindings/core/v8/isolated_world_csp.cc",
+            "extensions/renderer/isolated_world_manager.cc",
             "extensions/browser/api/scripting/scripting_api.cc",
             "extensions/renderer/extension_injection_host.cc",
             "extensions/renderer/user_script_set.cc",
@@ -114,6 +122,11 @@ COMPONENTS = [
             "loader/lsposed/src/main/assets/engine/content-transport.js",
         ],
         "notes": [
+            "Patch 0008 preserves native user-script endpoints under the same remote-frame ACL. "
+            "Select the default USER_SCRIPT world from Chromium registrations only with an active "
+            "permission, per-extension toggle and allowed page. Validate the isolated CSP through "
+            "Chromium, preserving extension self sources. Require typed host CSP support and "
+            "the configured messaging bit before attaching user-script transport. "
             "Preserve the existing persistent ID on partial updates through production patch 0006. "
             "Only attach loopback interception for an explicitly matched default CDP context. "
             "Require a live target session and peer, cancel both BLOCK and COLLAPSE requests. "

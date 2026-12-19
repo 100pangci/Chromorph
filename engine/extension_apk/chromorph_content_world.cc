@@ -19,6 +19,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
+#include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
@@ -31,13 +32,17 @@
 #include "extensions/browser/extension_user_script_loader.h"
 #include "extensions/browser/load_and_localize_file.h"
 #include "extensions/browser/user_script_manager.h"
+#include "extensions/browser/user_script_world_configuration_manager.h"
 #include "extensions/common/api/messaging/message.h"
 #include "extensions/common/api/messaging/messaging_endpoint.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_resource.h"
 #include "extensions/common/manifest_handlers/content_scripts_handler.h"
+#include "extensions/common/manifest_handlers/csp_info.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/user_script.h"
+#include "services/network/public/cpp/content_security_policy/content_security_policy.h"
+#include "services/network/public/mojom/content_security_policy.mojom.h"
 #include "url/origin.h"
 
 namespace chromorph {
@@ -91,8 +96,89 @@ bool Allowed(const Extension& extension, const GURL& url, Source source) {
   if (source == Source::kStaticContentScript) {
     return permissions->GetContentScriptAccess(url, -1, nullptr) == Access::kAllowed;
   }
-  return source == Source::kDynamicContentScript &&
+  return (source == Source::kDynamicContentScript ||
+          source == Source::kDynamicUserScript) &&
          permissions->GetPageAccess(url, -1, nullptr) == Access::kAllowed;
+}
+
+struct UserPolicy {
+  std::string csp;
+  bool messaging;
+  bool operator==(const UserPolicy&) const = default;
+};
+
+// AreUserScriptsAllowed also covers optional permissions. Require an active
+// API grant separately, both at planning and on every subsequent operation.
+std::optional<UserPolicy> CurrentUserPolicy(content::BrowserContext* context,
+                                            const Extension& extension) {
+  auto* manager = extensions::ExtensionSystem::Get(context)->user_script_manager();
+  if (!manager || !extension.permissions_data()->HasAPIPermission(
+                      extensions::mojom::APIPermissionID::kUserScripts) ||
+      !manager->AreUserScriptsAllowed(extension)) {
+    return std::nullopt;
+  }
+  auto* config = extensions::UserScriptWorldConfigurationManager::Get(context);
+  if (!config) {
+    return std::nullopt;
+  }
+  auto info = config->GetUserScriptWorldInfo(extension.id(), std::nullopt);
+  if (!info || info->world_id || info->extension_id != extension.id()) {
+    return std::nullopt;
+  }
+  auto csp = info->csp ? info->csp : extensions::CSPInfo::GetIsolatedWorldCSP(extension);
+  if (!csp || csp->empty() || csp->size() > 4096) {
+    return std::nullopt;
+  }
+  return UserPolicy{std::move(*csp), info->enable_messaging};
+}
+
+// Blink's inspector worlds inherit the document security origin. Never let
+// 'self' resolve to that origin. Only forward an unambiguous source-list
+// policy, parsed by Chromium both before and after making 'self' explicit.
+std::optional<std::string> HostPolicy(const Extension& extension,
+                                      const std::string& csp) {
+  auto valid = [&](const std::string& policy, bool translated) {
+    auto parsed = network::ParseContentSecurityPolicies(
+        policy, network::mojom::ContentSecurityPolicyType::kEnforce,
+        network::mojom::ContentSecurityPolicySource::kHTTP, extension.url());
+    if (parsed.size() != 1 || !parsed.front()->parsing_errors.empty() ||
+        parsed.front()->directives.empty() ||
+        parsed.front()->raw_directives.size() != parsed.front()->directives.size()) {
+      return false;
+    }
+    for (const auto& [directive, list] : parsed.front()->directives) {
+      if ((translated && list->allow_self) ||
+          std::ranges::any_of(list->sources, [](const auto& source) {
+            return source->scheme.empty();
+          })) {
+        return false;
+      }
+    }
+    return true;
+  };
+  if (!std::ranges::all_of(csp, [](char c) { return c >= ' ' && c <= '~'; }) ||
+      !valid(csp, false)) {
+    return std::nullopt;
+  }
+  std::string value;
+  for (size_t i = 0; i < csp.size();) {
+    if (csp[i] == ' ' || csp[i] == ';') {
+      value += csp[i++];
+      continue;
+    }
+    auto end = std::min(csp.size(), csp.find_first_of(" ;", i));
+    auto token = std::string_view(csp).substr(i, end - i);
+    if (base::EqualsCaseInsensitiveASCII(token, "'self'")) {
+      value += extension.origin().Serialize();
+    } else {
+      value += token;
+    }
+    i = end;
+  }
+  if (value.size() > 4096 || !valid(value, true)) {
+    return std::nullopt;
+  }
+  return value;
 }
 
 struct File {
@@ -100,6 +186,7 @@ struct File {
   Source source;
   std::string script_id;
   base::FilePath path;
+  std::optional<std::string> code;
   bool operator==(const File&) const = default;
 };
 
@@ -111,6 +198,7 @@ std::vector<File> SelectFiles(content::BrowserContext* context,
   auto collect = [&](const extensions::UserScriptList& scripts, Source source) {
     for (const auto& script : scripts) {
       if (script->GetSource() != source || script->execution_world() != target ||
+          script->world_id() ||
           !script->MatchesDocument(url, /*is_subframe=*/false)) {
         continue;
       }
@@ -132,29 +220,38 @@ std::vector<File> SelectFiles(content::BrowserContext* context,
         continue;
       }
       for (const auto& js : script->js_scripts()) {
-        if (js->source() != extensions::UserScript::Content::Source::kFile ||
-            js->relative_path().empty() ||
-            !seen.emplace(stage, js->url().GetPath()).second) {
-          continue;
+        if (target == ExecutionWorld::kUserScript &&
+            js->source() == extensions::UserScript::Content::Source::kInlineCode) {
+          files.push_back({stage, source, script->id(), {},
+                           std::string(js->GetContent())});
+        } else if (js->source() == extensions::UserScript::Content::Source::kFile &&
+                   !js->relative_path().empty() &&
+                   (target == ExecutionWorld::kUserScript ||
+                    seen.emplace(stage, js->url().GetPath()).second)) {
+          files.push_back({stage, source, script->id(), js->relative_path(),
+                           std::nullopt});
         }
-        files.push_back({stage, source, script->id(), js->relative_path()});
         if (files.size() > 32) {
           return;
         }
       }
     }
   };
-  if (Allowed(extension, url, Source::kStaticContentScript)) {
+  const bool user = target == ExecutionWorld::kUserScript;
+  if (!user && Allowed(extension, url, Source::kStaticContentScript)) {
     collect(extensions::ContentScriptsInfo::GetContentScripts(&extension),
             Source::kStaticContentScript);
   }
-  if (staged && Allowed(extension, url, Source::kDynamicContentScript)) {
+  const auto dynamic_source = user ? Source::kDynamicUserScript
+                                   : Source::kDynamicContentScript;
+  if (staged && Allowed(extension, url, dynamic_source) &&
+      (!user || CurrentUserPolicy(context, extension))) {
     auto* manager = extensions::ExtensionSystem::Get(context)->user_script_manager();
     if (manager) {
       auto* loader = manager->GetUserScriptLoaderForExtension(extension.id());
       // The separate userScripts permission and user toggle are never
       // inferred from a scripting registration.
-      collect(loader->GetLoadedDynamicScripts(), Source::kDynamicContentScript);
+      collect(loader->GetLoadedDynamicScripts(), dynamic_source);
     }
   }
   std::stable_sort(files.begin(), files.end(),
@@ -178,6 +275,7 @@ struct World {
   GURL url;
   MessageService::RemoteFrame source;
   ExecutionWorld target = ExecutionWorld::kIsolated;
+  std::optional<UserPolicy> user_policy;
   bool staged = false;
   bool tab_ports = false;
   std::vector<File> files;
@@ -193,11 +291,19 @@ struct World {
   std::map<std::string, Channel> channels;
   base::WeakPtrFactory<World> weak{this};
 
+  bool CanMessage() const {
+    return target == ExecutionWorld::kIsolated ||
+           (target == ExecutionWorld::kUserScript && user_policy &&
+            user_policy->messaging);
+  }
+
   bool Live(content::BrowserContext* context) const {
     return owner == context && !failed && base::TimeTicks::Now() - seen < kLease &&
            extensions::ExtensionRegistry::Get(context)
                    ->enabled_extensions().GetByID(extension->id()) == extension.get() &&
-           HasAccess(url);
+           HasAccess(url) &&
+           (target != ExecutionWorld::kUserScript ||
+            (user_policy && CurrentUserPolicy(context, *extension) == user_policy));
   }
 
   bool HasAccess(const GURL& candidate) const {
@@ -346,12 +452,17 @@ void DidLoad(base::WeakPtr<World> world, std::vector<std::string> contents,
   if (!world) {
     return;
   }
-  if (error || contents.empty() || contents.size() > 32) {
+  if (error || world->files.empty() || world->files.size() > 32 ||
+      std::ranges::count_if(world->files, [](const File& f) {
+        return !f.code.has_value();
+      }) != static_cast<ptrdiff_t>(contents.size())) {
     world->failed = true;
     return;
   }
   size_t bytes = 0;
-  for (auto& script : contents) {
+  auto next = contents.begin();
+  for (const auto& file : world->files) {
+    std::string script = file.code ? *file.code : std::move(*next++);
     bytes += script.size();
     if (bytes > kScriptBudget) {
       world->failed = true;
@@ -375,7 +486,7 @@ void DidLoad(base::WeakPtr<World> world, std::vector<std::string> contents,
 
 base::DictValue Prepare(content::BrowserContext* context,
                         const std::string& peer, const base::DictValue& tab,
-                        bool staged, bool tab_ports) {
+                        bool staged, bool tab_ports, bool user_worlds) {
   const auto doc = ExtensionApiFrameIdMap::DocumentIdFromString(
       String(tab, "documentId"));
   const int tab_id = tab.FindInt("id").value_or(-1);
@@ -399,13 +510,24 @@ base::DictValue Prepare(content::BrowserContext* context,
   base::ListValue plans;
   for (const auto& extension :
        extensions::ExtensionRegistry::Get(context)->enabled_extensions()) {
-    for (auto target : {ExecutionWorld::kMain, ExecutionWorld::kIsolated}) {
-      if ((!staged && target == ExecutionWorld::kMain) || Worlds().size() >= 32) {
+    for (auto target : {ExecutionWorld::kMain, ExecutionWorld::kIsolated,
+                        ExecutionWorld::kUserScript}) {
+      const bool user = target == ExecutionWorld::kUserScript;
+      if ((!staged && target != ExecutionWorld::kIsolated) ||
+          (user && !user_worlds) || Worlds().size() >= 32) {
         continue;
       }
       auto selected = SelectFiles(context, *extension, url, target, staged);
       if (selected.empty() || selected.size() > 32) {
         continue;
+      }
+      std::optional<UserPolicy> policy;
+      std::optional<std::string> host_csp;
+      if (user) {
+        policy = CurrentUserPolicy(context, *extension);
+        if (!policy || !(host_csp = HostPolicy(*extension, policy->csp))) {
+          continue;
+        }
       }
       std::vector<extensions::ExtensionResource> files;
       ContentScriptSchedule schedule;
@@ -413,7 +535,9 @@ base::DictValue Prepare(content::BrowserContext* context,
         if (!schedule.Append(file.stage)) {
           return Failure("invalid native script order");
         }
-        files.push_back(extension->GetResource(file.path));
+        if (!file.code) {
+          files.push_back(extension->GetResource(file.path));
+        }
       }
       auto key = Token();
       auto& world = Worlds()[key] = std::make_unique<World>();
@@ -422,8 +546,9 @@ base::DictValue Prepare(content::BrowserContext* context,
       world->peer = peer;
       world->url = url;
       world->staged = staged;
-      world->tab_ports = staged && tab_ports && target == ExecutionWorld::kIsolated;
       world->target = target;
+      world->user_policy = std::move(policy);
+      world->tab_ports = staged && tab_ports && world->CanMessage();
       world->files = std::move(selected);
       world->schedule = std::move(schedule);
       auto& frame = world->source.frame;
@@ -440,16 +565,26 @@ base::DictValue Prepare(content::BrowserContext* context,
         }
       }
       world->source.tab.Set("url", url.spec());
-      extensions::LoadAndLocalizeResources(
-          *extension, std::move(files), false, kScriptBudget,
-          base::BindOnce(&DidLoad, world->weak.GetWeakPtr()));
+      if (files.empty()) {
+        DidLoad(world->weak.GetWeakPtr(), {}, std::nullopt);
+      } else {
+        extensions::LoadAndLocalizeResources(
+            *extension, std::move(files), false, kScriptBudget,
+            base::BindOnce(&DidLoad, world->weak.GetWeakPtr()));
+      }
       Expire(key, world->weak.GetWeakPtr());
       base::DictValue item;
       item.Set("key", key);
       item.Set("id", extension->id());
       item.Set("root", extension->url().spec());
       if (staged) {
-        item.Set("world", target == ExecutionWorld::kMain ? "MAIN" : "ISOLATED");
+        if (user) {
+          item.Set("world", "USER_SCRIPT");
+          item.Set("csp", std::move(*host_csp));
+          item.Set("messaging", world->user_policy->messaging);
+        } else {
+          item.Set("world", target == ExecutionWorld::kMain ? "MAIN" : "ISOLATED");
+        }
         if (world->tab_ports) {
           item.Set("tabPorts", true);
         }
@@ -492,7 +627,9 @@ bool Handle(content::BrowserContext* context, World& world, const base::DictValu
     const auto& ext = world.extension->id();
     service->OpenChannelToExtension(
         extensions::ChannelEndpoint(context), port,
-        extensions::MessagingEndpoint::ForContentScript(ext),
+        world.target == ExecutionWorld::kUserScript
+            ? extensions::MessagingEndpoint::ForUserScript(ext)
+            : extensions::MessagingEndpoint::ForContentScript(ext),
         std::make_unique<HostPort>(service, port, world, id), ext, world.url,
         connect ? ChannelType::kConnect : ChannelType::kSendMessage,
         connect ? data : std::string(), &world.source);
@@ -539,7 +676,8 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
       return Failure("unsupported script protocol");
     }
     return tab ? Prepare(context, peer, *tab, staged,
-                         request.FindBool("tabPorts").value_or(false))
+                         request.FindBool("tabPorts").value_or(false),
+                         request.FindBool("userWorlds").value_or(false))
                : Failure("missing tab");
   }
   const auto key = String(request, "key");
@@ -627,7 +765,7 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
   if (!events || events->size() > 32) {
     return Failure("invalid content message batch");
   }
-  if (world.target != ExecutionWorld::kIsolated ||
+  if (!world.CanMessage() ||
       (world.staged && !world.schedule.started())) {
     // A deferred phase may wait for a slow document. Renew the lease, but
     // never expose a MessageService endpoint to MAIN or a pending world.
@@ -667,7 +805,7 @@ std::unique_ptr<MessagePort> HostContentReceiver(
   }
   World* match = nullptr;
   for (const auto& [key, world] : Worlds()) {
-    if (world->target == ExecutionWorld::kIsolated && world->bound &&
+    if (world->CanMessage() && world->bound &&
         world->extension->id() == extension_id &&
         world->source.frame.tab_id == tab && world->Live(context) &&
         (document.empty() || world->source.frame.document_id ==

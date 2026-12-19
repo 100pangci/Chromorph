@@ -35,6 +35,11 @@ GITILES = "https://chromium.googlesource.com/chromium/src/+/{commit}/{path}?form
 # (patch file, upstream path it edits, expected inserted token)
 CASES = [
     (
+        "patches/chromorph/core/0008-authenticated-user-script-ports.patch",
+        "extensions/browser/api/messaging/message_service.cc",
+        "source_endpoint.type != MessagingEndpoint::Type::kUserScript)",
+    ),
+    (
         "patches/chromorph/core/0007-commit-persistent-script-patterns.patch",
         "extensions/browser/extension_user_script_loader.cc",
         "ExtensionPrefs::Get(browser_context_)->pref_service()->CommitPendingWrite();",
@@ -73,9 +78,11 @@ def fetch(commit: str, path: str) -> bytes | None:
 
 
 def extract_hunk(patch_text: str, path: str) -> str | None:
-    if (patch_text.startswith(f"--- a/{path}\n+++ b/{path}\n")
-            and patch_text.count("\n+++ b/") == 1):
-        return patch_text
+    if patch_text.startswith("--- a/"):
+        for part in patch_text.split("\n--- a/"):
+            part = part.removeprefix("--- a/")
+            if part.startswith(f"{path}\n+++ b/{path}\n"):
+                return "--- a/" + part.rstrip("\n") + "\n"
     for chunk in patch_text.split("diff --git "):
         if chunk.startswith(f"a/{path} b/{path}"):
             return "diff --git " + chunk
@@ -131,6 +138,16 @@ def run_case(root: Path, patch_file: str, upstream_path: str, token: str,
     saved_src = ap.SRC
     ap.SRC = src
     try:
+        prerequisite = None
+        if Path(patch_file).name.startswith("0008-"):
+            base = REPO_ROOT / "patches/chromorph/core/0005-authenticated-remote-content-ports.patch"
+            prerequisite = root / "base.patch"
+            prerequisite.write_text(extract_hunk(base.read_text(encoding="utf-8"), upstream_path),
+                                    encoding="utf-8", newline="\n")
+            if ap.apply_one({"patch": "base.patch"}, prerequisite)["status"] != "applied":
+                cc.error("could not apply remote content port prerequisite")
+                return FAIL
+        before = target.read_bytes()
         entry = {"patch": "one.patch"}
         probe = ap.probe(entry, hunk_file)
         if probe["status"] not in ("clean", "already-applied"):
@@ -148,6 +165,13 @@ def run_case(root: Path, patch_file: str, upstream_path: str, token: str,
         if reverted["status"] != "reverted":
             cc.error(f"{upstream_path}: revert={reverted['status']}")
             return FAIL
+        if target.read_bytes() != before:
+            cc.error(f"{upstream_path}: revert changed the prerequisite")
+            return FAIL
+        if prerequisite:
+            if ap.apply_one({"patch": "base.patch"}, prerequisite, reverse=True)["status"] != "reverted":
+                cc.error("could not reverse remote content port prerequisite")
+                return FAIL
         if target.read_bytes() != original:
             cc.error(f"{upstream_path}: revert did not restore original bytes")
             return FAIL
