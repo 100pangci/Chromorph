@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Chromorph competing rules",
+  "version": "1.0",
+  "permissions": ["declarativeNetRequest"],
+  "host_permissions": ["https://example.com/*"],
+  "declarative_net_request": {
+    "rule_resources": [{"id": "other", "enabled": true, "path": "rules.json"}]
+  }
+}

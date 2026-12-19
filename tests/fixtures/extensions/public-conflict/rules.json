@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {"type": "block"},
+    "condition": {"urlFilter": "|https://example.com/?p9-allow=", "resourceTypes": ["xmlhttprequest"]}
+  },
+  {
+    "id": 2,
+    "priority": 100,
+    "action": {"type": "allow"},
+    "condition": {"urlFilter": "|https://example.com/?p9-dynamic=", "resourceTypes": ["xmlhttprequest"]}
+  }
+]

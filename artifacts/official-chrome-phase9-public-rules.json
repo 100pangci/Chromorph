@@ -1,0 +1,974 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "a0a9556a61d42a4283d60e5eb2daa5a70a2044cd",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "888d76c47056ae8b8f5134dd67e34e7b94c307d63f6171622dd48a321176da78",
+  "runtime_sha256": "2a8ec3943742614b9f4de4303ee1203a4911876746c040d96b4cae6c4ed80b63",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 190743936,
+      "sha256": "2a8ec3943742614b9f4de4303ee1203a4911876746c040d96b4cae6c4ed80b63",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "828cb26096d84837"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "2a8ec3943742614b9f4de4303ee1203a4911876746c040d96b4cae6c4ed80b63"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 552202,
+      "sha256": "888d76c47056ae8b8f5134dd67e34e7b94c307d63f6171622dd48a321176da78",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "toolbar invalidation follows the pinned profile list": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "DNR requires a verified regular target, request identity and native policy": true,
+    "window and extension access queries require upstream policy": true,
+    "extension views use native renderer hooks and typed WebContents": true,
+    "extension renderer identity comes from the linked Chromium embedder": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17838 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "localized_accept_languages": true,
+    "java_classes": true,
+    "optimized_apk_layout": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "trial": {
+    "ok": false,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 1.0 enabled",
+      "Request rules active",
+      "persisted 1.0 enabled",
+      "Install request rules"
+    ],
+    "id": "kenfddabhlifkbmjcfkplbnegbkhdklc",
+    "signed_packages": {
+      "1.0": "668e7c5048581de7885892a02fa2c064ee2abbb46071b523df1992a218ec6849"
+    },
+    "rounds": [
+      {
+        "action": "static",
+        "requests": {
+          "control": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 411
+          },
+          "dynamic": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 434
+          },
+          "session": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "Fetch",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 520
+          },
+          "allow": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "reason": "inspector"
+          },
+          "beacon": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 10474
+          }
+        },
+        "page": {
+          "origin": "https://example.com",
+          "tls": "TLS 1.3",
+          "status": 200
+        },
+        "verified_fixture": true
+      },
+      {
+        "action": "dynamic and session",
+        "requests": {
+          "control": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 411
+          },
+          "dynamic": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "reason": "inspector"
+          },
+          "session": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "Fetch",
+            "method": "GET",
+            "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "reason": "inspector"
+          },
+          "allow": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 411
+          },
+          "beacon": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 10334
+          }
+        },
+        "page": {
+          "origin": "https://example.com",
+          "tls": "TLS 1.3",
+          "status": 200
+        },
+        "verified_fixture": true
+      },
+      {
+        "action": "cold",
+        "requests": {
+          "control": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 411
+          },
+          "dynamic": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "reason": "inspector"
+          },
+          "session": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "Fetch",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 520
+          },
+          "allow": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 411
+          },
+          "beacon": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 10474
+          }
+        },
+        "page": {
+          "origin": "https://example.com",
+          "tls": "TLS 1.3",
+          "status": 200
+        },
+        "verified_fixture": true
+      },
+      {
+        "action": "removed",
+        "requests": {
+          "control": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 411
+          },
+          "dynamic": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 411
+          },
+          "session": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "Fetch",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 434
+          },
+          "allow": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "reason": "inspector"
+          },
+          "beacon": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 10347
+          }
+        },
+        "page": {
+          "origin": "https://example.com",
+          "tls": "TLS 1.3",
+          "status": 200
+        },
+        "verified_fixture": true
+      }
+    ],
+    "original": {
+      "package": {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "version": "2026.1218.1630",
+        "size": 9419700,
+        "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569",
+        "manifest": 3,
+        "static_scripts": 0,
+        "rulesets": 57,
+        "signatures_verified": true,
+        "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Dddkjiahejlhfcafbddmgiahcphecmpfh%26uc"
+      },
+      "steps": [
+        "connected",
+        "toolbar",
+        "menu",
+        "picker"
+      ],
+      "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+      "signed_packages": {
+        "2026.1218.1630": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+      },
+      "error_detail": 22,
+      "decision": "USER_CANCELED",
+      "observation": "Picker returned. No unambiguous approval prompt in the observation window. No filter left installed. Cause not established."
+    }
+  },
+  "apk_source": "a0a9556a61d42a4283d60e5eb2daa5a70a2044cd",
+  "driver_revision_for_toggles": "3384453f9623bbc76481c80142cb1a769f367dc0",
+  "scope": "The signed fixture injects a test button in MAIN on a unique secure example.com document. Only a trusted click issues requests. The original filter was added after removal of the fixture dynamic rules. A new cold start preceded DocumentsUI on a disposable copy after the first cancellation. The toggle check uses a copy of this successful profile. The APK pair, host and signed fixture are identical.",
+  "resources": {
+    "control": "GET XHR https://example.com/?p9-control=<nonce>",
+    "dynamic": "GET XHR https://example.com/?p9-dynamic=<nonce>",
+    "session": "GET Fetch https://example.com/?p9-session=<nonce>",
+    "allow": "GET XHR https://example.com/?p9-allow=<nonce>",
+    "beacon": "GET XHR https://static.cloudflareinsights.com/beacon.min.js?p9=<nonce>"
+  },
+  "filter_after_restart": {
+    "ok": true,
+    "id": "kenfddabhlifkbmjcfkplbnegbkhdklc",
+    "signed_packages": {
+      "1.0": "668e7c5048581de7885892a02fa2c064ee2abbb46071b523df1992a218ec6849"
+    },
+    "rounds": [
+      {
+        "action": "original filter after cold start",
+        "requests": {
+          "control": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 411
+          },
+          "dynamic": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 411
+          },
+          "session": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "Fetch",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 520
+          },
+          "allow": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "reason": "inspector"
+          },
+          "beacon": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "reason": "inspector"
+          }
+        },
+        "page": {
+          "origin": "https://example.com",
+          "tls": "TLS 1.3",
+          "status": 200
+        },
+        "verified_fixture": true
+      }
+    ],
+    "original": {
+      "package": {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "version": "2026.1218.1630",
+        "size": 9419700,
+        "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569",
+        "manifest": 3,
+        "static_scripts": 0,
+        "rulesets": 57,
+        "signatures_verified": true,
+        "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Dddkjiahejlhfcafbddmgiahcphecmpfh%26uc"
+      },
+      "steps": [
+        "connected",
+        "toolbar",
+        "menu",
+        "picker",
+        "prompt",
+        "permission warning",
+        "confirmed identity",
+        "approved",
+        "persisted 2026.1218.1630 enabled"
+      ],
+      "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+      "signed_packages": {
+        "2026.1218.1630": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+      },
+      "beacon_blocked": true
+    }
+  },
+  "filter_toggles": {
+    "ok": true,
+    "id": "kenfddabhlifkbmjcfkplbnegbkhdklc",
+    "signed_packages": {
+      "1.0": "668e7c5048581de7885892a02fa2c064ee2abbb46071b523df1992a218ec6849"
+    },
+    "original": {
+      "package": {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "version": "2026.1218.1630",
+        "size": 9419700,
+        "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569",
+        "manifest": 3,
+        "static_scripts": 0,
+        "rulesets": 57,
+        "signatures_verified": true,
+        "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Dddkjiahejlhfcafbddmgiahcphecmpfh%26uc"
+      }
+    },
+    "toggles": {
+      "disabled": {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "steps": [
+          "persisted 2026.1218.1630 enabled",
+          "toolbar",
+          "management",
+          "persisted 2026.1218.1630 disabled"
+        ],
+        "checked": false
+      },
+      "reenabled": {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "steps": [
+          "persisted 2026.1218.1630 disabled",
+          "toolbar",
+          "management",
+          "persisted 2026.1218.1630 enabled"
+        ],
+        "checked": true
+      }
+    },
+    "rounds": [
+      {
+        "action": "disabled",
+        "requests": {
+          "control": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 411
+          },
+          "dynamic": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 388
+          },
+          "session": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "Fetch",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 520
+          },
+          "allow": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "reason": "inspector"
+          },
+          "beacon": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 10474
+          }
+        },
+        "page": {
+          "origin": "https://example.com",
+          "tls": "TLS 1.3",
+          "status": 200
+        },
+        "verified_fixture": true
+      },
+      {
+        "action": "reenabled",
+        "requests": {
+          "control": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 434
+          },
+          "dynamic": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 388
+          },
+          "session": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "Fetch",
+            "method": "GET",
+            "status": 200,
+            "security": "secure",
+            "tls": "TLS 1.3",
+            "from_cache": false,
+            "loaded": true,
+            "bytes": 520
+          },
+          "allow": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "reason": "inspector"
+          },
+          "beacon": {
+            "main_frame": true,
+            "main_loader": true,
+            "type": "XHR",
+            "method": "GET",
+            "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "reason": "inspector"
+          }
+        },
+        "page": {
+          "origin": "https://example.com",
+          "tls": "TLS 1.3",
+          "status": 200
+        },
+        "verified_fixture": true
+      }
+    ]
+  },
+  "limits": [
+    "All requests originate from a verified regular main document after attachment. No navigation interception, request body, redirect, header modification or subframe result.",
+    "Two independent rule sets stayed active together. No inference about conflicting rules from separate extensions or the winning rule ID.",
+    "No userscript or GM operations in this four-package check. The two retained toolbar actions fit the measured window."
+  ],
+  "toolbar": {
+    "ok": true,
+    "steps": [
+      "toolbar",
+      "management",
+      "detail opened",
+      "detail unpin",
+      "detail pin",
+      "toolbar",
+      "menu unpin",
+      "toolbar",
+      "menu pin",
+      "persisted 4.9.135 disabled",
+      "disabled",
+      "persisted 4.9.135 enabled",
+      "reenabled",
+      "cold restore"
+    ],
+    "observed": [
+      {
+        "action": "detail opened",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": true,
+        "observed_ms": 312
+      },
+      {
+        "action": "detail unpin",
+        "visible": [
+          "Stylus"
+        ],
+        "persisted": [
+          "Stylus"
+        ],
+        "detail_checked": false,
+        "observed_ms": 531
+      },
+      {
+        "action": "detail pin",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": true,
+        "observed_ms": 610
+      },
+      {
+        "action": "menu unpin",
+        "visible": [
+          "Stylus"
+        ],
+        "persisted": [
+          "Stylus"
+        ],
+        "detail_checked": false,
+        "observed_ms": 500
+      },
+      {
+        "action": "menu pin",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": true,
+        "observed_ms": 765
+      },
+      {
+        "action": "disabled",
+        "visible": [
+          "Stylus"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": null,
+        "observed_ms": 235
+      },
+      {
+        "action": "reenabled",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": null,
+        "observed_ms": 218
+      },
+      {
+        "action": "cold restore",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": null,
+        "observed_ms": 453
+      }
+    ],
+    "inputs": [
+      {
+        "name": "Stylus",
+        "version": "2.4.18",
+        "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+        "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+      },
+      {
+        "name": "Dark Reader",
+        "version": "4.9.135",
+        "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+        "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+      }
+    ],
+    "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+  },
+  "originals": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2.50.0 enabled",
+      "Violentmonkey installed",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2026.1218.1630 enabled",
+      "uBlock Origin Lite installed",
+      "persisted 2.4.18 enabled",
+      "persisted 4.9.135 enabled",
+      "persisted 2.50.0 enabled",
+      "persisted 2026.1218.1630 enabled",
+      "four enabled preferences after cold start",
+      "retained style and theme on public HTTPS",
+      "toolbar",
+      "Violentmonkey actionable popup",
+      "toolbar",
+      "uBlock Origin Lite actionable popup",
+      "fresh HTTPS document after both popups"
+    ],
+    "retained": [
+      {
+        "name": "Stylus",
+        "version": "2.4.18",
+        "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+        "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+      },
+      {
+        "name": "Dark Reader",
+        "version": "4.9.135",
+        "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+        "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+      }
+    ],
+    "installed_inputs": {
+      "Violentmonkey": {
+        "id": "jinjaccalgkegednnccohejagnlnfdag",
+        "version": "2.50.0",
+        "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+      },
+      "uBlock Origin Lite": {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "version": "2026.1218.1630",
+        "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+      }
+    },
+    "signed_packages": {
+      "Violentmonkey": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+      "uBlock Origin Lite": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+    },
+    "public": {
+      "companion_ids": [
+        "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+      ],
+      "additional_ids": [
+        "jinjaccalgkegednnccohejagnlnfdag",
+        "ddkjiahejlhfcafbddmgiahcphecmpfh"
+      ],
+      "observed": [],
+      "child_frame": false,
+      "samples": [
+        {
+          "step": "initial",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "after_popups",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        }
+      ],
+      "isolated_documents": 2,
+      "site": "https://www.iana.org/help/example-domains",
+      "tls": "TLS 1.3",
+      "security_state": "secure",
+      "status": 200,
+      "observed_world_ids": [
+        [
+          "clngdbkpkpeebahjckkjfobafhncgmne",
+          "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ],
+        [
+          "clngdbkpkpeebahjckkjfobafhncgmne",
+          "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ]
+      ]
+    },
+    "popups": {
+      "Violentmonkey": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 26,
+        "clickable_nodes": 9
+      },
+      "uBlock Origin Lite": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 26,
+        "clickable_nodes": 6
+      }
+    }
+  }
+}

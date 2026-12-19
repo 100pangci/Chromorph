@@ -6,7 +6,8 @@
 The fixture issues real requests only after a trusted button press. The driver
 switches rules using the extension popup and observes Chrome Network events.
 Optional --ubol installs the verified original after the fixture's dynamic
-rules have been removed. Both signed packages remain installed on completion.
+rules have been removed. Alternatively --conflict installs a second signed
+fixture to exercise cross-extension action precedence.
 """
 import argparse
 import hashlib
@@ -117,27 +118,59 @@ def toggle(serial, report):
             raise cd.ProbeError('filter XHR control failed at ' + action)
 
 
-def run(serial, report, ubol=None):
+class Competitor(PhaseTrial):
+    source = cd.REPO_ROOT / 'tests/fixtures/extensions/public-conflict'
+
+    def measure(self):
+        self.step('second signed rule set installed')
+
+
+def conflict(serial, report):
+    # Reinstall the first extension's dynamic block and higher-priority allow.
+    # A cold restart drops its session rule before each comparison.
+    if set(settings(serial)) != {report['id']}:
+        raise cd.ProbeError('unexpected profile before conflict')
+    RuleTrial(serial, report.setdefault('changes', {})).change(
+        'Install request rules', 'Request rules active')
+    cold_start(serial)
+    visit(serial, report, 'only first extension', {'dynamic'})
+    cold_start(serial)
+    second = report['competitor'] = {}
+    Competitor(serial, second).run()
+    cold_start(serial)
+    rows = settings(serial)
+    if (report['id'] == second['id'] or set(rows) != {report['id'], second['id']} or
+            any(r.get('disable_reasons') or r['manifest']['version'] != '1.0'
+                for r in rows.values())):
+        raise cd.ProbeError('competing fixture missing or disabled')
+    visit(serial, report, 'both extensions', {'dynamic', 'allow'})
+
+
+def run(serial, report, ubol=None, *, compete=False):
     cold_start(serial)
     if settings(serial):
         raise cd.ProbeError('requires an empty disposable extension profile')
     RuleTrial(serial, report).run()
     if ubol:
         original(serial, report, ubol)
+    elif compete:
+        conflict(serial, report)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--serial')
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--ubol', type=Path)
+    alternatives = parser.add_mutually_exclusive_group()
+    alternatives.add_argument('--ubol', type=Path)
+    alternatives.add_argument('--conflict', action='store_true')
     args = parser.parse_args()
     device = cd.device_serial(args.serial)
     result = dict(schema='chromorph.public-rules/1', ok=False)
     try:
         cd.require_unlocked(device)
         result.update(identity(device))
-        run(device, result, args.ubol)
+        run(device, result, args.ubol, compete=args.conflict)
         result['ok'] = True
     except Exception as exc:
         result['error'] = type(exc).__name__
