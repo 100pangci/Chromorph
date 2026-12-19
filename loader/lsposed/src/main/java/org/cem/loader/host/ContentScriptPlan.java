@@ -96,7 +96,21 @@ final class ContentScriptPlan {
         }
     }
 
-    /** One primary document. An observed element may wake a pending check,
+    // A shared rolling budget allows a burst of claims at document start
+    // and leaves space in the peer's control window for other operations.
+    static final class ExchangeBudget {
+        private final long[] available = new long[76];
+        private int next;
+
+        synchronized long acquire(long now) {
+            if (available[next] > now) return available[next] - now;
+            available[next] = now + 1000;
+            next = (next + 1) % available.length;
+            return 0;
+        }
+    }
+
+    /** One document. An observed element may wake a pending check,
      * but never grant access or transfer a callback to the next document. */
     static final class Element {
         private volatile boolean present;

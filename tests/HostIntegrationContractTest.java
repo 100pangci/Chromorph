@@ -181,6 +181,12 @@ public final class HostIntegrationContractTest {
             expect("bounded continuous exchange", i % 2 == 0 ? 0 : 45, pacer.nextDelayMillis());
         }
         expect("back to quiet", 300, pacer.nextDelayMillis());
+        var budget = new ContentScriptPlan.ExchangeBudget();
+        for (int i = 0; i < 76; i++) expect("initial burst", 0L, budget.acquire(i));
+        expect("shared backpressure", 700L, budget.acquire(300));
+        expect("failed acquisition consumes nothing", 1L, budget.acquire(999));
+        expect("one slot restored", 0L, budget.acquire(1000));
+        expect("no window-edge double burst", 1L, budget.acquire(1000));
         var clock = new ContentScriptPlan.Lifecycle("top", "new");
         var root = new ContentScriptPlan.Element();
         var old = new ContentScriptPlan.Element();

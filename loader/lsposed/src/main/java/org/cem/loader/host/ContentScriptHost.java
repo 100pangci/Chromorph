@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.util.Log;
 
 import org.cem.loader.cdp.CdpClient;
+import org.cem.loader.ipc.IpcException;
 import org.cem.loader.ipc.IpcPeer;
 import org.cem.loader.ipc.Json;
 import org.cem.loader.ipc.Wire;
@@ -45,6 +46,7 @@ final class ContentScriptHost {
             TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(16));
     private static final Map<Integer, ContentScriptHost> LIVE = new ConcurrentHashMap<>();
     private static final Object PREPARE = new Object();
+    private static final ContentScriptPlan.ExchangeBudget BUDGET = new ContentScriptPlan.ExchangeBudget();
     // Private to Chrome's proof world. A BFCache restore or IPC reconnect
     // must never evaluate a fresh copy over a previously claimed document.
     private static final String CLAIMED = UUID.randomUUID().toString();
@@ -475,6 +477,10 @@ final class ContentScriptHost {
             // reconciles identities. Do not renew a suspended lease.
             observed = null;
             checkFramesAt = now + 300;
+            if (renewFramesAt != 0 && now - renewFramesAt >= 15000) {
+                children.clear();
+                frameScope = null;
+            }
             Log.d("CEM", "CEM frame read unavailable " + unavailable.getClass().getSimpleName());
         }
     }
@@ -853,8 +859,22 @@ final class ContentScriptHost {
     }
 
     private Map<String, Object> exchange(Map<String, Object> params) throws Exception {
-        if (!live()) throw new IOException();
-        return peer.requestBlocking("engine.content.exchange", params, 5000);
+        for (int attempt = 0; ; ++attempt) {
+            long wait;
+            while ((wait = BUDGET.acquire(android.os.SystemClock.elapsedRealtime())) > 0) {
+                Thread.sleep(wait);
+            }
+            if (!live()) throw new IOException();
+            try {
+                return peer.requestBlocking("engine.content.exchange", params, 5000);
+            } catch (IpcException error) {
+                // Only this rejection is guaranteed to precede handler dispatch.
+                // Never replay an ambiguous claim or a delivered message batch.
+                if (error.code != IpcException.Code.RATE_LIMITED || attempt != 0) throw error;
+                Log.d("CEM", "CEM content exchange deferred by peer");
+                Thread.sleep(1000);
+            }
+        }
     }
 
     private void fail(String step, Exception e) {
@@ -902,7 +922,7 @@ final class ContentScriptHost {
 
     private void discard(World world, String step, Exception e) {
         if (live()) Log.w("CEM", "CEM content unavailable at " + step + ": "
-                + e.getClass().getSimpleName());
+                + (e instanceof IpcException ? ((IpcException) e).code.name() : e.getClass().getSimpleName()));
         worlds.remove(world);
         release(world);
     }

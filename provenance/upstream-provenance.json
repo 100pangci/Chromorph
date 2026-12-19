@@ -124,9 +124,9 @@
           "sha256": "5ff5bed1b4b8e08811851028f90e02de998ced318416fd40b57d0d08034e6a31"
         },
         {
-          "bytes": 46859,
+          "bytes": 47894,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
-          "sha256": "6710c6b63e863fd8bb71f754c231e670227b093bd083a91fecc727390b5040e1"
+          "sha256": "d19322ee1b824e3520c16df25d373aed31f969f758cfce9459f9a66b8b941785"
         },
         {
           "bytes": 3171,
@@ -134,9 +134,9 @@
           "sha256": "bb0e2ed0d45a1ede13746b1c0ad8406a46be7346b59ab85597bf1bb3d1180183"
         },
         {
-          "bytes": 6452,
+          "bytes": 6961,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptPlan.java",
-          "sha256": "e4f59c9f6755410e9d7b63e14ab94044a0b31189f6906b3b34b88f45b5a75700"
+          "sha256": "3193085efc5f193a3b8c3b8770d9392e757a12858d23aa16a6031967e6fedb32"
         },
         {
           "bytes": 5195,
@@ -976,9 +976,9 @@
           "sha256": "dd399d80882163eae5a7cd931317ebb0918ded1476736b472b072169ec245db3"
         },
         {
-          "bytes": 46859,
+          "bytes": 47894,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
-          "sha256": "6710c6b63e863fd8bb71f754c231e670227b093bd083a91fecc727390b5040e1"
+          "sha256": "d19322ee1b824e3520c16df25d373aed31f969f758cfce9459f9a66b8b941785"
         },
         {
           "bytes": 22134,
