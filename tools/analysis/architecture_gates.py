@@ -204,6 +204,11 @@ def production_stack_is_minimal(g: Gates) -> None:
 
 def production_safety_defaults(g: Gates) -> None:
     problems = []
+    build = (ENGINE_APK / "BUILD.gn").read_text(encoding="utf-8")
+    apk = build.split('android_apk("chromorph_extension_runtime_apk") {')[-1].split("\n}")[0]
+    for setting in ("proguard_enabled = true", "proguard_enable_obfuscation = false"):
+        if setting not in (line.strip() for line in apk.splitlines()):
+            problems.append("missing production APK setting " + setting)
     args = (cc.REPO_ROOT / "engine/configs/cem_extension_runtime.args.gn").read_text(
         encoding="utf-8")
     if not re.search(r"^debuggable_apks\s*=\s*false$", args, re.MULTILINE):
@@ -231,6 +236,27 @@ def production_safety_defaults(g: Gates) -> None:
     if "verify_apk(" not in loader:
         problems.append("loader has no release APK static gate")
     g.check("production safety defaults", problems)
+
+
+def toolbar_uses_profile_pins(g: Gates) -> None:
+    problems = []
+    for path, required in (
+        (ENGINE_APK / "chromorph_developer_private_event_router.cc",
+         ("extensions::pref_names::kPinnedExtensions", "EventType::kPinnedActionsChanged",
+          "ExtensionRuntimeServiceJni::onToolbarChanged", "CommitPendingWrite()")),
+        (ENGINE_APK / "java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
+         ('owner.authenticatedPeer("com.android.chrome")', 'peer.publishEvent(CapabilityIds.EVENT_TOOLBAR_CHANGED,')),
+        (LOADER_JAVA / "ui/IpcExtensionsDataSource.java",
+         ("peer.subscribe(CapabilityIds.EVENT_TOOLBAR_CHANGED", "peer == HostAttachment.peer()",
+          "generation == peer.generation()", "!entry.pinned", "a.pinnedIndex, b.pinnedIndex")),
+        (LOADER_JAVA / "ui/ExtensionActionButtons.java",
+         ("pending.finish()", "if (!currentRead)", "inlineCapacity(actions.size())")),
+    ):
+        source = path.read_text(encoding="utf-8")
+        for token in required:
+            if token not in source:
+                problems.append(f"{path.name} missing {token}")
+    g.check("toolbar invalidation follows the pinned profile list", problems)
 
 
 def production_closure_has_no_browser(g: Gates) -> None:
@@ -660,6 +686,7 @@ def main(argv=None) -> int:
         production_safety_defaults,
         production_closure_has_no_browser,
         management_page_stays_native,
+        toolbar_uses_profile_pins,
         no_timing_window_navigation,
         discovery_never_uses_unverified_candidate,
         identity_is_not_url,

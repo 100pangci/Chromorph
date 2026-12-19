@@ -101,6 +101,7 @@ class ChromorphDeveloperPrivateEventRouter
       std::unique_ptr<ChromorphExtensionInfoGenerator> info_generator,
       std::vector<extensions::api::developer_private::ExtensionInfo> infos);
   void BroadcastProfileStateChanged();
+  void OnToolbarPinnedActionsChanged();
   void OnProfilePrefChanged(const std::string& pref_name);
 
   raw_ptr<content::BrowserContext> browser_context_;

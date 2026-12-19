@@ -332,6 +332,20 @@ public class ExtensionRuntimeService extends EngineIpcService {
     }
 
     @CalledByNative
+    private static void onToolbarChanged() {
+        ExtensionRuntimeService owner = sInstance;
+        if (owner == null) return;
+        IpcPeer peer = owner.authenticatedPeer("com.android.chrome");
+        if (peer == null) return;
+        try {
+            peer.publishEvent(CapabilityIds.EVENT_TOOLBAR_CHANGED, java.util.Collections.emptyMap());
+        } catch (RuntimeException disconnected) {
+            // A new session reads ExtensionPrefs during attachment.
+            Log.w(TAG, "toolbar update unavailable");
+        }
+    }
+
+    @CalledByNative
     private static boolean onExtensionPrompt(@JniType("std::string") String session,
             @JniType("std::string") String id, @JniType("std::string") String payload) {
         ExtensionRuntimeService owner = sInstance;

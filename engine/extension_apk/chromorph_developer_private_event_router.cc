@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
 #include "components/prefs/pref_service.h"
@@ -19,9 +20,11 @@
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/permissions_manager.h"
+#include "extensions/browser/pref_names.h"
 #include "extensions/browser/ui_util.h"
 #include "extensions/browser/warning_service.h"
 #include "extensions/common/extension.h"
+#include "engine/extension_apk/extension_runtime_jni_headers/ExtensionRuntimeService_jni.h"
 
 namespace chromorph {
 
@@ -47,6 +50,11 @@ ChromorphDeveloperPrivateEventRouter::ChromorphDeveloperPrivateEventRouter(
   if (PrefService* prefs = user_prefs::UserPrefs::Get(browser_context_)) {
     pref_change_registrar_.Init(prefs);
     pref_change_registrar_.Add(
+        extensions::pref_names::kPinnedExtensions,
+        base::BindRepeating(
+            &ChromorphDeveloperPrivateEventRouter::OnToolbarPinnedActionsChanged,
+            weak_factory_.GetWeakPtr()));
+    pref_change_registrar_.Add(
         kExtensionsUIDeveloperModePref,
         base::BindRepeating(
             &ChromorphDeveloperPrivateEventRouter::OnProfilePrefChanged,
@@ -64,10 +72,28 @@ ChromorphDeveloperPrivateEventRouter::ChromorphDeveloperPrivateEventRouter(
 ChromorphDeveloperPrivateEventRouter::~ChromorphDeveloperPrivateEventRouter() =
     default;
 
+void ChromorphDeveloperPrivateEventRouter::OnToolbarPinnedActionsChanged() {
+  // ToolbarActionsModel is outside the runtime closure. Observe the same
+  // profile list, including writes from the menu and developerPrivate.
+  extension_prefs_->pref_service()->CommitPendingWrite();
+  ::org::chromorph::extension_runtime::ExtensionRuntimeServiceJni::onToolbarChanged(
+      base::android::AttachCurrentThread());
+  const auto& enabled =
+      extensions::ExtensionRegistry::Get(browser_context_)->enabled_extensions();
+  for (const auto& extension : enabled) {
+    if (extensions::ui_util::ShouldDisplayInExtensionSettings(*extension)) {
+      BroadcastItemStateChanged(developer::EventType::kPinnedActionsChanged,
+                                extension->id());
+    }
+  }
+}
+
 void ChromorphDeveloperPrivateEventRouter::OnExtensionLoaded(
     content::BrowserContext* browser_context,
     const extensions::Extension* extension) {
   BroadcastItemStateChanged(developer::EventType::kLoaded, extension->id());
+  ::org::chromorph::extension_runtime::ExtensionRuntimeServiceJni::onToolbarChanged(
+      base::android::AttachCurrentThread());
 }
 
 void ChromorphDeveloperPrivateEventRouter::OnExtensionUnloaded(
@@ -75,6 +101,8 @@ void ChromorphDeveloperPrivateEventRouter::OnExtensionUnloaded(
     const extensions::Extension* extension,
     extensions::UnloadedExtensionReason reason) {
   BroadcastItemStateChanged(developer::EventType::kUnloaded, extension->id());
+  ::org::chromorph::extension_runtime::ExtensionRuntimeServiceJni::onToolbarChanged(
+      base::android::AttachCurrentThread());
 }
 
 void ChromorphDeveloperPrivateEventRouter::OnExtensionInstalled(

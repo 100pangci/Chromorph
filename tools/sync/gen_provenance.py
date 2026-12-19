@@ -49,6 +49,20 @@ PRODUCTION_STACK = "chromorph-production"
 #                         build, served verbatim by the runtime
 COMPONENTS = [
     {
+        "id": "runtime_apk_optimization",
+        "derivation": "linked-upstream",
+        "upstream": [
+            "build/config/android/rules.gni",
+            "build/config/android/internal_rules.gni",
+            "build/config/android/config.gni",
+        ],
+        "local": ["engine/extension_apk/BUILD.gn"],
+        "notes": [
+            "Use android_apk R8 optimization and manifest and JNI keep rules. "
+            "Preserve names and the native bootstrap. No upstream edits.",
+        ],
+    },
+    {
         "id": "runtime_chromium_version",
         "derivation": "linked-upstream",
         "upstream": [
@@ -524,15 +538,21 @@ COMPONENTS = [
         "upstream": [
             "chrome/browser/extensions/api/developer_private/developer_private_event_router.cc",
             "chrome/browser/extensions/api/developer_private/developer_private_event_router.h",
+            "chrome/browser/ui/toolbar/toolbar_actions_model.cc",
+            "extensions/browser/extension_prefs.cc",
+            "extensions/browser/pref_names.h",
+            "chrome/browser/resources/extensions/detail_view.html.ts",
         ],
         "local": [
             "engine/extension_apk/chromorph_developer_private_event_router.cc",
             "engine/extension_apk/chromorph_developer_private_event_router.h",
+            "loader/lsposed/src/main/java/org/cem/loader/ui/ToolbarRefresh.java",
         ],
         "notes": [
             "Observes the runtime's ExtensionRegistry, ExtensionPrefs, "
             "PermissionsManager and WarningService and emits upstream "
-            "onItemStateChanged / onProfileStateChanged events.",
+            "onItemStateChanged / onProfileStateChanged events. Observe the actual pinned "
+            "preference and re-read toolbar actions on the active authenticated session.",
         ],
     },
     {

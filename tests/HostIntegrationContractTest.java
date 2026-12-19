@@ -168,6 +168,13 @@ public final class HostIntegrationContractTest {
 
     private static void scriptPhases() throws Exception {
         var pacer = new ContentScriptPlan.ExchangePacer();
+        var refresh = new org.cem.loader.ui.ToolbarRefresh();
+        expect("start toolbar read", true, refresh.begin());
+        expect("pin during toolbar read", false, refresh.begin());
+        expect("second pin coalesced", false, refresh.begin());
+        expect("discard stale toolbar answer", false, refresh.finish());
+        expect("refresh from prefs", true, refresh.begin());
+        expect("apply current toolbar answer", true, refresh.finish());
         expect("quiet document", 300, pacer.nextDelayMillis());
         pacer.observe(false, false, true);
         pacer.observe(false, false, false);

@@ -248,7 +248,9 @@ public class EngineIpcService extends Service {
         peer.setSubscriptionPolicy(new IpcPeer.SubscriptionPolicy() {
             @Override
             public boolean canSubscribe(String event) {
-                return CapabilityIds.EVENT_EXTENSION_PROMPT.equals(event)
+                return (CapabilityIds.EVENT_TOOLBAR_CHANGED.equals(event)
+                        && peer == authenticatedPeer("com.android.chrome"))
+                        || CapabilityIds.EVENT_EXTENSION_PROMPT.equals(event)
                         || CapabilityIds.EVENT_EXTENSION_UNINSTALL_CONFIRM.equals(event)
                         || CapabilityIds.EVENT_EXTENSIONS_PAGE_NAVIGATION.equals(event)
                         || CapabilityIds.EVENT_EXTENSIONS_PAGE_INTERACTION.equals(event);

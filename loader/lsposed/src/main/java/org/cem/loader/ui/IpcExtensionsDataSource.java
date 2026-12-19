@@ -199,6 +199,18 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
             }
             Log.w(TAG, "CEM extensions page navigation subscription failed: " + t);
         }
+        try {
+            long generation = peer.generation();
+            peer.subscribe(CapabilityIds.EVENT_TOOLBAR_CHANGED, (event, data) -> {
+                if (data.isEmpty() && peer == sPageEventPeer && peer == HostAttachment.peer()
+                        && peer.isActive() && generation == peer.generation()) {
+                    ExtensionActionButtons.notifyStateChanged();
+                }
+            });
+            ExtensionActionButtons.notifyStateChanged();
+        } catch (Throwable unavailable) {
+            Log.w(TAG, "CEM toolbar change subscription unavailable");
+        }
         // IME show/hide and text/selection/composition changes come from the
         // page's real ImeAdapter wrapper. The subscription is independent of
         // the navigation one: losing one event stream must not disable the
