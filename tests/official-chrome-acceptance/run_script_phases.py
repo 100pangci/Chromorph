@@ -91,6 +91,18 @@ def site(serial):
                 return
             data, mime = PAGE, 'text/html'
             command = self.path[len(prefix):]
+            lifecycle = command in ('life-a', 'life-b')
+            if lifecycle:
+                data = b"""<!doctype html><script>
+                  const data = document.documentElement.dataset;
+                  data.early = String(data.starts === '1');
+                  data.token = crypto.randomUUID();
+                  addEventListener('pageshow', event => {
+                    if (!event.isTrusted) return;
+                    data.shown = String(Number(data.shown || 0) + 1);
+                    data.persisted = String(event.persisted);
+                  });
+                </script><title>Document activation</title>"""
             if command in streams:
                 # Commit a real response without an HTML element. In one
                 # case release the element and first inline script together.
@@ -144,7 +156,7 @@ def site(serial):
             self.send_response(200)
             self.send_header('Content-Type', mime)
             self.send_header('Content-Length', str(len(data)))
-            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Cache-Control', 'private, max-age=60' if lifecycle else 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
             if (command in ('oopif', 'oopif-entry', 'grand.html')
                     or self.headers.get('Host') == f'localhost:{port}'):
@@ -460,6 +472,71 @@ class PhaseTrial(Trial):
         self.step(action + ' verified')
 
 
+class LifecycleTrial(PhaseTrial):
+    source = SOURCE.parent / 'document-lifecycle'
+
+    def read_page(self, label, path):
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if self.frame().get('url') != self.base + path:
+                time.sleep(.1)
+                continue
+            value = self.target.evaluate("""(() => {
+                const d = document.documentElement?.dataset;
+                return d?.shown && d.reply ? {
+                  reply:JSON.parse(d.reply), starts:Number(d.starts),
+                  shown:Number(d.shown), persisted:d.persisted === 'true', token:d.token,
+                  early:d.early === 'true'
+                } : null;
+            })()""")
+            if value and value['reply']['count'] == value['shown']:
+                break
+            time.sleep(.15)
+        else:
+            raise cd.ProbeError('missing lifecycle report')
+        frame = self.frame()
+        if frame['url'] != self.base + path or not frame.get('loaderId'):
+            raise cd.ProbeError('document changed while sampling')
+        value['loader'] = frame['loaderId']
+        self.report['lifecycle'][label] = {
+            k: value[k] for k in ('shown', 'starts', 'persisted', 'early')
+        }
+        self.report['lifecycle'][label]['message_and_injection'] = value['reply'].get('ok') is True
+        return value
+
+    def measure(self):
+        self.report['lifecycle'] = {}
+        with site(self.serial) as (self.base, dom, load, _, _):
+            dom.set()
+            load.set()
+            try:
+                self.open_test('life-a')
+                a = self.read_page('start', 'life-a')
+                history = self.target.call('Page.getNavigationHistory')
+                entry = history['entries'][history['currentIndex']]
+                if entry['url'] != self.base + 'life-a':
+                    raise cd.ProbeError('unexpected entry')
+                self.go('life-b')
+                b = self.read_page('navigate', 'life-b')
+                self.target.call('Page.navigateToHistoryEntry', entryId=entry['id'])
+                back = self.read_page('back', 'life-a')
+                self.loader = back['loader']
+                self.go('life-a', reload=True)
+                reload = self.read_page('reload', 'life-a')
+                self.report['identity'] = dict(
+                    back_same_page=back['token'] == a['token'],
+                    back_same_loader=back['loader'] == a['loader'],
+                    back_same_document=back['reply'].get('doc') == a['reply'].get('doc'),
+                    new_documents=len({x['reply'].get('doc') for x in (a, b, reload)}) == 3,
+                    reload_replaced=reload['loader'] != back['loader'] and reload['token'] != back['token'])
+                if (not all(self.report['identity'].values()) or not back['persisted'] or
+                        back['shown'] != 2 or any(v['starts'] != 1 or not v['message_and_injection']
+                        for v in self.report['lifecycle'].values())):
+                    raise cd.ProbeError('restored document not confirmed')
+            finally:
+                self.close_test()
+
+
 class InjectionTrial(PhaseTrial):
     source = SOURCE.parent / 'programmatic'
 
@@ -523,7 +600,10 @@ def identity(serial):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', required=True, type=Path)
-    parser.add_argument('--injections', action='store_true',
+    fixture = parser.add_mutually_exclusive_group()
+    fixture.add_argument('--lifecycle', action='store_true',
+                         help='Require a real BFCache restore, fresh messages and same-URL reload.')
+    fixture.add_argument('--injections', action='store_true',
                         help='Use the signed executeScript and CSS fixture on load and reload.')
     parser.add_argument('--oopif', action='store_true',
                         help='Require a separate renderer for two cross-site child subtrees.')
@@ -532,8 +612,8 @@ def main():
     parser.add_argument('--toggle', action='store_true',
                         help='Also disable and re-enable via the Chrome manager using the AX driver.')
     args = parser.parse_args()
-    if args.injections and (args.oopif or args.stream or args.toggle):
-        parser.error('injection and registered script fixtures require separate runs')
+    if (args.injections or args.lifecycle) and (args.oopif or args.stream or args.toggle):
+        parser.error('these fixtures require separate runs')
     serial = cd.device_serial(None)
     report = dict(schema='chromorph.script-phases/1', ok=False)
     try:
@@ -542,7 +622,8 @@ def main():
         prefs = cd.read_remote_text(serial, cd.ENGINE_PROFILE + '/Preferences')
         if not prefs or json.loads(prefs).get('extensions', {}).get('settings'):
             raise cd.ProbeError('requires initialized, empty test profile')
-        trial = (InjectionTrial if args.injections else PhaseTrial)(serial, report)
+        trial = (InjectionTrial if args.injections else
+                 LifecycleTrial if args.lifecycle else PhaseTrial)(serial, report)
         trial.toggle = args.toggle
         trial.oopif = args.oopif
         trial.stream = args.stream

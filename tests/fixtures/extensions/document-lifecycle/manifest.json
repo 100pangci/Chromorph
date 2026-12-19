@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Chromorph active document check",
+  "version": "1.0",
+  "permissions": [
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://127.0.0.1/chromorph-phase9/*"
+      ],
+      "js": [
+        "observe.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}
