@@ -33,6 +33,23 @@ public final class HostArtifactScanTest {
         return result >= 0 ? "UNIQUE" : "UNAVAILABLE";
     }
 
+    private static int instances(List<HostDex> dexes, String owner, String name, String descriptor) {
+        int owners = 0, matches = 0;
+        for (HostDex dex : dexes) {
+            owners += dex.classDefinitionCount(owner);
+            for (String[] method : dex.declaredMethods(owner)) {
+                int flags = Integer.parseInt(method[2]);
+                if (!java.lang.reflect.Modifier.isStatic(flags)
+                        && !java.lang.reflect.Modifier.isAbstract(flags)
+                        && (name == null || name.equals(method[0]))
+                        && (descriptor == null ? method[1].startsWith("()") : descriptor.equals(method[1]))) {
+                    matches++;
+                }
+            }
+        }
+        return owners == 1 ? matches : -1;
+    }
+
     private static void scan(String[] args) throws IOException {
         if (!"--scan".equals(args[0]) || args.length < 3) {
             throw new IllegalArgumentException("usage: --scan <process-abi> <apk> ...");
@@ -45,18 +62,27 @@ public final class HostArtifactScanTest {
             dexes.addAll(HostArtifactScan.readDexes(apk));
         }
         String id = HostArtifactScan.buildId(apks, args[1]);
-        int owners = 0, accessors = 0;
-        for (HostDex dex : dexes) {
-            owners += dex.classDefinitionCount(CALLER);
-            for (String[] method : dex.declaredMethods(CALLER)) {
-                if ("getNativePointer".equals(method[0]) && "()J".equals(method[1])
-                        && !java.lang.reflect.Modifier.isStatic(Integer.parseInt(method[2]))) {
-                    accessors++;
-                }
-            }
-        }
+        // Report observable signatures only. Neither RFH overload registers
+        // a document-start script. An Origin return type cannot prove its use.
+        String frame = "Lorg/chromium/content/browser/framehost/RenderFrameHostImpl;";
+        String execute = "executeJavaScriptInIsolatedWorld";
+        String callback = "Lorg/chromium/content_public/browser/JavaScriptCallback;)V";
+        int accessors = instances(dexes, CALLER, "getNativePointer", "()J");
+        boolean namedMain = instances(dexes, CALLER, "getMainFrame", null) == 1
+                && instances(dexes, frame, "getMainFrame", null) == 1;
         System.out.println("{\"native_build_id\":" + (id == null ? "null" : "\"" + id + "\"")
-                + ",\"unique_pointer_accessor\":" + (owners == 1 && accessors == 1)
+                + ",\"unique_pointer_accessor\":" + (accessors == 1)
+                + ",\"both_named_main_frame_getters\":" + namedMain
+                + ",\"named_global_frame_id_getter\":"
+                + (instances(dexes, frame, "getGlobalRenderFrameHostId", null) == 1)
+                + ",\"rfh_string_callback_shapes\":"
+                + instances(dexes, frame, null, "(Ljava/lang/String;" + callback)
+                + ",\"rfh_execute_string_callback\":"
+                + instances(dexes, frame, execute, "(Ljava/lang/String;" + callback)
+                + ",\"rfh_execute_string_int_callback\":"
+                + instances(dexes, frame, execute, "(Ljava/lang/String;I" + callback)
+                + ",\"rfh_origin_return_shapes\":"
+                + instances(dexes, frame, null, "()Lorg/chromium/url/Origin;")
                 + ",\"dex_count\":" + dexes.size()
                 + ",\"webcontents.isIncognito\":\"" + status(lookup(dexes, "isIncognito"))
                 + "\",\"webcontents.isDestroyed\":\"" + status(lookup(dexes, "isDestroyed"))
@@ -153,6 +179,16 @@ public final class HostArtifactScanTest {
                 == HostDex.AMBIGUOUS, "shadowing class without matching caller");
         check(lookup(Arrays.asList(changed, declaration), method) == 19, "upgrade, reverse order");
         check(lookup(Arrays.asList(first), method) == -1, "reference is not a declaration");
+        check(instances(Arrays.asList(first), CALLER, method, "()Z") == 1, "instance signature");
+        check(instances(Arrays.asList(first), CALLER, null, "()Z") == 1, "shape only");
+        check(instances(Arrays.asList(first), CALLER, method, null) == 1, "named getter");
+        check(instances(Arrays.asList(first), CALLER, "other", null) == 0,
+                "renamed getter is not a named getter");
+        check(instances(Arrays.asList(first), CALLER, method, "()J") == 0, "wrong result");
+        check(instances(Arrays.asList(first, first), CALLER, method, "()Z") == -1,
+                "ambiguous instance owner");
+        check(instances(Arrays.asList(declaration), "LJ/N;", "ZJ", "(IJ)Z") == 0,
+                "exclude static methods");
         check(lookup(Arrays.asList(declaration), method) == -1, "missing caller");
         check(lookup(Arrays.asList(dex(true, 0, false), first), method) == -1, "not native");
         check(lookup(Arrays.asList(declaration, first), "isDestroyed") == -1, "different caller");

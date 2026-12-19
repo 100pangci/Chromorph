@@ -181,11 +181,11 @@ def restart_session(serial, report, previous):
         raise cd.ProbeError('no verified replacement session')
     recovery.update(same_host_process=True, new_runtime_process=True,
                     new_session=True, same_host_artifacts=True, probes=probe_status(compat))
-    return chrome, current, recovery
+    return chrome, current, recovery, compat['session']['session_id']
 
 
 class StartOrderTrial(PhaseTrial):
-    reconnect = False
+    reconnect = 0
 
     def measure(self):
         self.previous, self.target = None, None
@@ -206,8 +206,14 @@ class StartOrderTrial(PhaseTrial):
                 for case, gate in gates.items():
                     self.split_response(case, gate)
                 self.report['summary'] = summarize(self.report['documents'])
-                if self.reconnect:
-                    self.restart_runtime(session)
+                seen_sessions = {session}
+                for _ in range(self.reconnect):
+                    session = self.restart_runtime(session)
+                    if session in seen_sessions:
+                        raise cd.ProbeError('recovered a retired session')
+                    seen_sessions.add(session)
+                    if self.reconnect > 1:
+                        self.report.setdefault('cycles', []).append(self.report['recovery'])
             finally:
                 for gate in gates.values():
                     gate.release.set()
@@ -215,7 +221,7 @@ class StartOrderTrial(PhaseTrial):
                 self.close_test()
 
     def restart_runtime(self, previous):
-        chrome, current, recovery = restart_session(self.serial, self.report, previous)
+        chrome, current, recovery, session = restart_session(self.serial, self.report, previous)
         if self.frame()['loaderId'] != self.loader:
             raise cd.ProbeError('test document lost during rebind')
         recovery['preserved_loader'] = True
@@ -225,6 +231,7 @@ class StartOrderTrial(PhaseTrial):
         if (main_pid(self.serial, cd.CHROME_PACKAGE) != chrome or
                 main_pid(self.serial, cd.ENGINE_PACKAGE) != current):
             raise cd.ProbeError('process changed during message proof')
+        return session
 
     def record(self, case, absent=None):
         if not self.loader or self.loader in self.loaders:
@@ -265,8 +272,8 @@ def main():
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--serial')
     parser.add_argument('--require-early', action='store_true')
-    parser.add_argument('--reconnect', action='store_true',
-                        help='also stop only Runtime and verify recovery on the same Chrome tab')
+    parser.add_argument('--reconnect', type=int, nargs='?', default=0, const=1, choices=range(1, 7),
+                        help='stop only Runtime and verify recovery on the same tab, optionally N times')
     args = parser.parse_args()
     serial = cd.device_serial(args.serial)
     report = dict(schema='chromorph.start-order/1', ok=False)

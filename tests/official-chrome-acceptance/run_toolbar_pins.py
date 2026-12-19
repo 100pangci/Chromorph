@@ -108,7 +108,7 @@ class PinTrial(Trial):
         if not original:
             raise cd.ProbeError('no initial manager identity')
         self.report['observed_host'] = checked_host(read_compat(serial), self.report, session)
-        host, current, recovery = restart_session(serial, self.report, session)
+        host, current, recovery, _ = restart_session(serial, self.report, session)
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             if set(page_ids()) - original:
