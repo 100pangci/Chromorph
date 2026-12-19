@@ -110,6 +110,7 @@ def need_closure_inputs() -> str | None:
 
 TESTS = [
     ("tests/test_release.py", [], None),
+    ("tests/test_isolated_builder.py", [], None),
     ("tools/sync/gen_stack.py", ["--check"], None),
     ("tools/build/verify_exports.py", [], None),
     # The engine cannot be compiled here, so the host-facing lifetime rules

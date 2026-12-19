@@ -26,6 +26,22 @@
 python3 -m tools.release.package --dry-run --local-profile --tag v0.9.0-alpha.1 --out artifacts/local-profile-1
 ```
 
+## 本机主动拉取的隔离演练
+
+个人公开仓库使用 `ci/isolated_builder.py` 在受控主机主动查询固定仓库的 GitHub API。它不注册 Actions Runner，不监听工作流队列，不解析 PR、评论或远程命令。控制脚本应从经过审核的提交安装在专用检出之外。控制端只执行固定的 GitHub 只读查询，沙箱不挂载其配置。不能将该目录用作其他 Actions 作业的工作区。
+
+在 Linux x86_64 上安装 Bubblewrap、systemd 用户服务和 GitHub CLI。准备私有的 `0700` 目录 `$BUILDER`。在其中将受保护 `main` 的完整干净检出置于 `project/`。使用锁定版本的独立 `project/upstream/`，按生产补丁栈准备，禁止复用外部可写 Git 对象、未审核的依赖或开发构建输出。`project/builds/` 首次必须为空。设置 `JAVA_HOME` 与 `ANDROID_SDK_ROOT` 指向经过验证的专用工具链。指定经过审核的完整提交和该提交在 `main` 上 push 触发的 CI 运行编号。
+
+```bash
+python3 -I ci/isolated_builder.py probe --root "$BUILDER" --commit "$COMMIT" --run "$CI_RUN"
+python3 -I ci/isolated_builder.py initialize --root "$BUILDER" --commit "$COMMIT" --run "$CI_RUN"
+python3 -I ci/isolated_builder.py reuse --root "$BUILDER" --commit "$COMMIT" --run "$CI_RUN" --receipt-sha256 "$RECEIPT_SHA256"
+```
+
+控制端在运行前后核对受保护分支的 PR、禁止强推和删除规则、仓库、工作流 Git blob、事件、提交、尝试编号和四项矩阵。工作流改动后必须单独复核控制器中的 `CI_BLOB`。构建进程没有外网、个人主目录、设备、签名凭据或宿主代理。联网集成测试依赖同一提交的 GitHub CI。隔离依赖 Linux 内核命名空间，只执行审核过的代码，不用于运行不可信 PR。沙箱只写专属上游、构建和证据目录以及临时文件。
+
+`probe` 检查来源、工具链、补丁和隔离，不能初始化缓存。`initialize` 复用完整 `package --dry-run` 及全量资源预检。必须同时具备控制端成功记录和检出内的成功标记才能 `reuse`。控制端把缓存内的路径、模式、文件内容和内部符号链接绑定到 `verified-run.json`，成功后打印记录摘要。每次复用都要独立保管并传入上次摘要，禁止从待验证的目录自行取值。若需迁移，从受控源完整同步 `project/builds/engine/extension-apk-arm64/`，保留模式、内部链接和时间戳，并通过独立可信通道传递控制端记录和摘要。目标机仍需相同提交、独立验证的上游检出和锁定工具链。不能仅复制标记。构建或复验失败后，控制器将构建目录移到 `failed-*`，保留现场，后续从空目录重新初始化。断电等无法完成清理的情况使用新私有目录。禁止挂载个人密钥或把实验目录作为初始化输入。这条路径不能签名、上传、创建标签或代替 `release.yml` 的环境审批。生产 Runner 未就绪时保持 `CHROMORPH_RELEASE_READY` 未设置。
+
 ## Actions 配置与重试
 
 1. 先合并审核过的发行分支，保护 `main` 和 `v*` 标签（限制创建、更新、删除和绕过权限）。标签必须指向 `origin/main` 历史中的提交。普通 push、PR 和同步 PR 不进入发行作业。禁止将生产 Runner 直接暴露给公开仓库任意工作流；必须在平台或外部调度层限制为批准的工作流和受保护 ref，无法做到时不要注册。标签只是路由，不是访问控制。

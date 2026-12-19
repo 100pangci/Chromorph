@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "commit": "55da7c6983f1e5189d63ef08712126ca13aac6dd",
+  "ci_run": 50434261368,
+  "ci_attempt": 1,
+  "ci_jobs_passed": 4,
+  "main_protected": true,
+  "upstream_checks": 15,
+  "production_patches": 8,
+  "provenance_checked": true,
+  "network_interfaces": [
+    "lo"
+  ],
+  "private_home_visible": false,
+  "runner_registered": false,
+  "offline_optional_skips": 4,
+  "offline_network_skips": [
+    "patch source downloads",
+    "artifact update feed"
+  ],
+  "local_online_failures": 0,
+  "local_online_optional_skips": 3,
+  "release_cache_initialized": false,
+  "production_signing": false,
+  "device_acceptance": "untested",
+  "ci_blob": "2c69ea857d6b6ad63ecb119ab7948b4143f3b744",
+  "empty_init": {
+    "status": "rejected",
+    "host_gb": {
+      "ram": 33,
+      "disk": 177
+    },
+    "required_gb": {
+      "ram": 64,
+      "disk": 300
+    },
+    "quarantined": true,
+    "receipt_written": false
+  }
+}
