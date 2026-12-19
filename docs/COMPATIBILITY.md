@@ -32,6 +32,10 @@ AdGuard 5.6.3.15 的 32,632,479 字节原包最初触发 IPC 分块限流。调�
 
 [生产双包回归](../artifacts/official-chrome-phase9-network.json)覆盖同扩展双向端口、普通同进程子树查询、动态内容脚本恢复以及单扩展回环 HTTP 过滤。网络试验分别核对页面结果与服务器计数。该结果不适用于公网或任一第三方过滤扩展。
 
+### Phase 9.2 框架查询
+
+[签名夹具实测](../artifacts/official-chrome-phase9-oopif.json)覆盖有已验证内容会话的普通标签。webNavigation.getAllFrames 返回主帧、本地 about:blank、两个跨进程子帧和各自的 srcdoc。getFrame 校验父子身份、文档筛选和单个子帧刷新。对子帧重新赋值 src 的首次实验失败，未验证子帧注入、来源回退、消息投递或第三方扩展的多框架功能。
+
 ### Phase 9.1 首轮
 
 [开发签名生产双包与宿主实测](../artifacts/official-chrome-phase9-scripts.json)使用相同制品，两个新原包分别在独立测试配置中安装。Violentmonkey 经签名确认后持久启用，安装后及冷启动后两次弹窗均超时。发现缺少三项 API，尚不能确定与超时的关系。uBlock Origin Lite 冷启动后原版弹窗显示过滤模式和控制台入口，未验证规则加载或实际拦截。保留配置中的 Stylus 与 Dark Reader 在两个 IANA TLS 1.3 文档同时呈现 7px 字距与动态暗色样式。未做四扩展并发验收。

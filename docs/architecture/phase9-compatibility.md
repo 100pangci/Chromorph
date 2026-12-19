@@ -39,7 +39,8 @@ Blink 的检查器世界沿用文档安全来源。Runtime 用 Chromium CSP 解�
 | executeScript、insertCSS、removeCSS、MV2 tabs 对应接口、清单 CSS | 需要结构性重构 | scripting_utils 的 ScriptExecutor 需要真实 WebContents 和逐帧结果，CSS 需保留 origin、样式表键与撤销语义 |
 | 主框架 tabId、documentId、导航代次、刷新、同文档 SPA | 已实现但部分兼容 | NavigationHandle 与 CommitInfo，重载换文档，同文档保留，需覆盖晚到提交与进程退出 |
 | 同进程 iframe、嵌套树和 getAllFrames | 已实现但部分兼容 | HostFrameQuery 与 HostFrameTree 只读枚举，未向子框架投递 |
-| all_frames、跨域、OOPIF、about:blank、srcdoc、两类来源回退 | 需要结构性重构 | 需逐 RFH 与会话证明、真实祖先及发起来源，不能用父 URL 推算 |
+| OOPIF、跨域、about:blank、srcdoc 的只读查询 | 已实现但部分兼容 | 普通活动标签跨进程树与单子帧重载通过，任意导航仍受限 |
+| all_frames、子帧执行、两类来源回退 | 需要结构性重构 | 还需真实祖先及发起来源，不能用父 URL 推算 |
 | 重定向、前后退、BFCache 恢复、renderer 重建 | 宿主具备，但尚未嫁接 | 需关联提交、原文档恢复和上下文失效，区分恢复与重建 |
 | runtime.sendMessage、connect、Port、tabs.sendMessage、sender | 已实现但部分兼容 | MessageService 与 HostPort，主框架同扩展、超时和旧文档拒绝 |
 | tabs.connect、多框架消息、跨扩展与 externally_connectable | 需要结构性重构 | HostContentReceiver 限一个接收端，须保留原生 sender、外部授权和端口断开 |
@@ -60,6 +61,14 @@ Blink 的检查器世界沿用文档安全来源。Runtime 用 Chromium CSP 解�
 3. 先在同一个已证明的 frame、loader、上下文和 IPC 代次内验证分阶段投递、撤权、销毁及同文档导航，再扩展至逐帧能力。MAIN 不得获得交换端点。对不确定的 frame、origin 或新旧代次拒绝投递。
 4. [签名包离线核验](../../artifacts/phase9-original-inputs.json)中两份 MV3 包都没有静态内容脚本。Violentmonkey 2.50.0 声明 userScripts，必须独立验证上游用户开关、执行世界及 GM 行为。uBlock Origin Lite 2026.1218.1630 声明 57 组规则，清单数量不能证明实际加载或网络效果。核验使用 Google 更新服务返回的原始字节、CRX3 signed header 与各签名公钥，复核扩展 ID 与公钥摘要的关系，不产生商店授权。
 5. 生产构建复用独立的开发缓存副本，严格检查 GN 闭包、补丁、ACL 和签名。正式签名、版本、发行工作流和缓存控制器保持原样。若将来需强制配对新的内容合同，须将能力协商与最低可用构建交给发行工程集成。
+
+## 9.2 跨进程框架树
+
+在空测试配置上使用 `run_script_phases.py --oopif`。[跨站试验](../../artifacts/official-chrome-phase9-oopif.json)的 127.0.0.1 主文档通过 COOP 和 COEP 启用跨源隔离。两个 localhost 子帧采用相同 URL，各含一个 srcdoc。主目标的 Page.getFrameTree 只返回本地 about:blank。夹具还要求跨站子帧进程与主帧不同，每个 srcdoc 和直接父帧同进程。浏览器可以在两个兄弟子树间复用进程。
+
+请求同时携带 `framesFor` 和 `frameProcesses=true`。混装不支持此合同的旧双包会拒绝树查询。Loader 从当前普通主 RFH 枚举并反查每个全局 RFH 身份。跨进程时给每个后代的 Android 私有世界放置不同的短期随机值。仅从已证明的普通主目标递归附加 iframe，不暂停执行。逐边核对父目标、嵌入 frame token、子目标和子树根，逐帧在隔离上下文中核对随机值，再复读整树和 UI 线程 RFH 集合。任何缺失、重复、换文档、进程不符或超时均拒绝整树。会话和原生对象留在 Chrome，Runtime 要求每个子帧都有正的 Chrome 子进程 ID，继续检查权限和文档筛选。
+
+重新赋值 iframe.src 的首次运行在第二次查询被拒，未测得导航条目变化的直接证据。子页面主动调用 location.reload() 的两轮测试通过。只验证查询，未交付任何子帧扩展权限、脚本和消息。
 
 ## 9.1 普通活动主文档的分阶段执行
 

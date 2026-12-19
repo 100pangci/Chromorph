@@ -7,6 +7,10 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-19　Phase 9.2 跨进程框架
+
+- webNavigation 只读查询支持逐帧证明的跨进程树。[签名夹具](artifacts/official-chrome-phase9-oopif.json)验证同 URL 子树、单独刷新和过期选择器拒绝。重新赋值 src 的导航仍可能使查询不可用。
+
 ### 2026-12-19　Phase 9 原包交叉验证
 
 - 注册 Chromium 语言偏好并校验本地化资源，修复后台读取语言列表导致的启动崩溃。Tampermonkey 原版弹窗已通过真机检查。
