@@ -312,6 +312,14 @@ def gn_closure(path: Path) -> dict:
     }
 
 
+def optimized_layout(layout: dict, apk_size: int) -> bool:
+    # Observed ARM64 pre-R8 artifact c6873d2. Keep a measurable guard
+    # against silently packaging the unoptimized multidex closure again.
+    dex = layout["dex"]
+    return (len(dex) == 1 and dex[0]["name"] == "classes.dex" and
+            0 < dex[0]["size"] < 23_139_012 and 0 < apk_size < 213_202_627)
+
+
 def display_path(path: Path) -> str:
     try:
         return str(path.resolve().relative_to(REPO_ROOT))
@@ -375,6 +383,7 @@ def main(argv: list[str] | None = None) -> int:
         "assets": all(report["layout"]["assets"].values()),
         "localized_accept_languages": all(report["language_defaults"].values()),
         "java_classes": all(report["layout"]["java_classes"].values()),
+        "optimized_apk_layout": optimized_layout(report["layout"], report["apk"]["size"]),
         "signature_v2": report["signature"].get("schemes", {}).get("v2") is True,
         "elf_identity": report["elf"]["build_id"] is not None,
         "sixteen_kb_aligned": report["elf"]["sixteen_kb_aligned"],
