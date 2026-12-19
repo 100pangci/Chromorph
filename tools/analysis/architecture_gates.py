@@ -345,6 +345,18 @@ def permissions_stay_fail_closed(g: Gates) -> None:
 def host_access_queries(g: Gates) -> None:
     native = (ENGINE_APK / "chromorph_tabs_query.cc").read_text(encoding="utf-8")
     problems = []
+    for filename, required in (
+        ("HostTabQuery.java", ("grant.placement.acceptsParent(", "grant.placement.acceptsResult(",
+                               "at.invoke(selected, position) != created",
+                               "position != (int) index.invoke(selected)")),
+        ("ExtensionTabPlacement.java", ("position < 1 || opener < 0", "opener == active",
+                                        "position == (long) current + 1",
+                                        "inserted == position && parentAfter == position - 1")),
+    ):
+        source = (LOADER_JAVA / "host" / filename).read_text(encoding="utf-8")
+        for check in required:
+            if check not in source:
+                problems.append(f"{filename} missing placement validation {check}")
     manager = (ENGINE_APK / "chromorph_developer_private.cc").read_text(encoding="utf-8")
     for required in ("render_frame_host() != contents->GetPrimaryMainFrame()",
                      'GetLastCommittedURL().host() != "extensions"',
@@ -352,6 +364,8 @@ def host_access_queries(g: Gates) -> None:
         if required not in manager:
             problems.append("missing options caller check " + required)
     for required in ("OptionsPageInfo::GetOptionsPage(extension)",
+                     'position >= 0 && row->FindInt("index") != position',
+                     'window >= 0 && row->FindInt("windowId") != window',
                      "!IsExtensionPage(*owner, url)", "context->IsOffTheRecord()",
                      "util::AllowFileAccess(extension_id(), browser_context())",
                      "util::IsIncognitoEnabled(extension_id(), browser_context())",

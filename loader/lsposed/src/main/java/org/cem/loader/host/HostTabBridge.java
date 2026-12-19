@@ -2291,6 +2291,12 @@ public final class HostTabBridge {
     }
 
     static Object createTab(Activity activity, String url, boolean useCurrentTabAsParent) {
+        return createExtensionTab(activity, url,
+                useCurrentTabAsParent ? parentTabForNewTab() : null, INVALID_TAB_INDEX);
+    }
+
+    @Nullable
+    static Object createExtensionTab(Activity activity, String url, Object parent, int position) {
         try {
             resolveTabCreator(activity);
             if (sCreator == null) {
@@ -2299,8 +2305,14 @@ public final class HostTabBridge {
                 return null;
             }
             Object params = newLoadUrlParams(url, PAGE_TRANSITION_AUTO_TOPLEVEL);
-            Object parent = useCurrentTabAsParent ? parentTabForNewTab() : null;
             Object created = null;
+            if (position >= 0) {
+                // ChromeTabCreator's null-Intent overload resolves the actual
+                // parent's model index and places the new tab immediately next
+                // to it. The caller also checks the resulting live model.
+                if (parent == null || sCreateWithIntent == null
+                        || !sCreateWithIntent.getParameterTypes()[2].isInstance(parent)) return null;
+            }
             if (sCreateWithIntent != null) {
                 created = sCreateWithIntent.invoke(sCreator, params,
                         TAB_LAUNCH_TYPE_FROM_CHROME_UI, parent, null);
@@ -2423,19 +2435,19 @@ public final class HostTabBridge {
         if (loadUrlParams == null) {
             return null;
         }
+        Method found = null;
         for (Method method : type.getMethods()) {
             Class<?>[] p = method.getParameterTypes();
-            if (extra == null) {
-                if (p.length == 3 && p[0] == loadUrlParams && p[1] == int.class
-                        && !p[2].isPrimitive()) {
-                    return method;
-                }
-            } else if (p.length == 4 && p[0] == loadUrlParams && p[1] == int.class
-                    && !p[2].isPrimitive() && p[3] == extra) {
-                return method;
-            }
+            if (method.isBridge() || method.isSynthetic()
+                    || java.lang.reflect.Modifier.isStatic(method.getModifiers())
+                    || method.getReturnType().isPrimitive()
+                    || p.length != (extra == null ? 3 : 4)
+                    || p[0] != loadUrlParams || p[1] != int.class || p[2].isPrimitive()
+                    || (extra != null && p[3] != extra)) continue;
+            if (found != null) return null;
+            found = method;
         }
-        return null;
+        return found;
     }
 
     /** The current tab as parent, or null when the current model is incognito. */

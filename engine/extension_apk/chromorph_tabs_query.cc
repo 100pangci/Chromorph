@@ -127,6 +127,8 @@ void DocumentCreated(base::WeakPtr<content::BrowserContext> context,
                      scoped_refptr<const extensions::Extension> owner,
                      std::string ticket,
                      GURL url,
+                     int window,
+                     int position,
                      Created callback,
                      const std::string& json) {
   auto row = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
@@ -135,6 +137,8 @@ void DocumentCreated(base::WeakPtr<content::BrowserContext> context,
       !row || row->FindInt("id").value_or(-1) < 0 ||
       row->FindInt("windowId").value_or(-1) < 0 ||
       row->FindInt("index").value_or(-1) < 0 ||
+      (window >= 0 && row->FindInt("windowId") != window) ||
+      (position >= 0 && row->FindInt("index") != position) ||
       row->FindBool("incognito").value_or(true) ||
       !row->FindBool("active").value_or(false) || Documents().size() >= 32) {
     std::move(callback).Run(std::nullopt);
@@ -155,6 +159,7 @@ void RequestDocument(content::BrowserContext* context,
                      const GURL& url,
                      int opener,
                      int window,
+                     int position,
                      Created callback) {
   const std::string ticket = base::UnguessableToken::Create().ToString();
   const int64_t id = NextQuery();
@@ -163,14 +168,14 @@ void RequestDocument(content::BrowserContext* context,
       registry->enabled_extensions().GetByID(owner->id()) != owner ||
       !IsExtensionPage(*owner, url) || Queries().size() + Documents().size() >= 32 ||
       !::org::chromorph::extension_runtime::ExtensionRuntimeServiceJni::createHostTab(
-          base::android::AttachCurrentThread(), id, ticket, opener, window)) {
+          base::android::AttachCurrentThread(), id, ticket, opener, window, position)) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback), std::nullopt));
     return;
   }
   Queries().emplace(id, base::BindOnce(&DocumentCreated, context->GetWeakPtr(),
                                        base::WrapRefCounted(owner), ticket, url,
-                                       std::move(callback)));
+                                       window, position, std::move(callback)));
 }
 
 // Only the invoking extension may open its own packaged document. The request
@@ -184,7 +189,8 @@ class CreateDocumentFunction final : public ExtensionFunction {
     EXTENSION_FUNCTION_VALIDATE(params);
     const auto& p = params->create_properties;
     if (!extension() || !p.url || !p.active.value_or(p.selected.value_or(true)) ||
-        p.index || p.pinned.value_or(false) || p.split_with_tab_id ||
+        (p.index && (*p.index < 1 || !p.opener_tab_id)) ||
+        p.pinned.value_or(false) || p.split_with_tab_id ||
         (p.opener_tab_id && *p.opener_tab_id < 0) ||
         (p.window_id && *p.window_id < 0 && *p.window_id != windows::WINDOW_ID_CURRENT)) {
       return RespondNow(Error("Only a foreground extension document is supported."));
@@ -195,6 +201,7 @@ class CreateDocumentFunction final : public ExtensionFunction {
     }
     RequestDocument(browser_context(), extension(), url,
                     p.opener_tab_id.value_or(-1), p.window_id.value_or(-1),
+                    p.index.value_or(-1),
                     base::BindOnce(&CreateDocumentFunction::OnCreated, this));
     return RespondLater();
   }
@@ -662,7 +669,7 @@ void OpenExtensionOptions(content::BrowserContext* context,
   if (extension && extensions::OptionsPageInfo::HasOptionsPage(extension)) {
     url = extensions::OptionsPageInfo::GetOptionsPage(extension);
   }
-  RequestDocument(context, extension, url, -1, -1,
+  RequestDocument(context, extension, url, -1, -1, -1,
                   base::BindOnce([](base::OnceCallback<void(bool)> done,
                                     std::optional<base::DictValue> tab) {
                     std::move(done).Run(tab.has_value());

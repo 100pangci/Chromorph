@@ -566,11 +566,13 @@ public class ExtensionRuntimeService extends EngineIpcService {
 
     @CalledByNative
     private static boolean createHostTab(long requestId, @JniType("std::string") String ticket,
-                                         int opener, int window) {
+                                         int opener, int window, int position) {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("ticket", ticket);
         params.put("opener", opener);
         params.put("window", window);
+        // Older hosts reject additional grant fields. Never silently drop an index.
+        if (position >= 0) params.put("index", position);
         return requestTabOperation(requestId, CapabilityIds.HOST_EXTENSION_TAB_CREATE, params);
     }
 

@@ -248,12 +248,15 @@ COMPONENTS = [
             "engine/extension_apk/extension_browser_client.h",
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionPopupController.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabQuery.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/ExtensionTabPlacement.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameQuery.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameTree.java",
             "loader/lsposed/src/main/java/org/cem/loader/engine/EngineBridge.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
         ],
         "notes": [
+            "Limit explicit insertion to ChromeTabCreator's immediate successor of "
+            "the verified active parent. Check placement before and after creation.",
             "Resolve runtime and management options URLs from OptionsPageInfo, sharing "
             "the authenticated Android host document ticket with tabs.create. "
             "Adapt the module access queries with enabled-instance checks. Use native "

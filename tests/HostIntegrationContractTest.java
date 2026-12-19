@@ -30,6 +30,7 @@ public final class HostIntegrationContractTest {
     public static void main(String[] args) throws Exception {
         scriptTransfer();
         scriptPhases();
+        extensionTabPlacement();
         frameTreeIdentity();
         navigationMirrorIdentity();
         navigationMirrorPendingCorrelation();
@@ -42,6 +43,42 @@ public final class HostIntegrationContractTest {
             System.exit(1);
         }
         System.out.println("OK");
+    }
+
+    private static void extensionTabPlacement() {
+        var placement = new ExtensionTabPlacement(Map.of(
+                "ticket", "t", "opener", 23L, "window", 6L, "index", 3L));
+        expect("adjacent active tab", true, placement.acceptsParent(6, 23, 2));
+        expect("other window", false, placement.acceptsParent(7, 23, 2));
+        expect("other active identity", false, placement.acceptsParent(6, 24, 2));
+        expect("moved opener", false, placement.acceptsParent(6, 23, 1));
+        expect("exact placement", true, placement.acceptsResult(3, 2));
+        expect("unexpected insertion", false, placement.acceptsResult(4, 2));
+        expect("opener gone", false, placement.acceptsResult(3, -1));
+        expect("opener shifted", false, placement.acceptsResult(3, 1));
+        var implicit = new ExtensionTabPlacement(Map.of(
+                "ticket", "t", "opener", -1, "window", -1));
+        expect("original three fields", true, implicit.acceptsParent(6, 23, 2));
+        expect("missing selection", false, implicit.acceptsParent(6, 23, -1));
+        expect("missing result", false, implicit.acceptsResult(-1, 2));
+        for (Map<String, Object> request : List.<Map<String, Object>>of(
+                Map.of("ticket", "t", "window", -2, "opener", -1, "index", 1),
+                Map.of("ticket", "t", "window", -3, "opener", 0),
+                Map.of("ticket", "t", "window", 1, "opener", -2),
+                Map.of("ticket", "t", "window", 1, "opener", 0, "index", 0),
+                Map.of("ticket", "t", "window", 1, "opener", 0, "index", 2.0),
+                Map.of("ticket", "t", "window", 1, "opener", 0, "index", "3"),
+                Map.of("ticket", "t", "window", 1, "opener", 0, "index", 4294967299L),
+                Map.of("ticket", "t", "window", 1, "opener", 0, "active", true),
+                Map.of("ticket", "t", "window", 1, "index", 2))) {
+            try {
+                new ExtensionTabPlacement(request);
+                failures++;
+                System.err.println("invalid placement accepted");
+            } catch (IllegalArgumentException expected) {
+                // Reject the complete grant, never fall back to default placement.
+            }
+        }
     }
 
     private static void scriptPhases() throws Exception {

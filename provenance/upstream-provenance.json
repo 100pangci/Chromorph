@@ -99,9 +99,9 @@
           "sha256": "eda44516ceaf5c56f7e8e01eba1827faae7d33d28d3e52ef9954db83fd2483cb"
         },
         {
-          "bytes": 34626,
+          "bytes": 34783,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
-          "sha256": "be469d83131fcf409496d4af07c8d64017d47cc3df3699459f5ce716365665bc"
+          "sha256": "1df6021761ed78d4a0820b99dcec210b3ed73c5cb33b612182f52304b3ed41a6"
         },
         {
           "bytes": 51650,
@@ -429,9 +429,9 @@
           "sha256": "5ff5bed1b4b8e08811851028f90e02de998ced318416fd40b57d0d08034e6a31"
         },
         {
-          "bytes": 34626,
+          "bytes": 34783,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
-          "sha256": "be469d83131fcf409496d4af07c8d64017d47cc3df3699459f5ce716365665bc"
+          "sha256": "1df6021761ed78d4a0820b99dcec210b3ed73c5cb33b612182f52304b3ed41a6"
         },
         {
           "bytes": 1319,
@@ -588,9 +588,9 @@
       "id": "host_tabs_query",
       "local": [
         {
-          "bytes": 28902,
+          "bytes": 29250,
           "path": "engine/extension_apk/chromorph_tabs_query.cc",
-          "sha256": "2a73a36e1d40dd5dbf418c6047483573fbac11211dce451df9070692faf5670b"
+          "sha256": "61beceae392e93864e581d1f2658c9449fcf3ed7eea3ded34f77656f4c4c9db1"
         },
         {
           "bytes": 1624,
@@ -638,9 +638,9 @@
           "sha256": "31344127c9a1fb58b3a4fce65a74764a25d44f39d130a4a3671f49949a316e2f"
         },
         {
-          "bytes": 34626,
+          "bytes": 34783,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
-          "sha256": "be469d83131fcf409496d4af07c8d64017d47cc3df3699459f5ce716365665bc"
+          "sha256": "1df6021761ed78d4a0820b99dcec210b3ed73c5cb33b612182f52304b3ed41a6"
         },
         {
           "bytes": 133977,
@@ -663,9 +663,14 @@
           "sha256": "59369210011e716c38716c5aee03cd1a634c98da1a368c85de35405f48512dc3"
         },
         {
-          "bytes": 15238,
+          "bytes": 15352,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostTabQuery.java",
-          "sha256": "ea9efc809142ffdbef1bb7900f83dbc830de3507f0512e2cb326add8d0471cda"
+          "sha256": "d8ae8c4d6caa05034d137ae0d3fe87204e0fd1ecf229435d768f2e8477b274b0"
+        },
+        {
+          "bytes": 1817,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/host/ExtensionTabPlacement.java",
+          "sha256": "36686125be86dd4a027faa54718e590ac39a6f555c2bf241d2b8966468f1d963"
         },
         {
           "bytes": 7333,
@@ -683,12 +688,13 @@
           "sha256": "a2cea98ede63138e5be457ab738ecb4ac4f9229bbc24a90df53a809697696c73"
         },
         {
-          "bytes": 125388,
+          "bytes": 126121,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
-          "sha256": "5ecea08a450a33c5bee40ef0b367e1def35cfe53a0046232610eed69ed16d379"
+          "sha256": "f36d4873c525b30add577ec9f98ef1e2aaa7d7a36f1e8e6591f590d9bea4d1d2"
         }
       ],
       "notes": [
+        "Limit explicit insertion to ChromeTabCreator's immediate successor of the verified active parent. Check placement before and after creation.",
         "Resolve runtime and management options URLs from OptionsPageInfo, sharing the authenticated Android host document ticket with tabs.create. Adapt the module access queries with enabled-instance checks. Use native AllowFileAccess and IsIncognitoEnabled. Filter get/getAll results only after verifying the single host window and scrubbing its tab data. Use generated tabs.get, tabs.create, tabs.query and windows parameters, URLPatternSet and PermissionsData. Match the ENABLE_EXTENSIONS guard in MatchesTab for the three TabLifecycleUnitExternal predicates. Allow only the caller's own foreground document in a new regular tab. Bind a one-use ticket to the authenticated host and TabCreator result. Restrict navigation and resolve tabs.getCurrent with the bound WebContents, enabled extension instance and a fresh host tab snapshot. Replace browser-window enumeration with a fresh authenticated Android TabModel read. Only one unambiguous regular window is supported. Require a verified single-process RenderFrameHost tree for webNavigation, resolve child edges via the authenticated primary document's Page.getFrameTree and use an opaque document token scoped to the host commit, never a native pointer."
       ],
       "upstream": [
