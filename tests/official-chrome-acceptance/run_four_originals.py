@@ -16,7 +16,7 @@ import cem_device as cd
 import run_crx_package as package
 from run_direct_dual import DirectTrial, ORIGINALS
 from run_dual_https import PublicDualTrial
-from run_package_ui import Trial, interaction
+from run_package_ui import Trial, interaction, nav
 import run_public_fetch as network
 from run_script_phases import identity
 import run_userscript_gm as gm
@@ -33,10 +33,18 @@ class FourPage(PublicDualTrial):
         # With four actions Chrome can move individual buttons off the toolbar.
         trial = Trial(serial, {})
         trial.ax = True
-        trial.menu()
-        item = trial.find(lambda n: n['text'] == title and n['class'].endswith('TextView'))
+        entry = trial.find(lambda n: n['content-desc'] in nav.ENTRY_LABEL and
+                           n['class'].endswith('ImageButton'))
+        interaction.activate_node(serial, entry)
+        trial.find(lambda n: n['text'] == title and
+                   n['resource-id'].endswith('extensions_menu_item_title'))
+        nodes = trial.nodes()
+        [label] = [n for n in nodes if n['text'] == title and
+                   n['resource-id'].endswith('extensions_menu_item_title')]
+        [item] = [n for n in nodes if n['resource-id'].endswith('extensions_menu_item_primary_action')
+                  and interaction._inside(label['bounds'], interaction.bounds_rect(n['bounds']))]
         previous = package.popup_ids(serial)
-        trial.tap(item)
+        interaction.activate_node(serial, item)
         return package.observe_action(serial, previous)
 
 
