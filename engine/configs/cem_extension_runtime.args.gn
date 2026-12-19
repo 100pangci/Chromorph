@@ -22,6 +22,7 @@ enable_hosted_apps = false
 android_sdk_release = "public"
 is_high_end_android = true
 optimize_for_size = false
+chromorph_extension_size = true
 enable_resource_allowlist_generation = false
 disable_android_lint = true
 # This build is driven by ninja directly (not autoninja), so the build-server

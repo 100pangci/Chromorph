@@ -136,6 +136,16 @@ class HostPopupTrial(PhaseTrial):
                         self.target.close()
 
 
+def popup_events(serial):
+    pid = cd.adb(serial, ['shell', 'pidof', cd.ENGINE_PACKAGE]).stdout.strip()
+    if not pid.isdecimal():
+        raise cd.ProbeError('no unique Runtime process')
+    logs = cd.adb(serial, ['shell', 'logcat', '-d', '--pid=' + pid, '-v', 'epoch',
+                           'chromium:I', '*:S']).stdout
+    return pid, {line.split()[0] for line in logs.splitlines()
+                 if 'Chromorph popup primary origin and renderer verified' in line}
+
+
 class Coexistence(Trial):
     host_popup = False
     def __init__(self, serial, report, violentmonkey, ubol):
@@ -214,9 +224,16 @@ class Coexistence(Trial):
                 self.menu()
                 row = self.find(lambda n: n['text'] in labels and n['class'].endswith('TextView'))
                 previous = package.popup_ids(self.serial)
+                if self.host_popup:
+                    owner, events = popup_events(self.serial)
                 self.tap(row)
                 popup, before, result = package.observe_action(self.serial, previous)
                 popups[name] = result
+                if self.host_popup:
+                    current, loaded = popup_events(self.serial)
+                    if current != owner or not loaded - events:
+                        raise cd.ProbeError('missing fresh Runtime popup origin and renderer proof')
+                    result['runtime_primary_verified'] = True
                 self.step(name + ' actionable popup')
                 cd.press_back(self.serial)
                 interaction.wait_log_after(self.serial, 'CEM popup surface detached: ' + popup,

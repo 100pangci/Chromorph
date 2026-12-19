@@ -10,6 +10,13 @@
 #include <string>
 
 int main() {
+  chromorph::ContentScriptSchedule freeze;
+  assert(freeze.complete());
+  assert(freeze.Append(0) && freeze.Append(2));
+  assert(!freeze.complete());
+  assert(freeze.Claim(0) && !freeze.complete());
+  assert(!freeze.Claim(1) && !freeze.complete());
+  assert(freeze.Claim(2) && freeze.complete());
   using Tree = chromorph::ScriptFrameTree;
   Tree frames(1, "main");
   assert(!frames.Add(1, 2, 2, "a", "u", "o"));

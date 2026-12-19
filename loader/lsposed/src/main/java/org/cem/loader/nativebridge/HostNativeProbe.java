@@ -222,8 +222,11 @@ public final class HostNativeProbe {
      * three seconds rather than touching host objects off-thread.
      */
     public static LiveRead probeLive(final android.content.Context context,
-                                     final HostFingerprint fingerprint,
+                                     final HostInterfaceManifest verified,
                                      final String capabilityId) {
+        if (verified == null || !verified.identityComplete()) {
+            return LiveRead.unavailable("host interfaces not verified");
+        }
         if (context == null) {
             return LiveRead.unavailable("no host context");
         }
@@ -236,17 +239,8 @@ public final class HostNativeProbe {
         if (sContextLoader == null) {
             sContextLoader = context.getClassLoader();
         }
-        // Resolve the interface manifest on the caller's thread (the attachment
-        // executor): hashing the installed APKs must never run on the main
-        // looper, and the switch read below depends on a cached manifest.
-        if (sInterfaceResolver == null) {
-            sInterfaceResolver = new HostInterfaceResolver(context);
-        }
-        if (sInterfaceResolver.manifest() == null) {
-            sInterfaceResolver.resolve();
-        }
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
-            return readLive(fingerprint, capabilityId);
+            return readLive(verified, capabilityId);
         }
         final LiveRead[] out = new LiveRead[1];
         final CountDownLatch latch = new CountDownLatch(1);
@@ -254,7 +248,7 @@ public final class HostNativeProbe {
             @Override
             public void run() {
                 try {
-                    out[0] = readLive(fingerprint, capabilityId);
+                    out[0] = readLive(verified, capabilityId);
                 } catch (Throwable t) {
                     out[0] = LiveRead.unavailable("main-thread probe failed: " + t);
                 } finally {
@@ -273,14 +267,14 @@ public final class HostNativeProbe {
         return out[0] == null ? LiveRead.unavailable("no probe result") : out[0];
     }
 
-    private static LiveRead readLive(HostFingerprint fingerprint, String capabilityId) {
+    private static LiveRead readLive(HostInterfaceManifest verified, String capabilityId) {
         boolean destroyed = CapabilityIds.WEB_CONTENTS_IS_DESTROYED.equals(capabilityId);
         String manifestId = destroyed ? "webcontents.isDestroyed" : "webcontents.isIncognito";
         java.util.List<Object> live = findLiveWebContents();
         if (live.isEmpty()) {
             return LiveRead.unavailable("no live WebContents");
         }
-        int switchNum = switchNumber(manifestId);
+        int switchNum = verified.isResolved(manifestId) ? verified.switchFor(manifestId) : -1;
         if (switchNum <= 0) {
             return LiveRead.unavailable("switch not resolved for " + manifestId);
         }
@@ -311,17 +305,6 @@ public final class HostNativeProbe {
             }
         }
         return LiveRead.unavailable("no agreeing live call: " + last);
-    }
-
-    /** Resolves one mux switch from the manifest cached after the first scan. */
-    private static int switchNumber(String manifestId) {
-        HostInterfaceResolver resolver = sInterfaceResolver;
-        if (resolver == null) {
-            return -1;
-        }
-        HostInterfaceManifest manifest = resolver.manifest();
-        return manifest != null && manifest.isResolved(manifestId)
-                ? manifest.switchFor(manifestId) : -1;
     }
 
     /**

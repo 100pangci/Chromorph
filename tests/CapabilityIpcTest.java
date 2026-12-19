@@ -207,6 +207,33 @@ public final class CapabilityIpcTest {
                 .nativeBuildId("49099085ba0ec110f5a054935f3041af944befe4")
                 .providerSchemaVersion(1).resolverVersion(1).build();
         check(!full.matches(otherSplit), "different split digest rejected");
+        HostIdentity.Builder collision = HostIdentity.builder(full.packageName(), full.versionName(),
+                full.versionCode()).processAbi(full.processAbi()).signer(full.signerSha256())
+                .baseApk(full.baseApkSha256()).nativeBuildId(full.nativeBuildId())
+                .splitApk("split_chrome.apk", "bbbb");
+        check(!collision.splitApk("split_chrome.apk", "bbbb").build().complete(),
+                "duplicate split names do not collapse to one artifact");
+        for (String changed : Arrays.asList("version", "code", "abi", "base", "extra", "removed", "resolver")) {
+            HostIdentity.Builder install = HostIdentity.builder(full.packageName(),
+                    changed.equals("version") ? "next" : full.versionName(),
+                    full.versionCode() + (changed.equals("code") ? 1 : 0))
+                    .processAbi(changed.equals("abi") ? "other" : full.processAbi())
+                    .signer(full.signerSha256()).nativeBuildId(full.nativeBuildId())
+                    .resolverVersion(changed.equals("resolver") ? 2 : full.resolverVersion())
+                    .baseApk(changed.equals("base") ? "updated" : full.baseApkSha256());
+            if (!changed.equals("removed")) install.splitApk("split_chrome.apk", "bbbb");
+            if (changed.equals("extra")) install.splitApk("language.apk", "zzzz");
+            HostIdentity updated = install.build();
+            check(updated.complete() && !full.matches(updated), "upgrade invalidates " + changed);
+            HostSession old = new HostSession(full, "runtime", 1);
+            old.beginHandshake();
+            old.activate();
+            check(!old.compatibleWith(updated, "runtime", 1), "previous session rejects " + changed);
+            HostSession fresh = new HostSession(updated, "runtime", 1);
+            fresh.beginHandshake();
+            fresh.activate();
+            check(fresh.compatibleWith(updated, "runtime", 1), "reverified session accepts " + changed);
+        }
 
         Map<String, Object> json = full.toJson();
         eq(Boolean.TRUE, json.get("complete"), "identity json completeness");

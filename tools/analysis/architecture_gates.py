@@ -188,7 +188,8 @@ def production_stack_is_minimal(g: Gates) -> None:
                  "0007-commit-persistent-script-patterns.patch",
                  "0008-authenticated-user-script-ports.patch",
                  "0009-authenticated-child-frame-ports.patch",
-                 "0010-external-scripting-executor.patch"):
+                 "0010-external-scripting-executor.patch",
+                 "0011-size-optimize-extension-objects.patch"):
         if "patches/chromorph/core/" + name not in declared:
             problems.append(f"missing production script patch {name}")
     for entry in stack["patches"]:
@@ -215,6 +216,13 @@ def production_safety_defaults(g: Gates) -> None:
     if not re.search(r"^debuggable_apks\s*=\s*false$", args, re.MULTILINE):
         problems.append("cem_extension_runtime.args.gn does not pin "
                         "debuggable_apks=false")
+    size_patch = (cc.REPO_ROOT / "patches/chromorph/core/0011-size-optimize-extension-objects.patch").read_text(encoding="utf-8")
+    if ('cflags_cc = [ "-Oz" ]' not in build or
+            not re.search(r"^chromorph_extension_size\s*=\s*true$", args, re.MULTILINE) or
+            "chromorph_extension_size = false" not in size_patch or
+            'cflags_cc = [ "-Oz" ]' not in size_patch or
+            size_patch.count('"//extensions:chromorph_extension_size"') != 4):
+        problems.append("standalone extension size optimization missing")
     manifest = (cc.REPO_ROOT
                 / "engine/extension_apk/java/AndroidManifest.xml.jinja2").read_text(
                     encoding="utf-8")
@@ -340,6 +348,19 @@ def discovery_never_uses_unverified_candidate(g: Gates) -> None:
                 marker in text for marker in AMBIGUITY_MARKERS):
             problems.append(f"{cc.rel(path)} picks a first candidate without an "
                             "ambiguity check")
+    factory = (LOADER_JAVA / "host/HostIdentityFactory.java").read_text(encoding="utf-8")
+    for required in ("signing.getApkContentsSigners()", "signers.length != 1",
+                     "!manifest.matches(fingerprint.packageName", "observed.put(file.getName(), digest)",
+                     "new HostInterfaceResolver(context).hostBuildId()"):
+        if required not in factory:
+            problems.append("host update identity missing " + required)
+    if "getSigningCertificateHistory()" in factory:
+        problems.append("a historical signer cannot identify the installed APK")
+    attachment = (LOADER_JAVA / "engine/HostAttachment.java").read_text(encoding="utf-8")
+    for required in ("identity.complete() ? manifest : null", "app, verified, capabilityId",
+                     'new JniZeroProvider("jni-zero", verified'):
+        if required not in attachment:
+            problems.append("live probe must use the verified host interface manifest")
     g.check("host discovery never uses an unverified candidate", problems)
 
 
@@ -530,6 +551,14 @@ def extension_views(g: Gates) -> None:
     if "extensions::mojom::ViewType::kTabContents" not in (
             ENGINE_APK / "chromorph_tabs_query.cc").read_text(encoding="utf-8"):
         problems.append("missing extension tab type")
+    popup = (ENGINE_APK / "chromorph_popup.cc").read_text(encoding="utf-8")
+    for required in ("render_frame_host != web_contents_->GetPrimaryMainFrame()",
+                     "!processes->Contains(extension_id_, process->GetID())",
+                     "process->GetBrowserContext() != context_",
+                     "render_frame_host->GetLastCommittedOrigin() != extension->origin()",
+                     "!extension->origin().IsSameOriginWith(validated_url)"):
+        if required not in popup:
+            problems.append("missing popup principal check " + required)
     g.check("extension views use native renderer hooks and typed WebContents", problems)
 
 

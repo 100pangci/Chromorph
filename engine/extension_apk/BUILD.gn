@@ -122,6 +122,11 @@ android_library("extension_runtime_java") {
 }
 
 shared_library_with_jni("libchromorph_extension_runtime_apk") {
+  # Limit size-oriented optimization to this embedder. Keep the configured
+  # optimization of the shared Blink, V8, media and networking inputs.
+  if (!is_debug && is_clang) {
+    cflags_cc = [ "-Oz" ]
+  }
   if (chromorph_extension_runtime_debuggable) {
     defines = [ "CHROMORPH_TEST_DEVTOOLS" ]
   }

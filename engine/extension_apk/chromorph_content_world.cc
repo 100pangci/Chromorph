@@ -1418,6 +1418,7 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
   }
   world.bound = true;
   if (!world.saved && request.FindBool("saveContext").value_or(false) &&
+      (world.restored || world.schedule.complete()) &&
       world.target == ExecutionWorld::kIsolated && world.tab_ports &&
       world.source.frame.frame_id == 0) {
     auto& saved = SavedWorlds();

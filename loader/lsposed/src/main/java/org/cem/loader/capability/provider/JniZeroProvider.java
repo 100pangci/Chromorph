@@ -58,13 +58,12 @@ public final class JniZeroProvider implements CapabilityProvider {
     }
 
     private final String id;
-    private final HostInterfaceResolver resolver;
     private final LiveProbe probe;
     private HostInterfaceManifest manifest;
 
-    public JniZeroProvider(String id, HostInterfaceResolver resolver, LiveProbe probe) {
+    public JniZeroProvider(String id, HostInterfaceManifest verified, LiveProbe probe) {
         this.id = id;
-        this.resolver = resolver;
+        this.manifest = verified;
         this.probe = probe;
     }
 
@@ -110,9 +109,8 @@ public final class JniZeroProvider implements CapabilityProvider {
 
     @Override
     public void discover(CapabilityRegistry registry) {
-        manifest = resolver.resolve();
         if (manifest == null) {
-            failAll(registry, "host dex unreadable; no manifest");
+            failAll(registry, "no verified host interface manifest");
             return;
         }
         if (!manifest.identityComplete()) {
@@ -226,9 +224,7 @@ public final class JniZeroProvider implements CapabilityProvider {
 
     @Override
     public void invalidate(CapabilityRegistry registry, String reason) {
-        // The registry invalidates the capabilities this provider owns; the
-        // resolver calls this when the host artifact changed. The cached
-        // manifest is dropped on the next discover().
+        // Only a fresh host attachment may supply another verified manifest.
         manifest = null;
     }
 

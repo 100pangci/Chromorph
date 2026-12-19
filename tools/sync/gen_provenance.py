@@ -55,11 +55,23 @@ COMPONENTS = [
             "build/config/android/rules.gni",
             "build/config/android/internal_rules.gni",
             "build/config/android/config.gni",
+            "extensions/BUILD.gn",
+            "extensions/browser/BUILD.gn",
+            "extensions/common/BUILD.gn",
+            "extensions/common/api/BUILD.gn",
+            "extensions/renderer/BUILD.gn",
+            "tools/json_schema_compiler/json_schema_api.gni",
+            "build/config/compiler/BUILD.gn",
         ],
-        "local": ["engine/extension_apk/BUILD.gn"],
+        "local": [
+            "engine/extension_apk/BUILD.gn",
+            "engine/configs/cem_extension_runtime.args.gn",
+        ],
         "notes": [
             "Use android_apk R8 optimization and manifest and JNI keep rules. "
-            "Preserve names and the native bootstrap. No upstream edits.",
+            "Preserve names and the native bootstrap. Patch 0011 opts in to -Oz for "
+            "the Android extension core and generated types in the standalone build. "
+            "Keep common engine, media, TLS, allocator and isolation flags unchanged.",
         ],
     },
     {
@@ -608,6 +620,7 @@ COMPONENTS = [
         "id": "extension_action_popup",
         "derivation": "adapted-port",
         "upstream": [
+            "extensions/browser/process_map.cc",
             "extensions/browser/extension_host.cc",
             "extensions/browser/view_type_utils.cc",
             "extensions/common/mojom/view_type.mojom",
@@ -626,6 +639,8 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPopupWindow.java",
         ],
         "notes": [
+            "Validate the primary frame against ExtensionRegistry, ProcessMap, its committed "
+            "origin and a live isolated process before recording a loaded action popup. "
             "The runtime hosts a real WebContents for the action popup and "
             "composites its cc::slim tree into a Surface passed to the host; "
             "the upstream popup contents/controller are the working reference. "

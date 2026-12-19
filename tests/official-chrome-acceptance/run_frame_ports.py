@@ -15,6 +15,7 @@ import threading
 import time
 
 import cem_device as cd
+from run_m5_host_capabilities import read_compat
 from run_script_phases import PhaseTrial, identity
 
 PAGE = """<!doctype html><script>
@@ -154,6 +155,27 @@ def process_cost(serial):
     return report
 
 
+def checked_host(compat, installed, session_id):
+    """Match the current handshake and the complete APK set, never just versionName."""
+    host = (compat or {}).get('host') or {}
+    session = (compat or {}).get('session') or {}
+    if (not session_id or session.get('session_id') != session_id or
+            session.get('state') != 'ACTIVE' or not host.get('complete') or
+            host.get('package') != cd.CHROME_PACKAGE or
+            host.get('version') != installed['chrome'] or host.get('process_abi') != installed['abi']
+            or not re.fullmatch(r'[0-9a-fA-F]{64}', host.get('signer_sha256', ''))
+            or not re.fullmatch(r'[0-9a-fA-F]+', host.get('native_build_id', ''))):
+        raise cd.ProbeError('unverified host or stale session')
+    apks = dict(host['split_apk_sha256'])
+    if 'base.apk' in apks:
+        raise cd.ProbeError('duplicate base APK')
+    apks['base.apk'] = host['base_apk_sha256']
+    if {name: digest.lower() for name, digest in apks.items()} != installed['chrome_apks']:
+        raise cd.ProbeError('host APK set changed')
+    return {key: host[key] for key in ('version_code', 'native_build_id', 'process_abi',
+                                        'signer_sha256', 'resolver_version')}
+
+
 class FrameTrial(PhaseTrial):
     source = cd.REPO_ROOT / 'tests/fixtures/extensions/frame-ports'
     cost = False
@@ -185,6 +207,7 @@ class FrameTrial(PhaseTrial):
         samples = []
         self.report['cost'] = dict(apk_directory_kib=kb, cold=samples,
                                    pss_source='smaps_rollup.Pss', idle_seconds=4)
+        seen = set()
         for _ in range(3):
             for package in (cd.CHROME_PACKAGE, cd.ENGINE_PACKAGE):
                 cd.force_stop(self.serial, package)
@@ -195,8 +218,9 @@ class FrameTrial(PhaseTrial):
             while time.monotonic() - start < 25:
                 pid = cd.adb(self.serial, ['shell', 'pidof', cd.CHROME_PACKAGE],
                              check=False).stdout.strip()
-                if pid.isdecimal() and 'CEM engine session' in shell(
-                        'logcat', '-d', '--pid=' + pid, 'CEM:I', '*:S'):
+                sessions = re.findall(r'CEM engine session (\S+) gen=', shell(
+                    'logcat', '-d', '--pid=' + pid, 'CEM:I', '*:S')) if pid.isdecimal() else []
+                if sessions and sessions[-1] not in seen:
                     break
                 time.sleep(.1)
             else:
@@ -204,8 +228,12 @@ class FrameTrial(PhaseTrial):
             elapsed = round((time.monotonic() - start) * 1000)
             time.sleep(4)
             groups = process_cost(self.serial)
+            observed = checked_host(read_compat(self.serial), self.report, sessions[-1])
+            if observed != self.report.setdefault('observed_host', observed):
+                raise cd.ProbeError('host identity changed during measurement')
+            seen.add(sessions[-1])
             samples.append(dict(session_observed_ms=elapsed, runtime_pss_kib=groups['runtime']['pss_kib'],
-                                stable_processes=groups))
+                                stable_processes=groups, active_session_and_apks_matched=True))
         self.step('three process-cold starts and idle PSS sampled')
 
     def echo_measurements(self):

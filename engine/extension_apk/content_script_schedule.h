@@ -35,6 +35,7 @@ class ContentScriptSchedule {
   }
 
   bool started() const { return next_ != 0; }
+  bool complete() const { return next_ == count_; }
   std::span<const int> stages() const { return std::span(stages_).first(count_); }
 
  private:

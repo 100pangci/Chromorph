@@ -7,14 +7,20 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/logging.h"
+#include "base/process/process_handle.h"
 #include "cc/slim/layer.h"
 #include "cc/slim/solid_color_layer.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "engine/extension_apk/extension_runtime_jni_headers/ExtensionRuntimeService_jni.h"
+#include "extensions/browser/extension_registry.h"
+#include "extensions/browser/process_map.h"
+#include "extensions/browser/view_type_utils.h"
 #include "extensions/common/extension.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/view_android.h"
@@ -270,9 +276,31 @@ bool ChromorphPopup::HandleKeyboardEvent(
 
 void ChromorphPopup::DidFinishLoad(content::RenderFrameHost* render_frame_host,
                                    const GURL& validated_url) {
-  if (render_frame_host && !render_frame_host->GetParent()) {
-    loaded_ = true;
+  if (!render_frame_host || !web_contents_ ||
+      render_frame_host != web_contents_->GetPrimaryMainFrame()) {
+    return;
   }
+  if (extensions::GetViewType(render_frame_host) ==
+      extensions::mojom::ViewType::kExtensionPopup) {
+    auto* process = render_frame_host->GetProcess();
+    auto* registry = extensions::ExtensionRegistry::Get(context_);
+    auto* processes = extensions::ProcessMap::Get(context_);
+    const auto* extension = registry ?
+        registry->enabled_extensions().GetByID(extension_id_) : nullptr;
+    if (!extension || !processes || !render_frame_host->IsRenderFrameLive() ||
+        !process || process->GetBrowserContext() != context_ ||
+        !process->GetProcess().IsValid() ||
+        process->GetProcess().Pid() == base::GetCurrentProcId() ||
+        !processes->Contains(extension_id_, process->GetID()) ||
+        render_frame_host->GetLastCommittedOrigin() != extension->origin() ||
+        !extension->origin().IsSameOriginWith(validated_url)) {
+      loaded_ = false;
+      LOG(WARNING) << "Chromorph popup principal unavailable";
+      return;
+    }
+    LOG(INFO) << "Chromorph popup primary origin and renderer verified";
+  }
+  loaded_ = true;
 }
 
 void ChromorphPopup::DidFinishNavigation(

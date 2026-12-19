@@ -5,13 +5,18 @@
       "id": "runtime_apk_optimization",
       "local": [
         {
-          "bytes": 20214,
+          "bytes": 20421,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "dc327c3cc74a6594a8f6e6fb31a1fd0430162a9aeb5ce951d41193cc107619e2"
+          "sha256": "2eae2c3acd740020e439acce86fc6aed79d4516b69eb71299ad6b863220b58ac"
+        },
+        {
+          "bytes": 1590,
+          "path": "engine/configs/cem_extension_runtime.args.gn",
+          "sha256": "80760acff32cde22ff648329169cc689fa3b0cc00362edfa7e48cac9b10722e2"
         }
       ],
       "notes": [
-        "Use android_apk R8 optimization and manifest and JNI keep rules. Preserve names and the native bootstrap. No upstream edits."
+        "Use android_apk R8 optimization and manifest and JNI keep rules. Preserve names and the native bootstrap. Patch 0011 opts in to -Oz for the Android extension core and generated types in the standalone build. Keep common engine, media, TLS, allocator and isolation flags unchanged."
       ],
       "upstream": [
         {
@@ -42,6 +47,100 @@
           "patches": [],
           "path": "build/config/android/config.gni",
           "sha256": "56f42355e812ed45e8412ffc5c1d9b5434859182c0e7f1e04174af8091177a7f"
+        },
+        {
+          "blob": "46d4571493d5fb940d3ed1461b0614ac392df5e6",
+          "bytes": 11062,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/chromorph/core/0011-size-optimize-extension-objects.patch",
+              "sha256": "eb577d38582cc6276424d4a855aec8008e71a49ccb492aecd2a851f9343a583e"
+            }
+          ],
+          "path": "extensions/BUILD.gn",
+          "sha256": "ac810fcf32d3186af0a864517808a47d44c4fc7ea2004912ddd071d63926b68c"
+        },
+        {
+          "blob": "ef74db19640fd6473f711944ff559b52b05e704f",
+          "bytes": 49637,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-support.patch",
+              "sha256": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+            },
+            {
+              "patch": "patches/chromorph/core/0011-size-optimize-extension-objects.patch",
+              "sha256": "eb577d38582cc6276424d4a855aec8008e71a49ccb492aecd2a851f9343a583e"
+            }
+          ],
+          "path": "extensions/browser/BUILD.gn",
+          "sha256": "7be27c94ac2fac91356daeee151967c031986b02e23b60b9e1bd9f69f10b7423"
+        },
+        {
+          "blob": "f07c5ae70cbf6044fabe46ef03a44250fc950644",
+          "bytes": 28614,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/chromorph/core/0011-size-optimize-extension-objects.patch",
+              "sha256": "eb577d38582cc6276424d4a855aec8008e71a49ccb492aecd2a851f9343a583e"
+            }
+          ],
+          "path": "extensions/common/BUILD.gn",
+          "sha256": "85e2d851c842efbcc374fd9b05f093db9a8ff06457c388bb71781ac238106b67"
+        },
+        {
+          "blob": "4ff342c46d18e3152a97308441d2c250e5b5c17d",
+          "bytes": 2587,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/chromorph/core/0011-size-optimize-extension-objects.patch",
+              "sha256": "eb577d38582cc6276424d4a855aec8008e71a49ccb492aecd2a851f9343a583e"
+            }
+          ],
+          "path": "extensions/common/api/BUILD.gn",
+          "sha256": "858374e9e4cabf7641c72b0eca1dec8e7c8cfe4a7639745ce2f6785bbfac7345"
+        },
+        {
+          "blob": "344226459c62cd8742f8ec958519b3b1575927c2",
+          "bytes": 15676,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/chromorph/core/0002-extension-renderer-no-chrome-resources.patch",
+              "sha256": "df07b37c1053ee88a06551f838831ed594193873dc0261beea37e5ce2ba89fbf"
+            },
+            {
+              "patch": "patches/chromorph/core/0011-size-optimize-extension-objects.patch",
+              "sha256": "eb577d38582cc6276424d4a855aec8008e71a49ccb492aecd2a851f9343a583e"
+            }
+          ],
+          "path": "extensions/renderer/BUILD.gn",
+          "sha256": "a1bad5bf2bf6e22e47d7e8a5247d73b539dbd9ee646a13244ffb2d351344212a"
+        },
+        {
+          "blob": "1dd800111cadaeda40cd5440db3954baf9223b2e",
+          "bytes": 15950,
+          "origin": "upstream",
+          "patches": [],
+          "path": "tools/json_schema_compiler/json_schema_api.gni",
+          "sha256": "92801c7516603893ae07c26461916f7ff140ef285317b72484ce7481b4016dde"
+        },
+        {
+          "blob": "8c3aaebd9cfbfad111f239b4674e7cc36284c23d",
+          "bytes": 120059,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-support.patch",
+              "sha256": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+            }
+          ],
+          "path": "build/config/compiler/BUILD.gn",
+          "sha256": "925dbcbcc5139268fe71b59a20fd667c6f5aec843988636d4643f9bdbc5e22b2"
         }
       ]
     },
@@ -50,9 +149,9 @@
       "id": "runtime_chromium_version",
       "local": [
         {
-          "bytes": 20214,
+          "bytes": 20421,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "dc327c3cc74a6594a8f6e6fb31a1fd0430162a9aeb5ce951d41193cc107619e2"
+          "sha256": "2eae2c3acd740020e439acce86fc6aed79d4516b69eb71299ad6b863220b58ac"
         },
         {
           "bytes": 335,
@@ -124,9 +223,9 @@
       "id": "host_isolated_content_messaging",
       "local": [
         {
-          "bytes": 57517,
+          "bytes": 57572,
           "path": "engine/extension_apk/chromorph_content_world.cc",
-          "sha256": "7953acecf612b8eebeed40ff167107fcfab30fbad27825a696269f474cbf4ddc"
+          "sha256": "e912a63d41d3d8b21fc3706b45c9e05b8b0b545bccedb5a9330762613cf31530"
         },
         {
           "bytes": 1090,
@@ -134,9 +233,9 @@
           "sha256": "5d4d3b6a70fe7163e066f9769dd0a276b2bf835d5c90ae101170aee7ce8b6954"
         },
         {
-          "bytes": 1273,
+          "bytes": 1325,
           "path": "engine/extension_apk/content_script_schedule.h",
-          "sha256": "2e129656aae13d752d93ac169309d8ba83f1f13eb18a06f3151b0c97391e3b59"
+          "sha256": "7adb9ba4b16a2b4630a9ceb55c3eb3fce904149d0b5dc47e9a017bfe7ee859e4"
         },
         {
           "bytes": 1982,
@@ -749,9 +848,9 @@
           "sha256": "183bd99a11aa1176e62da4c02f189e8c6c95c9cf266340cc0ed33f2fee02a90c"
         },
         {
-          "bytes": 20214,
+          "bytes": 20421,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "dc327c3cc74a6594a8f6e6fb31a1fd0430162a9aeb5ce951d41193cc107619e2"
+          "sha256": "2eae2c3acd740020e439acce86fc6aed79d4516b69eb71299ad6b863220b58ac"
         }
       ],
       "notes": [
@@ -1681,9 +1780,9 @@
           "sha256": "f9cc3d94ff730e05a4b60e4f17295a9a9e49aaaa85a21ec67af66467bc29f395"
         },
         {
-          "bytes": 20214,
+          "bytes": 20421,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "dc327c3cc74a6594a8f6e6fb31a1fd0430162a9aeb5ce951d41193cc107619e2"
+          "sha256": "2eae2c3acd740020e439acce86fc6aed79d4516b69eb71299ad6b863220b58ac"
         }
       ],
       "notes": [
@@ -2340,9 +2439,9 @@
       "id": "extension_action_popup",
       "local": [
         {
-          "bytes": 14885,
+          "bytes": 16255,
           "path": "engine/extension_apk/chromorph_popup.cc",
-          "sha256": "3ade6fdb08204f6dda61b03f73552d1a7b3105c186f8894e6eddce200448ca31"
+          "sha256": "234da935c3bfc2ffca775290c7d45911463295121fe8877db7dd117f83d6e0c2"
         },
         {
           "bytes": 8517,
@@ -2366,9 +2465,17 @@
         }
       ],
       "notes": [
-        "The runtime hosts a real WebContents for the action popup and composites its cc::slim tree into a Surface passed to the host; the upstream popup contents/controller are the working reference. Set ExtensionHost's popup view type only for the verified action path."
+        "Validate the primary frame against ExtensionRegistry, ProcessMap, its committed origin and a live isolated process before recording a loaded action popup. The runtime hosts a real WebContents for the action popup and composites its cc::slim tree into a Surface passed to the host; the upstream popup contents/controller are the working reference. Set ExtensionHost's popup view type only for the verified action path."
       ],
       "upstream": [
+        {
+          "blob": "be4da3b8c49d436c2cd5a6c57ccab3a4829c9bec",
+          "bytes": 10261,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/process_map.cc",
+          "sha256": "15f192acd95d39710eee81c1c0fdaec39e815bc7a5c6f2c620390ef966c1501d"
+        },
         {
           "blob": "bf13a22eb1340e3f7717f90a1223b010e7cd5b39",
           "bytes": 25017,
@@ -2905,6 +3012,11 @@
       "patch": "patches/chromorph/core/0010-external-scripting-executor.patch",
       "required_for": "production",
       "sha256": "bddbd3154c91881d1c5c63cb7592cf9a242883793085382c245516de68823a8b"
+    },
+    {
+      "patch": "patches/chromorph/core/0011-size-optimize-extension-objects.patch",
+      "required_for": "production",
+      "sha256": "eb577d38582cc6276424d4a855aec8008e71a49ccb492aecd2a851f9343a583e"
     }
   ],
   "schema_version": 1
