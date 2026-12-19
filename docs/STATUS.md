@@ -1,5 +1,13 @@
 # Chromorph 状态报告
 
+**PR #13 当前范围**　基于 #12 合并点 `34e5429`。生产双包源码 `a0a9556`，配套验收驱动 `3384453`、`c1fdfe7`。严格回归通过 41 项，IPC 121 项断言。严格 GN 闭包共 17,838 项、浏览器产品目标 0 项。生产 Runtime 非 debuggable，制品检查 17/17，使用开发证书。最终 APK 181.91 MiB，比 203.33 MiB 基线减少 21.42 MiB。
+
+[最终双包回归](../artifacts/official-chrome-phase9-production-regression.json)覆盖签名更新、提权拒绝后停用及重新授权、卸载、坏签名和降级拒绝、双扩展 block 与 allow 冲突、两类帧树和只读商店检查。14 个普通响应文档里早于网页首段脚本执行的扩展数为 0。商店页面未暴露安装接口。[同版工具栏与四包回归](../artifacts/official-chrome-phase9-public-rules.json)覆盖菜单和详情开关、实际按钮、四原包同启用、两个弹窗与两份 HTTPS 文档样式。未重测 GM、账号同步、无痕或全部编辑操作。原始 8.6 配置已恢复，安装 ID、固定顺序及两款原包的版本、停用原因、授权清单均与基线匹配。
+
+**公网 DNR**　`a0a9556` 生产双包已完成 [7 轮 35 个 HTTPS 请求](../artifacts/official-chrome-phase9-public-rules.json)的逐项对照。在真实 Chrome 管理页停启 uBlock Origin Lite 后，Cloudflare GET XHR 分别恢复 200 和在响应前取消。单独签名的夹具验证动态规则保留、会话规则随双进程重启撤销及同扩展优先级。首次安装原包时没有观察到确认框，返回取消码 22。重新冷启动后经菜单正常确认。
+
+**扩展页面与原包**　生产菜单已验证 [34,949,722 字节的签名 CRX3](../artifacts/official-chrome-phase9-large-crx.json)。[同步窗口对象实测](../artifacts/official-chrome-phase9-renderer-views.json)覆盖两次打开、筛选、点击和关闭，并保留 Bitwarden 后台注册失败记录。接入 Runtime 所链接 Chromium 自身的 User-Agent 后，[Worker 与弹窗复验](../artifacts/official-chrome-phase9-extension-identity.json)通过。Bitwarden 和 Tampermonkey 均有可操作弹窗，尚无密码库或用户脚本功能结论。
+
 **工具栏与体积**　[真机固定状态](../artifacts/official-chrome-phase9-toolbar-pins.json)覆盖管理页与扩展菜单双向切换、停用、重启及恢复。两个原版动作均以 Chrome 工具栏的实际按钮为准。[体积和运行开销](../artifacts/official-chrome-phase9-runtime-footprint.json)记录同一设备生产 APK 从 203.33 MiB 降至 181.85 MiB。进程冷启动的观测中位数比原先高，未证明启动加速。
 
 **Phase 9 子帧进展**　`76ce23f` 的[真机对照](../artifacts/official-chrome-phase9-frame-ports.json)验证了同进程和 OOPIF 嵌套文档上的签名夹具执行、双向定向消息及单子树更新。首段内联脚本在全部 14 个文档中先于扩展执行，原生时序仍待解决。下文较早的只读树结果保留为当时的范围。

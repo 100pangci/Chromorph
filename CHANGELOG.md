@@ -7,6 +7,9 @@ software at present.
 
 ## [Unreleased]
 
+- Added bounded Chrome menu staging for larger signed CRX3 packages. The test driver retains its existing limit.
+- Registered Chromium's native extension view hooks and marked action popups before navigation. Restored the linked Chromium embedder's user agent and metadata for extension pages and workers.
+- Joined verified HTTPS GET XMLHttpRequest events to the existing document-scoped DNR decision path.
 - Synchronized the upstream detail toggle, extension menu and live Chrome action buttons through the profile pin list. Retained pin order through disable and re-enable.
 - Enabled Chromium R8 and Android resource optimization, with a measured production APK layout check and on-device cost comparison.
 
