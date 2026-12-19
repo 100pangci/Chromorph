@@ -371,6 +371,13 @@ def script_worlds_stay_scoped(g: Gates) -> None:
     native = (ENGINE_APK / "chromorph_content_world.cc").read_text(encoding="utf-8")
     host = (LOADER_JAVA / "host/ContentScriptHost.java").read_text(encoding="utf-8")
     problems = []
+    for name in ("extension_main_delegate.cc", "chromorph_content_renderer_client.cc"):
+        source = (ENGINE_APK / name).read_text(encoding="utf-8")
+        policy = source.find("extensions::user_scripts_availability::CreateAvailabilityCheckMap()")
+        if not 0 <= policy < source.find("extensions::ExtensionsClient::Set("):
+            problems.append(name + " must initialize native user script policy before feature lookup")
+    if "Source::kDynamicUserScript" in native:
+        problems.append("user scripts require a separate world and authorization path")
     for forbidden in ("CanRunContentScriptOnPage(", "CanAccessPage("):
         if forbidden in native:
             problems.append(f"{forbidden} also permits withheld access")

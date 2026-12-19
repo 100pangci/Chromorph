@@ -139,6 +139,11 @@ def open_action(serial, title):
         raise cd.ProbeError("unique extension toolbar action not found")
     before = len(interaction.log_text(serial))
     interaction.activate_node(serial, buttons[0])
+    return observe_action(serial, before)
+
+
+def observe_action(serial, before):
+    """Require a new popup, live surface, and actionable accessibility tree."""
     tail = interaction.wait_log_after(serial, "CEM extension popup shown: ", before, 25)
     match = re.search(r"CEM extension popup shown: (\S+) ", tail)
     if not match:

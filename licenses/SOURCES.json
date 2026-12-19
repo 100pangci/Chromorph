@@ -16,6 +16,11 @@
       "name": "Chromium",
       "role": "engine-source",
       "phase9_references": [
+        "chrome/common/scoped_chrome_extensions_client.cc",
+        "extensions/common/extensions_client.cc",
+        "extensions/common/user_scripts_availability.cc",
+        "extensions/common/user_scripts_availability.h",
+        "extensions/common/api/_api_features.json",
         "chrome/browser/extensions/api/runtime/chrome_runtime_api_delegate.cc",
         "extensions/browser/api/runtime/runtime_api.cc",
         "extensions/browser/api/runtime/runtime_api_delegate.h",

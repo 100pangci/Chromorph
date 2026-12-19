@@ -273,6 +273,26 @@ COMPONENTS = [
         ],
     },
     {
+        "id": "user_scripts_availability",
+        "derivation": "adapted-copy",
+        "upstream": [
+            "chrome/common/scoped_chrome_extensions_client.cc",
+            "extensions/common/extensions_client.cc",
+            "extensions/common/user_scripts_availability.cc",
+            "extensions/common/user_scripts_availability.h",
+            "extensions/common/api/_api_features.json",
+        ],
+        "local": [
+            "engine/extension_apk/extension_main_delegate.cc",
+            "engine/extension_apk/chromorph_content_renderer_client.cc",
+        ],
+        "notes": [
+            "Install the upstream userScripts delegated availability map before global "
+            "ExtensionsClient registration in browser and renderer. Keep the native per-context "
+            "extension toggle and default denial. No webstore or product feature provider.",
+        ],
+    },
+    {
         "id": "renderer_tabs_messaging",
         "derivation": "adapted-copy",
         "upstream": [

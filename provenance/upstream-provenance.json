@@ -914,12 +914,73 @@
     },
     {
       "derivation": "adapted-copy",
+      "id": "user_scripts_availability",
+      "local": [
+        {
+          "bytes": 7047,
+          "path": "engine/extension_apk/extension_main_delegate.cc",
+          "sha256": "fffa7791555622892ef1437e9415431a9040fa19842b7dddfea637be66988281"
+        },
+        {
+          "bytes": 6404,
+          "path": "engine/extension_apk/chromorph_content_renderer_client.cc",
+          "sha256": "0f7a7157ba8ffbb09099fa86bbb80367e93626af43a46710bdd879143bbc44aa"
+        }
+      ],
+      "notes": [
+        "Install the upstream userScripts delegated availability map before global ExtensionsClient registration in browser and renderer. Keep the native per-context extension toggle and default denial. No webstore or product feature provider."
+      ],
+      "upstream": [
+        {
+          "blob": "0c056abf9e88b7221abae524e840f200369dbe63",
+          "bytes": 3024,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/common/scoped_chrome_extensions_client.cc",
+          "sha256": "c68b186ca9429d99b71353cc8c7a95c52984b8771db5ce47505f8d67a0664ab3"
+        },
+        {
+          "blob": "cc11b92e8b3fc4a1d3810429a2e3b44a7731e40b",
+          "bytes": 5008,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/common/extensions_client.cc",
+          "sha256": "497f1b7e9e6ffc4db7787f84edb2c97aa2420799683f0df783b8143e68876cc5"
+        },
+        {
+          "blob": "06f3c808ae15b6ec537b1fa6b524278eabd40168",
+          "bytes": 1869,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/common/user_scripts_availability.cc",
+          "sha256": "bf1c6b097386006d2c7d9096e1290b0bcf9a57d8165424aec03c0dbaa91caf23"
+        },
+        {
+          "blob": "d4250d1c24e6b076a66fd5826a95cc7966c30ef1",
+          "bytes": 545,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/common/user_scripts_availability.h",
+          "sha256": "a56877d904bf414d436e00833c6b0e98c661128aa7dbb85536d3e7df76efa30e"
+        },
+        {
+          "blob": "61b5cbcb208896ab6029694d2a9595e9758f3dc6",
+          "bytes": 34366,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/common/api/_api_features.json",
+          "sha256": "f0f1ab610f962c5195fb3f88938a21fc3d1f13b1f9fa6381bf37cdf0ff915306"
+        }
+      ]
+    },
+    {
+      "derivation": "adapted-copy",
       "id": "renderer_tabs_messaging",
       "local": [
         {
-          "bytes": 5985,
+          "bytes": 6404,
           "path": "engine/extension_apk/chromorph_content_renderer_client.cc",
-          "sha256": "6657a24dc560f13a020df52ddfe0683cfac27247e3ae492ffbfa1eb35810df80"
+          "sha256": "0f7a7157ba8ffbb09099fa86bbb80367e93626af43a46710bdd879143bbc44aa"
         }
       ],
       "notes": [

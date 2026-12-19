@@ -1,0 +1,636 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "375f112b4f26f0ff6eaeb3437a10b895e74a5569",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "888d96cca6bb8004f67ced2666ee0c2d5b3dc4bbb99c610adbcaa12baeac207c",
+  "runtime_sha256": "e683aa65b7d3ce8993f9a98c579835328c11a5fa7a0e029cc02c2a2fc5e12d3b",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 213202627,
+      "sha256": "e683aa65b7d3ce8993f9a98c579835328c11a5fa7a0e029cc02c2a2fc5e12d3b",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "3e9e4ed42f96be2f"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "e683aa65b7d3ce8993f9a98c579835328c11a5fa7a0e029cc02c2a2fc5e12d3b"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 535818,
+      "sha256": "888d96cca6bb8004f67ced2666ee0c2d5b3dc4bbb99c610adbcaa12baeac207c",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "window and extension access queries require upstream policy": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17834 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "java_classes": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "fixture": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 1.0 enabled",
+      "register verified",
+      "update verified",
+      "read verified",
+      "reload verified",
+      "fragment and replaceState retained the document",
+      "persisted 1.0 enabled",
+      "cold verified",
+      "toolbar",
+      "persisted 1.0 disabled",
+      "persisted 1.0 enabled",
+      "reenabled verified",
+      "unregister verified",
+      "after verified"
+    ],
+    "id": "gpbnpafaeaaeadnklgkcchlkpdlhfoib",
+    "signed_packages": {
+      "1.0": "d3fdb2d30d539c931d01d119092d4d34abcd7adb6b1dcd42e99f492dd12aa5b3"
+    },
+    "documents": [
+      {
+        "action": "register",
+        "order": [
+          "page-first",
+          "isolated-start",
+          "second-file",
+          "dom",
+          "main-end",
+          "isolated-end",
+          "load",
+          "isolated-idle"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [
+          [
+            "original.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": true,
+          "explicit": false
+        }
+      },
+      {
+        "action": "update",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-original"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "read",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "reload",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "cold",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "explicit": true
+        }
+      },
+      {
+        "action": "reenabled",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "explicit": true
+        }
+      },
+      {
+        "action": "unregister",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [],
+        "persistence": {}
+      },
+      {
+        "action": "after",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [],
+        "persistence": {}
+      }
+    ],
+    "last_order": [
+      "page-first",
+      "dom",
+      "load",
+      "isolated-start",
+      "second-file",
+      "main-end",
+      "isolated-end",
+      "isolated-idle"
+    ]
+  },
+  "fixture_scope": "Eight fresh main documents. Three persist flags across partial update, restart and re-enable. Five stale sends rejected. Eight page-first results. No pre-parser or native idle guarantee.",
+  "windows_tests": "In each document MV3 worker queried both access flags, verified sender URL and tab in populated windows.getAll, popup-only filter omitted normal window, windows.get returned no tabs by default and rejected WINDOW_ID_NONE.",
+  "violentmonkey": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2.50.0 enabled",
+      "open native details"
+    ],
+    "version": "2.50.0",
+    "id": "jinjaccalgkegednnccohejagnlnfdag",
+    "signed_packages": {
+      "2.50.0": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+    },
+    "observations": {
+      "steps": [
+        "Chrome manager > Details > Allow user scripts, checked; incognito and file access left off",
+        "Extension options opened original Settings tab with editor options; Scripts showed 0. Developer Mode warning still visible.",
+        "New > original CodeMirror editor > enter document.title=909 with Android input. Only document.title=9 arrived. Save, close. One 920-byte script shown.",
+        "Secure example.org matching the editor template, navigation responseStatus 200. Isolated-execution wait timed out. Read-only document title check found neither 9 nor 909.",
+        "Reopen showed document.title=9. Append 7 and Save & Close. 921 bytes, reopened as document.title=97.",
+        "Delete single test script. Recycle Bin count 1, grayed item with undo action."
+      ],
+      "real_page_execution": false,
+      "full_acceptance": false
+    },
+    "scope": "Manual production UI and read-only observations. Fresh temporary profile, developer mode visible as on, allowed user scripts via the manager, user_scripts_enabled confirmed true in Preferences. ok only covers UI observation. Not end-to-end execution."
+  },
+  "coexistence": [
+    {
+      "ok": false,
+      "steps": [
+        "connected",
+        "toolbar",
+        "menu",
+        "picker",
+        "prompt",
+        "permission warning",
+        "confirmed identity",
+        "approved",
+        "persisted 2.50.0 enabled",
+        "Violentmonkey installed",
+        "toolbar",
+        "menu",
+        "picker",
+        "prompt",
+        "permission warning",
+        "confirmed identity",
+        "approved",
+        "persisted 2026.1218.1630 enabled",
+        "uBlock Origin Lite installed",
+        "persisted 2.4.18 enabled",
+        "persisted 4.9.135 enabled",
+        "persisted 2.50.0 enabled",
+        "persisted 2026.1218.1630 enabled",
+        "four enabled preferences after cold start"
+      ],
+      "retained": [
+        {
+          "name": "Stylus",
+          "version": "2.4.18",
+          "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+          "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+        },
+        {
+          "name": "Dark Reader",
+          "version": "4.9.135",
+          "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+          "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+        }
+      ],
+      "installed_inputs": {
+        "Violentmonkey": {
+          "id": "jinjaccalgkegednnccohejagnlnfdag",
+          "version": "2.50.0",
+          "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+        },
+        "uBlock Origin Lite": {
+          "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "version": "2026.1218.1630",
+          "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+        }
+      },
+      "signed_packages": {
+        "Violentmonkey": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+        "uBlock Origin Lite": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+      },
+      "public": {
+        "companion_ids": [
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ],
+        "observed": [],
+        "child_frame": false,
+        "samples": [
+          {
+            "step": "initial",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(232, 230, 227)",
+            "background": "rgb(24, 26, 27)",
+            "dynamic": true,
+            "styles": 10,
+            "letter_spacing": "7px"
+          }
+        ],
+        "isolated_documents": 0,
+        "site": "https://www.iana.org/help/example-domains",
+        "tls": "TLS 1.3",
+        "security_state": "secure",
+        "status": 200
+      },
+      "failure": "Reused two-world assertion rejected the observed set. No IDs attributed on this attempt."
+    },
+    {
+      "ok": false,
+      "steps": [
+        "connected",
+        "toolbar",
+        "menu",
+        "picker",
+        "prompt",
+        "permission warning",
+        "confirmed identity",
+        "approved",
+        "persisted 2.50.0 enabled",
+        "Violentmonkey installed",
+        "toolbar",
+        "menu",
+        "picker",
+        "prompt",
+        "permission warning",
+        "confirmed identity",
+        "approved",
+        "persisted 2026.1218.1630 enabled",
+        "uBlock Origin Lite installed",
+        "persisted 2.4.18 enabled",
+        "persisted 4.9.135 enabled",
+        "persisted 2.50.0 enabled",
+        "persisted 2026.1218.1630 enabled",
+        "four enabled preferences after cold start",
+        "retained style and theme on public HTTPS"
+      ],
+      "retained": [
+        {
+          "name": "Stylus",
+          "version": "2.4.18",
+          "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+          "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+        },
+        {
+          "name": "Dark Reader",
+          "version": "4.9.135",
+          "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+          "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+        }
+      ],
+      "installed_inputs": {
+        "Violentmonkey": {
+          "id": "jinjaccalgkegednnccohejagnlnfdag",
+          "version": "2.50.0",
+          "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+        },
+        "uBlock Origin Lite": {
+          "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "version": "2026.1218.1630",
+          "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+        }
+      },
+      "signed_packages": {
+        "Violentmonkey": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+        "uBlock Origin Lite": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+      },
+      "public": {
+        "companion_ids": [
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ],
+        "additional_ids": [
+          "jinjaccalgkegednnccohejagnlnfdag",
+          "ddkjiahejlhfcafbddmgiahcphecmpfh"
+        ],
+        "observed": [],
+        "child_frame": false,
+        "samples": [
+          {
+            "step": "initial",
+            "tls": "TLS 1.3",
+            "status": 200,
+            "secure": true,
+            "leaked": false,
+            "foreground": "rgb(232, 230, 227)",
+            "background": "rgb(24, 26, 27)",
+            "dynamic": true,
+            "styles": 10,
+            "letter_spacing": "7px"
+          }
+        ],
+        "isolated_documents": 1,
+        "site": "https://www.iana.org/help/example-domains",
+        "tls": "TLS 1.3",
+        "security_state": "secure",
+        "status": 200,
+        "observed_world_ids": [
+          [
+            "clngdbkpkpeebahjckkjfobafhncgmne",
+            "ddkjiahejlhfcafbddmgiahcphecmpfh",
+            "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+          ]
+        ]
+      },
+      "popups": {},
+      "failure": "Three distinct worlds and two computed styles on IANA. No unique Violentmonkey toolbar button. Popup exercise stopped."
+    }
+  ],
+  "tests": [
+    "Windows Python/JVM runner 0 failed, one native compiler skip",
+    "Linux g++ -std=c++20 -Wall -Wextra -Werror schedule test passed",
+    "test_patch_application.py --strict 4/4 including 0006 apply and revert",
+    "chromorph-production 9 patches verified"
+  ],
+  "excluded": [
+    "complete four-extension core functions",
+    "GM APIs and user script execution",
+    "public network filtering",
+    "incognito and account sync",
+    "native start, idle and child-frame injection",
+    "official signing"
+  ]
+}

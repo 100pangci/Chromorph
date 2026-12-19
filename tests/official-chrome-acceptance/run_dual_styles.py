@@ -49,10 +49,15 @@ class DualTrial(ThemeTrial):
                 if owner in contexts or uid in self.worlds:
                     raise cd.ProbeError('duplicate or reused extension context')
                 contexts[owner] = uid
-        if set(contexts) != self.ids or len(set(contexts.values())) != 2:
-            raise cd.ProbeError('missing one of the two distinct extension identities')
+        if len(set(contexts.values())) != len(contexts):
+            raise cd.ProbeError('shared isolated extension context')
+        self.check_owners(set(contexts))
         self.worlds.update(contexts.values())
         self.report['isolated_documents'] += 1
+
+    def check_owners(self, owners):
+        if owners != self.ids:
+            raise cd.ProbeError('expected exactly the two installed extension identities')
 
     def sample(self, step, enabled, timeout):
         if not super().sample(step, enabled, timeout):
