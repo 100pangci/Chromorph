@@ -110,6 +110,46 @@ def validate(samples, remote):
     return docs
 
 
+def process_cost(serial):
+    """Count stable package processes only. Do not retain raw ps output or PIDs."""
+    def snapshot():
+        rows = cd.adb(serial, ['shell', 'ps', '-A', '-o', 'PID,ARGS']).stdout.splitlines()
+        result = {}
+        for row in rows:
+            values = row.split()
+            if len(values) < 2 or not values[0].isdecimal():
+                continue
+            name = values[1]
+            if name == cd.CHROME_PACKAGE:
+                role = 'chrome'
+            elif name == cd.ENGINE_PACKAGE:
+                role = 'runtime'
+            elif name.startswith(cd.ENGINE_PACKAGE + ':sandboxed_process'):
+                role = 'sandbox'
+            elif name.startswith(cd.ENGINE_PACKAGE + ':'):
+                role = 'other_child'
+            else:
+                continue
+            result[values[0]] = role
+        return result
+
+    processes = snapshot()
+    if any(list(processes.values()).count(role) != 1 for role in ('runtime', 'chrome')):
+        raise cd.ProbeError('main process identity unavailable')
+    report = {}
+    for pid, role in processes.items():
+        info = cd.adb(serial, ['shell', 'dumpsys', 'meminfo', pid]).stdout
+        pss = re.search(r'TOTAL PSS:\s+(\d+)', info)
+        if not pss:
+            raise cd.ProbeError('missing process PSS')
+        group = report.setdefault(role, dict(count=0, pss_kib=0))
+        group['count'] += 1
+        group['pss_kib'] += int(pss.group(1))
+    if snapshot() != processes:
+        raise cd.ProbeError('process changed during PSS measurement')
+    return report
+
+
 class FrameTrial(PhaseTrial):
     source = cd.REPO_ROOT / 'tests/fixtures/extensions/frame-ports'
     cost = False
@@ -158,14 +198,9 @@ class FrameTrial(PhaseTrial):
                 raise cd.ProbeError('session unavailable')
             elapsed = round((time.monotonic() - start) * 1000)
             time.sleep(4)
-            runtime = shell('pidof', cd.ENGINE_PACKAGE)
-            if not runtime.isdecimal():
-                raise cd.ProbeError('missing runtime')
-            info = shell('dumpsys', 'meminfo', runtime)
-            match = re.search(r'TOTAL PSS:\s+(\d+)', info)
-            if not match or runtime != shell('pidof', cd.ENGINE_PACKAGE):
-                raise cd.ProbeError('missing stable PSS')
-            samples.append(dict(session_observed_ms=elapsed, runtime_pss_kib=int(match.group(1))))
+            groups = process_cost(self.serial)
+            samples.append(dict(session_observed_ms=elapsed, runtime_pss_kib=groups['runtime']['pss_kib'],
+                                stable_processes=groups))
         self.step('three process-cold starts and idle PSS sampled')
 
     def echo_measurements(self):
