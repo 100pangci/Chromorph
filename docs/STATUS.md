@@ -10,6 +10,22 @@
 
 本报告只记录**已经发生并被验证**的事实。未完成项明确标注，不以推测代替。
 
+## 2026-12-19　Phase 9 脚本恢复、框架与原包
+
+这些记录使用开发证书的非 debuggable 生产 Runtime 和正常 release Loader。证据按制品分开，均绑定宿主 base APK 与五个 split 的 SHA-256。每次试验使用独立配置，保留配置不增加新扩展。
+
+| 生产代码 | 限定结果 | 证据 |
+| --- | --- | --- |
+| `375f112` | 修复更新时省略持久标志后丢失注册。冷启动、停用再启用与注销后验证实际执行 | [生命周期](../artifacts/official-chrome-phase9-lifecycle.json) |
+| `53ffd97` | 真实用户脚本开关和注册夹具，原版编辑器写入、重读、删除。两个匹配文档未出现用户脚本效果。签名安装、拒绝、更新提权及撤销回归 | [生产试验](../artifacts/official-chrome-phase9-production.json) |
+| `07916de` | 受限相邻自有标签，原版弹窗进入 Dashboard 和新建编辑器。返回原文档，编辑器 AX 标签观测不完整 | [标签与四包](../artifacts/official-chrome-phase9-tabs.json) |
+| `bdfdad5` | getFrame 查询同 URL 兄弟、about:blank、嵌套 srcdoc。单个子树刷新通过，另一次冷启动发现注册索引缺失 | [框架与失败](../artifacts/official-chrome-phase9-frames.json) |
+| `d05e7e1` | 更新脚本库后调度配置写入。九个文档，强制停止后分别核对两条和零条持久模式，两次冷启动符合预期 | [补丁 0007 复测](../artifacts/official-chrome-phase9-persistence.json) |
+| `c33124a` | 同扩展 Worker 与主框架双向端口，九个文档共 36 次往返、五次旧文档消息拒绝。另有两次 DNR 失败对照 | [消息与失败对照](../artifacts/official-chrome-phase9-ports.json) |
+| `754e57f` | DNR 默认上下文、目标会话和 COLLAPSE 网络取消。受控 HTTP 共 42 次请求，取消 18 次，服务端记录 24 次到达 | [生产双包与网络对照](../artifacts/official-chrome-phase9-network.json) |
+
+当前所有计时样本中，网页首段脚本都早于隔离脚本。未验证账号同步、无痕全链路、跨进程框架、BFCache、完整 Binder 故障恢复及公网网络拦截。历史版本上的回归项不能自动移用于本轮代码。
+
 ## 2026-12-19　Phase 9.1 主框架脚本
 
 [首轮生产双包记录](../artifacts/official-chrome-phase9-scripts.json)绑定 `6418ae1`、Chrome 各 APK 与开发签名双包。严格门禁 13 项通过，生产 GN 闭包无浏览器产品目标。受控签名夹具完成 6 个文档、动态脚本注册/更新/注销、重载、同文档导航和 5 次旧文档拒绝。6 次内容脚本都晚于首段页面脚本。仅验证 MAIN 与隔离环境的边界及阶段下界。两个 IANA 公网 HTTPS 文档保留 Stylus 与 Dark Reader 的实际效果。新增原包安装和弹窗结果见[兼容性矩阵](COMPATIBILITY.md)。

@@ -72,3 +72,46 @@ Chromium Android 的 ExtensionTabUtil 将 options_ui 和 options_page 打开在�
 当 tabs.create 明确指定 index 时，额外要求 openerTabId 与当前普通活动标签一致。只支持紧邻该对象的后一位。ChromeTabCreator 使用带父对象的 Intent 重载，参数签名不能唯一解析就拒绝。创建后再读取真实模型，验证活动对象、父对象位置及结果索引。Runtime 核对窗口和位置后才发放一次性票据。无索引请求仍用原来的三字段合同，旧 Loader 会拒绝带第四字段的请求。
 
 [真机记录](../../artifacts/official-chrome-phase9-tabs.json)包含失败尝试和复测。Violentmonkey 原版弹窗齿轮及加号分别进入 Dashboard 和新建编辑器，返回后复查受控网页的 target、frame 和 loader 均未变化。操作时能看到编辑器，但读不到相应 AX 标签。不能据此认定编辑器无障碍完整，也未验证任意位置插入、非活动父标签或后台创建。
+
+## 9.2 查询框架与替换子树
+
+锁定版 WebNavigationGetFrameFunction 能全局反查 RenderFrameHost 并核对 BrowserContext。当前跨进程桥仅能证明一个明确的普通标签。getFrame 和 getAllFrames 共用鉴权快照。宿主先核对活动文档、RFH 归属和进程，对齐主框架与 loader，再返回同进程树。Runtime 在回复时复验已启用实例、webNavigation 权限与 URL 可见性，校验全树的父边及唯一文档。单项查询要求 tabId 和至少一种选择条件。frameId 与 documentId 同时提供时须同时匹配。无匹配返回 null，非法文档 ID 报错，缺少标签的全局查询明确不可用。
+
+[同 URL 兄弟与嵌套框架实验](../../artifacts/official-chrome-phase9-frames.json)中，每个受控树有一个主框架、两个同 URL 子框架、两个嵌套 srcdoc 和一个 about:blank。夹具把树保存在 storage.session，由受控网页单独刷新其中一个子框架，再次向宿主查询。被替换的框架保持 frameId，原文档和嵌套后代不再可达，兄弟子树身份保持。仅覆盖只读查询。OOPIF 会使整树不可用，不能将主进程 ID 套给其他进程。尚未向子框架注入，也没有根据父 URL 推断脚本权限。
+
+同一轮暴露了另一条恢复失败路径。一次强制停止后，脚本库有更新文件名的字节，但 Preferences 缺少 persistent_script_url_patterns，重启时未加载注册。另一次注销后磁盘仍留有旧模式。锁定版 ExtensionUserScriptLoader 启动时先检查模式，更新时分别写入偏好和 StateStore。生产栈 0007 在排入脚本库写入后调用真实 PrefService::CommitPendingWrite，把偏好的延迟写入提前调度。[停止后的只读检查](../../artifacts/official-chrome-phase9-persistence.json)验证两个模式和注销后的空集合，并通过两个冷启动文档。两处写入仍异步，任意指令处被杀的原子性没有保证。
+
+## 9.3 双向端口
+
+在 scriptProtocol 2 的准备请求中协商 tabPorts。只有双方支持并已经执行的 ISOLATED 世界可以接收标签端口。旧组合保留原有单次消息路径。上游 MessageService::OpenChannelToTabImpl 创建连接并提供扩展端点、来源和发起 URL。HostPort::DispatchOnConnect 拒绝来源、目标与已启用实例不一致的请求。传输层只转发该连接的结构化发送者、消息和关闭事件，扩展不能自行指定发送者。反向使用 OpenChannelToExtension 与已经证明的 RemoteFrame。两个方向仍限同扩展 JSON 和普通主框架。
+
+执行 `python tests/official-chrome-acceptance/run_script_phases.py --toggle --out report.json` 需要已初始化的空测试配置和 AX 输入驱动。脚本由签名扩展实际执行。Worker 发起 tabs.sendMessage、tabs.connect，内容脚本发起 runtime.sendMessage、runtime.connect。两侧都核对各自可见的 sender 字段，端口各往返两次，以另一端的断开事件为结束条件。此测试没有覆盖长期休眠、跨扩展 externally_connectable、MV2 后台、跨框架广播或所有错误分支。
+
+## 9.4 原包复现
+
+用 `run_user_script_policy.py --out report.json` 在空测试配置上检查授权。真实开关只能由操作者在指定扩展详情页打开。另用 `run_original_coexistence.py --violentmonkey <CRX> --ubol <CRX> --out report.json` 验证四款同启用，需要带有已验证样式的 8.6 配置副本和 AX 输入驱动。两项均从 Chrome 菜单走安装流程。原包 Dashboard 和编辑器步骤通过真机界面点按和 Android 输入连接完成，未修改原包。
+
+## 9.5 单扩展回环网络对照
+
+[首次失败及诊断](../../artifacts/official-chrome-phase9-ports.json)覆盖两个独立测试配置。第一轮 42 个请求均到达服务器。第二轮出现其他目标的 Fetch.enable 超时，图片匹配的 COLLAPSE 被当成继续请求。测试还把 Android 调试列表的标签 ID 当成了浏览器协议 targetId，导致错误的挂接判断。现以受控页面会话自身的 Target.getTargetInfo 读取并复核协议身份。
+
+TargetHandler::GetBrowserContexts 提供 defaultBrowserContextId。缺失、非默认上下文、非 page 或有 subtype 时不挂接。用有界线程池分开不同目标的 Fetch.enable。给每次挂接分配独立记录，销毁、分离或失败时按该记录和会话一起失效。延迟回复不能占用后来的目标。请求在调用引擎前后均核对记录和 IPC 会话。当前每次从真实 registry 枚举启用扩展，引擎再次核对启用实例。RulesetMatcherBase::CreateBlockOrCollapseRequestAction 产生的 BLOCK 和 COLLAPSE 都需要取消请求。仅后者的布局折叠标志仍无法传给宿主 renderer。
+
+在已初始化的空测试配置上运行 `python tests/official-chrome-acceptance/run_network_rules.py --out report.json`。签名夹具自身调用 updateDynamicRules、updateSessionRules 及查询接口。测试页发出请求，受控服务器按随机路径计数并禁止缓存。每轮分别核验浏览器加载结果、服务端到达次数与规则状态。停用和启用通过管理页完成。
+
+| 受控 HTTP 阶段 | 发出 | 到达 | 被取消 |
+| --- | ---: | ---: | ---: |
+| 仅静态规则 | 7 | 4 | 3 |
+| 增加动态及会话规则 | 7 | 2 | 5 |
+| 冷启动，保留动态规则 | 7 | 3 | 4 |
+| 清除动态及会话规则 | 7 | 4 | 3 |
+| 停用扩展 | 7 | 7 | 0 |
+| 重新启用 | 7 | 4 | 3 |
+
+[复测](../../artifacts/official-chrome-phase9-network.json)覆盖单扩展、已挂接目标、回环 HTTP、静态 block 与更高优先级 allow、脚本、图片、CSS、fetch 和 XHR。普通浏览流量未扩大。还需真实请求来源、tab 与 frame、响应阶段和网络服务生命周期，以及上游 RulesetManager 的多扩展仲裁。当前单扩展 CompositeMatcher 逐个求值并使用首个动作，不能外推至公网、重定向、modifyHeaders、首个主文档请求或原版广告过滤。
+
+## 9.6 商店服务边界
+
+锁定版 `extensions/browser/api/webstore_private/webstore_private_api.cc` 的 beginInstallWithManifest3 经安装提示建立 InstallApproval。completeInstall 按上下文和 ID 消费待处理授权。WebstoreInstaller 关联下载与授权后交给 CrxInstaller，设置预期扩展 ID 与商店来源。更新另走 `extensions/browser/updater/update_service.cc` 和 update_client。持有一个签名 CRX 不能证明网页获得了商店安装授权。
+
+当前 ChromorphDisabledWebstoreFunction 拒绝 webstorePrivate，运行时的 CheckForUpdates 不提供服务。接通前需证明真实商店文档及账号上下文、安装确认和下载归属、ID 与签名一致性、更新清单来源、提权重新授权及回滚一致性。保留现有本地 CRX3 安装与更新，不传递虚构的商店身份，也未改动发行接口。

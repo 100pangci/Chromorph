@@ -7,6 +7,13 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-19　Phase 9 生产双包限项实测
+
+- 修复动态注册部分更新丢失持久化选择、Android 停止服务时 URL 模式延迟写入的问题，新增生产补丁 0006 和 0007。
+- 接入权限与窗口查询、清单选项页、受限相邻自有标签及普通同进程文档树的 getFrame 查询。双向 Port 使用上游 MessageService，限同扩展和普通主框架。
+- DNR 回环路径按默认上下文及目标会话挂接，取消 BLOCK 和 COLLAPSE 请求。新增实际 HTTP 到达计数和启停对照。
+- 新增四款签名原包同启用试验。Violentmonkey 编辑器可操作，未观察到用户脚本执行。uBlock Origin Lite 未验证公网过滤。详见 [Phase 9 实测与限制](docs/architecture/phase9-compatibility.md)。
+
 ### 2026-12-19　Phase 9.1 主框架脚本
 
 - 为普通主文档增加分阶段脚本投递和 MAIN 隔离边界，接入上游动态内容脚本清单，拒绝待授权的文件和消息访问。
