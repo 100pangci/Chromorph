@@ -1,6 +1,7 @@
 # Copyright 2026 The Chromorph Authors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Observe a real, unique public HTTPS document without modifying its contents."""
+from http.client import RemoteDisconnected
 import json
 import secrets
 import time
@@ -26,9 +27,15 @@ class Target:
         from websockets.sync.client import connect
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
-            with self.http.open(f'http://{self.host}/json/list', timeout=5) as response:
-                pages = [item for item in json.load(response)
-                         if item.get('type') == kind and expected(item.get('url', ''))]
+            try:
+                with self.http.open(f'http://{self.host}/json/list', timeout=5) as response:
+                    pages = [item for item in json.load(response)
+                             if item.get('type') == kind and expected(item.get('url', ''))]
+            except (RemoteDisconnected, ConnectionResetError):
+                # An ADB forward may be live before Chrome listens after a cold start.
+                # Retry only enumeration, never a command on an attached target.
+                time.sleep(.25)
+                continue
             if len(pages) > 1:
                 raise cd.ProbeError('ambiguous test target')
             if pages:

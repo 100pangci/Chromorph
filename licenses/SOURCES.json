@@ -16,6 +16,10 @@
       "name": "Chromium",
       "role": "engine-source",
       "phase9_references": [
+        "chrome/browser/extensions/api/runtime/chrome_runtime_api_delegate.cc",
+        "extensions/browser/api/runtime/runtime_api.cc",
+        "extensions/browser/api/runtime/runtime_api_delegate.h",
+        "extensions/common/manifest_handlers/options_page_info.cc",
         "chrome/browser/extensions/api/module/module.cc",
         "chrome/browser/extensions/api/module/module.h",
         "chrome/browser/extensions/api/tabs/windows_util.cc",

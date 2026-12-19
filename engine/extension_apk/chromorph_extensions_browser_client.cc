@@ -275,6 +275,11 @@ class ChromorphRuntimeAPIDelegate : public extensions::RuntimeAPIDelegate {
     return false;
   }
   void OpenURL(const GURL& uninstall_url) override {}
+  void OpenOptionsPage(const extensions::Extension* extension,
+                       content::BrowserContext* context,
+                       base::OnceCallback<void(bool)> callback) override {
+    OpenExtensionOptions(context, extension, std::move(callback));
+  }
   bool GetPlatformInfo(
       extensions::api::runtime::PlatformInfo* info) override {
     info->os = extensions::api::runtime::PlatformOs::kAndroid;

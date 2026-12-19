@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <set>
 #include <type_traits>
 #include <utility>
@@ -24,6 +25,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
@@ -43,6 +45,7 @@
 #include "extensions/browser/extension_util.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/mojom/api_permission_id.mojom-shared.h"
+#include "extensions/common/manifest_handlers/options_page_info.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/url_pattern_set.h"
 #include "engine/extension_apk/extension_runtime_jni_headers/ExtensionRuntimeService_jni.h"
@@ -118,6 +121,58 @@ class DocumentThrottle final : public content::NavigationThrottle {
   }
 };
 
+using Created = base::OnceCallback<void(std::optional<base::DictValue>)>;
+
+void DocumentCreated(base::WeakPtr<content::BrowserContext> context,
+                     scoped_refptr<const extensions::Extension> owner,
+                     std::string ticket,
+                     GURL url,
+                     Created callback,
+                     const std::string& json) {
+  auto row = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
+  auto* registry = context ? extensions::ExtensionRegistry::Get(context.get()) : nullptr;
+  if (!registry || registry->enabled_extensions().GetByID(owner->id()) != owner.get() ||
+      !row || row->FindInt("id").value_or(-1) < 0 ||
+      row->FindInt("windowId").value_or(-1) < 0 ||
+      row->FindInt("index").value_or(-1) < 0 ||
+      row->FindBool("incognito").value_or(true) ||
+      !row->FindBool("active").value_or(false) || Documents().size() >= 32) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+  Documents()[ticket] = std::make_unique<ExtensionDocument>(
+      std::move(owner), url, *row->FindInt("id"));
+  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, base::BindOnce([](std::string key) { Documents().erase(key); }, ticket),
+      base::Seconds(15));
+  row->Set("pendingUrl", url.spec());
+  row->Set("status", "loading");
+  std::move(callback).Run(std::move(row));
+}
+
+void RequestDocument(content::BrowserContext* context,
+                     const extensions::Extension* owner,
+                     const GURL& url,
+                     int opener,
+                     int window,
+                     Created callback) {
+  const std::string ticket = base::UnguessableToken::Create().ToString();
+  const int64_t id = NextQuery();
+  auto* registry = context ? extensions::ExtensionRegistry::Get(context) : nullptr;
+  if (!registry || context->IsOffTheRecord() || !owner ||
+      registry->enabled_extensions().GetByID(owner->id()) != owner ||
+      !IsExtensionPage(*owner, url) || Queries().size() + Documents().size() >= 32 ||
+      !::org::chromorph::extension_runtime::ExtensionRuntimeServiceJni::createHostTab(
+          base::android::AttachCurrentThread(), id, ticket, opener, window)) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), std::nullopt));
+    return;
+  }
+  Queries().emplace(id, base::BindOnce(&DocumentCreated, context->GetWeakPtr(),
+                                       base::WrapRefCounted(owner), ticket, url,
+                                       std::move(callback)));
+}
+
 // Only the invoking extension may open its own packaged document. The request
 // creates an actual regular Chrome tab; a runtime WebContents alone is not a tab.
 class CreateDocumentFunction final : public ExtensionFunction {
@@ -138,39 +193,19 @@ class CreateDocumentFunction final : public ExtensionFunction {
     if (!IsExtensionPage(*extension(), url)) {
       return RespondNow(Error("The destination must belong to this extension."));
     }
-    const std::string ticket = base::UnguessableToken::Create().ToString();
-    const int64_t id = NextQuery();
-    if (Queries().size() >= 32 || Documents().size() >= 32 ||
-        !::org::chromorph::extension_runtime::ExtensionRuntimeServiceJni::createHostTab(
-            base::android::AttachCurrentThread(), id, ticket,
-            p.opener_tab_id.value_or(-1), p.window_id.value_or(-1))) {
-      return RespondNow(Error(kUnavailable));
-    }
-    Queries().emplace(id, base::BindOnce(&CreateDocumentFunction::OnCreated, this, ticket, url));
+    RequestDocument(browser_context(), extension(), url,
+                    p.opener_tab_id.value_or(-1), p.window_id.value_or(-1),
+                    base::BindOnce(&CreateDocumentFunction::OnCreated, this));
     return RespondLater();
   }
 
  private:
   ~CreateDocumentFunction() override = default;
-  void OnCreated(const std::string& ticket, const GURL& url, const std::string& json) {
-    auto row = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
-    auto* registry = browser_context()
-                       ? extensions::ExtensionRegistry::Get(browser_context()) : nullptr;
-    if (!registry || !extension() ||
-        registry->enabled_extensions().GetByID(extension()->id()) != extension() ||
-        !row || row->FindInt("id").value_or(-1) < 0 ||
-        row->FindInt("windowId").value_or(-1) < 0 || row->FindInt("index").value_or(-1) < 0 ||
-        row->FindBool("incognito").value_or(true) || !row->FindBool("active").value_or(false)) {
+  void OnCreated(std::optional<base::DictValue> row) {
+    if (!row) {
       Respond(Error(kUnavailable));
       return;
     }
-    Documents()[ticket] = std::make_unique<ExtensionDocument>(
-        base::WrapRefCounted(extension()), url, *row->FindInt("id"));
-    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
-        FROM_HERE, base::BindOnce([](std::string key) { Documents().erase(key); }, ticket),
-        base::Seconds(15));
-    row->Set("pendingUrl", url.spec());
-    row->Set("status", "loading");
     Respond(WithArguments(std::move(*row)));
   }
 };
@@ -503,36 +538,52 @@ class GetCurrentTabFunction final : public HostSnapshotFunction {
  public:
   DECLARE_EXTENSION_FUNCTION("tabs.getCurrent", TABS_GETCURRENT)
   ResponseAction Run() override { return QueryCurrent(); }
+
+ private:
+  ~GetCurrentTabFunction() override = default;
 };
 
 class ChromorphTabsGetFunction final : public HostSnapshotFunction {
  public:
   DECLARE_EXTENSION_FUNCTION("tabs.get", TABS_GET)
   ResponseAction Run() override { return GetTab(); }
+
+ private:
+  ~ChromorphTabsGetFunction() override = default;
 };
 
 class ChromorphTabsQueryFunction final : public HostSnapshotFunction {
  public:
   DECLARE_EXTENSION_FUNCTION("tabs.query", TABS_QUERY)
   ResponseAction Run() override { return QueryTabs(); }
+
+ private:
+  ~ChromorphTabsQueryFunction() override = default;
 };
 
 class ChromorphWindowsGetFunction final : public HostSnapshotFunction {
  public:
   DECLARE_EXTENSION_FUNCTION("windows.get", WINDOWS_GET)
   ResponseAction Run() override { return QueryWindow<windows::Get::Params>(); }
+
+ private:
+  ~ChromorphWindowsGetFunction() override = default;
 };
 
 class ChromorphWindowsGetAllFunction final : public HostSnapshotFunction {
  public:
   DECLARE_EXTENSION_FUNCTION("windows.getAll", WINDOWS_GETALL)
   ResponseAction Run() override { return QueryWindow<windows::GetAll::Params>(); }
+
+ private:
+  ~ChromorphWindowsGetAllFunction() override = default;
 };
 
 // Adapted from chrome/browser/extensions/api/module/module.cc. Read the
 // calling instance's native policy, independently of available host windows.
 class AccessQueryFunction : public ExtensionFunction {
  protected:
+  ~AccessQueryFunction() override = default;
   bool IsEnabledCaller() {
     auto* registry = browser_context()
                          ? extensions::ExtensionRegistry::Get(browser_context())
@@ -551,6 +602,9 @@ class IncognitoAccessFunction final : public AccessQueryFunction {
     return RespondNow(WithArguments(
         extensions::util::IsIncognitoEnabled(extension_id(), browser_context())));
   }
+
+ private:
+  ~IncognitoAccessFunction() override = default;
 };
 
 class FileSchemeAccessFunction final : public AccessQueryFunction {
@@ -562,6 +616,9 @@ class FileSchemeAccessFunction final : public AccessQueryFunction {
     return RespondNow(WithArguments(
         extensions::util::AllowFileAccess(extension_id(), browser_context())));
   }
+
+ private:
+  ~FileSchemeAccessFunction() override = default;
 };
 
 class ChromorphWindowsGetCurrentFunction final : public HostSnapshotFunction {
@@ -570,6 +627,9 @@ class ChromorphWindowsGetCurrentFunction final : public HostSnapshotFunction {
   ResponseAction Run() override {
     return QueryWindow<windows::GetCurrent::Params>();
   }
+
+ private:
+  ~ChromorphWindowsGetCurrentFunction() override = default;
 };
 
 class ChromorphWindowsGetLastFocusedFunction final : public HostSnapshotFunction {
@@ -578,14 +638,36 @@ class ChromorphWindowsGetLastFocusedFunction final : public HostSnapshotFunction
   ResponseAction Run() override {
     return QueryWindow<windows::GetLastFocused::Params>();
   }
+
+ private:
+  ~ChromorphWindowsGetLastFocusedFunction() override = default;
 };
 
 class ChromorphGetAllFramesFunction final : public HostSnapshotFunction {
  public:
   DECLARE_EXTENSION_FUNCTION("webNavigation.getAllFrames", WEBNAVIGATION_GETALLFRAMES)
   ResponseAction Run() override { return QueryFrames(); }
+
+ private:
+  ~ChromorphGetAllFramesFunction() override = default;
 };
 }  // namespace
+
+void OpenExtensionOptions(content::BrowserContext* context,
+                          const extensions::Extension* extension,
+                          base::OnceCallback<void(bool)> callback) {
+  // ExtensionTabUtil opens options in a tab on Android, including options_ui
+  // without open_in_tab. Android has no extensions guest view.
+  GURL url;
+  if (extension && extensions::OptionsPageInfo::HasOptionsPage(extension)) {
+    url = extensions::OptionsPageInfo::GetOptionsPage(extension);
+  }
+  RequestDocument(context, extension, url, -1, -1,
+                  base::BindOnce([](base::OnceCallback<void(bool)> done,
+                                    std::optional<base::DictValue> tab) {
+                    std::move(done).Run(tab.has_value());
+                  }, std::move(callback)));
+}
 
 void RegisterTabsQuery(ExtensionFunctionRegistry* registry) {
   registry->RegisterFunction<CreateDocumentFunction>();

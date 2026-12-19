@@ -94,9 +94,9 @@
           "sha256": "2e129656aae13d752d93ac169309d8ba83f1f13eb18a06f3151b0c97391e3b59"
         },
         {
-          "bytes": 39889,
+          "bytes": 40155,
           "path": "engine/extension_apk/chromorph_extensions_browser_client.cc",
-          "sha256": "9e676d0c66c34b3787b3acdff1eb8b906cc6eddb3822bdee30ed2db7e1714858"
+          "sha256": "eda44516ceaf5c56f7e8e01eba1827faae7d33d28d3e52ef9954db83fd2483cb"
         },
         {
           "bytes": 34626,
@@ -135,14 +135,19 @@
         }
       ],
       "notes": [
-        "Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
+        "Preserve the existing persistent ID on partial updates through production patch 0006. Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
       ],
       "upstream": [
         {
           "blob": "4f58d6e6dee2fd200a02a7f84a744309e99d2aa1",
           "bytes": 63384,
           "origin": "upstream",
-          "patches": [],
+          "patches": [
+            {
+              "patch": "patches/chromorph/core/0005-authenticated-remote-content-ports.patch",
+              "sha256": "80032e7e172479b0dd8fc0e48dd01f4dd41780f5bacba7e21864ee4a44dbd07c"
+            }
+          ],
           "path": "extensions/browser/api/messaging/message_service.cc",
           "sha256": "2fc9433e69cf34599f99fc2c43a24ae23d954a497aea5dae43605dc97d372a27"
         },
@@ -150,7 +155,12 @@
           "blob": "aa5191f0f48fb89f4a644b3857fadc842a642aac",
           "bytes": 14174,
           "origin": "upstream",
-          "patches": [],
+          "patches": [
+            {
+              "patch": "patches/chromorph/core/0005-authenticated-remote-content-ports.patch",
+              "sha256": "80032e7e172479b0dd8fc0e48dd01f4dd41780f5bacba7e21864ee4a44dbd07c"
+            }
+          ],
           "path": "extensions/browser/api/messaging/message_service.h",
           "sha256": "5da14e776f82ad042e1602ada23a274a38173c39c75d69f71333f054e1f28db0"
         },
@@ -158,7 +168,12 @@
           "blob": "6bf8e46aaf83f0cb0d8f7d797816f07e687d4bd2",
           "bytes": 2957,
           "origin": "upstream",
-          "patches": [],
+          "patches": [
+            {
+              "patch": "patches/chromorph/core/0005-authenticated-remote-content-ports.patch",
+              "sha256": "80032e7e172479b0dd8fc0e48dd01f4dd41780f5bacba7e21864ee4a44dbd07c"
+            }
+          ],
           "path": "extensions/browser/api/messaging/messaging_delegate.h",
           "sha256": "26faa1f708bd407b6019ccd6167080c700102f3a1a1d0873018a1cbcbe7ed394"
         },
@@ -198,7 +213,12 @@
           "blob": "189b9efe01a9fe9905de495a87bd59b4535de902",
           "bytes": 38405,
           "origin": "upstream",
-          "patches": [],
+          "patches": [
+            {
+              "patch": "patches/chromorph/core/0006-preserve-script-persistence-on-update.patch",
+              "sha256": "899ae9b5ea96daa0a397846001c89e7c518a13cfd05ce5b8949b8f9ea76bfbc3"
+            }
+          ],
           "path": "extensions/browser/api/scripting/scripting_api.cc",
           "sha256": "0f00dff2b0d669cb5bf8df1b4a85bcb6341b79cd08dbdc44f8f235f2aae01fe6"
         },
@@ -536,9 +556,9 @@
       "id": "android_extension_font_list",
       "local": [
         {
-          "bytes": 39889,
+          "bytes": 40155,
           "path": "engine/extension_apk/chromorph_extensions_browser_client.cc",
-          "sha256": "9e676d0c66c34b3787b3acdff1eb8b906cc6eddb3822bdee30ed2db7e1714858"
+          "sha256": "eda44516ceaf5c56f7e8e01eba1827faae7d33d28d3e52ef9954db83fd2483cb"
         }
       ],
       "notes": [
@@ -568,14 +588,24 @@
       "id": "host_tabs_query",
       "local": [
         {
-          "bytes": 26011,
+          "bytes": 28902,
           "path": "engine/extension_apk/chromorph_tabs_query.cc",
-          "sha256": "08f2e4d13b68443107178f81f7e877d5ec0d8d1dc3de6d25450e97bb7f26cbda"
+          "sha256": "2a73a36e1d40dd5dbf418c6047483573fbac11211dce451df9070692faf5670b"
         },
         {
-          "bytes": 1238,
+          "bytes": 1624,
           "path": "engine/extension_apk/chromorph_tabs_query.h",
-          "sha256": "26b163201717f5d59f5fece983531ae4e2671cba0909c9784826548b27a610a9"
+          "sha256": "666b4463103c276a6b2c53f1f0e7989c07f35b5ebc3cab1843732b3d0588621e"
+        },
+        {
+          "bytes": 40155,
+          "path": "engine/extension_apk/chromorph_extensions_browser_client.cc",
+          "sha256": "eda44516ceaf5c56f7e8e01eba1827faae7d33d28d3e52ef9954db83fd2483cb"
+        },
+        {
+          "bytes": 25223,
+          "path": "engine/extension_apk/chromorph_developer_private.cc",
+          "sha256": "85627da7f99b89c3db5245f5bfaa0ebf2373c10e02495b9534dfc6f6649669d5"
         },
         {
           "bytes": 3856,
@@ -659,7 +689,7 @@
         }
       ],
       "notes": [
-        "Adapt the module access queries with enabled-instance checks. Use native AllowFileAccess and IsIncognitoEnabled. Filter get/getAll results only after verifying the single host window and scrubbing its tab data. Use generated tabs.get, tabs.create, tabs.query and windows parameters, URLPatternSet and PermissionsData. Match the ENABLE_EXTENSIONS guard in MatchesTab for the three TabLifecycleUnitExternal predicates. Allow only the caller's own foreground document in a new regular tab. Bind a one-use ticket to the authenticated host and TabCreator result. Restrict navigation and resolve tabs.getCurrent with the bound WebContents, enabled extension instance and a fresh host tab snapshot. Replace browser-window enumeration with a fresh authenticated Android TabModel read. Only one unambiguous regular window is supported. Require a verified single-process RenderFrameHost tree for webNavigation, resolve child edges via the authenticated primary document's Page.getFrameTree and use an opaque document token scoped to the host commit, never a native pointer."
+        "Resolve runtime and management options URLs from OptionsPageInfo, sharing the authenticated Android host document ticket with tabs.create. Adapt the module access queries with enabled-instance checks. Use native AllowFileAccess and IsIncognitoEnabled. Filter get/getAll results only after verifying the single host window and scrubbing its tab data. Use generated tabs.get, tabs.create, tabs.query and windows parameters, URLPatternSet and PermissionsData. Match the ENABLE_EXTENSIONS guard in MatchesTab for the three TabLifecycleUnitExternal predicates. Allow only the caller's own foreground document in a new regular tab. Bind a one-use ticket to the authenticated host and TabCreator result. Restrict navigation and resolve tabs.getCurrent with the bound WebContents, enabled extension instance and a fresh host tab snapshot. Replace browser-window enumeration with a fresh authenticated Android TabModel read. Only one unambiguous regular window is supported. Require a verified single-process RenderFrameHost tree for webNavigation, resolve child edges via the authenticated primary document's Page.getFrameTree and use an opaque document token scoped to the host commit, never a native pointer."
       ],
       "upstream": [
         {
@@ -754,6 +784,38 @@
           "patches": [],
           "path": "chrome/browser/extensions/api/module/module.h",
           "sha256": "7022ef55b195e2977c120b5eec6379f8440c697e1bc45a1543ab3a8fc59683ca"
+        },
+        {
+          "blob": "1512120664808f4b01279d38e5f4cc95aab3a29f",
+          "bytes": 20783,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/browser/extensions/api/runtime/chrome_runtime_api_delegate.cc",
+          "sha256": "6de94315de6aa93ed17931dbfaecbe16f254633946002450c10da5c024f5498e"
+        },
+        {
+          "blob": "1061e71512038d601d2688c7385ff8ee41ce2a29",
+          "bytes": 52756,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/api/runtime/runtime_api.cc",
+          "sha256": "be2c1e696c734678e0c85d525efcfca597760d85a843ec412ca029f6a258fbf0"
+        },
+        {
+          "blob": "7be1682683499b0034069bbf7ca0d85107a7f434",
+          "bytes": 3095,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/api/runtime/runtime_api_delegate.h",
+          "sha256": "4367927515ca81423d46304ca39bda6475c050d1669d36637598fa5c4a13ed6d"
+        },
+        {
+          "blob": "ab7feaf8f2e8acc5786ea5eb540b47a3a9e8342b",
+          "bytes": 7459,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/common/manifest_handlers/options_page_info.cc",
+          "sha256": "455b454b3f62b5678e5fb578fe3d0f22134bc255a6d66f8fdeea96078c2be1f7"
         },
         {
           "blob": "7b4859c83690a92be88b9166394ab0cf086fcd46",
@@ -892,7 +954,12 @@
           "blob": "4f58d6e6dee2fd200a02a7f84a744309e99d2aa1",
           "bytes": 63384,
           "origin": "upstream",
-          "patches": [],
+          "patches": [
+            {
+              "patch": "patches/chromorph/core/0005-authenticated-remote-content-ports.patch",
+              "sha256": "80032e7e172479b0dd8fc0e48dd01f4dd41780f5bacba7e21864ee4a44dbd07c"
+            }
+          ],
           "path": "extensions/browser/api/messaging/message_service.cc",
           "sha256": "2fc9433e69cf34599f99fc2c43a24ae23d954a497aea5dae43605dc97d372a27"
         }
@@ -908,9 +975,9 @@
           "sha256": "7eb5f5b4a828c6f5d3232f1979799b493dfc5869067c51c1a1249f0afc8f5e4d"
         },
         {
-          "bytes": 39889,
+          "bytes": 40155,
           "path": "engine/extension_apk/chromorph_extensions_browser_client.cc",
-          "sha256": "9e676d0c66c34b3787b3acdff1eb8b906cc6eddb3822bdee30ed2db7e1714858"
+          "sha256": "eda44516ceaf5c56f7e8e01eba1827faae7d33d28d3e52ef9954db83fd2483cb"
         }
       ],
       "notes": [
@@ -1099,9 +1166,9 @@
       "id": "developer_private",
       "local": [
         {
-          "bytes": 23569,
+          "bytes": 25223,
           "path": "engine/extension_apk/chromorph_developer_private.cc",
-          "sha256": "c1d2225b4b2847c5e44cbf728ef44eb0a4c1e26a3df7a5bbda89d8bbe9e9f38c"
+          "sha256": "85627da7f99b89c3db5245f5bfaa0ebf2373c10e02495b9534dfc6f6649669d5"
         },
         {
           "bytes": 1214,
@@ -1880,6 +1947,11 @@
       "patch": "patches/chromorph/core/0005-authenticated-remote-content-ports.patch",
       "required_for": "production",
       "sha256": "80032e7e172479b0dd8fc0e48dd01f4dd41780f5bacba7e21864ee4a44dbd07c"
+    },
+    {
+      "patch": "patches/chromorph/core/0006-preserve-script-persistence-on-update.patch",
+      "required_for": "production",
+      "sha256": "899ae9b5ea96daa0a397846001c89e7c518a13cfd05ce5b8949b8f9ea76bfbc3"
     }
   ],
   "schema_version": 1

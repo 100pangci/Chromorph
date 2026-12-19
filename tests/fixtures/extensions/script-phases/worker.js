@@ -1,4 +1,5 @@
 const id = 'phase-check';
+const ids = [id, 'temporary', 'explicit'];
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id || sender.frameId !== 0 ||
       !sender.documentId || !Number.isInteger(sender.tab?.id) ||
@@ -21,13 +22,21 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       await chrome.scripting.registerContentScripts([{
         id, matches: ['http://127.0.0.1/chromorph-phase9/*'],
         js: ['original.js'], runAt: 'document_idle', persistAcrossSessions: true,
-      }]);
+      }, ...ids.slice(1).map(name => ({
+        id: name, matches: ['http://127.0.0.1/chromorph-never/*'],
+        js: ['original.js'], persistAcrossSessions: name === 'temporary',
+      }))]);
     } else if (command === 'update') {
-      await chrome.scripting.updateContentScripts([{id, js: ['updated.js']}]);
+      await chrome.scripting.updateContentScripts([
+        {id, js: ['updated.js']},
+        {id: 'temporary', persistAcrossSessions: false},
+        {id: 'explicit', persistAcrossSessions: true},
+      ]);
     } else if (command === 'unregister') {
-      await chrome.scripting.unregisterContentScripts({ids: [id]});
+      await chrome.scripting.unregisterContentScripts({});
     }
-    const entries = await chrome.scripting.getRegisteredContentScripts({ids: [id]});
+    const entries = await chrome.scripting.getRegisteredContentScripts({ids});
+    const persisted = Object.fromEntries(entries.map(s => [s.id, s.persistAcrossSessions]));
     const [incognito, file, windows, excluded] = await Promise.all([
       chrome.extension.isAllowedIncognitoAccess(),
       chrome.extension.isAllowedFileSchemeAccess(),
@@ -46,7 +55,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     } catch {
       rejected = true;
     }
-    reply({id: sender.id, ...current, stale, files: entries.map(entry => entry.js),
+    reply({id: sender.id, ...current, stale, persisted,
+      files: entries.filter(s => s.id === id).map(entry => entry.js),
       policy: {incognito, file, rejected, snapshot: same.id === win.id &&
         same.type === 'normal' && !('tabs' in same)}});
   })().catch(e => reply({failure: e.name}));

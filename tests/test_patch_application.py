@@ -34,6 +34,11 @@ GITILES = "https://chromium.googlesource.com/chromium/src/+/{commit}/{path}?form
 # (patch file, upstream path it edits, expected inserted token)
 CASES = [
     (
+        "patches/chromorph/core/0006-preserve-script-persistence-on-update.patch",
+        "extensions/browser/api/scripting/scripting_api.cc",
+        ".contains(new_script.id))) {",
+    ),
+    (
         "patches/vendor/thorium/android-extensions-support.patch",
         "extensions/buildflags/buildflags.gni",
         "enable_desktop_android_extensions_thorium",
@@ -56,7 +61,9 @@ def fetch(commit: str, path: str) -> bytes | None:
 
 
 def extract_hunk(patch_text: str, path: str) -> str | None:
-    marker = f"diff --git a/{path} b/{path}"
+    if (patch_text.startswith(f"--- a/{path}\n+++ b/{path}\n")
+            and patch_text.count("\n+++ b/") == 1):
+        return patch_text
     for chunk in patch_text.split("diff --git "):
         if chunk.startswith(f"a/{path} b/{path}"):
             return "diff --git " + chunk

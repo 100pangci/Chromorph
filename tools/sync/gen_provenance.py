@@ -107,6 +107,7 @@ COMPONENTS = [
             "loader/lsposed/src/main/assets/engine/content-transport.js",
         ],
         "notes": [
+            "Preserve the existing persistent ID on partial updates through production patch 0006. "
             "Read native manifest and registered content scripts from the enabled extension. "
             "Require explicit allowed access for each source. Deliver isolated and unprivileged "
             "main-world files on distinct, authenticated plans using observed Blink milestones. "
@@ -214,6 +215,10 @@ COMPONENTS = [
             "chrome/browser/extensions/api/tabs/windows_api.h",
             "chrome/browser/extensions/api/module/module.cc",
             "chrome/browser/extensions/api/module/module.h",
+            "chrome/browser/extensions/api/runtime/chrome_runtime_api_delegate.cc",
+            "extensions/browser/api/runtime/runtime_api.cc",
+            "extensions/browser/api/runtime/runtime_api_delegate.h",
+            "extensions/common/manifest_handlers/options_page_info.cc",
             "chrome/browser/extensions/api/tabs/windows_util.cc",
             "chrome/browser/extensions/window_controller.cc",
             "extensions/browser/extension_util.cc",
@@ -229,6 +234,8 @@ COMPONENTS = [
         "local": [
             "engine/extension_apk/chromorph_tabs_query.cc",
             "engine/extension_apk/chromorph_tabs_query.h",
+            "engine/extension_apk/chromorph_extensions_browser_client.cc",
+            "engine/extension_apk/chromorph_developer_private.cc",
             "loader/lsposed/src/main/java/org/cem/loader/host/ExtensionsUrl.java",
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabPage.java",
             "loader/lsposed/src/main/java/org/cem/loader/ui/IpcExtensionsDataSource.java",
@@ -247,6 +254,8 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
         ],
         "notes": [
+            "Resolve runtime and management options URLs from OptionsPageInfo, sharing "
+            "the authenticated Android host document ticket with tabs.create. "
             "Adapt the module access queries with enabled-instance checks. Use native "
             "AllowFileAccess and IsIncognitoEnabled. Filter get/getAll results only after verifying "
             "the single host window and scrubbing its tab data. "
@@ -571,13 +580,20 @@ def stack_patch_files() -> dict[str, list[dict]]:
             "patch": cc.rel(patch_path),
             "sha256": cc.sha256_file(patch_path),
         }
+        # The core patches also use traditional unified diffs. Require paired
+        # file headers and count a file once when both formats are present.
+        paths = set()
+        previous = ""
         for line in text.splitlines():
-            if not line.startswith("diff --git "):
-                continue
-            fields = line.split()
-            if len(fields) < 4 or not fields[3].startswith("b/"):
-                continue
-            path = fields[3][2:]
+            if line.startswith("diff --git "):
+                fields = line.split()
+                if len(fields) >= 4 and fields[3].startswith("b/"):
+                    paths.add(fields[3][2:])
+            elif (line.startswith("+++ b/") and
+                  previous.startswith(("--- a/", "--- /dev/null"))):
+                paths.add(line[6:].split("\t", 1)[0])
+            previous = line
+        for path in sorted(paths):
             mapping.setdefault(path, []).append(record)
     return mapping
 

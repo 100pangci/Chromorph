@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 
+#include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
 #include "url/gurl.h"
 
@@ -32,6 +33,11 @@ std::unique_ptr<ExtensionDocument> TakeDocument(content::BrowserContext* context
                                                 const std::string& ticket);
 void BindDocument(content::WebContents* contents, const ExtensionDocument& document);
 void RestrictDocumentNavigation(content::NavigationThrottleRegistry& registry);
+// Only the manifest options URL can be requested. The callback reports
+// authenticated host tab creation, not page load or dashboard readiness.
+void OpenExtensionOptions(content::BrowserContext* context,
+                          const extensions::Extension* extension,
+                          base::OnceCallback<void(bool)> callback);
 void RegisterTabsQuery(ExtensionFunctionRegistry* registry);
 void CompleteTabsQuery(int64_t request_id, const std::string& result);
 void CancelTabsQueries();

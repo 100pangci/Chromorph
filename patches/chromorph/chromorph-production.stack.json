@@ -12,6 +12,12 @@
       "source": "chromorph",
       "required_for": "production",
       "note": "Allow a native embedder to supply a verified external frame and a tab receiver. Renderer sender validation, channel routing and lazy worker startup stay in MessageService."
+    },
+    {
+      "patch": "patches/chromorph/core/0006-preserve-script-persistence-on-update.patch",
+      "source": "chromorph",
+      "required_for": "production",
+      "note": "When updateContentScripts omits persistAcrossSessions, query the loader's existing persistent IDs instead of the initially empty output set. Keep explicit false and true authoritative."
     }
   ],
   "conditions": {}

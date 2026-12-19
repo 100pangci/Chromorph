@@ -1,0 +1,13 @@
+--- a/extensions/browser/api/scripting/scripting_api.cc
++++ b/extensions/browser/api/scripting/scripting_api.cc
+@@ -970,5 +970,9 @@
+   if (new_script.persist_across_sessions.value_or(false) ||
+       (!new_script.persist_across_sessions &&
+-       script_ids_to_persist->contains(new_script.id))) {
++       ExtensionSystem::Get(browser_context())
++           ->user_script_manager()
++           ->GetUserScriptLoaderForExtension(extension()->id())
++           ->GetPersistentDynamicScriptIDs()
++           .contains(new_script.id))) {
+     script_ids_to_persist->insert(new_script.id);
+   }

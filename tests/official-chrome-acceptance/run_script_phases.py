@@ -265,6 +265,14 @@ class PhaseTrial(Trial):
         self.previous = result
         sample.update(new_document=True, old_document_rejected=result['stale'],
                       registered_files=result['files'])
+        flags = {}
+        if next_file:
+            flags = {'phase-check': True, 'explicit': action != 'register'}
+            if action not in ('cold', 'reenabled'):
+                flags['temporary'] = action == 'register'
+        sample['persistence'] = result['persisted']
+        if sample['persistence'] != flags:
+            raise cd.ProbeError('unexpected persistence policy')
         actual = [s for s in value['order'] if s.startswith('dynamic-')]
         if actual != ([expected] if expected else []) or result['files'] != (
                 [[next_file]] if next_file else []):

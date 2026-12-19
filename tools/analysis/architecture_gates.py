@@ -345,7 +345,15 @@ def permissions_stay_fail_closed(g: Gates) -> None:
 def host_access_queries(g: Gates) -> None:
     native = (ENGINE_APK / "chromorph_tabs_query.cc").read_text(encoding="utf-8")
     problems = []
-    for required in ("util::AllowFileAccess(extension_id(), browser_context())",
+    manager = (ENGINE_APK / "chromorph_developer_private.cc").read_text(encoding="utf-8")
+    for required in ("render_frame_host() != contents->GetPrimaryMainFrame()",
+                     'GetLastCommittedURL().host() != "extensions"',
+                     "enabled_extensions().GetByID(params->extension_id)"):
+        if required not in manager:
+            problems.append("missing options caller check " + required)
+    for required in ("OptionsPageInfo::GetOptionsPage(extension)",
+                     "!IsExtensionPage(*owner, url)", "context->IsOffTheRecord()",
+                     "util::AllowFileAccess(extension_id(), browser_context())",
                      "util::IsIncognitoEnabled(extension_id(), browser_context())",
                      "registry->enabled_extensions().GetByID(extension_id()) == extension()",
                      "QueryWindow<windows::GetAll::Params>()",
