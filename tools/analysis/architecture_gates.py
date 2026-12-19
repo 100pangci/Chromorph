@@ -347,6 +347,26 @@ def permissions_stay_fail_closed(g: Gates) -> None:
     g.check("permission decisions stay fail-closed", problems)
 
 
+def network_target_scope(g: Gates) -> None:
+    executor = (LOADER_JAVA / "dnr/DnrFetchExecutor.java").read_text(encoding="utf-8")
+    binding = (LOADER_JAVA / "dnr/DnrTargetSessions.java").read_text(encoding="utf-8")
+    native = (ENGINE_APK / "extension_runtime_jni.cc").read_text(encoding="utf-8")
+    problems = []
+    for source, required in (
+        (executor, ('URL_PATTERN = "http://127.0.0.1:*/*"', 'get("defaultBrowserContextId")',
+                    'pattern.put("urlPattern", URL_PATTERN)', 'peer != sPeer',
+                    'TARGET_SESSIONS.find(sessionId) != lease', 'TARGET_SESSIONS.bind(')),
+        (binding, ('!regular.equals(info.get("browserContextId"))', 'targets.remove(lease.target, lease)',
+                   '!"page".equals(info.get("type"))', 'sessions.containsKey(session)')),
+        (native.partition("dnr.evaluate request needs id and url")[2].partition(
+            "CompositeMatcher* matcher")[0], ("registry->enabled_extensions().GetByID(*id)",)),
+    ):
+        for check in required:
+            if check not in source:
+                problems.append("missing DNR scope check " + check)
+    g.check("loopback DNR requires a verified regular target and enabled extension", problems)
+
+
 def host_access_queries(g: Gates) -> None:
     native = (ENGINE_APK / "chromorph_tabs_query.cc").read_text(encoding="utf-8")
     problems = []
@@ -538,6 +558,7 @@ def main(argv=None) -> int:
         discovery_never_uses_unverified_candidate,
         identity_is_not_url,
         permissions_stay_fail_closed,
+        network_target_scope,
         host_access_queries,
         script_worlds_stay_scoped,
         remote_page_interaction_stays_native,

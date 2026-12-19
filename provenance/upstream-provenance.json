@@ -124,9 +124,14 @@
           "sha256": "281cec097f04d662555fdb825133251fd5e736c5adc5050f7a7a7383d788cf8b"
         },
         {
-          "bytes": 25684,
+          "bytes": 22629,
           "path": "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrFetchExecutor.java",
-          "sha256": "2dcc27a0b1c0983c7340def09934e7c010ac3cb27b18fb139e6c008609b7bf95"
+          "sha256": "076bb4182f62215c5fb35ce37e0f8d778b4aef1e7048c1a4a455a64db1516e59"
+        },
+        {
+          "bytes": 2289,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrTargetSessions.java",
+          "sha256": "4319fae477b0f1852be4e4913a77076f9eadd53fa86c0ef173b3a4b86c421069"
         },
         {
           "bytes": 6186,
@@ -135,7 +140,7 @@
         }
       ],
       "notes": [
-        "Preserve the existing persistent ID on partial updates through production patch 0006. For negotiated tab ports, use the original MessagePort::DispatchOnConnect sender and require its extension ID, origin and URL to agree with the receiver. Patch 0007 schedules pending preference writes at the upstream dynamic-script store update boundary, including removal of the final persistent registration. Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
+        "Preserve the existing persistent ID on partial updates through production patch 0006. Only attach loopback interception for an explicitly matched default CDP context. Require a live target session and peer, cancel both BLOCK and COLLAPSE requests. For negotiated tab ports, use the original MessagePort::DispatchOnConnect sender and require its extension ID, origin and URL to agree with the receiver. Patch 0007 schedules pending preference writes at the upstream dynamic-script store update boundary, including removal of the final persistent registration. Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
       ],
       "upstream": [
         {
@@ -200,6 +205,22 @@
           "patches": [],
           "path": "extensions/renderer/api/messaging/native_renderer_messaging_service.cc",
           "sha256": "64ee0f2d91146d513e3b4884d97b246c7502e4d434d3bcc85a55f56f97ded7b3"
+        },
+        {
+          "blob": "ab929ab0fc46fabe12904a4c62d0377f5d98385c",
+          "bytes": 65070,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/browser/devtools/protocol/target_handler.cc",
+          "sha256": "9d1d2896a073f7227a7e04abe5147824ec349f0a77bc333b594179c74ca2c9f0"
+        },
+        {
+          "blob": "518e3a3d69f8f6ec893ab7a35b2cde1c34782cd2",
+          "bytes": 18612,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/api/declarative_net_request/ruleset_matcher_base.cc",
+          "sha256": "a806ca658bdc0107a9c8ae8129d473b25bf468aad71d6c34f459dd2343aa253c"
         },
         {
           "blob": "0cbb950f8a8d14ce173bfcf449cb8ac22d088d06",
@@ -356,9 +377,9 @@
           "sha256": "dd33fd1771dd3e1824820f906a880bac4907f84d44254c5bc640630828b50c28"
         },
         {
-          "bytes": 133977,
+          "bytes": 134140,
           "path": "engine/extension_apk/extension_runtime_jni.cc",
-          "sha256": "67e6e3e5acd3211f84ec37b842d0373fbbf0082bb97af126dbd8d3d6595a8247"
+          "sha256": "c26d32ddde3cb5d01a3a7f469a367e94f4a0a77a71a29068691bdfb31995eb93"
         },
         {
           "bytes": 19363,
@@ -456,9 +477,9 @@
           "sha256": "9b5907a5b48106c7c0333eecbec7c70a7fd5507a9ce5a23ed393077d4041df6d"
         },
         {
-          "bytes": 133977,
+          "bytes": 134140,
           "path": "engine/extension_apk/extension_runtime_jni.cc",
-          "sha256": "67e6e3e5acd3211f84ec37b842d0373fbbf0082bb97af126dbd8d3d6595a8247"
+          "sha256": "c26d32ddde3cb5d01a3a7f469a367e94f4a0a77a71a29068691bdfb31995eb93"
         },
         {
           "bytes": 51650,
@@ -680,9 +701,9 @@
           "sha256": "1df6021761ed78d4a0820b99dcec210b3ed73c5cb33b612182f52304b3ed41a6"
         },
         {
-          "bytes": 133977,
+          "bytes": 134140,
           "path": "engine/extension_apk/extension_runtime_jni.cc",
-          "sha256": "67e6e3e5acd3211f84ec37b842d0373fbbf0082bb97af126dbd8d3d6595a8247"
+          "sha256": "c26d32ddde3cb5d01a3a7f469a367e94f4a0a77a71a29068691bdfb31995eb93"
         },
         {
           "bytes": 14447,

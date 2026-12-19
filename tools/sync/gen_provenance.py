@@ -80,6 +80,8 @@ COMPONENTS = [
             "extensions/browser/api/messaging/message_port.h",
             "extensions/common/api/messaging/messaging_endpoint.h",
             "extensions/renderer/api/messaging/native_renderer_messaging_service.cc",
+            "content/browser/devtools/protocol/target_handler.cc",
+            "extensions/browser/api/declarative_net_request/ruleset_matcher_base.cc",
             "extensions/browser/load_and_localize_file.cc",
             "extensions/browser/extension_user_script_loader.cc",
             "extensions/browser/extension_prefs.h",
@@ -108,10 +110,13 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptBundle.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptPlan.java",
             "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrFetchExecutor.java",
+            "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrTargetSessions.java",
             "loader/lsposed/src/main/assets/engine/content-transport.js",
         ],
         "notes": [
             "Preserve the existing persistent ID on partial updates through production patch 0006. "
+            "Only attach loopback interception for an explicitly matched default CDP context. "
+            "Require a live target session and peer, cancel both BLOCK and COLLAPSE requests. "
             "For negotiated tab ports, use the original MessagePort::DispatchOnConnect "
             "sender and require its extension ID, origin and URL to agree with the receiver. "
             "Patch 0007 schedules pending preference writes at the upstream dynamic-script "

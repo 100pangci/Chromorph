@@ -106,18 +106,19 @@ class NetworkTrial(PhaseTrial):
 
     def probe(self, step):
         if self.target is None:
-            offset = len(interaction.log_text(self.serial))
             self.open_test('standby')
             # Distinguish failure to attach to this target from a rule miss.
             # A matching URL or an attachment on some other tab is insufficient.
+            info = self.target.call('Target.getTargetInfo')['targetInfo']
+            if info['type'] != 'page' or not info.get('targetId'):
+                raise cd.ProbeError('missing protocol page identity')
+            self.protocol_id = info['targetId']
             self.attached = False
             deadline = time.monotonic() + 20
             while time.monotonic() < deadline:
                 logs = interaction.log_text(self.serial)
-                if ('CEM DNR attached target=' + self.target.target_id + ' session=') in logs:
+                if ('CEM DNR attached target=' + self.protocol_id + ' session=') in logs:
                     self.attached = True
-                    break
-                if 'CEM DNR cannot attach a page target' in logs[offset:]:
                     break
                 time.sleep(.3)
             self.step('target attachment confirmed' if self.attached else 'no target attachment')
@@ -133,6 +134,8 @@ class NetworkTrial(PhaseTrial):
             time.sleep(.15)
         else:
             raise cd.ProbeError('network observation incomplete')
+        if self.target.call('Target.getTargetInfo')['targetInfo']['targetId'] != self.protocol_id:
+            raise cd.ProbeError('different protocol target')
         disabled = step == 'disabled'
         dynamic, session = step in ('arm', 'cold'), step == 'arm'
         expected = [True, True, not dynamic, not session, disabled, disabled, disabled]

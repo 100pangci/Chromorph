@@ -16,6 +16,8 @@
       "name": "Chromium",
       "role": "engine-source",
       "phase9_references": [
+        "content/browser/devtools/protocol/target_handler.cc",
+        "extensions/browser/api/declarative_net_request/ruleset_matcher_base.cc",
         "extensions/browser/api/messaging/message_service.cc",
         "extensions/browser/api/messaging/message_port.h",
         "extensions/common/api/messaging/messaging_endpoint.h",

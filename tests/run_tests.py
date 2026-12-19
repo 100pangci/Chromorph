@@ -329,6 +329,8 @@ def test_host_integration_contract() -> tuple[bool, str]:
         str(host_root / "ContentScriptBundle.java"),
         str(host_root / "ContentScriptPlan.java"),
         str(host_root / "ExtensionTabPlacement.java"),
+        str(host_root.parent / "dnr" / "DnrTargetSessions.java"),
+        str(REPO_ROOT / "tests" / "DnrTargetSessionsTest.java"),
         str(host_root.parent / "ipc" / "Json.java"),
         str(host_root / "NavigationMirror.java"),
         str(host_root / "NativePageSemantics.java"),

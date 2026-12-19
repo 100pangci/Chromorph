@@ -31,6 +31,7 @@ public final class HostIntegrationContractTest {
         scriptTransfer();
         scriptPhases();
         extensionTabPlacement();
+        org.cem.loader.dnr.DnrTargetSessionsTest.run();
         frameTreeIdentity();
         navigationMirrorIdentity();
         navigationMirrorPendingCorrelation();
