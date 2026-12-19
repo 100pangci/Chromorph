@@ -11,6 +11,7 @@ import argparse
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import math
 from pathlib import Path
 import secrets
 import subprocess
@@ -69,10 +70,11 @@ def check_trace(value):
         raise cd.ProbeError('world boundary failed')
     early = order.index('isolated-start') < order.index('page-first')
     start, page, dom, load = value['clock']
-    if (early != value['pageSawStart'] or any(x is None or x < 0 for x in value['clock'])
+    if (early != value['pageSawStart'] or any(type(x) not in (int, float)
+            or not math.isfinite(x) or x < 0 for x in value['clock'])
             or not page <= dom <= load or (early and start > page) or (not early and page > start)):
         raise cd.ProbeError('page, clock and extension disagree on order')
-    return early
+    return early and start < page
 
 
 @contextmanager

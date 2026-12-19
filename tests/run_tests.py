@@ -109,6 +109,7 @@ def need_closure_inputs() -> str | None:
 
 
 TESTS = [
+    ("tests/test_phase9_timing.py", [], None),
     ("tests/test_release.py", [], None),
     ("tests/test_isolated_builder.py", [], None),
     ("tests/test_public_fetch.py", [], None),

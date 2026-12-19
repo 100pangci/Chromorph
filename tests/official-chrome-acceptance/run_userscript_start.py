@@ -38,9 +38,10 @@ READ = """(() => {
 
 
 def check(row):
-    if (not all(isinstance(row.get(k), (float, int)) and math.isfinite(row[k]) and row[k] >= 0
+    if (not all(type(row.get(k)) in (float, int) and math.isfinite(row[k]) and row[k] >= 0
                 for k in ('start', 'page', 'dom', 'load'))
-            or row['runs'] != 1 or row['leaked']
+            or any(type(row.get(k)) is not bool for k in ('saw', 'leaked', 'root'))
+            or type(row.get('runs')) is not int or row['runs'] != 1 or row['leaked']
             or row['state'] not in ('loading', 'interactive', 'complete')
             or not row['page'] <= row['dom'] <= row['load']
             or (row['root'] and ((row['saw'] and row['start'] > row['page'])
