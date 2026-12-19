@@ -131,6 +131,15 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
     /** The engine session whose page-navigation event is subscribed. */
     private static volatile IpcPeer sPageEventPeer;
 
+    public static synchronized void onEngineDetached(IpcPeer peer) {
+        if (sPageEventPeer == peer) sPageEventPeer = null;
+        ExtensionsTabPage.onPeerRetired(peer);
+    }
+
+    private static boolean currentEvent(IpcPeer peer) {
+        return peer == sPageEventPeer && peer == HostAttachment.peer();
+    }
+
     /**
      * Subscribes the attached host session to the management page's committed
      * route events.
@@ -151,11 +160,14 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
         }
         try {
             peer.subscribe(CapabilityIds.EVENT_EXTENSION_PROMPT,
-                    (event, data) -> ExtensionPackageInstaller.prompt(peer, data));
+                    (event, data) -> {
+                        if (currentEvent(peer)) ExtensionPackageInstaller.prompt(peer, data);
+                    });
             peer.subscribe(CapabilityIds.EVENT_EXTENSIONS_PAGE_NAVIGATION,
                     new IpcPeer.EventListener() {
                         @Override
                         public void onEvent(String event, Map<String, Object> data) {
+                            if (!currentEvent(peer)) return;
                             Object pageId = data.get("popup_id");
                             Object url = data.get("url");
                             if (pageId instanceof String && url instanceof String) {
@@ -166,7 +178,7 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                                 // degrades to -1 and is handled as unmapped.
                                 boolean sameDocument =
                                         Boolean.TRUE.equals(data.get("same_document"));
-                                ExtensionsTabGraft.onRuntimePageNavigation(
+                                ExtensionsTabGraft.onRuntimePageNavigation(peer,
                                         (String) pageId, (String) url,
                                         intValue(data.get("entry_id"), -1),
                                         intValue(data.get("entry_index"), -1),
@@ -181,7 +193,7 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                                 // never double-counts a commit it already
                                 // learned from an interaction response.
                                 Object generation = data.get("document_generation");
-                                RemotePageBridge.onRuntimeNavigation(
+                                RemotePageBridge.onRuntimeNavigation(peer,
                                         (String) pageId, sameDocument,
                                         generation instanceof Number
                                                 ? ((Number) generation).longValue()
@@ -220,7 +232,7 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                     new IpcPeer.EventListener() {
                         @Override
                         public void onEvent(String event, Map<String, Object> data) {
-                            RemotePageBridge.onRuntimeInteraction(data);
+                            if (currentEvent(peer)) RemotePageBridge.onRuntimeInteraction(peer, data);
                         }
                     });
             Log.i(TAG, "CEM page interaction subscribed: session="
@@ -831,14 +843,14 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
     public void openPopup(@NonNull final String id,
                           @NonNull final PopupCallback callback) {
         final AtomicBoolean delivered = new AtomicBoolean(false);
+        final IpcPeer peer = HostAttachment.peer();
         POPUP_EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
                 Popup popup = null;
                 String error = null;
                 try {
-                    IpcPeer peer = HostAttachment.peer();
-                    if (peer == null) {
+                    if (peer == null || peer != HostAttachment.peer()) {
                         error = "engine not attached";
                     } else {
                         Map<String, Object> params = new LinkedHashMap<>();
@@ -874,6 +886,10 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                     @Override
                     public void run() {
                         if (delivered.compareAndSet(false, true)) {
+                            if (peer != HostAttachment.peer()) {
+                                callback.onResult(null, "engine session retired");
+                                return;
+                            }
                             callback.onResult(result, failure);
                         }
                     }
@@ -913,6 +929,7 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
     public void popupState(@NonNull final String popupId,
                            @NonNull final PopupStateCallback callback) {
         final AtomicBoolean delivered = new AtomicBoolean(false);
+        final IpcPeer peer = HostAttachment.peer();
         POPUP_EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
@@ -922,8 +939,7 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                 int height = 25;
                 String error = null;
                 try {
-                    IpcPeer peer = HostAttachment.peer();
-                    if (peer == null) {
+                    if (peer == null || peer != HostAttachment.peer()) {
                         error = "engine not attached";
                     } else {
                         Map<String, Object> params = new LinkedHashMap<>();
@@ -954,6 +970,10 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                     @Override
                     public void run() {
                         if (delivered.compareAndSet(false, true)) {
+                            if (peer != HostAttachment.peer()) {
+                                callback.onResult(false, true, 0, 0, "engine session retired");
+                                return;
+                            }
                             callback.onResult(loadedResult, closedResult,
                                     widthResult, heightResult, failure);
                         }
@@ -971,17 +991,17 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
         final AtomicBoolean delivered = new AtomicBoolean(false);
         final Map<String, Object> request = new LinkedHashMap<>(op);
         request.put("popup_id", pageId);
+        final IpcPeer owner = HostAttachment.peer();
         INTERACTION_EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
                 Map<String, Object> result = null;
                 String error = null;
                 try {
-                    IpcPeer peer = HostAttachment.peer();
-                    if (peer == null) {
+                    if (owner == null || owner != HostAttachment.peer()) {
                         error = "engine not attached";
                     } else {
-                        Map<String, Object> response = peer.requestBlocking(
+                        Map<String, Object> response = owner.requestBlocking(
                                 capability, request, INTERACTION_TIMEOUT_MS);
                         if (Boolean.FALSE.equals(response.get("ok"))) {
                             Object value = response.get("detail");
@@ -1001,6 +1021,10 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                     @Override
                     public void run() {
                         if (delivered.compareAndSet(false, true)) {
+                            if (owner != HostAttachment.peer()) {
+                                callback.onResult(null, "engine session retired");
+                                return;
+                            }
                             callback.onResult(success, failure);
                         }
                     }
@@ -1011,12 +1035,12 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
 
     @Override
     public void closePopup(@NonNull final String popupId) {
+        final IpcPeer peer = HostAttachment.peer();
         POPUP_EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
                 try {
-                    IpcPeer peer = HostAttachment.peer();
-                    if (peer == null) {
+                    if (peer == null || peer != HostAttachment.peer()) {
                         return;
                     }
                     Map<String, Object> params = new LinkedHashMap<>();
@@ -1109,14 +1133,14 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
         // inside the engine only understands chrome://extensions.
         final String requestedUrl = ExtensionsUrl.toRuntimeUrl(pageUrl);
         final AtomicBoolean delivered = new AtomicBoolean(false);
+        final IpcPeer peer = HostAttachment.peer();
         POPUP_EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
                 Page page = null;
                 String error = null;
                 try {
-                    IpcPeer peer = HostAttachment.peer();
-                    if (peer == null) {
+                    if (peer == null || peer != HostAttachment.peer()) {
                         error = "engine not attached";
                     } else {
                         Map<String, Object> params = new LinkedHashMap<>();
@@ -1152,6 +1176,10 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                     @Override
                     public void run() {
                         if (delivered.compareAndSet(false, true)) {
+                            if (peer != HostAttachment.peer()) {
+                                callback.onResult(null, "engine session retired");
+                                return;
+                            }
                             callback.onResult(result, failure);
                         }
                     }
@@ -1168,14 +1196,14 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                              @NonNull final PageCallback callback) {
         final String requestedUrl = ExtensionsUrl.toRuntimeUrl(pageUrl);
         final AtomicBoolean delivered = new AtomicBoolean(false);
+        final IpcPeer peer = HostAttachment.peer();
         POPUP_EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
                 Page page = null;
                 String error = null;
                 try {
-                    IpcPeer peer = HostAttachment.peer();
-                    if (peer == null) {
+                    if (peer == null || peer != HostAttachment.peer()) {
                         error = "engine not attached";
                     } else {
                         Map<String, Object> params = new LinkedHashMap<>();
@@ -1210,6 +1238,10 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                     @Override
                     public void run() {
                         if (delivered.compareAndSet(false, true)) {
+                            if (peer != HostAttachment.peer()) {
+                                callback.onResult(null, "engine session retired");
+                                return;
+                            }
                             callback.onResult(result, failure);
                         }
                     }
@@ -1220,12 +1252,12 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
 
     @Override
     public void closePage(@NonNull final String pageId) {
+        final IpcPeer peer = HostAttachment.peer();
         POPUP_EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
                 try {
-                    IpcPeer peer = HostAttachment.peer();
-                    if (peer == null) {
+                    if (peer == null || peer != HostAttachment.peer()) {
                         return;
                     }
                     Map<String, Object> params = new LinkedHashMap<>();
@@ -1244,14 +1276,14 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
     public void reloadPage(@NonNull final String pageId,
                            @NonNull final PageCallback callback) {
         final AtomicBoolean delivered = new AtomicBoolean(false);
+        final IpcPeer peer = HostAttachment.peer();
         POPUP_EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
                 Page page = null;
                 String error = null;
                 try {
-                    IpcPeer peer = HostAttachment.peer();
-                    if (peer == null) {
+                    if (peer == null || peer != HostAttachment.peer()) {
                         error = "engine not attached";
                     } else {
                         Map<String, Object> params = new LinkedHashMap<>();
@@ -1278,6 +1310,10 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                     @Override
                     public void run() {
                         if (delivered.compareAndSet(false, true)) {
+                            if (peer != HostAttachment.peer()) {
+                                callback.onResult(null, "engine session retired");
+                                return;
+                            }
                             callback.onResult(result, failure);
                         }
                     }
@@ -1290,6 +1326,7 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
     public void pageState(@NonNull final String pageId,
                           @NonNull final PageStateCallback callback) {
         final AtomicBoolean delivered = new AtomicBoolean(false);
+        final IpcPeer peer = HostAttachment.peer();
         POPUP_EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
@@ -1298,8 +1335,7 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                 String title = "";
                 String error = null;
                 try {
-                    IpcPeer peer = HostAttachment.peer();
-                    if (peer == null) {
+                    if (peer == null || peer != HostAttachment.peer()) {
                         error = "engine not attached";
                     } else {
                         Map<String, Object> params = new LinkedHashMap<>();
@@ -1330,6 +1366,10 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                     @Override
                     public void run() {
                         if (delivered.compareAndSet(false, true)) {
+                            if (peer != HostAttachment.peer()) {
+                                callback.onResult(false, true, "", "engine session retired");
+                                return;
+                            }
                             callback.onResult(loadedResult, closedResult,
                                     titleResult, failure);
                         }

@@ -90,6 +90,10 @@ public final class DnrFetchExecutor {
     private static volatile boolean sStarted;
     private static volatile CdpClient sClient;
 
+    public static void onEngineDetached(IpcPeer peer) {
+        if (sPeer == peer) sPeer = null;
+    }
+
     /** Starts the executor once the engine session and CDP socket both exist. */
     public static void onEngineAttached(final IpcPeer peer) {
         sPeer = peer;

@@ -4,7 +4,6 @@
 package org.cem.loader.host;
 
 import android.content.Context;
-import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.util.Log;
@@ -14,14 +13,13 @@ import org.cem.loader.annotations.Nullable;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 /**
  * Builds a {@link HostInterfaceManifest} from the host's own dex files.
@@ -140,17 +138,10 @@ public final class HostInterfaceResolver {
     }
 
     private final Context context;
-    private volatile HostInterfaceManifest manifest;
 
     public HostInterfaceResolver(@NonNull Context context) {
         this.context = context.getApplicationContext() != null
                 ? context.getApplicationContext() : context;
-    }
-
-    /** The last successful manifest, or null before the first resolution. */
-    @Nullable
-    public HostInterfaceManifest manifest() {
-        return manifest;
     }
 
     /**
@@ -167,14 +158,20 @@ public final class HostInterfaceResolver {
         List<HostDex> dexes = new ArrayList<>();
         List<String> sources = new ArrayList<>();
         for (File apk : apks) {
-            List<HostDex> fromApk = HostDex.openAll(apk);
+            List<HostDex> fromApk;
+            try {
+                fromApk = HostArtifactScan.readDexes(apk);
+            } catch (IOException | RuntimeException missing) {
+                // Keep independent capabilities available, but no JNI decision
+                // can be unique while any code-bearing split is unaccounted for.
+                Log.w(TAG, "CEM incomplete DEX scan: " + apk.getName());
+                dexes.clear();
+                sources.clear();
+                break;
+            }
             if (!fromApk.isEmpty()) {
                 dexes.addAll(fromApk);
                 sources.add(apk.getAbsolutePath());
-            } else {
-                // A split with no dex (config splits) is fine; a base without
-                // one is a hard failure, recorded below as zero sources.
-                Log.d(TAG, "CEM host dex unreadable (skipped): " + apk.getName());
             }
         }
 
@@ -183,66 +180,34 @@ public final class HostInterfaceResolver {
             results.put(spec.id, resolveOne(spec, dexes));
         }
         Digests digests = apkDigests(apks);
-        HostInterfaceManifest built = new HostInterfaceManifest(
-                packageName(), versionName(), versionCode(), primaryAbi(),
+        String abi = primaryAbi();
+        return new HostInterfaceManifest(
+                packageName(), versionName(), versionCode(), abi,
                 digests.byApk, apks.size(), digests.failures, sources, results,
-                hostBuildId());
-        manifest = built;
-        return built;
+                HostArtifactScan.buildId(apks, abi));
     }
 
     private Resolved resolveOne(InterfaceSpec spec, List<HostDex> dexes) {
-        // The proxy declaration and the caller bytecode live in different
-        // splits in real installs: Chrome 158 declares LJ/N; in
-        // base.apk/classes.dex and the only caller,
-        // WebContentsImpl.isIncognito, in split_chrome.apk/classes.dex.
-        // Requiring one dex to hold both would never resolve on this host.
-        boolean declared = false;
-        for (HostDex dex : dexes) {
-            if (declaresMux(dex, spec)) {
-                declared = true;
-                break;
-            }
-        }
-        if (!declared) {
+        final int number;
+        try {
+            number = HostArtifactScan.muxSwitch(dexes, spec.callerDescriptor,
+                    spec.callerMethod, spec.callerSignature, spec.mux, spec.descriptor);
+        } catch (RuntimeException malformed) {
             return new Resolved(spec.id, spec.mux, spec.descriptor, -1,
-                    "J/N does not declare " + spec.mux + spec.descriptor
-                            + "; refusing to guess", false);
+                    "caller/mux bytecode unreadable", false);
         }
-        for (HostDex dex : dexes) {
-            int switchNumber = dex.findMuxSwitch(spec.callerDescriptor, spec.callerMethod,
-                    spec.callerSignature, spec.mux, spec.descriptor);
-            if (switchNumber == HostDex.AMBIGUOUS) {
-                return new Resolved(spec.id, spec.mux, spec.descriptor, -1,
-                        "multiple caller overloads/mux sites disagree; "
-                                + "candidate is ambiguous", false, true);
-            }
-            if (switchNumber >= 0) {
-                return new Resolved(spec.id, spec.mux, spec.descriptor, switchNumber,
-                        "const #int " + switchNumber + " before invoke-static "
-                                + spec.mux + " in " + spec.callerMethod
-                                + spec.callerSignature,
-                        true);
-            }
+        if (number == HostDex.AMBIGUOUS) {
+            return new Resolved(spec.id, spec.mux, spec.descriptor, -1,
+                    "ambiguous caller or native mux declaration across installed DEX", false, true);
         }
-        return new Resolved(spec.id, spec.mux, spec.descriptor, -1,
-                "caller/mux pattern not found; refusing to guess", false);
-    }
-
-    /**
-     * True when this dex's J/N proxy declares the mux name with the expected
-     * descriptor. A name match on a different signature would make
-     * GetStaticMethodID fail at call time; rejecting it here keeps the
-     * manifest honest.
-     */
-    private boolean declaresMux(HostDex dex, InterfaceSpec spec) {
-        List<String[]> jnMethods = dex.methodsOf("LJ/N;");
-        for (String[] method : jnMethods) {
-            if (spec.mux.equals(method[0]) && spec.descriptor.equals(method[1])) {
-                return true;
-            }
+        if (number < 0) {
+            return new Resolved(spec.id, spec.mux, spec.descriptor, -1,
+                    "native declaration or caller/mux pattern not found", false);
         }
-        return false;
+        return new Resolved(spec.id, spec.mux, spec.descriptor, number,
+                "const #int " + number + " before invoke-static "
+                        + spec.mux + " in " + spec.callerMethod + spec.callerSignature,
+                true);
     }
 
     /**
@@ -341,51 +306,6 @@ public final class HostInterfaceResolver {
      */
     @Nullable
     public String hostBuildId() {
-        try {
-            ApplicationInfo info = context.getPackageManager()
-                    .getApplicationInfo(context.getPackageName(), 0);
-            List<File> apks = new ArrayList<>();
-            if (info.sourceDir != null) {
-                apks.add(new File(info.sourceDir));
-            }
-            if (info.splitSourceDirs != null) {
-                for (String split : info.splitSourceDirs) {
-                    if (split != null) {
-                        apks.add(new File(split));
-                    }
-                }
-            }
-            for (File apk : apks) {
-                String id = buildIdFromApk(apk);
-                if (id != null) {
-                    return id;
-                }
-            }
-        } catch (Exception e) {
-            Log.w(TAG, "CEM cannot read host build id", e);
-        }
-        return null;
-    }
-
-    @Nullable
-    private static String buildIdFromApk(@NonNull File apk) {
-        try (ZipFile zip = new ZipFile(apk)) {
-            java.util.Enumeration<? extends ZipEntry> entries = zip.entries();
-            while (entries.hasMoreElements()) {
-                ZipEntry entry = entries.nextElement();
-                String name = entry.getName();
-                if (!name.startsWith("lib/") || !name.endsWith("/libchrome.so")) {
-                    continue;
-                }
-                try (InputStream in = zip.getInputStream(entry)) {
-                    byte[] head = new byte[64 * 1024];
-                    int read = in.read(head);
-                    return ElfNotes.buildId(head, read);
-                }
-            }
-        } catch (Exception e) {
-            Log.d(TAG, "CEM no build id from " + apk.getName() + ": " + e);
-        }
-        return null;
+        return HostArtifactScan.buildId(hostDexFiles(), primaryAbi());
     }
 }

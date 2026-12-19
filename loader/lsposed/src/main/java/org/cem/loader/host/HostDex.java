@@ -63,7 +63,7 @@ public final class HostDex {
      */
     public static final int AMBIGUOUS = -2;
 
-    private static final int MAX_DEX_SIZE = 512 * 1024 * 1024;
+    static final int MAX_DEX_SIZE = 512 * 1024 * 1024;
     private static final int MAX_STRINGS = 4_000_000;
     private static final int MAX_TYPES = 4_000_000;
     private static final int MAX_PROTOS = 4_000_000;
@@ -524,6 +524,15 @@ public final class HostDex {
             }
         }
         return out;
+    }
+
+    /** Count definitions even when a shadowing class has no relevant methods. */
+    int classDefinitionCount(String descriptor) {
+        int count = 0;
+        for (int idx : classDefsClassIdx) {
+            if (descriptor.equals(typeName(idx))) count++;
+        }
+        return count;
     }
 
     /** Index of the first method entry whose class index maps to this type. */

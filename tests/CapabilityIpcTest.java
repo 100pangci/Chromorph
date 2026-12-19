@@ -243,8 +243,20 @@ public final class CapabilityIpcTest {
     private static void sessionTests() {
         HostIdentity identity = completeIdentity("b1");
         HostSession session = new HostSession(identity, "engine-1", 1);
+        check(!session.owns(session.sessionId(), session.generation(), identity),
+                "created session cannot publish a peer");
         session.beginHandshake();
+        check(!session.owns(session.sessionId(), session.generation(), identity),
+                "pending handshake is not a live session");
         session.activate();
+        check(session.owns(session.sessionId(), session.generation(), identity),
+                "handshake owns its exact host and generation");
+        check(!session.owns("other", session.generation(), identity),
+                "generation reuse by another engine process is rejected");
+        check(!session.owns(session.sessionId(), session.generation() + 1, identity),
+                "stale generation rejected");
+        check(!session.owns(session.sessionId(), session.generation(), completeIdentity("b2")),
+                "new host artifact cannot inherit an authenticated peer");
         eq(HostSession.State.ACTIVE, session.state(), "session active");
         check(session.compatibleWith(identity, "engine-1", 1), "session compatible");
         check(!session.compatibleWith(identity, "engine-2", 1), "session rejects other engine");
@@ -252,6 +264,7 @@ public final class CapabilityIpcTest {
                 "session rejects other host artifact");
         long gen = session.invalidate("host updated");
         eq(1L, gen, "invalidate advances generation");
+        check(!session.owns(session.sessionId(), gen, identity), "invalidated peer never revives");
         eq(HostSession.State.INVALIDATED, session.state(), "session invalidated");
         check(!session.compatibleWith(identity, "engine-1", 1),
                 "invalidated session not compatible");

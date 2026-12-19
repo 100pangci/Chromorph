@@ -21,6 +21,8 @@ import android.view.accessibility.AccessibilityNodeProvider;
 
 import org.cem.loader.annotations.NonNull;
 import org.cem.loader.annotations.Nullable;
+import org.cem.loader.engine.HostAttachment;
+import org.cem.loader.ipc.IpcPeer;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -53,6 +55,7 @@ final class RemotePageBridge {
     private final View mHostView;
     private final @Nullable Activity mActivity;
     private final String mPageId;
+    private final IpcPeer mOwner;
     private final String mCapability;
     private final RemotePageChannel mChannel;
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
@@ -78,8 +81,9 @@ final class RemotePageBridge {
         mHostView = hostView;
         mActivity = activity != null ? activity : activityFrom(hostView.getContext());
         mPageId = pageId;
+        mOwner = HostAttachment.peer();
         mCapability = capability;
-        mChannel = new RemotePageChannel(source, capability, pageId);
+        mChannel = new RemotePageChannel(source, capability, pageId, mOwner);
         mInputMethodManager = (InputMethodManager) hostView.getContext()
                 .getSystemService(Context.INPUT_METHOD_SERVICE);
         // A Surface-backed page has no child views of its own; without an
@@ -339,7 +343,7 @@ final class RemotePageBridge {
         mMainHandler.post(new Runnable() {
             @Override
             public void run() {
-                if (!mDisposed) {
+                if (!mDisposed && mOwner != null && mOwner == HostAttachment.peer()) {
                     handleInteraction(copy);
                 }
             }
@@ -353,7 +357,7 @@ final class RemotePageBridge {
         mMainHandler.post(new Runnable() {
             @Override
             public void run() {
-                if (!mDisposed) {
+                if (!mDisposed && mOwner != null && mOwner == HostAttachment.peer()) {
                     handleDocumentChanged(generation);
                 }
             }
@@ -792,24 +796,24 @@ final class RemotePageBridge {
     // ------------------------------------------------------------------
 
     /** Called from the IPC reader thread for every page interaction event. */
-    static void onRuntimeInteraction(@NonNull Map<String, Object> data) {
+    static void onRuntimeInteraction(IpcPeer peer, @NonNull Map<String, Object> data) {
         Object pageId = data.get("popup_id");
         if (!(pageId instanceof String) || ((String) pageId).isEmpty()) {
             return;
         }
         for (RemotePageBridge bridge : BRIDGES) {
-            bridge.maybeInteraction((String) pageId, data);
+            if (bridge.mOwner == peer) bridge.maybeInteraction((String) pageId, data);
         }
     }
 
     /** Called from the IPC reader thread for committed page navigations. */
-    static void onRuntimeNavigation(@NonNull String pageId, boolean sameDocument,
+    static void onRuntimeNavigation(IpcPeer peer, @NonNull String pageId, boolean sameDocument,
                                     long documentGeneration) {
         if (sameDocument) {
             return;
         }
         for (RemotePageBridge bridge : BRIDGES) {
-            bridge.maybeDocumentChanged(pageId, documentGeneration);
+            if (bridge.mOwner == peer) bridge.maybeDocumentChanged(pageId, documentGeneration);
         }
     }
 

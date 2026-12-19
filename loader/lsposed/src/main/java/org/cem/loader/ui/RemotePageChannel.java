@@ -9,6 +9,8 @@ import android.util.Log;
 
 import org.cem.loader.annotations.NonNull;
 import org.cem.loader.annotations.Nullable;
+import org.cem.loader.engine.HostAttachment;
+import org.cem.loader.ipc.IpcPeer;
 
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
@@ -55,6 +57,7 @@ final class RemotePageChannel {
     private final ExtensionsDataSource mSource;
     private final String mCapability;
     private final String mPageId;
+    private final IpcPeer mOwner;
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final ArrayDeque<Pending> mQueue = new ArrayDeque<>();
     private boolean mDraining;
@@ -68,7 +71,8 @@ final class RemotePageChannel {
     };
 
     RemotePageChannel(@NonNull ExtensionsDataSource source, @NonNull String capability,
-                      @NonNull String pageId) {
+                      @NonNull String pageId, IpcPeer owner) {
+        mOwner = owner;
         mSource = source;
         mCapability = capability;
         mPageId = pageId;
@@ -185,7 +189,7 @@ final class RemotePageChannel {
         Pending coalesced = null;
         Pending dropped = null;
         synchronized (this) {
-            if (mDisposed) {
+            if (mDisposed || mOwner == null || mOwner != HostAttachment.peer()) {
                 failure = "remote page closed";
             } else {
                 if (isComposingUpdate(op)) {
@@ -243,10 +247,20 @@ final class RemotePageChannel {
                 return;
             }
         }
+        if (mOwner == null || mOwner != HostAttachment.peer()) {
+            dispose();
+            fail("engine session changed", next.callback);
+            return;
+        }
         mSource.remotePageRequest(mCapability, mPageId, next.op,
                 new ExtensionsDataSource.RemotePageCallback() {
                     @Override
                     public void onResult(Map<String, Object> result, String error) {
+                        if (mOwner != HostAttachment.peer()) {
+                            dispose();
+                            fail("engine session changed", next.callback);
+                            return;
+                        }
                         next.callback.onResult(result, error);
                         // The next request starts on a fresh main-loop turn so
                         // a synchronous callback cannot recurse the queue.

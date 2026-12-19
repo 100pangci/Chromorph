@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -65,6 +66,32 @@ public final class HostPageBridge {
     private static final long POLL_INTERVAL_MS = 750;
     private static final long AUTH_REFRESH_MS = 15_000;
 
+    /** Authorization results, retries and in-flight work belong to one peer only. */
+    private static final class PageSession {
+        final IpcPeer peer;
+        final String id;
+        final long generation;
+        // Bind the injected object to this attachment without retaining its peer.
+        final Object attachment = new Object();
+        final AtomicBoolean refreshing = new AtomicBoolean();
+        volatile long expiresAt;
+        volatile List<Map<String, Object>> extensions = Collections.emptyList();
+        volatile String lastReport = "";
+        volatile String lastForward = "";
+
+        PageSession(IpcPeer peer) {
+            this.peer = peer;
+            id = peer.sessionId();
+            generation = peer.generation();
+        }
+
+        boolean owns(HostTabContext document) {
+            return this == sSession && document.hasRuntimeSession()
+                    && document.runtimeSessionId.equals(id)
+                    && document.runtimeSessionGeneration == generation;
+        }
+    }
+
     /**
      * One authorized page: the document this object represents.
      *
@@ -75,47 +102,19 @@ public final class HostPageBridge {
      * fails closed even when the origin and the URL stay the same.
      */
     public static final class PageInterface {
-        /**
-         * One completed engine round trip together with the identity it was
-         * produced for. Delivery re-checks that identity, so an answer that
-         * arrives after a reload, a session reconnect, a navigation away or an
-         * extension disable is refused instead of being handed to a document
-         * that never asked for it.
-         */
-        private static final class Stored {
-            final String response;
-            final HostTabContext document;
-            final String origin;
-            final String extensionId;
-
-            Stored(String response, HostTabContext document, String origin,
-                   String extensionId) {
-                this.response = response;
-                this.document = document;
-                this.origin = origin;
-                this.extensionId = extensionId;
-            }
-        }
-
+        private final Object attachment;
         private final HostTabContext document;
-        private final long profileId;
-        private final int hostTabId;
-        private final long logicalId;
-        private final long tabGeneration;
         private final String origin;
         private final String extensionId;
-        private final Map<String, Stored> results =
-                Collections.synchronizedMap(new LinkedHashMap<String, Stored>());
+        // The result map never leaves this one document and attachment.
+        private final Map<String, String> results =
+                Collections.synchronizedMap(new LinkedHashMap<>());
         private final AtomicLong ids = new AtomicLong();
 
-        PageInterface(HostTabContext document, long profileId, int hostTabId,
-                      long logicalId, long tabGeneration, String origin,
-                      String extensionId) {
+        private PageInterface(PageSession session, HostTabContext document,
+                              String origin, String extensionId) {
+            this.attachment = session.attachment;
             this.document = document;
-            this.profileId = profileId;
-            this.hostTabId = hostTabId;
-            this.logicalId = logicalId;
-            this.tabGeneration = tabGeneration;
             this.origin = origin;
             this.extensionId = extensionId;
         }
@@ -123,10 +122,11 @@ public final class HostPageBridge {
         /** Returns a small identity receipt; proves the interface is live. */
         @JavascriptInterface
         public String hello() {
+            if (!authorized(sSession)) return error("document", "inactive page");
             Map<String, Object> reply = new LinkedHashMap<>();
             reply.put("ok", true);
             reply.put("origin", origin);
-            reply.put("tabId", hostTabId);
+            reply.put("tabId", document.hostTabId);
             reply.put("extension", extensionId);
             reply.put("protocol", 1);
             return Json.write(reply);
@@ -155,45 +155,31 @@ public final class HostPageBridge {
             if (!(parsed instanceof Map)) {
                 return error("payload json", "payload must be a JSON object");
             }
-            HostTabBridge.TabView current = currentTab();
-            if (current == null) {
-                return error("origin", "the tab is no longer live");
-            }
-            HostTabContext currentContext = current.context();
-            if (!document.authorizesDocument(currentContext)) {
-                // The interface object itself does not carry which document is
-                // asking; the tab's committed document generation does. A call
-                // from a replaced document, a reconnected engine session or an
-                // unidentified generation is refused until the poll injects
-                // the interface again for the new one.
-                return error("document",
-                        "the document that owns this interface is no longer current");
-            }
-            String currentOrigin = currentContext.origin();
-            if (!origin.equals(currentOrigin)) {
-                return error("origin", "the document origin is no longer authorized");
-            }
-            if (!extensionId.equals(extensionForOrigin(origin))) {
-                return error("extension",
-                        "no enabled extension authorizes this origin any more");
+            PageSession session = sSession;
+            if (!authorized(session)) {
+                return error("document", "inactive page or extension authorization");
             }
             String requestId = Long.toString(ids.incrementAndGet());
-            results.put(requestId, new Stored(pending(), document, origin, extensionId));
-            trimResults();
-            final String id = requestId;
+            synchronized (results) {
+                results.put(requestId, pending());
+                trimResults();
+            }
             HostPageBridge.SENDER.execute(() -> {
+                // The previous request can spend seconds waiting on a worker.
+                // Never take the payload to a replacement peer or document.
+                if (!results.containsKey(requestId)) return;
                 String response;
                 try {
-                    response = HostPageBridge.forward(extensionId, payloadJson);
+                    response = HostPageBridge.forward(session, this, payloadJson);
                 } catch (Throwable t) {
                     response = error("engine", String.valueOf(t));
                 }
-                Stored previous = results.get(id);
-                if (previous == null) {
-                    return; // revoked while the engine round trip ran
+                if (!authorized(session)) {
+                    results.remove(requestId);
+                    return;
                 }
-                results.put(id, new Stored(response, previous.document,
-                        previous.origin, previous.extensionId));
+                // A revoked or evicted request must never be put back.
+                results.replace(requestId, pending(), response);
             });
             Map<String, Object> reply = new LinkedHashMap<>();
             reply.put("ok", true);
@@ -211,18 +197,12 @@ public final class HostPageBridge {
          */
         @JavascriptInterface
         public String poll(String requestId) {
-            Stored stored = requestId == null ? null : results.get(requestId);
+            String stored = requestId == null ? null : results.get(requestId);
             if (stored == null) {
                 return error("unknown request", "no such request id");
             }
-            HostTabBridge.TabView current = currentTab();
-            HostTabContext currentContext = current == null ? null : current.context();
-            if (stored.document.authorizesDocument(currentContext)) {
-                String currentOrigin = currentContext.origin();
-                if (stored.origin.equals(currentOrigin)
-                        && stored.extensionId.equals(extensionForOrigin(stored.origin))) {
-                    return stored.response;
-                }
+            if (authorized(sSession)) {
+                return stored;
             }
             results.remove(requestId);
             return error("document",
@@ -232,21 +212,28 @@ public final class HostPageBridge {
         /** The page reports what it observed; recorded for acceptance evidence. */
         @JavascriptInterface
         public String report(String observation) {
-            Log.i(TAG, "CEM page observed: origin=" + origin + " tab=" + hostTabId
+            PageSession session = sSession;
+            if (!authorized(session)) return error("document", "inactive page");
+            Log.i(TAG, "CEM page observed: origin=" + origin + " tab=" + document.hostTabId
                     + " extension=" + extensionId + " " + observation);
-            sLastReport = origin + " " + observation;
+            session.lastReport = origin + " " + observation;
             return "{\"ok\":true}";
         }
 
-        private HostTabBridge.TabView currentTab() {
+        private boolean authorized(@Nullable PageSession session) {
+            if (session == null || session.attachment != attachment
+                    || !session.owns(document) || !session.peer.isActive()) return false;
             for (HostTabBridge.TabView view : HostTabBridge.snapshot()) {
-                if (view.hostTabId == hostTabId && view.profileId == profileId
-                        && view.logicalId == logicalId
-                        && view.generation == tabGeneration) {
-                    return view;
+                if (view.logicalId == document.logicalId
+                        && view.generation == document.tabGeneration) {
+                    HostTabContext current = view.context();
+                    return !view.incognito && document.authorizesDocument(current)
+                            && origin.equals(current.origin())
+                            && extensionId.equals(extensionForOrigin(session, origin))
+                            && session == sSession;
                 }
             }
-            return null;
+            return false;
         }
 
         private void trimResults() {
@@ -255,7 +242,6 @@ public final class HostPageBridge {
             }
             String first = results.keySet().iterator().next();
             results.remove(first);
-
         }
     }
 
@@ -309,14 +295,7 @@ public final class HostPageBridge {
 
     private static volatile boolean sInstalled;
     private static volatile boolean sPolling;
-    private static volatile IpcPeer sPeer;
-    private static volatile long sAuthRefreshedAt;
-    /** True while one authorization refresh is queued or running on SENDER. */
-    private static volatile boolean sAuthRefreshing;
-    private static volatile List<Map<String, Object>> sExtensions =
-            Collections.emptyList();
-    private static volatile String sLastReport = "";
-    private static volatile String sLastForward = "";
+    private static volatile PageSession sSession;
 
     private static Constructor<?> sInjectorCtor;
     private static Method sAddToOrigins;
@@ -326,19 +305,11 @@ public final class HostPageBridge {
     private static final class Injection {
         /** The one JavascriptInjectorImpl this process created for this WebContents. */
         final Object injector;
-        /** The document the current named object was created for. */
-        final HostTabContext document;
-        final String origin;
-        final String extensionId;
-        final Object interfaceObject;
+        /** Set only after Chromium accepts the named interface. */
+        @Nullable PageInterface page;
 
-        Injection(Object injector, HostTabContext document, String origin,
-                  String extensionId, Object interfaceObject) {
+        Injection(Object injector) {
             this.injector = injector;
-            this.document = document;
-            this.origin = origin;
-            this.extensionId = extensionId;
-            this.interfaceObject = interfaceObject;
         }
     }
 
@@ -425,21 +396,16 @@ public final class HostPageBridge {
 
     /** Called when the engine session becomes active. */
     public static void onEngineAttached(@NonNull IpcPeer peer) {
-        sPeer = peer;
-        sAuthRefreshedAt = 0L;
-        sAuthRefreshing = false;
-        refreshAuthorization();
+        PageSession session = new PageSession(peer);
+        sSession = session;
+        refreshAuthorization(session);
     }
 
     public static void onEngineDetached(String reason) {
-        // The injected object and its native JavascriptInjector belong to the
-        // page, not to the engine session, and the native constructor CHECKs
-        // that a WebContents has at most one injector. Keep the per-WebContents
-        // record across a session restart: a later session reuses the same
-        // injector instead of constructing a second one, which would abort the
-        // browser process. Sends made while the engine is detached answer
-        // "no active engine session" and are not queued.
-        sPeer = null;
+        // Invalidate all old interfaces. Retain the native injector, since
+        // Chromium CHECKs that a WebContents has at most one. A new attachment
+        // must install its own interface through the existing injector.
+        sSession = null;
         Log.i(TAG, "CEM page bridge detached from engine: " + reason);
     }
 
@@ -457,12 +423,14 @@ public final class HostPageBridge {
 
     @NonNull
     public static String lastReport() {
-        return sLastReport;
+        PageSession session = sSession;
+        return session == null ? "" : session.lastReport;
     }
 
     @NonNull
     public static String lastForward() {
-        return sLastForward;
+        PageSession session = sSession;
+        return session == null ? "" : session.lastForward;
     }
 
     private static void startPolling() {
@@ -490,19 +458,16 @@ public final class HostPageBridge {
         // IpcPeer here: isActive() takes the peer lock and a concurrent
         // blocking request (the authorization refresh) may hold it for
         // seconds, which is exactly how Chrome ANR'd once. Detach sets
-        // sPeer to null; an unexpectedly dead transport is reported by the
+        // sSession to null; an unexpectedly dead transport is reported by the
         // background forward path instead.
-        IpcPeer peer = sPeer;
-        if (peer == null) {
+        PageSession session = sSession;
+        if (session == null) {
             return;
         }
-        // No pre-stamp here: only a successful list refresh advances the
-        // cache. A cold browser can keep the engine's UI thread busy past the
-        // request timeout; pre-stamping on an attempt that failed would leave
-        // the authorization list empty for a whole refresh interval, and
-        // every navigation in it would silently miss the injection.
-        if (System.currentTimeMillis() - sAuthRefreshedAt > AUTH_REFRESH_MS) {
-            refreshAuthorization();
+        // Start the refresh ahead of expiry to avoid blocking regular sends
+        // for a poll interval. A delayed reply never extends an expired grant.
+        if (android.os.SystemClock.elapsedRealtime() + 2 * POLL_INTERVAL_MS >= session.expiresAt) {
+            refreshAuthorization(session);
         }
         List<HostTabBridge.TabView> tabs = HostTabBridge.snapshot();
         Set<InjectionKey> live = new HashSet<>();
@@ -519,30 +484,25 @@ public final class HostPageBridge {
             if (origin == null) {
                 continue;
             }
-            String extension = extensionForOrigin(origin);
+            String extension = extensionForOrigin(session, origin);
             if (extension == null) {
                 continue;
             }
             synchronized (LOCK) {
-                Injection existing = INJECTIONS.get(
+                HostTabContext document = tab.context();
+                if (!session.owns(document) || !document.hasIdentifiedDocument()) continue;
+                Injection injection = INJECTIONS.get(
                         new InjectionKey(tab.logicalId, tab.generation));
+                PageInterface existing = injection == null ? null : injection.page;
                 if (existing != null && existing.origin.equals(origin)
                         && existing.extensionId.equals(extension)
-                        && existing.document.sameDocumentAs(tab.context())) {
-                    continue;
-                }
-                if (existing != null && existing.origin.equals(origin)
-                        && existing.extensionId.equals(extension)
-                        && !tab.context().hasIdentifiedDocument()) {
-                    // The host cannot tell whether this is a new document. A
-                    // second interface for the same WebContents would abort
-                    // the browser (JavascriptInjectorImpl is per-WebContents),
-                    // and the existing interface already fails closed on
-                    // every call. Keep it instead of re-injecting forever.
+                        && existing.attachment == session.attachment
+                        && session.owns(existing.document)
+                        && existing.document.sameDocumentAs(document)) {
                     continue;
                 }
                 try {
-                    inject(tab, origin, extension);
+                    inject(session, tab, document, origin, extension);
                 } catch (Throwable t) {
                     Log.w(TAG, "CEM page bridge injection failed for " + origin + ": " + t);
                 }
@@ -564,7 +524,9 @@ public final class HostPageBridge {
      * inside Chromium so a frame from any other origin never receives the
      * object.
      */
-    private static void inject(@NonNull HostTabBridge.TabView tab, @NonNull String origin,
+    private static void inject(@NonNull PageSession session, @NonNull HostTabBridge.TabView tab,
+                               @NonNull HostTabContext document,
+                               @NonNull String origin,
                                @NonNull String extensionId) throws Exception {
         // One JavascriptInjectorImpl per WebContents, ever: the native Init
         // CHECKs that no injector exists yet. A second injection (new origin,
@@ -572,24 +534,28 @@ public final class HostPageBridge {
         // the injector created the first time and replaces the named object
         // through the same addInterface call.
         InjectionKey key = new InjectionKey(tab.logicalId, tab.generation);
-        Injection existing = INJECTIONS.get(key);
-        Object injector = existing != null
-                ? existing.injector
-                : sInjectorCtor.newInstance(tab.webContents);
         Object matcher = sMatcherCtor.newInstance();
         Object bad = sSetRules.invoke(matcher, List.of(origin));
         if (bad instanceof List && !((List<?>) bad).isEmpty()) {
             throw new IllegalStateException("origin matcher rejected " + origin + ": " + bad);
         }
-        HostTabContext document = tab.context();
-        Object iface = new PageInterface(document, tab.profileId, tab.hostTabId,
-                tab.logicalId, tab.generation, origin, extensionId);
-        sAddToOrigins.invoke(injector, iface, INTERFACE_NAME, matcher);
-        INJECTIONS.put(key, new Injection(injector, document, origin, extensionId, iface));
+        if (!session.owns(document) || !extensionId.equals(extensionForOrigin(session, origin))) {
+            return;
+        }
+        Injection injection = INJECTIONS.get(key);
+        boolean fresh = injection == null;
+        if (fresh) {
+            injection = new Injection(sInjectorCtor.newInstance(tab.webContents));
+            // Keep the singleton even if installing a named interface throws.
+            INJECTIONS.put(key, injection);
+        }
+        PageInterface iface = new PageInterface(session, document, origin, extensionId);
+        sAddToOrigins.invoke(injection.injector, iface, INTERFACE_NAME, matcher);
+        injection.page = iface;
         Log.i(TAG, "CEM page bridge injected as " + INTERFACE_NAME + " for " + origin
                 + " (extension " + extensionId + ", tab " + tab.hostTabId
                 + ", doc=" + document.documentGeneration
-                + (existing != null ? ", reused injector" : ", new injector") + ")");
+                + (fresh ? ", new injector" : ", reused injector") + ")");
     }
 
     /**
@@ -601,23 +567,24 @@ public final class HostPageBridge {
      * request id and this method polls the engine for the recorded answer.
      */
     @NonNull
-    private static String forward(@NonNull String extensionId, @NonNull String payloadJson) {
-        IpcPeer peer = sPeer;
-        if (peer == null || !peer.isActive()) {
-            return error("engine", "no active engine session");
-        }
+    private static String forward(@NonNull PageSession session, @NonNull PageInterface page,
+                                  @NonNull String payloadJson) {
+        IpcPeer peer = session.peer;
+        String extensionId = page.extensionId;
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("id", extensionId);
         params.put("message", payloadJson);
         params.put("timeout_ms", 15000);
         long started = System.currentTimeMillis();
         try {
+            if (!page.authorized(session)) return error("document", "inactive page");
             Map<String, Object> result = peer.requestBlocking(
                     "engine.runtime.message", params, 12_000);
             Object requestId = result.get("request_id");
             if (Boolean.TRUE.equals(result.get("ok")) && requestId instanceof String) {
-                result = awaitReply(peer, extensionId, (String) requestId, started);
+                result = awaitReply(session, page, (String) requestId, started);
             }
+            if (!page.authorized(session)) return error("document", "inactive page");
             Map<String, Object> reply = new LinkedHashMap<>();
             reply.put("state", "done");
             reply.put("ok", Boolean.TRUE.equals(result.get("ok"))
@@ -636,25 +603,28 @@ public final class HostPageBridge {
             if (result.get("detail") != null) {
                 reply.put("detail", result.get("detail"));
             }
-            sLastForward = "ok=" + reply.get("ok") + " extension=" + extensionId
+            session.lastForward = "ok=" + reply.get("ok") + " extension=" + extensionId
                     + " elapsed=" + reply.get("elapsed_ms");
-            Log.i(TAG, "CEM page bridge engine reply: " + Json.write(reply));
+            Log.i(TAG, "CEM page bridge engine reply: " + session.lastForward);
             return Json.write(reply);
         } catch (Throwable t) {
-            sLastForward = "failed:" + t;
+            session.lastForward = "failed:" + t;
             return error("engine", String.valueOf(t));
         }
     }
 
     /** Polls the engine for one recorded message answer, then cancels on timeout. */
     @NonNull
-    private static Map<String, Object> awaitReply(@NonNull IpcPeer peer,
-                                                  @NonNull String extensionId,
+    private static Map<String, Object> awaitReply(@NonNull PageSession session,
+                                                  @NonNull PageInterface page,
                                                   @NonNull String requestId,
                                                   long started) throws Exception {
+        IpcPeer peer = session.peer;
+        String extensionId = page.extensionId;
         long deadline = started + 16000;
         Map<String, Object> last = null;
         while (System.currentTimeMillis() < deadline) {
+            if (!page.authorized(session)) break;
             Map<String, Object> poll = new LinkedHashMap<>();
             poll.put("id", extensionId);
             poll.put("action", "result");
@@ -676,7 +646,9 @@ public final class HostPageBridge {
         cancel.put("action", "cancel");
         cancel.put("request_id", requestId);
         try {
-            peer.requestBlocking("engine.runtime.message", cancel, 4000);
+            if (session == sSession && peer.isActive()) {
+                peer.requestBlocking("engine.runtime.message", cancel, 4000);
+            }
         } catch (Throwable ignored) {
             // The timeout answer below is the authoritative result.
         }
@@ -690,14 +662,14 @@ public final class HostPageBridge {
     }
 
     /** Refreshes the enabled-extension host-permission view from the engine. */
-    private static void refreshAuthorization() {
-        IpcPeer peer = sPeer;
-        if (peer == null || sAuthRefreshing) {
+    private static void refreshAuthorization(PageSession session) {
+        if (session != sSession || !session.refreshing.compareAndSet(false, true)) {
             return;
         }
-        sAuthRefreshing = true;
         SENDER.execute(() -> {
             try {
+                IpcPeer peer = session.peer;
+                if (session != sSession || !peer.isActive()) return;
                 // A cold engine may still be finishing browser startup on its
                 // UI thread; the list request is short once it runs, but the
                 // queue behind startup can exceed a narrow timeout.
@@ -705,54 +677,60 @@ public final class HostPageBridge {
                         "engine.extension.list", new LinkedHashMap<>(), 10_000);
                 Object rows = result.get("extensions");
                 List<Map<String, Object>> parsed = new ArrayList<>();
-                if (rows instanceof List) {
-                    for (Object row : (List<?>) rows) {
-                        if (row instanceof Map) {
-                            @SuppressWarnings("unchecked")
-                            Map<String, Object> map = (Map<String, Object>) row;
-                            parsed.add(map);
-                        }
-                    }
+                if (!Boolean.TRUE.equals(result.get("ok")) || !(rows instanceof List)) {
+                    throw new IllegalStateException("extension list unavailable");
                 }
-                sExtensions = Collections.unmodifiableList(parsed);
-                sAuthRefreshedAt = System.currentTimeMillis();
+                for (Object row : (List<?>) rows) {
+                    if (!(row instanceof Map)) throw new IllegalStateException("invalid extension row");
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> map = (Map<String, Object>) row;
+                    parsed.add(map);
+                }
+                if (session != sSession || !peer.isActive()) return;
+                session.extensions = Collections.unmodifiableList(parsed);
+                session.expiresAt = android.os.SystemClock.elapsedRealtime() + AUTH_REFRESH_MS;
                 Log.i(TAG, "CEM page bridge authorization refreshed: "
                         + parsed.size() + " extension(s) visible");
             } catch (Throwable t) {
-                // Leave the cache stale so the next poll retries, but do not
-                // spin: one attempt every few seconds while the engine
-                // settles.
-                sAuthRefreshedAt = System.currentTimeMillis()
-                        - (AUTH_REFRESH_MS - 3000);
+                if (session != sSession) return;
+                session.extensions = Collections.emptyList();
+                session.expiresAt = android.os.SystemClock.elapsedRealtime() + 3000;
                 Log.w(TAG, "CEM page bridge cannot read engine extension list: " + t);
             } finally {
-                sAuthRefreshing = false;
+                session.refreshing.set(false);
             }
         });
     }
 
     /**
-     * Returns the first enabled extension whose granted host permissions cover
-     * {@code origin}, or null when none does.
+     * The page cannot select a recipient. Require one unambiguous enabled ID
+     * with granted host access, independent of registry order.
      */
     @Nullable
-    private static String extensionForOrigin(@NonNull String origin) {
-        for (Map<String, Object> extension : sExtensions) {
+    private static String extensionForOrigin(PageSession session, @NonNull String origin) {
+        if (session != sSession || android.os.SystemClock.elapsedRealtime() >= session.expiresAt) {
+            return null;
+        }
+        List<Map<String, Object>> grants = session.extensions;
+        String match = null;
+        for (Map<String, Object> extension : grants) {
             if (!Boolean.TRUE.equals(extension.get("enabled"))) {
                 continue;
             }
             Object id = extension.get("id");
             Object hosts = extension.get("host_permissions");
-            if (!(id instanceof String) || !(hosts instanceof List)) {
-                continue;
+            if (!(id instanceof String) || ((String) id).isEmpty() || !(hosts instanceof List)) {
+                return null;
             }
             for (Object pattern : (List<?>) hosts) {
                 if (pattern instanceof String && patternCoversOrigin((String) pattern, origin)) {
-                    return (String) id;
+                    if (match != null && !match.equals(id)) return null;
+                    match = (String) id;
+                    break;
                 }
             }
         }
-        return null;
+        return session == sSession && grants == session.extensions ? match : null;
     }
 
     /**

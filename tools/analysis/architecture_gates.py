@@ -358,9 +358,23 @@ def discovery_never_uses_unverified_candidate(g: Gates) -> None:
         problems.append("a historical signer cannot identify the installed APK")
     attachment = (LOADER_JAVA / "engine/HostAttachment.java").read_text(encoding="utf-8")
     for required in ("identity.complete() ? manifest : null", "app, verified, capabilityId",
-                     'new JniZeroProvider("jni-zero", verified'):
+                     'new JniZeroProvider("jni-zero", verified',
+                     "sBridge.peer() != failedPeer", "HostFingerprint.from(app, fingerprint.packageName)",
+                     "HostIdentityFactory.from(app, fresh, sManifest)", "!identity.matches(observed)",
+                     "session.owns(peer.sessionId(), peer.generation(), identity)"):
         if required not in attachment:
-            problems.append("live probe must use the verified host interface manifest")
+            problems.append("missing attachment or reconnect check: " + required)
+    resolver = (LOADER_JAVA / "host/HostInterfaceResolver.java").read_text(encoding="utf-8")
+    for method in ("readDexes", "muxSwitch", "buildId"):
+        if f"HostArtifactScan.{method}(" not in resolver:
+            problems.append("host discovery bypasses complete installed-set scan: " + method)
+    probe = (LOADER_JAVA / "nativebridge/HostNativeProbe.java").read_text(encoding="utf-8")
+    if ("return HostAttachment.manifest();" not in probe or "sIncognitoSwitch" in probe
+            or "HostProbeValues.nativePointer(" not in probe or "new HostInterfaceResolver(" in probe):
+        problems.append("native probes must share the attachment's verified manifest and accessor")
+    values = (LOADER_JAVA / "nativebridge/HostProbeValues.java").read_text(encoding="utf-8")
+    if 'getDeclaredMethod("getNativePointer")' not in values or 'getDeclaredFields(' in values:
+        problems.append("WebContents native handle requires the typed host accessor")
     g.check("host discovery never uses an unverified candidate", problems)
 
 

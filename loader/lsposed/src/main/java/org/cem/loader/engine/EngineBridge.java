@@ -54,7 +54,7 @@ public final class EngineBridge {
     public interface Listener {
         void onConnected(IpcPeer peer, HostIdentity identity, HostFingerprint fingerprint);
 
-        void onFailure(String reason);
+        void onFailure(IpcPeer failedPeer, String reason);
     }
 
     private final Context context;
@@ -68,7 +68,7 @@ public final class EngineBridge {
     private final DelegatingTransport transportRef = new DelegatingTransport();
     /** The raw Binder transport; needed for popup Surface/input transfers. */
     private volatile BinderIpcTransport binderTransport;
-    private IpcPeer peer;
+    private final IpcPeer peer;
     private boolean bound;
     /** The handshake completed and onConnected was delivered. */
     private boolean connected;
@@ -82,7 +82,7 @@ public final class EngineBridge {
         @Override
         public void onServiceConnected(ComponentName name, IBinder service) {
             synchronized (EngineBridge.this) {
-                if (failureDelivered || closingByOwner) {
+                if (failureDelivered || closingByOwner || connected) {
                     return;
                 }
             }
@@ -95,8 +95,18 @@ public final class EngineBridge {
                         .getApplicationInfo(config.packageName, 0).uid;
                 BinderIpcTransport transport =
                         new BinderIpcTransport(service, peer, engineUid);
-                binderTransport = transport;
-                transportRef.setDelegate(transport);
+                boolean rejected;
+                synchronized (EngineBridge.this) {
+                    rejected = failureDelivered || closingByOwner || binderTransport != null;
+                    if (!rejected) {
+                        binderTransport = transport;
+                        transportRef.setDelegate(transport);
+                    }
+                }
+                if (rejected) {
+                    transport.close();
+                    return;
+                }
                 peer.setHandshakeListener(new IpcPeer.HandshakeListener() {
                     @Override
                     public void onHandshakeComplete(String sessionId, long generation,
@@ -229,7 +239,7 @@ public final class EngineBridge {
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
-                failed("engine bind/handshake timed out");
+                failed("engine bind/handshake timed out", true);
             }
         }, timeoutMs);
         Intent intent = new Intent(config.action).setPackage(config.packageName);
@@ -254,8 +264,14 @@ public final class EngineBridge {
             failed("bindService threw: " + t);
             return;
         }
+        boolean abandoned;
         synchronized (this) {
             bound = ok;
+            abandoned = failureDelivered || closingByOwner;
+        }
+        if (abandoned) {
+            unbind();
+            return;
         }
         if (!ok) {
             failed("bindService returned false for " + config.packageName);
@@ -290,8 +306,12 @@ public final class EngineBridge {
     }
 
     private void failed(String reason) {
+        failed(reason, false);
+    }
+
+    private void failed(String reason, boolean timeout) {
         synchronized (this) {
-            if (failureDelivered || closingByOwner) {
+            if (failureDelivered || closingByOwner || (timeout && connected)) {
                 return;
             }
             failureDelivered = true;
@@ -302,7 +322,7 @@ public final class EngineBridge {
             peer.close(reason);
         }
         unbind();
-        listener.onFailure(reason);
+        listener.onFailure(peer, reason);
     }
 
     private void cancelTimeout() {
@@ -320,6 +340,7 @@ public final class EngineBridge {
         synchronized (this) {
             wasBound = bound;
             bound = false;
+            binderTransport = null;
         }
         if (wasBound) {
             try {
