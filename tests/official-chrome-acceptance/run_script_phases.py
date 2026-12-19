@@ -80,6 +80,7 @@ def site(serial):
     prefix = '/chromorph-phase9/' + secrets.token_hex(16) + '/'
     dom, load = threading.Event(), threading.Event()
     streams = {name: (threading.Event(), threading.Event()) for name in ('stream', 'burst')}
+    entry = threading.Event()
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -95,9 +96,11 @@ def site(serial):
                 element = b'<html><head>'
                 script = PAGE.removeprefix(b'<!doctype html>')
                 data = preamble + element + script
-            if self.path in (prefix + 'read', prefix + 'oopif'):
-                child = ('http://localhost:' + str(port) + prefix if self.path.endswith('/oopif')
-                         else '') + 'child.html'
+            if command in ('read', 'oopif', 'oopif-entry'):
+                child = f'http://localhost:{port}{prefix}' if command != 'read' else ''
+                child += 'deep/child.html' if command == 'oopif-entry' else 'child.html'
+                if command == 'oopif-entry':
+                    data += b'<img src="entry.png">'
                 data += (f'<iframe src="{child}"></iframe>' * 2 +
                          '<iframe src="about:blank"></iframe>').encode('ascii')
                 data += b"""<script>
@@ -106,13 +109,18 @@ def site(serial):
                     child.addEventListener('load', () => {
                       document.dispatchEvent(new Event('child-reloaded'));
                     }, {once:true});
-                    if (location.pathname.endsWith('/oopif')) {
+                    if (location.pathname.endsWith('/oopif-entry')) {
+                      child.src = child.src;
+                    } else if (location.pathname.endsWith('/oopif')) {
                       child.contentWindow.postMessage('reload', new URL(child.src).origin);
                     } else child.contentWindow.location.reload();
                   }, {once:true});
                 </script>"""
-            if self.path == prefix + 'child.html':
+            if command in ('child.html', 'deep/child.html'):
                 data = b'<!doctype html><iframe srcdoc="nested"></iframe>'
+                if command == 'deep/child.html':
+                    data += (f'<iframe src="http://127.0.0.1:{port}{prefix}grand.html">'
+                             '</iframe>').encode('ascii')
                 if self.headers.get('Host') == f'localhost:{port}':
                     data += b"""<script>
                       addEventListener('message', e => {
@@ -120,6 +128,11 @@ def site(serial):
                             e.origin === 'http://127.0.0.1:' + location.port) location.reload();
                       });
                     </script>"""
+            if command == 'grand.html':
+                data = b'<!doctype html><title>Nested cross-site document</title>'
+            if command == 'entry.png':
+                entry.wait(30)
+                data, mime = b'', 'image/png'
             if self.path.endswith('barrier.js'):
                 dom.wait(25)
                 data, mime = b'/* deferred subresource */', 'text/javascript'
@@ -131,7 +144,8 @@ def site(serial):
             self.send_header('Content-Length', str(len(data)))
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
-            if self.path == prefix + 'oopif' or self.headers.get('Host') == f'localhost:{port}':
+            if (command in ('oopif', 'oopif-entry', 'grand.html')
+                    or self.headers.get('Host') == f'localhost:{port}'):
                 self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
                 self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
                 self.send_header('Cross-Origin-Resource-Policy', 'cross-origin')
@@ -160,10 +174,11 @@ def site(serial):
         port = int(cd.adb(serial, ['reverse', 'tcp:0', f'tcp:{server.server_port}']).stdout)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            yield f'http://127.0.0.1:{port}' + prefix, dom, load, streams
+            yield f'http://127.0.0.1:{port}' + prefix, dom, load, streams, entry
         finally:
             dom.set()
             load.set()
+            entry.set()
             for root, inline in streams.values():
                 root.set()
                 inline.set()
@@ -193,7 +208,7 @@ class PhaseTrial(Trial):
         self.report['documents'] = []
         self.previous = None
         self.seen = set()
-        with site(self.serial) as (base, dom, load, streams):
+        with site(self.serial) as (base, dom, load, streams, entry):
             self.base = base
             self.target = None
             try:
@@ -224,6 +239,7 @@ class PhaseTrial(Trial):
                     self.observe('oopif', 'dynamic-updated', 'updated.js')
                     self.go('oopif', reload=True)
                     self.observe('oopif-reload', 'dynamic-updated', 'updated.js')
+                    self.measure_child_entry(entry)
                 self.restart_with_patterns(['http://127.0.0.1/chromorph-phase9/*',
                                             'http://127.0.0.1/chromorph-never/*'])
                 self.open_test('cold')
@@ -242,6 +258,28 @@ class PhaseTrial(Trial):
                 self.observe('cold-empty', None, None)
             finally:
                 self.close_test()
+
+    def measure_child_entry(self, entry):
+        def active():
+            history = self.target.call('Page.getNavigationHistory')
+            row = history['entries'][history['currentIndex']]
+            if row['url'] != self.base + 'oopif-entry':
+                raise cd.ProbeError('unexpected joint history entry')
+            return history['currentIndex'], row['id'], self.frame()['loaderId']
+
+        self.go('oopif-entry')
+        self.wait_for(lambda v: 'second-file' in v['order'])
+        before = active()
+        entry.set()
+        try:
+            self.observe('oopif-entry', 'dynamic-updated', 'updated.js')
+        finally:
+            after = active()
+            self.report['joint_history'] = dict(position_changed=before[0] != after[0],
+                                                entry_changed=before[1] != after[1],
+                                                same_loader=before[2] == after[2] == self.loader)
+        if not all(self.report['joint_history'].values()):
+            raise cd.ProbeError('missing joint history transition')
 
     def measure_stream(self, name, root, inline):
         anchor = interaction.log_checkpoint(self.serial)
@@ -380,10 +418,11 @@ class PhaseTrial(Trial):
         if sample['policy'] != dict(incognito=False, file=False, rejected=True, snapshot=True,
                                     languageListValid=True):
             raise cd.ProbeError('unexpected policy or window response')
-        split = action in ('oopif', 'oopif-reload')
+        split = action in ('oopif', 'oopif-reload', 'oopif-entry')
         nested = split or action in ('read', 'reload')
         sample['frames'] = result.get('frames')
-        if sample['frames'] != dict(count=6 if nested else 1, nested=nested,
+        count = 8 if action == 'oopif-entry' else 6 if nested else 1
+        if sample['frames'] != dict(count=count, nested=nested,
                                     old=result['stale'], split=split):
             raise cd.ProbeError('frame identity or stale document mismatch')
         if split:

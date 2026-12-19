@@ -287,6 +287,8 @@ COMPONENTS = [
             "chrome/renderer/chrome_content_renderer_client.cc",
             "content/renderer/render_frame_impl.cc",
             "content/browser/android/web_contents_observer_proxy.cc",
+            "content/browser/renderer_host/navigation_controller_impl.cc",
+            "content/public/android/java/src/org/chromium/content_public/browser/LoadCommittedDetails.java",
             "content/browser/renderer_host/render_frame_host_impl.cc",
             "content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsObserverProxy.java",
             "third_party/blink/renderer/core/html/html_html_element.cc",
@@ -319,6 +321,7 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabQuery.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ExtensionTabPlacement.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameQuery.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/ChildHistory.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameTree.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameSessions.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
@@ -335,7 +338,9 @@ COMPONENTS = [
             "Join only direct iframe targets below a verified page, checking each remote "
             "edge, RFH challenge, document loader and renderer before replying. "
             "Associate the primary document element signal with the committing observer. "
-            "This browser notification is asynchronous with respect to the renderer parser.",
+            "This browser notification is asynchronous with respect to the renderer parser. "
+            "Use LoadCommittedDetails, the current controller entry and the unchanged "
+            "primary RFH to follow a child's joint history commit.",
             "Limit explicit insertion to ChromeTabCreator's immediate successor of "
             "the verified active parent. Check placement before and after creation.",
             "Resolve runtime and management options URLs from OptionsPageInfo, sharing "

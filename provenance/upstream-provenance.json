@@ -931,9 +931,14 @@
           "sha256": "36686125be86dd4a027faa54718e590ac39a6f555c2bf241d2b8966468f1d963"
         },
         {
-          "bytes": 9081,
+          "bytes": 9365,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameQuery.java",
-          "sha256": "818ec153dfc803265cf66bb914a5dd3e5281b0973bd5970fb16d44303fc6f78c"
+          "sha256": "0d7437630d958799ae216f9323a24ed1b6119ac11c7e1446c6b562f77ee0d1f5"
+        },
+        {
+          "bytes": 898,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/host/ChildHistory.java",
+          "sha256": "8118996e797966c8338c58e3fa817a0036de856becabd6fc68de33cf6b5c91d3"
         },
         {
           "bytes": 6136,
@@ -961,13 +966,13 @@
           "sha256": "a2cea98ede63138e5be457ab738ecb4ac4f9229bbc24a90df53a809697696c73"
         },
         {
-          "bytes": 128699,
+          "bytes": 132794,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
-          "sha256": "1ae0b387eb53308c6552a6d5a4e35badbad20003480dfd2de27c4779140d4163"
+          "sha256": "446d6b27ea016d285c4810a3c99c1f171f53d01479de8b5a5a565f2c4d6e6dd1"
         }
       ],
       "notes": [
-        "Register upstream LanguagePrefs on the independent extension profile before PrefService creation. Repack the upstream component locale settings for the default and localized runtime resources consumed by i18n.getAcceptLanguages. Project webNavigation.getFrame from the same verified tree as getAllFrames, requiring an explicit tab and matching every supplied frame and document ID. Join only direct iframe targets below a verified page, checking each remote edge, RFH challenge, document loader and renderer before replying. Associate the primary document element signal with the committing observer. This browser notification is asynchronous with respect to the renderer parser.",
+        "Register upstream LanguagePrefs on the independent extension profile before PrefService creation. Repack the upstream component locale settings for the default and localized runtime resources consumed by i18n.getAcceptLanguages. Project webNavigation.getFrame from the same verified tree as getAllFrames, requiring an explicit tab and matching every supplied frame and document ID. Join only direct iframe targets below a verified page, checking each remote edge, RFH challenge, document loader and renderer before replying. Associate the primary document element signal with the committing observer. This browser notification is asynchronous with respect to the renderer parser. Use LoadCommittedDetails, the current controller entry and the unchanged primary RFH to follow a child's joint history commit.",
         "Limit explicit insertion to ChromeTabCreator's immediate successor of the verified active parent. Check placement before and after creation.",
         "Resolve runtime and management options URLs from OptionsPageInfo, sharing the authenticated Android host document ticket with tabs.create. Adapt the module access queries with enabled-instance checks. Use native AllowFileAccess and IsIncognitoEnabled. Filter get/getAll results only after verifying the single host window and scrubbing its tab data. Use generated tabs.get, tabs.create, tabs.query and windows parameters, URLPatternSet and PermissionsData. Match the ENABLE_EXTENSIONS guard in MatchesTab for the three TabLifecycleUnitExternal predicates. Allow only the caller's own foreground document in a new regular tab. Bind a one-use ticket to the authenticated host and TabCreator result. Restrict navigation and resolve tabs.getCurrent with the bound WebContents, enabled extension instance and a fresh host tab snapshot. Replace browser-window enumeration with a fresh authenticated Android TabModel read. Only one unambiguous regular window is supported. Require a verified single-process RenderFrameHost tree for webNavigation, resolve child edges via the authenticated primary document's Page.getFrameTree and use an opaque document token scoped to the host commit, never a native pointer."
       ],
@@ -1261,6 +1266,22 @@
           "patches": [],
           "path": "content/browser/android/web_contents_observer_proxy.cc",
           "sha256": "13c57f6d6c67735fa36534d275b892c5e047aaf2814972d0ef674e2537608f81"
+        },
+        {
+          "blob": "6a32810289d3e68d8332c06ac5d64fd39847f71a",
+          "bytes": 263595,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/browser/renderer_host/navigation_controller_impl.cc",
+          "sha256": "fbfe1dacec78d42ea91358c3fc4dd1ea90f23eb37f1337d791b8549117421bce"
+        },
+        {
+          "blob": "a7e96882b4c033bced81efe053cf8b8e32662724",
+          "bytes": 1842,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/public/android/java/src/org/chromium/content_public/browser/LoadCommittedDetails.java",
+          "sha256": "7abbad0b3af4ac3630aa634615d4c5c3da8979bf5342bf6a96277bec70e92e1f"
         },
         {
           "blob": "e1e301c646e8ca728396801d76475d8e876557c5",

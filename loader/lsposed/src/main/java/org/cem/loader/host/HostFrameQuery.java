@@ -91,6 +91,14 @@ final class HostFrameQuery {
         }
     }
 
+    static Object primaryFrame(Object contents) {
+        try {
+            return primaryProcess(contents, null) == null ? null : binding.main.invoke(contents);
+        } catch (ReflectiveOperationException | RuntimeException unavailable) {
+            return null;
+        }
+    }
+
     static boolean mark(Object contents, String key, String value) {
         try {
             if (primaryProcess(contents, null) == null) return false;

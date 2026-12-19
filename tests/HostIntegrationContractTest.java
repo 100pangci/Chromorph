@@ -319,6 +319,19 @@ public final class HostIntegrationContractTest {
     }
 
     private static void frameTreeIdentity() throws Exception {
+        Object main = new Object();
+        var seen = new java.lang.ref.WeakReference<>(main);
+        ChildHistory commit = new ChildHistory(3, false, false);
+        expect("child entry appended", true, commit.advances(3, 4, 5, seen, main));
+        expect("entry not guessed from delta", true, commit.advances(3, 1, 5, seen, main));
+        expect("old primary", false, commit.advances(3, 4, 5, seen, new Object()));
+        expect("unknown entry", false, commit.advances(-1, 4, 5, seen, main));
+        expect("unknown primary", false, commit.advances(3, 4, 5, seen, null));
+        expect("late child entry", false, commit.advances(2, 4, 5, seen, main));
+        expect("same index", false, commit.advances(3, 3, 4, seen, main));
+        expect("out of range", false, commit.advances(3, 4, 4, seen, main));
+        expect("replacement", false, new ChildHistory(3, false, true).matches(3));
+        expect("main navigation", false, new ChildHistory(3, true, false).matches(3));
         HostFrameTree frames = new HostFrameTree();
         splitFrameTree(frames);
         var child = branch("a", "document1", "main");

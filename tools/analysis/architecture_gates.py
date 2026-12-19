@@ -515,10 +515,18 @@ def script_worlds_stay_scoped(g: Gates) -> None:
             problems.append("missing host script boundary " + required)
     bridge = (LOADER_JAVA / "host/HostTabBridge.java").read_text(encoding="utf-8")
     for required in ('"primaryMainDocumentElementAvailable", 0', 'commitOf(tab) != document',
-                     'OBSERVED_DOCUMENTS.remove(param.thisObject)', 'document.element.observe()',
+                     'OBSERVED_DOCUMENTS.get(param.thisObject)', 'document.element.observe()',
+                     '"navigationEntryCommitted", 1', 'ENTRY_DETAILS.remove(param.args[0])',
+                     'OBSERVED_DOCUMENTS.get(observer) != current', 'state.lastCommit != current',
+                     'current.primary, HostFrameQuery.primaryFrame(contents)',
                      'retained ? sameDocument.element : new ContentScriptPlan.Element()'):
         if required not in bridge:
             problems.append("missing document element identity check " + required)
+    history = (LOADER_JAVA / "host/ChildHistory.java").read_text(encoding="utf-8")
+    for required in ('!main && !replaced && previous >= 0 && previous == recorded',
+                     'live != null && primary.get() == live', 'current < count && current != previous'):
+        if required not in history:
+            problems.append("missing child navigation identity check " + required)
     for required in ('document.documentElement!==null', 'lifecycle.ready(commit.element)',
                      'lifecycle.ready(element)', 'element.remove(wake)'):
         if required not in host:

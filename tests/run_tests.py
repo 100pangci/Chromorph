@@ -327,6 +327,7 @@ def test_host_integration_contract() -> tuple[bool, str]:
         str(host_root / "HostDex.java"),
         str(host_root / "HostTabContext.java"),
         str(host_root / "HostFrameTree.java"),
+        str(host_root / "ChildHistory.java"),
         str(host_root / "ContentScriptBundle.java"),
         str(host_root / "ContentScriptPlan.java"),
         str(host_root / "DocumentRequests.java"),
