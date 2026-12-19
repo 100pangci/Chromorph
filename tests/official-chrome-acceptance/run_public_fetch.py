@@ -99,14 +99,23 @@ def click(serial):
     cd.adb(serial, ['shell', 'input', 'tap', str(x0 + (x1 - x0) // 7), str((y0 + y1) // 2)])
 
 
-def set_filter_enabled(serial, enabled, report):
-    """Drive the NativePage switch on the two-package test profile."""
+def set_filter_enabled(serial, enabled, report, *, styles=None):
+    """Drive only the confirmed filter card on an isolated test profile."""
     import run_g7_interaction as interaction
     from run_package_ui import Trial
     settings = json.loads(cd.read_remote_text(serial, cd.ENGINE_PROFILE + '/Preferences'))
     rows = settings['extensions']['settings']
-    if set(rows) != {VM_ID, UBOL_ID}:
-        raise cd.ProbeError('requires the disposable two-extension profile')
+    expected = {VM_ID, UBOL_ID}
+    if styles is not None:
+        from run_direct_dual import ORIGINALS
+        for (_, version, key, digest), path in zip(ORIGINALS, styles, strict=True):
+            row = rows.get(key, {})
+            if (hashlib.sha256(path.read_bytes()).hexdigest() != digest or
+                    row.get('manifest', {}).get('version') != version or row.get('disable_reasons')):
+                raise cd.ProbeError('unexpected original style extension')
+            expected.add(key)
+    if set(rows) != expected:
+        raise cd.ProbeError('unexpected test profile')
     version = rows[UBOL_ID]['manifest']['version']
     report['id'] = UBOL_ID
     trial = Trial(serial, report)
@@ -136,6 +145,13 @@ def set_filter_enabled(serial, enabled, report):
         cold_start(serial)
         trial.persisted(version, not enabled)
         trial.open_manager()
+        if styles is not None and not any(VM_ID in n['text'] for n in trial.nodes()):
+            # Scroll from the confirmed filter identity, then resolve the
+            # controls again. Never toggle a switch based on coordinates.
+            identity = trial.find(lambda n: UBOL_ID in n['text'])
+            x0, top, x1, _ = interaction.bounds_rect(identity['bounds'])
+            x = str((x0 + x1) // 2)
+            cd.adb(serial, ['shell', 'input', 'swipe', x, str(top), x, str(top // 2), '500'])
         trial.find(lambda n: VM_ID in n['text'])
         interaction.activate_node(serial, switch(not enabled))
         trial.persisted(version, enabled)
@@ -260,11 +276,16 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--serial')
     parser.add_argument('--crx-directory', type=Path, required=True)
+    parser.add_argument('--stylus', type=Path)
+    parser.add_argument('--dark-reader', type=Path)
     parser.add_argument('--state', choices=['absent', 'enabled', 'disabled'], required=True)
     parser.add_argument('--toggle', action='store_true',
                         help='Change to the requested state via the manager before the cold start')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
+    if bool(args.stylus) != bool(args.dark_reader):
+        parser.error('supply both original style packages together')
+    styles = (args.stylus, args.dark_reader) if args.stylus else None
     device = cd.device_serial(args.serial)
     result = dict(schema='chromorph.public-fetch/1', ok=False)
     try:
@@ -273,8 +294,8 @@ if __name__ == '__main__':
         if args.toggle:
             if args.state == 'absent':
                 raise cd.ProbeError('cannot toggle an absent extension')
-            set_filter_enabled(device, args.state == 'enabled', result)
-        run(device, args.crx_directory, args.state, result)
+            set_filter_enabled(device, args.state == 'enabled', result, styles=styles)
+        run(device, args.crx_directory, args.state, result, styles=styles)
         result['ok'] = True
     except Exception as exc:
         result['error'] = type(exc).__name__
