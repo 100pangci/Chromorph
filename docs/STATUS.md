@@ -16,6 +16,7 @@
 
 | 生产代码 | 限定结果 | 证据 |
 | --- | --- | --- |
+| `c8d6d37` | Violentmonkey 2.50.0 原包编辑器保存脚本，3 个主文档各执行一次，GM 计数 3→4→5→6，3 次 HTTPS 正文与 Chrome 直访哈希相同。观察到脚本晚于 load，明文回环对照失败 | [原包 GM 复测](../artifacts/official-chrome-phase9-gm.json) |
 | `375f112` | 修复更新时省略持久标志后丢失注册。冷启动、停用再启用与注销后验证实际执行 | [生命周期](../artifacts/official-chrome-phase9-lifecycle.json) |
 | `53ffd97` | 真实用户脚本开关和注册夹具，原版编辑器写入、重读、删除。两个匹配文档未出现用户脚本效果。签名安装、拒绝、更新提权及撤销回归 | [生产试验](../artifacts/official-chrome-phase9-production.json) |
 | `07916de` | 受限相邻自有标签，原版弹窗进入 Dashboard 和新建编辑器。返回原文档，编辑器 AX 标签观测不完整 | [标签与四包](../artifacts/official-chrome-phase9-tabs.json) |

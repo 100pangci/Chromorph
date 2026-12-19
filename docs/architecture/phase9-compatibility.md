@@ -1,5 +1,13 @@
 # Phase 9 通用扩展兼容性
 
+## 9.4 默认用户脚本世界复测
+
+基于 `main@8f8335d`。宿主必须在协议 2 中显式提供 `userWorlds`。Runtime 只为拥有生效的 userScripts 权限、上游用户开关和明确站点权限的已启用扩展选择默认 USER_SCRIPT 注册。按 ExtensionUserScriptLoader 的顺序合并文件和内联来源，分阶段认领时复查注册内容。会话、实例、文档、权限或世界配置变化均使旧通道失效。普通内容脚本、命名世界及 MAIN 不能借用该授权。
+
+Blink 的检查器世界沿用文档安全来源。Runtime 用 Chromium CSP 解析器检查可表达的来源列表，将 self 显式绑定到扩展来源，拒绝缺失策略、歧义和依赖继承协议的来源。宿主先用不存在的 frame 和类型不匹配的策略探测参数支持，再将策略交给全新隔离世界。禁止通用访问和绕过 CSP 的求值。此路径没有把网页来源改成扩展来源。只有开启消息的 USER_SCRIPT 才接入同扩展 JSON 通道，其绑定不提供 getURL。生产补丁 0008 保留上游用户脚本发送方类型，交由 MessageService 派发。遇到多个可接收世界时拒绝投递。
+
+[原包真机结果](../../artifacts/official-chrome-phase9-gm.json)显示脚本在 load 后执行。复现时使用隔离测试配置和原始签名包，通过详情页授权，在原版编辑器保存 [用户脚本](../../tests/official-chrome-acceptance/phase9-gm.user.js)，再运行 `python tests/official-chrome-acceptance/run_userscript_gm.py --crx <原包> --out <本地报告>`。驱动会停止并重新启动两端应用。默认比较公网 HTTPS 正文与直访结果。`--loopback` 独立检查两个明文回环来源。不能由上述结果推断程序化 execute、子框架、站点撤权或四包并发已通过。
+
 ## 9.0 基线与判定
 
 审计以 `origin/main@a8a3b12` 及其直接后继 `8a648c0` 为基线。后者包含设备已验证的只读库与内核版本修复。开发分支为 `phase9/compatibility`。Chromium `dddaafb376caed960222ec039fe068737c3bb2db`、Thorium `95f35c9152e0f8ee83f9d9d795a6aa59663377e4` 与锁文件相符。Thorium 的 Android 扩展开关及 UI 补丁作用于构建树，无法为已发布的宿主 renderer 增补扩展观察器。

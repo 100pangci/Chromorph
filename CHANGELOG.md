@@ -7,6 +7,10 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-19　Phase 9 用户脚本与 GM
+
+- 接入默认 USER_SCRIPT 注册、上游授权与原生消息发送方类型。官方 Chrome 真机已验证 Violentmonkey 原包的主文档脚本、GM 存储、HTTPS 读取、刷新和冷启动。精确时序、子框架以及明文回环跨源读取仍有缺口。
+
 ### 2026-12-19　Phase 9 生产双包限项实测
 
 - 修复动态注册部分更新丢失持久化选择、Android 停止服务时 URL 模式延迟写入的问题，新增生产补丁 0006 和 0007。

@@ -1,0 +1,296 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "c8d6d3770331d47779078c69e7797c7e4dd574e8",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "e8abc55e6b1a21951ef4ac096c692df39916367eeca1c2af89f60a38bbd84030",
+  "runtime_sha256": "c98ca6eb40bb354b25ff131581461e91fa20eeb0ffcf380605d9e4285dd2550a",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 213202627,
+      "sha256": "c98ca6eb40bb354b25ff131581461e91fa20eeb0ffcf380605d9e4285dd2550a",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "83bc8b51ff7fc406"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "c98ca6eb40bb354b25ff131581461e91fa20eeb0ffcf380605d9e4285dd2550a"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 535818,
+      "sha256": "e8abc55e6b1a21951ef4ac096c692df39916367eeca1c2af89f60a38bbd84030",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "loopback DNR requires a verified regular target and enabled extension": true,
+    "window and extension access queries require upstream policy": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17834 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "java_classes": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "trial": {
+    "ok": true,
+    "extension": {
+      "id": "jinjaccalgkegednnccohejagnlnfdag",
+      "version": "2.50.0",
+      "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+    },
+    "script": "phase9-gm.user.js",
+    "script_input_sha256": "d55d210fe87b5fc9162c842f3ca25cfa6b7458d09106168713ef00a7b656181b",
+    "mode": "https://example.com/",
+    "samples": [
+      {
+        "order": "first,dom,load,vm,",
+        "runs": "1",
+        "before": "3",
+        "after": "4",
+        "gm": "function/function/function",
+        "leaked": false,
+        "control": "blocked",
+        "gm_error": false,
+        "status": 200,
+        "body_bytes": 577,
+        "body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+        "action": "cold-open",
+        "direct_body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+        "direct_status": 200,
+        "direct_security": "secure",
+        "direct_tls": "TLS 1.3"
+      },
+      {
+        "order": "first,dom,load,vm,",
+        "runs": "1",
+        "before": "4",
+        "after": "5",
+        "gm": "function/function/function",
+        "leaked": false,
+        "control": "blocked",
+        "gm_error": false,
+        "status": 200,
+        "body_bytes": 577,
+        "body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+        "action": "reload",
+        "spa_same_loader_one_run": true,
+        "excluded_no_marker_3s": true,
+        "direct_body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+        "direct_status": 200,
+        "direct_security": "secure",
+        "direct_tls": "TLS 1.3"
+      },
+      {
+        "order": "first,dom,load,vm,",
+        "runs": "1",
+        "before": "5",
+        "after": "6",
+        "gm": "function/function/function",
+        "leaked": false,
+        "control": "blocked",
+        "gm_error": false,
+        "status": 200,
+        "body_bytes": 577,
+        "body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+        "action": "cold-open",
+        "spa_same_loader_one_run": true,
+        "excluded_no_marker_3s": true,
+        "direct_body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+        "direct_status": 200,
+        "direct_security": "secure",
+        "direct_tls": "TLS 1.3"
+      }
+    ]
+  },
+  "install": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2.50.0 enabled",
+      "CSP parameter True",
+      "toolbar",
+      "management",
+      "details"
+    ],
+    "version": "2.50.0",
+    "id": "jinjaccalgkegednnccohejagnlnfdag",
+    "signed_packages": {
+      "2.50.0": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+    },
+    "csp_protocol": true,
+    "observations": {
+      "allow_user_scripts_via_manager": true,
+      "grant_persisted": true,
+      "no_private_grant": true
+    },
+    "grant": true
+  },
+  "profile": "Dedicated test profile copied after the menu installation, explicit per-extension user script grant and original editor input. No third-party package or preference edits.",
+  "editor": [
+    {
+      "matched_scripts": 1,
+      "edit": "Toolbar popup script code button, select all and enter phase9-gm.user.js through Android IME, Save & Close, Dashboard displayed version 2. Back to parent then reload.",
+      "ime_driver_returned_ok": false
+    },
+    {
+      "matched_scripts": 1,
+      "edit": "Toolbar popup code button, select all and enter phase9-gm.user.js v3 with the explicit port wildcard via Android IME, Save & Close. Dashboard displayed version 3. Back to parent.",
+      "ime_driver_returned_ok": false
+    }
+  ],
+  "original_input": "artifacts/phase9-original-inputs.json",
+  "script_input": "tests/official-chrome-acceptance/phase9-gm.user.js",
+  "driver": "tests/official-chrome-acceptance/run_userscript_gm.py",
+  "driver_sha256": "5157669085b909ff29627201a05e9e32531a957ff557306a7c9dc94e9ab4081e",
+  "operation": "Start fresh Chrome and runtime processes, visit a controlled loopback document, reload, change hash then replaceState, visit an excluded document. Directly navigate to each HTTPS URL requested by GM and compare decoded UTF-8 HTML bytes. Repeat after stopping both processes. No certificate overrides.",
+  "prior_script_same_pair": {
+    "description": "First editor input, prior to adding explicit port exclusion and HTTPS destination, using the same default injection mode. Read-only context observation on a controlled page and after reload.",
+    "samples": [
+      {
+        "main": {
+          "visible": "visible",
+          "order": "page-first,dom,load,vm,",
+          "runs": "1",
+          "gm": "function/function/function",
+          "before": "0",
+          "after": "1",
+          "mainRuntime": "undefined"
+        },
+        "worlds": [
+          {
+            "api": "function",
+            "id": "jinjaccalgkegednnccohejagnlnfdag",
+            "getURL": "undefined"
+          }
+        ]
+      },
+      {
+        "main": {
+          "visible": "visible",
+          "order": "page-first,dom,load,vm,",
+          "runs": "1",
+          "gm": "function/function/function",
+          "before": "1",
+          "after": "2",
+          "mainRuntime": "undefined"
+        },
+        "worlds": [
+          {
+            "api": "undefined",
+            "getURL": "undefined"
+          },
+          {
+            "api": "function",
+            "id": "jinjaccalgkegednnccohejagnlnfdag",
+            "getURL": "undefined"
+          }
+        ]
+      }
+    ]
+  },
+  "runtime_debug_socket_check": {
+    "no_test_socket_symbol": true,
+    "test_socket_absent": true,
+    "chrome_socket_present": true,
+    "runtime_running": true
+  },
+  "failures": [
+    "Initial editor test interrupted by desktop update after save. Restored the original profile and keyboard, then verified the saved script in a cold snapshot. Scripted IME did not report ok=true for multiline input even though the original editor displayed and saved changes.",
+    "Two simultaneous tcp:0 reverse mappings lost their ADB transport in three trials. Subsequent trials use explicitly allocated ports without rebinding.",
+    {
+      "operation": "Two cleartext loopback ports, earlier script with same GM call. No successful GM response. No change to cleartext policy.",
+      "sample": {
+        "order": "first,dom,load,vm,",
+        "runs": "1",
+        "before": "0",
+        "after": "1",
+        "gm": "function/function/function",
+        "leaked": false,
+        "control": "blocked",
+        "control_hits": 1,
+        "gm_hits": 0,
+        "gm_error": true,
+        "challenge_matches": false,
+        "action": "cold-open"
+      }
+    },
+    "Earlier exclusion glob omitted the explicit loopback port and matched the excluded document. Only the user-authored probe was edited. The accepted trial used version 3.",
+    "An earlier cold start wait using a rolling log length timed out. The driver checks session readiness for the fresh Chrome PID. Page effects and HTTPS bodies determine success."
+  ],
+  "limits": [
+    "Only top-level regular documents. Native document_start, exact document_end/idle timing, programmatic userScripts.execute, named worlds, GM in forced content mode, subframes and revoke-in-flight remain unverified or unsupported.",
+    "Only the original default injection mode. No four-extension concurrent acceptance, Chrome account state or store update claim.",
+    "The HTTPS TLS metadata belongs to Chrome direct navigation. The page fetch control rejected, without attribution of its failure to a particular policy. No origin server logs for example.com."
+  ]
+}

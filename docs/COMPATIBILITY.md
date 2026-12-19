@@ -8,6 +8,10 @@
 
 ## 第三方原包实测
 
+### Violentmonkey 2.50.0 默认注入模式
+
+[原包 GM 实测](../artifacts/official-chrome-phase9-gm.json)使用独立测试配置。完成生产菜单安装、用户授权、弹窗进入原版编辑器、新建和编辑。受控主文档在冷启动、刷新、双进程重启后分别读回 GM 计数 3、4、5 并递增。普通页面的跨源读取均失败，`GM_xmlhttpRequest` 读到的 example.com 正文与 Chrome 同址 TLS 1.3 直访的 577 字节正文逐次相同。SPA 导航未重复执行，带显式端口的排除页在 3 秒内未出现标记。两端口明文回环请求失败。尚未通过强制 content 注入、子框架和精确 run-at 验收。
+
 ### Phase 9 四款同启用
 
 [签名安装与编辑器](../artifacts/official-chrome-phase9-production.json)、[原版弹窗入口](../artifacts/official-chrome-phase9-tabs.json)及[四款冷启动共存](../artifacts/official-chrome-phase9-frames.json)分属不同双包。保留配置的临时副本经菜单安装另外两个原包。四款冷启动后均启用，两个 IANA TLS 1.3 文档都观测到 Stylus、Dark Reader、uBlock Origin Lite 三个隔离世界。可归因的页面效果为 7px 字距和动态暗色主题。Violentmonkey 与 uBlock Origin Lite 的原版弹窗有可操作节点。尚无四款核心功能同时成立的证据。
@@ -224,13 +228,13 @@ python tests/official-chrome-acceptance/run_isolated_messaging.py \
 | 2 | 简单 Popup 扩展 | ❌ | ❌ | ❌ | ❌ | ❌ | 尚未单独选取该类别的原包。第三方弹窗交互见下行 |
 | 3 | Stylus 2.4.18 | ✅ | ✅ | 部分核实 | ✅ | 部分兼容 | 真机验证安装、弹窗、公网 HTTPS 主文档样式应用、撤销、刷新恢复、原版编辑器保存与删除；未逐项核实监听器、全部编辑器选项和所有网站 |
 | 3b | Dark Reader 4.9.135 | ✅ | ✅ | 部分核实 | ✅ | 部分兼容 | 真机验证安装、弹窗、受控 HTTP 与 IANA 公网 HTTPS 主文档动态主题独立切换、关闭/开启与刷新保持；未验证 MAIN world、`document_idle`、子框架、复杂网站和跨扩展外部消息 |
-| 4 | Violentmonkey 2.50.0 | ✅ | ✅ | 部分核实 | 弹窗与编辑器 | 编辑器部分通过 | [从原版弹窗进入编辑器](../artifacts/official-chrome-phase9-tabs.json)，[管理页路径创建、保存、重读与删除](../artifacts/official-chrome-phase9-production.json)。两个匹配文档未执行探针，GM、脚本时序、站点过滤待验 |
+| 4 | Violentmonkey 2.50.0 | ✅ | ✅ | 部分核实 | 弹窗、编辑器与主文档用户脚本 | 部分兼容 | [创建与删除](../artifacts/official-chrome-phase9-production.json)、[主文档执行、GM 存储与 HTTPS 读取](../artifacts/official-chrome-phase9-gm.json)。实际晚于 load，尚无原生时序保证 |
 | 4b | Tampermonkey | ❌ | ❌ | ❌ | ❌ | ❌ | 待独立交叉验证 |
 | 5 | AdGuard | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收；DNR PoC 只证明机制，不证明该扩展 |
 | 6 | uBlock Origin Lite 2026.1218.1630 | ✅ | ✅ | 规则集未确认 | 弹窗与隔离世界 | ❌ | [四包共存及 HTTPS 观测](../artifacts/official-chrome-phase9-frames.json)，无公网请求启停对照，不能据此判定过滤有效 |
 | 7 | Bitwarden | ❌ | ❌ | ❌ | ❌ | ❌ | 未获取、未安装、未验收 |
 
-截至 2026-12-19，Stylus 与 Dark Reader 仅限上述部分兼容范围。Violentmonkey 的脚本实际执行及 uBlock Origin Lite 的网络过滤均未通过核心功能验收。Tampermonkey、AdGuard 和 Bitwarden 尚未独立验证。
+截至 2026-12-19，Stylus、Dark Reader 和 Violentmonkey 均限于各自行内范围，四款原包核心功能同时成立仍待验证。Tampermonkey、AdGuard 和 Bitwarden 尚未独立验证。
 
 早期 G8 使用测试密钥签名的 CRX3 夹具完成 19 项回归。[2026-12-12 证据](../artifacts/phase8-extension-g8-crx-install.json) 记录了当时的夹具结果，本轮新增离线 sync 隔离检查。
 
