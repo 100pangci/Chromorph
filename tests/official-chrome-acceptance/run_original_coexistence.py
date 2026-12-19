@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import secrets
 import time
+from urllib.parse import urlsplit
 import zipfile
 
 import cem_device as cd
@@ -26,6 +27,28 @@ from run_package_ui import Trial, interaction
 from run_script_phases import PhaseTrial, identity, site
 
 INPUTS = cd.REPO_ROOT / 'artifacts/phase9-original-inputs.json'
+
+
+def scheme_observation(value, extension_origin):
+    """Validate native origin comparisons independently of the navigation outcome."""
+    if (not isinstance(value, dict) or
+            set(value) != {'https', 'chrome', 'unknown', 'extension', 'page_privileges'} or
+            value['page_privileges'] is not False):
+        raise cd.ProbeError('missing scheme evidence or privileged test page')
+    for name, expected in (('https', 'https://example.com'), ('chrome', 'chrome://version'),
+                           ('unknown', 'null'), ('extension', extension_origin)):
+        row = value[name]
+        if (not isinstance(row, dict) or
+                set(row) != {'serialized', 'opaque', 'same_host', 'other_host'}):
+            raise cd.ProbeError('missing origin comparison')
+        # Two independent opaque origins can both serialize to "null".
+        # Never infer same-origin access by comparing serialized strings.
+        opaque = expected == 'null' or (name == 'extension' and row['serialized'] == 'null')
+        if (row['serialized'] != ('null' if opaque else expected) or
+                row['opaque'] is not opaque or row['same_host'] is not (not opaque) or
+                row['other_host'] is not False):
+            raise cd.ProbeError('inconsistent native origin comparison')
+    return value
 
 
 class RetainedPage(PublicDualTrial):
@@ -47,6 +70,50 @@ class HostPopupTrial(PhaseTrial):
     A navigable target is necessary but insufficient to host an extension
     view. No response override, extension code or fallback API is installed.
     """
+    def _page_context(self, root):
+        frame = self.frame()
+        origin = 'http://' + urlsplit(self.base).netloc
+        if (not root or not self.loader or frame.get('id') != root or frame.get('parentId') or
+                frame.get('loaderId') != self.loader or frame.get('unreachableUrl') or
+                frame.get('url') != self.base + 'popup-check' or frame.get('securityOrigin') != origin):
+            raise cd.ProbeError('lost controlled main document')
+        contexts = [ctx for ctx in self.target.contexts.values()
+                    if ctx.get('auxData', {}).get('isDefault') is True
+                    and ctx['auxData'].get('frameId') == root]
+        if (len(contexts) != 1 or contexts[0].get('origin') != origin or
+                not isinstance(contexts[0].get('uniqueId'), str) or not contexts[0]['uniqueId']):
+            raise cd.ProbeError('unverified default context on controlled page')
+        return contexts[0]['uniqueId']
+
+    def _scheme_probe(self, root, url, origin, other_origin):
+        context = self._page_context(root)
+        # URL.origin serializes Blink SecurityOrigin. Origin.from compares
+        # freshly parsed origins, including the opaque negative control.
+        # No resource is requested and no object is added to the page.
+        args = json.dumps([url, origin + '/', other_origin + '/'])
+        expression = """((resource, root, other) => {
+          function compare(first, same, different) {
+            const parsed = Origin.from(first);
+            return {serialized: new URL(first).origin, opaque: parsed.opaque,
+                    same_host: parsed.isSameOrigin(Origin.from(same)),
+                    other_host: parsed.isSameOrigin(Origin.from(different))};
+          }
+          const api = globalThis.chrome;
+          return {
+            https: compare('https://example.com/a', 'https://example.com/b', 'https://example.org/'),
+            chrome: compare('chrome://version/', 'chrome://version/a', 'chrome://settings/'),
+            unknown: compare('chromorph-unregistered://a/path', 'chromorph-unregistered://a/',
+                             'chromorph-unregistered://b/'),
+            extension: compare(resource, root, other),
+            page_privileges: !!(api?.runtime?.id || api?.storage?.local || api?.scripting || api?.tabs)
+          };
+        })(...""" + args + ")"
+        outcome = self.target.call('Runtime.evaluate', uniqueContextId=context, expression=expression,
+                                   allowUnsafeEvalBlockedByCSP=False, returnByValue=True)
+        if outcome.get('exceptionDetails') or self._page_context(root) != context:
+            raise cd.ProbeError('native origin probe could not be verified')
+        return scheme_observation(outcome.get('result', {}).get('value'), origin)
+
     def probe(self, path, package):
         if hashlib.sha256(path.read_bytes()).hexdigest() != package['sha256']:
             raise cd.ProbeError('input digest mismatch')
@@ -61,6 +128,12 @@ class HostPopupTrial(PhaseTrial):
         extension = package['id']
         if not re.fullmatch(r'[a-p]{32}', extension):
             raise cd.ProbeError('invalid extension ID')
+        verified = [r for r in json.loads(INPUTS.read_text(encoding='utf8'))['packages']
+                    if r['signatures_verified'] is True and re.fullmatch(r'[a-p]{32}', r['id'])]
+        others = sorted({r['id'] for r in verified if r['id'] != extension})
+        if not others or not any(all(r[k] == package[k] for k in ('id', 'version', 'sha256'))
+                                 for r in verified):
+            raise cd.ProbeError('missing verified original or independent extension origin')
         origin = 'chrome-extension://' + extension
         url = origin + '/' + relative
         result = dict(path=relative, original_resource=True, host_equivalence_verified=False)
@@ -73,6 +146,8 @@ class HostPopupTrial(PhaseTrial):
                 target = self.target
                 root = self.frame()['id']
                 target.call('Runtime.enable')
+                result['scheme_probe'] = self._scheme_probe(
+                    root, url, origin, 'chrome-extension://' + others[0])
                 response = target.call('Page.navigate', url=url)
                 error = response.get('errorText')
                 if error and re.fullmatch('net::ERR_[A-Z0-9_]+', error):
