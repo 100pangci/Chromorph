@@ -64,3 +64,11 @@ windows.get 和 getAll 使用现有单普通窗口委派。先验证最新宿主
 Chromium Android 的 ExtensionTabUtil 将 options_ui 和 options_page 打开在标签中。管理页 showOptions 要求 WebUI、主框架及 chrome://extensions 宿主，目标必须是已启用实例。RuntimeAPIDelegate 接收上游 runtime.openOptionsPage 调用。二者只从 OptionsPageInfo 取 URL，与 tabs.create 共用受限的宿主真实标签创建、一次性票据和销毁检查。异步回调要求相同启用实例、有效 BrowserContext 及普通活动标签，返回值仅表示标签获批创建。尚未支持复用已打开的选项页，弹窗可能需手动关闭。
 
 管理页开关原已接入 UserScriptManager。锁定版 ScopedChromeExtensionsClient 还会在注册全局 ExtensionsClient 前安装委派检查。运行时主进程和 renderer 均接入 user_scripts_availability::CreateAvailabilityCheckMap，按真实 context 和扩展读取授权，未确认时拒绝。注册成功不允许 Loader 将 USER_SCRIPT 或带用户脚本授权的 MAIN 作为普通动态内容脚本执行。完整实现还需由宿主提供上游世界配置、CSP、通信授权及逐文档销毁。
+
+[授权与编辑器证据](../../artifacts/official-chrome-phase9-production.json)覆盖原生开关、默认不可用、允许后从选项页注册、查询和注销。另一次原包试验通过详情页进入 Violentmonkey Dashboard，经 Android 输入连接编辑，保存后重读并删除。匹配网页和刷新时均没有用户脚本标志。原包使用 userScripts.configureWorld 自定义 CSP 并开启通信，还会请求 allFrames 和 userScripts.execute。官方宿主缺少该类世界的原生绑定和授权通道。普通 ISOLATED 消息不能承载此身份。
+
+### 自有标签的相邻插入
+
+当 tabs.create 明确指定 index 时，额外要求 openerTabId 与当前普通活动标签一致。只支持紧邻该对象的后一位。ChromeTabCreator 使用带父对象的 Intent 重载，参数签名不能唯一解析就拒绝。创建后再读取真实模型，验证活动对象、父对象位置及结果索引。Runtime 核对窗口和位置后才发放一次性票据。无索引请求仍用原来的三字段合同，旧 Loader 会拒绝带第四字段的请求。
+
+[真机记录](../../artifacts/official-chrome-phase9-tabs.json)包含失败尝试和复测。Violentmonkey 原版弹窗齿轮及加号分别进入 Dashboard 和新建编辑器，返回后复查受控网页的 target、frame 和 loader 均未变化。操作时能看到编辑器，但读不到相应 AX 标签。不能据此认定编辑器无障碍完整，也未验证任意位置插入、非活动父标签或后台创建。
