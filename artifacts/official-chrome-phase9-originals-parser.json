@@ -1,0 +1,613 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "9728417afecacd4949b912d76f20b5aed0310037",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "8d87b473491d85460e601e216d82ad180f934e40f36559887ad81a5a73820ca6",
+  "runtime_sha256": "d7598c5dc98ec56fb53fb77dbdc5357009fc5f961c14a9367cfca55bf9cb23a7",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 213202627,
+      "sha256": "d7598c5dc98ec56fb53fb77dbdc5357009fc5f961c14a9367cfca55bf9cb23a7",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "0281f5de28563656"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "d7598c5dc98ec56fb53fb77dbdc5357009fc5f961c14a9367cfca55bf9cb23a7"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 548106,
+      "sha256": "8d87b473491d85460e601e216d82ad180f934e40f36559887ad81a5a73820ca6",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "DNR requires a verified regular target, request identity and native policy": true,
+    "window and extension access queries require upstream policy": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17834 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "localized_accept_languages": true,
+    "java_classes": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "trial": {
+    "ok": true,
+    "network": {
+      "ok": true,
+      "packages": [
+        {
+          "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+          "version": "2.4.18",
+          "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea",
+          "enabled": true
+        },
+        {
+          "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+          "version": "4.9.135",
+          "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d",
+          "enabled": true
+        },
+        {
+          "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "version": "2026.1218.1630",
+          "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569",
+          "enabled": true
+        },
+        {
+          "id": "jinjaccalgkegednnccohejagnlnfdag",
+          "version": "2.50.0",
+          "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+          "enabled": true
+        }
+      ],
+      "state": "enabled",
+      "input_sha256": "eed28895203c4a6dc7312c59227b6ff09ac75b848e1429e2cdad78262002caaa",
+      "requests": {
+        "https://static.cloudflareinsights.com/beacon.min.js": {
+          "main_frame": true,
+          "main_loader": true,
+          "type": "Fetch",
+          "method": "GET",
+          "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+          "reason": "inspector"
+        },
+        "https://www.google-analytics.com/analytics.js": {
+          "main_frame": true,
+          "main_loader": true,
+          "type": "Fetch",
+          "method": "GET",
+          "failed": "net::ERR_FAILED",
+          "reason": null
+        },
+        "https://example.com/?control": {
+          "main_frame": true,
+          "main_loader": true,
+          "type": "Fetch",
+          "method": "GET",
+          "status": 200,
+          "security": "secure",
+          "tls": "TLS 1.3",
+          "from_cache": false,
+          "loaded": true,
+          "bytes": 524
+        }
+      },
+      "page": {
+        "origin": "https://example.com",
+        "tls": "TLS 1.3",
+        "status": 200
+      },
+      "host_decisions": [
+        "true",
+        "false",
+        "false"
+      ]
+    },
+    "gm": {
+      "ok": true,
+      "extension": {
+        "id": "jinjaccalgkegednnccohejagnlnfdag",
+        "version": "2.50.0",
+        "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+      },
+      "script": "phase9-gm.user.js",
+      "script_input_sha256": "d55d210fe87b5fc9162c842f3ca25cfa6b7458d09106168713ef00a7b656181b",
+      "mode": "https://example.com/",
+      "samples": [
+        {
+          "order": "first,dom,load,vm,",
+          "runs": "1",
+          "before": "0",
+          "after": "1",
+          "gm": "function/function/function",
+          "leaked": false,
+          "control": "blocked",
+          "gm_error": false,
+          "status": 200,
+          "body_bytes": 577,
+          "body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+          "action": "cold-open",
+          "direct_body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+          "direct_status": 200,
+          "direct_security": "secure",
+          "direct_tls": "TLS 1.3"
+        },
+        {
+          "order": "first,dom,load,vm,",
+          "runs": "1",
+          "before": "1",
+          "after": "2",
+          "gm": "function/function/function",
+          "leaked": false,
+          "control": "blocked",
+          "gm_error": false,
+          "status": 200,
+          "body_bytes": 577,
+          "body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+          "action": "reload",
+          "spa_same_loader_one_run": true,
+          "excluded_no_marker_3s": true,
+          "direct_body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+          "direct_status": 200,
+          "direct_security": "secure",
+          "direct_tls": "TLS 1.3"
+        },
+        {
+          "order": "first,dom,load,vm,",
+          "runs": "1",
+          "before": "2",
+          "after": "3",
+          "gm": "function/function/function",
+          "leaked": false,
+          "control": "blocked",
+          "gm_error": false,
+          "status": 200,
+          "body_bytes": 577,
+          "body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+          "action": "cold-open",
+          "spa_same_loader_one_run": true,
+          "excluded_no_marker_3s": true,
+          "direct_body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+          "direct_status": 200,
+          "direct_security": "secure",
+          "direct_tls": "TLS 1.3"
+        }
+      ]
+    }
+  },
+  "initial_input_failure": {
+    "source_revision": "7bb35caa5754dc9a045d0c7e2e1f916990185021",
+    "chrome": "159.0.8154.107",
+    "chrome_apks": {
+      "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+      "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+      "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+      "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+      "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+      "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+    },
+    "android": "17",
+    "abi": "arm64-v8a",
+    "loader_sha256": "8d87b473491d85460e601e216d82ad180f934e40f36559887ad81a5a73820ca6",
+    "runtime_sha256": "d7598c5dc98ec56fb53fb77dbdc5357009fc5f961c14a9367cfca55bf9cb23a7",
+    "ok": false,
+    "id": "jinjaccalgkegednnccohejagnlnfdag",
+    "installed_inputs": {
+      "Violentmonkey": {
+        "id": "jinjaccalgkegednnccohejagnlnfdag",
+        "version": "2.50.0",
+        "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+      },
+      "uBlock Origin Lite": {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "version": "2026.1218.1630",
+        "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+      }
+    },
+    "retained": [
+      {
+        "name": "Stylus",
+        "version": "2.4.18",
+        "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+        "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+      },
+      {
+        "name": "Dark Reader",
+        "version": "4.9.135",
+        "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+        "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+      }
+    ],
+    "steps": [
+      "persisted 2.50.0 enabled",
+      "toolbar"
+    ],
+    "initial_grant": false,
+    "failure": "The manager initially showed only three complete extension cards. The fourth package identity was offscreen. A new run scrolled to and verified the signed ID before opening its details."
+  },
+  "editor": {
+    "source_revision": "7bb35caa5754dc9a045d0c7e2e1f916990185021",
+    "chrome": "159.0.8154.107",
+    "chrome_apks": {
+      "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+      "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+      "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+      "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+      "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+      "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+    },
+    "android": "17",
+    "abi": "arm64-v8a",
+    "loader_sha256": "8d87b473491d85460e601e216d82ad180f934e40f36559887ad81a5a73820ca6",
+    "runtime_sha256": "d7598c5dc98ec56fb53fb77dbdc5357009fc5f961c14a9367cfca55bf9cb23a7",
+    "ok": true,
+    "id": "jinjaccalgkegednnccohejagnlnfdag",
+    "installed_inputs": {
+      "Violentmonkey": {
+        "id": "jinjaccalgkegednnccohejagnlnfdag",
+        "version": "2.50.0",
+        "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+      },
+      "uBlock Origin Lite": {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "version": "2026.1218.1630",
+        "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+      }
+    },
+    "retained": [
+      {
+        "name": "Stylus",
+        "version": "2.4.18",
+        "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+        "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+      },
+      {
+        "name": "Dark Reader",
+        "version": "4.9.135",
+        "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+        "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+      }
+    ],
+    "steps": [
+      "persisted 2.50.0 enabled",
+      "toolbar"
+    ],
+    "initial_grant": false,
+    "observations": {
+      "manager_details_permission": true,
+      "opened_original_options": true,
+      "original_scripts_dashboard_saved": [
+        "Phase Nine Probe v3",
+        "Phase Nine Network Input v1",
+        "Phase Nine Parser Order v1"
+      ],
+      "android_input": "CodeMirror via Android IME and Save & Close",
+      "allow_file_access": false,
+      "ime_result": "The IME log indication was inconclusive. The original script list showed all three entries. Verify their effects separately."
+    },
+    "grant": true,
+    "incognito": false,
+    "ime_restored": true
+  },
+  "parser": {
+    "source_revision": "a6895ae7a4ef610877b6a464502eb078fe2a84f6",
+    "chrome": "159.0.8154.107",
+    "chrome_apks": {
+      "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+      "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+      "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+      "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+      "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+      "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+    },
+    "android": "17",
+    "abi": "arm64-v8a",
+    "loader_sha256": "8d87b473491d85460e601e216d82ad180f934e40f36559887ad81a5a73820ca6",
+    "runtime_sha256": "d7598c5dc98ec56fb53fb77dbdc5357009fc5f961c14a9367cfca55bf9cb23a7",
+    "ok": true,
+    "extension": {
+      "id": "jinjaccalgkegednnccohejagnlnfdag",
+      "version": "2.50.0",
+      "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+    },
+    "input_sha256": "81efd4fa8ae1080d6a39282e3a6f3228dd006005d42ed48f3b4593c3128cb9e8",
+    "samples": [
+      {
+        "page": 54.5,
+        "dom": 55.6,
+        "load": 56,
+        "start": 1552.3,
+        "state": "complete",
+        "root": true,
+        "runs": 1,
+        "saw": false,
+        "leaked": false,
+        "before_first_page_script": false,
+        "action": "open"
+      },
+      {
+        "page": 32.6,
+        "dom": 33,
+        "load": 33.3,
+        "start": 1484.9,
+        "state": "complete",
+        "root": true,
+        "runs": 1,
+        "saw": false,
+        "leaked": false,
+        "before_first_page_script": false,
+        "action": "reload"
+      },
+      {
+        "page": 53.6,
+        "dom": 54.6,
+        "load": 55.1,
+        "start": 1567,
+        "state": "complete",
+        "root": true,
+        "runs": 1,
+        "saw": false,
+        "leaked": false,
+        "before_first_page_script": false,
+        "action": "cold"
+      }
+    ],
+    "early_count": 0
+  },
+  "toggle_control": {
+    "source_revision": "c00220d1af4f3ed5d5e529872d6d9aa5a2bc6eb3",
+    "chrome": "159.0.8154.107",
+    "chrome_apks": {
+      "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+      "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+      "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+      "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+      "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+      "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+    },
+    "android": "17",
+    "abi": "arm64-v8a",
+    "loader_sha256": "8d87b473491d85460e601e216d82ad180f934e40f36559887ad81a5a73820ca6",
+    "runtime_sha256": "d7598c5dc98ec56fb53fb77dbdc5357009fc5f961c14a9367cfca55bf9cb23a7",
+    "ok": true,
+    "disabled": {
+      "ok": true,
+      "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+      "steps": [
+        "persisted 2026.1218.1630 enabled",
+        "toolbar",
+        "management",
+        "persisted 2026.1218.1630 disabled"
+      ],
+      "checked": false,
+      "packages": [
+        {
+          "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+          "version": "2.4.18",
+          "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea",
+          "enabled": true
+        },
+        {
+          "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+          "version": "4.9.135",
+          "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d",
+          "enabled": true
+        },
+        {
+          "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "version": "2026.1218.1630",
+          "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569",
+          "enabled": false
+        },
+        {
+          "id": "jinjaccalgkegednnccohejagnlnfdag",
+          "version": "2.50.0",
+          "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+          "enabled": true
+        }
+      ],
+      "state": "disabled",
+      "input_sha256": "eed28895203c4a6dc7312c59227b6ff09ac75b848e1429e2cdad78262002caaa",
+      "requests": {
+        "https://static.cloudflareinsights.com/beacon.min.js": {
+          "main_frame": true,
+          "main_loader": true,
+          "type": "Fetch",
+          "method": "GET",
+          "status": 200,
+          "security": "secure",
+          "tls": "TLS 1.3",
+          "from_cache": false,
+          "loaded": true,
+          "bytes": 10474
+        },
+        "https://www.google-analytics.com/analytics.js": {
+          "main_frame": true,
+          "main_loader": true,
+          "type": "Fetch",
+          "method": "GET",
+          "failed": "net::ERR_FAILED",
+          "reason": null
+        },
+        "https://example.com/?control": {
+          "main_frame": true,
+          "main_loader": true,
+          "type": "Fetch",
+          "method": "GET",
+          "status": 200,
+          "security": "secure",
+          "tls": "TLS 1.3",
+          "from_cache": false,
+          "loaded": true,
+          "bytes": 524
+        }
+      },
+      "page": {
+        "origin": "https://example.com",
+        "tls": "TLS 1.3",
+        "status": 200
+      },
+      "host_decisions": [
+        "false",
+        "false",
+        "false"
+      ]
+    },
+    "enabled": {
+      "ok": true,
+      "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+      "steps": [
+        "persisted 2026.1218.1630 disabled",
+        "toolbar",
+        "management",
+        "persisted 2026.1218.1630 enabled"
+      ],
+      "checked": true,
+      "packages": [
+        {
+          "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+          "version": "2.4.18",
+          "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea",
+          "enabled": true
+        },
+        {
+          "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+          "version": "4.9.135",
+          "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d",
+          "enabled": true
+        },
+        {
+          "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "version": "2026.1218.1630",
+          "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569",
+          "enabled": true
+        },
+        {
+          "id": "jinjaccalgkegednnccohejagnlnfdag",
+          "version": "2.50.0",
+          "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+          "enabled": true
+        }
+      ],
+      "state": "enabled",
+      "input_sha256": "eed28895203c4a6dc7312c59227b6ff09ac75b848e1429e2cdad78262002caaa",
+      "requests": {
+        "https://static.cloudflareinsights.com/beacon.min.js": {
+          "main_frame": true,
+          "main_loader": true,
+          "type": "Fetch",
+          "method": "GET",
+          "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+          "reason": "inspector"
+        },
+        "https://www.google-analytics.com/analytics.js": {
+          "main_frame": true,
+          "main_loader": true,
+          "type": "Fetch",
+          "method": "GET",
+          "failed": "net::ERR_FAILED",
+          "reason": null
+        },
+        "https://example.com/?control": {
+          "main_frame": true,
+          "main_loader": true,
+          "type": "Fetch",
+          "method": "GET",
+          "status": 200,
+          "security": "secure",
+          "tls": "TLS 1.3",
+          "from_cache": false,
+          "loaded": true,
+          "bytes": 524
+        }
+      },
+      "page": {
+        "origin": "https://example.com",
+        "tls": "TLS 1.3",
+        "status": 200
+      },
+      "host_decisions": [
+        "true",
+        "false",
+        "false"
+      ]
+    }
+  },
+  "actions": [
+    "Use a disposable copy of the four original extensions. Open the original manager details and grant user scripts to Violentmonkey. Keep file and incognito access disabled. Dashboard inputs are the three user.js files in tests/official-chrome-acceptance.",
+    "Follow phase9-gm.user.js over open, reload and a cold process restart. Verify increments and compare GM HTTPS response bytes to the TLS-verified document. Observe exclusion and the page cross-origin negative control.",
+    "Run phase9-start.user.js on an unheld, single-response document on open, reload and cold start. Compare with the timestamp and marker captured by the first inline script.",
+    "Click the network input button over HTTPS. Disable uBlock Origin Lite using its real manager switch, repeat on a cold start, re-enable and repeat. Retain both style extensions and the original script manager."
+  ],
+  "limits": [
+    "The three document-start runs all executed once but after load. Execution success is not a native timing pass.",
+    "Only top-level HTTPS Fetch GET in a verified active document. The analytics request failed without a distinct block signal and is not counted. No redirect or header-modification conclusion.",
+    "The IME driver report was inconclusive during input. The original dashboard listed all three scripts and effects were verified after restarting the processes."
+  ]
+}
