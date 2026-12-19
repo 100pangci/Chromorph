@@ -167,6 +167,20 @@ public final class HostIntegrationContractTest {
     }
 
     private static void scriptPhases() throws Exception {
+        var pacer = new ContentScriptPlan.ExchangePacer();
+        expect("quiet document", 300, pacer.nextDelayMillis());
+        pacer.observe(false, false, true);
+        pacer.observe(false, false, false);
+        expect("do not delay a queued frame request", 0, pacer.nextDelayMillis());
+        pacer.observe(true, false, false);
+        expect("worker reply outstanding", 45, pacer.nextDelayMillis());
+        pacer.observe(false, true, false);
+        expect("incoming reply is activity", 45, pacer.nextDelayMillis());
+        for (int i = 0; i < 6; ++i) {
+            pacer.observe(true, true, true);
+            expect("bounded continuous exchange", i % 2 == 0 ? 0 : 45, pacer.nextDelayMillis());
+        }
+        expect("back to quiet", 300, pacer.nextDelayMillis());
         var clock = new ContentScriptPlan.Lifecycle("top", "new");
         var root = new ContentScriptPlan.Element();
         var old = new ContentScriptPlan.Element();

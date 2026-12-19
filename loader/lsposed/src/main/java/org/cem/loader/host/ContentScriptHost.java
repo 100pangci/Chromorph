@@ -76,6 +76,7 @@ final class ContentScriptHost {
     private boolean secureRegularTarget;
     private int networkSamples;
     private final HostFrameTree frameTree = new HostFrameTree();
+    private final ContentScriptPlan.ExchangePacer pacer = new ContentScriptPlan.ExchangePacer();
 
     private static final class World {
         final String key, id, root;
@@ -583,7 +584,6 @@ final class ContentScriptHost {
             close();
             return;
         }
-        boolean busy = false;
         if (requests != null && android.os.SystemClock.elapsedRealtime() >= renewAt) {
             try {
                 if (!Boolean.TRUE.equals(exchange(networkCommand("renew")).get("ok"))) {
@@ -629,9 +629,9 @@ final class ContentScriptHost {
                         + Json.write(events) + ")";
                 Object value = evaluate(world.context, expression, true);
                 if (!(value instanceof List)) throw new IOException("content context unloaded");
+                pacer.observe(!list(world.outbound).isEmpty(), !events.isEmpty(), !list(value).isEmpty());
                 world.outbound = value;
                 if (!events.isEmpty() || !list(value).isEmpty()) {
-                    busy = true;
                     Log.d("CEM", "CEM content exchange fromWorker=" + events.size()
                             + " fromFrame=" + list(value).size());
                 }
@@ -654,7 +654,9 @@ final class ContentScriptHost {
                 wake.run();
             }
         } else {
-            UI.postDelayed(() -> IO.execute(this::tick), busy ? 45 : 300);
+            int delay = pacer.nextDelayMillis();
+            if (delay == 0) IO.execute(this::tick);
+            else UI.postDelayed(() -> IO.execute(this::tick), delay);
         }
     }
 

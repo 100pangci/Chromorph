@@ -74,6 +74,28 @@ final class ContentScriptPlan {
         while (!done() && phase() == stage) ++next;
     }
 
+    /** Transport pacing only. A frame request collected from JS is sent on
+     * the next exchange. Do not sleep as an idle document immediately after
+     * submitting it, even if the worker has not produced a reply yet. */
+    static final class ExchangePacer {
+        private boolean expedited;
+        private boolean traffic, queued;
+
+        void observe(boolean sent, boolean received, boolean pending) {
+            traffic |= sent || received || pending;
+            queued |= pending;
+        }
+
+        int nextDelayMillis() {
+            // At most one immediate follow-up, even for an extension that
+            // produces a new batch on every turn. Retain the idle interval.
+            expedited = queued && !expedited;
+            int delay = expedited ? 0 : traffic ? 45 : 300;
+            traffic = queued = false;
+            return delay;
+        }
+    }
+
     /** One primary document. An observed element may wake a pending check,
      * but never grant access or transfer a callback to the next document. */
     static final class Element {
