@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Chromorph request test",
+  "version": "1.0",
+  "permissions": ["declarativeNetRequest"],
+  "host_permissions": ["https://example.com/*"],
+  "declarative_net_request": {
+    "rule_resources": [{"id": "static", "enabled": true, "path": "rules.json"}]
+  },
+  "action": {"default_popup": "popup.html"},
+  "content_scripts": [
+    {"matches": ["https://example.com/*"], "js": ["input.js"], "world": "MAIN", "run_at": "document_idle"}
+  ]
+}

@@ -124,9 +124,9 @@
       "id": "host_isolated_content_messaging",
       "local": [
         {
-          "bytes": 45427,
+          "bytes": 45752,
           "path": "engine/extension_apk/chromorph_content_world.cc",
-          "sha256": "f3400bfcff03a7dcbd82ca671478ac80bff472a1d0dee04b47a605650ba6508e"
+          "sha256": "679b90c05ab70c0405d7634262db9066bf496fa0fd108e30fd28973487e0c3d9"
         },
         {
           "bytes": 999,
@@ -169,9 +169,9 @@
           "sha256": "e6d1476119fbbe01a4a2a0e66cf563b71b8c149af3a65191d00303b276fe2bdd"
         },
         {
-          "bytes": 47894,
+          "bytes": 47907,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
-          "sha256": "d19322ee1b824e3520c16df25d373aed31f969f758cfce9459f9a66b8b941785"
+          "sha256": "c4f4e9cc21be8378e33d126b532f1525ce5eeaf818399d2101225225f5d2c66e"
         },
         {
           "bytes": 3171,
@@ -184,9 +184,9 @@
           "sha256": "3193085efc5f193a3b8c3b8770d9392e757a12858d23aa16a6031967e6fedb32"
         },
         {
-          "bytes": 5195,
+          "bytes": 5425,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/DocumentRequests.java",
-          "sha256": "fc268770c93e8e40ef5838f88d366076eab4c6e0e6be87f09ed2a2eff0697db9"
+          "sha256": "4f7b02ce0ab421a6f54a11ea52d21b03d29465bb9a43579774c79e59f51e9592"
         },
         {
           "bytes": 22629,
@@ -205,7 +205,7 @@
         }
       ],
       "notes": [
-        "Patch 0009 validates active primary and child FrameData on the authenticated path. Match all_frames with UserScript::MatchesDocument, route explicit recipients with the same logical IDs as webNavigation and revoke replaced document ports. Patch 0008 preserves native user-script endpoints under the same remote-frame ACL. Select the default USER_SCRIPT world from Chromium registrations only with an active permission, per-extension toggle and allowed page. Validate the isolated CSP through Chromium, preserving extension self sources. Require typed host CSP support and the configured messaging bit before attaching user-script transport. Preserve the existing persistent ID on partial updates through production patch 0006. Retain the existing loopback executor. Separately join secure top-level GET Fetch observations by verified renderer, document, frame, loader, session and network ID. Accept either event order and release unverified pauses unchanged. Reserve embedder child IDs through ChildProcessHost for the lifetime of the authenticated renderer mapping. Use WebRequestPermissions and RulesetManager before cancelling a paused HTTPS fetch. Require a live target session and peer, cancel both BLOCK and COLLAPSE requests. For negotiated tab ports, use the original MessagePort::DispatchOnConnect sender and require its extension ID, origin and URL to agree with the receiver. Patch 0007 schedules pending preference writes at the upstream dynamic-script store update boundary, including removal of the final persistent registration. Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
+        "Patch 0009 validates active primary and child FrameData on the authenticated path. Match all_frames with UserScript::MatchesDocument, route explicit recipients with the same logical IDs as webNavigation and revoke replaced document ports. Patch 0008 preserves native user-script endpoints under the same remote-frame ACL. Select the default USER_SCRIPT world from Chromium registrations only with an active permission, per-extension toggle and allowed page. Validate the isolated CSP through Chromium, preserving extension self sources. Require typed host CSP support and the configured messaging bit before attaching user-script transport. Preserve the existing persistent ID on partial updates through production patch 0006. Retain the existing loopback executor. Separately join secure top-level GET Fetch and XHR observations by verified renderer, document, frame, loader, session and network ID. Accept either event order and release unverified pauses unchanged. Reserve embedder child IDs through ChildProcessHost for the lifetime of the authenticated renderer mapping. Use WebRequestPermissions and RulesetManager before cancelling a paused HTTPS fetch. Require a live target session and peer, cancel both BLOCK and COLLAPSE requests. For negotiated tab ports, use the original MessagePort::DispatchOnConnect sender and require its extension ID, origin and URL to agree with the receiver. Patch 0007 schedules pending preference writes at the upstream dynamic-script store update boundary, including removal of the final persistent registration. Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
       ],
       "upstream": [
         {
@@ -1031,9 +1031,9 @@
           "sha256": "dd399d80882163eae5a7cd931317ebb0918ded1476736b472b072169ec245db3"
         },
         {
-          "bytes": 47894,
+          "bytes": 47907,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
-          "sha256": "d19322ee1b824e3520c16df25d373aed31f969f758cfce9459f9a66b8b941785"
+          "sha256": "c4f4e9cc21be8378e33d126b532f1525ce5eeaf818399d2101225225f5d2c66e"
         },
         {
           "bytes": 22134,

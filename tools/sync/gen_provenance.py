@@ -165,7 +165,7 @@ COMPONENTS = [
             "Chromium, preserving extension self sources. Require typed host CSP support and "
             "the configured messaging bit before attaching user-script transport. "
             "Preserve the existing persistent ID on partial updates through production patch 0006. "
-            "Retain the existing loopback executor. Separately join secure top-level GET Fetch "
+            "Retain the existing loopback executor. Separately join secure top-level GET Fetch and XHR "
             "observations by verified renderer, document, frame, loader, session and network ID. "
             "Accept either event order and release unverified pauses unchanged. Reserve embedder "
             "child IDs through ChildProcessHost for the lifetime of the authenticated renderer mapping. "

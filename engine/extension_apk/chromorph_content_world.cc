@@ -187,7 +187,7 @@ base::DictValue NetworkRequest(content::BrowserContext* context,
   const GURL url(String(request, "url"));
   const auto type = String(request, "type");
   if (action != "evaluate" || sequence <= document.last_sequence ||
-      type != "Fetch" || String(request, "method") != "GET" ||
+      (type != "Fetch" && type != "XHR") || String(request, "method") != "GET" ||
       !url.is_valid() || !url.SchemeIs("https") || url.has_username() ||
       url.has_password() || url.has_ref() ||
       document.origin.Serialize() != String(request, "origin") ||
@@ -213,8 +213,14 @@ base::DictValue NetworkRequest(content::BrowserContext* context,
   params.initiator = document.origin;
   params.frame_data = document.frame;
   params.global_id.child_id = child;
+  // Both script APIs are WebRequestResourceType::XHR upstream. The Network
+  // event doesn't expose XMLHttpRequest.open's async argument. Leave it
+  // unset for XHR. Neither HideRequest nor DNR uses it. This projection
+  // must not be dispatched to webRequest listeners.
   params.web_request_type = extensions::WebRequestResourceType::XHR;
-  params.is_async = true;
+  if (type == "Fetch") {
+    params.is_async = true;
+  }
   extensions::WebRequestInfo info(std::move(params));
   if (WebRequestPermissions::HideRequest(permissions, info)) {
     return Failure("hidden request");

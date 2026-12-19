@@ -109,6 +109,27 @@ public final class HostIntegrationContractTest {
         expect("pause before network", url, first.await(0));
         ledger.finished(event);
         expect("revoke during decision", false, first.valid());
+        expect("revoke request type", true, first.resourceType() == null);
+        var xhr = new java.util.HashMap<>(event);
+        xhr.put("type", "XHR");
+        for (boolean pauseFirst : List.of(false, true)) {
+            if (!pauseFirst) ledger.observe(xhr, page);
+            var pair = ledger.pause(paused);
+            if (pauseFirst) ledger.observe(xhr, page);
+            expect("XHR matched", url, pair.await(0));
+            expect("XHR network type", "XHR", pair.resourceType());
+            ledger.observe(event, page);
+            expect("conflicting Fetch invalidates XHR", true, pair.resourceType() == null);
+            ledger.finished(xhr);
+        }
+        for (String kind : List.of("EventSource", "Preflight", "Prefetch", "Ping")) {
+            var other = new java.util.HashMap<>(event);
+            other.put("type", kind);
+            var pending = ledger.pause(paused);
+            ledger.observe(other, page);
+            expect("shared loader rejects " + kind, true, pending.await(0) == null);
+            ledger.finished(other);
+        }
         var delayed = ledger.pause(paused);
         var redirected = new java.util.HashMap<>(event);
         redirected.put("redirectResponse", Map.of());

@@ -1,0 +1,8 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {"type": "block"},
+    "condition": {"urlFilter": "|https://example.com/?p9-allow=", "resourceTypes": ["xmlhttprequest"]}
+  }
+]

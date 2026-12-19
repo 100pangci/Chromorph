@@ -561,7 +561,7 @@ final class ContentScriptHost {
                 if (url != null && active == requests && live() && verified && document == commit) {
                     int serial = ++sequence;
                     Map<String, Object> message = networkCommand("evaluate");
-                    message.putAll(map("sequence", serial, "type", "Fetch", "method", "GET",
+                    message.putAll(map("sequence", serial, "type", match.resourceType(), "method", "GET",
                             "origin", securityOrigin, "processId", process, "url", url));
                     Map<String, Object> answer = peer.requestBlocking(
                             "engine.content.exchange", message, 1500);
