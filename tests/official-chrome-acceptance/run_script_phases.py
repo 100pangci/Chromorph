@@ -86,12 +86,20 @@ def site(serial):
                     child.addEventListener('load', () => {
                       document.dispatchEvent(new Event('child-reloaded'));
                     }, {once:true});
-                    if (location.pathname.endsWith('/oopif')) child.src = child.src;
-                    else child.contentWindow.location.reload();
+                    if (location.pathname.endsWith('/oopif')) {
+                      child.contentWindow.postMessage('reload', new URL(child.src).origin);
+                    } else child.contentWindow.location.reload();
                   }, {once:true});
                 </script>"""
             if self.path == prefix + 'child.html':
                 data = b'<!doctype html><iframe srcdoc="nested"></iframe>'
+                if self.headers.get('Host') == f'localhost:{port}':
+                    data += b"""<script>
+                      addEventListener('message', e => {
+                        if (e.source === parent && e.data === 'reload' &&
+                            e.origin === 'http://127.0.0.1:' + location.port) location.reload();
+                      });
+                    </script>"""
             if self.path.endswith('barrier.js'):
                 dom.wait(25)
                 data, mime = b'/* deferred subresource */', 'text/javascript'
