@@ -13,7 +13,7 @@
 | `SERVICE_ONLY_RUNTIME_APK`（NATIVE_SMOKE_HOST 变体） | `//engine/extension_apk:chromorph_extension_runtime_apk` | 无 Activity 的 Service-only APK；真实 BrowserContext、ExtensionSystem、Registry、javaless sandboxed renderer、MV3 Service Worker、storage 与 DNR。G3 真机 14/14，G4 真机 19/19，G5 官方 Chrome M2–M9 102/102 + M3b 5/5，静态 15/15；Phase 8.6 生产版在真机完成本地 CRX3 安装、确认、更新、权限重授权与管理 |
 | `TEST_DRIVER` | `tests/run_extension_runtime_smoke.py`、`tests/run_extension_apk_smoke.py`、`tests/run_extension_g4_smoke.py` 及既有 `tests/*-acceptance/` | 新驱动验证当前独立制品，既有驱动保留参考行为合同 |
 
-当前生产目标已完成**原生 manifest 核心**并封装为 Service-only APK（G3），并在 G4 接入真实无 JVM 的 sandboxed extension renderer、MV3 Service Worker、`storage.local` 与 declarativeNetRequest 静态规则：G3 真机 14/14、G4 真机 19/19，静态证据 15/15。官方 Chrome Loader、扩展消息、页面承载、UI 嫁接、隔离内容脚本与本地安装/更新已在 G5–G8 及 Phase 8.2–8.6 完成真机闭环；Phase 8.6 已提供文件选择器和上游权限/更新确认 UI，商店一键安装、CWS 下载后端与自动更新仍未接入。目标版本 `0.9.0-alpha.1` 的发行工程尚未完成正式构建与静态配对校验，也未创建 tag 或发布下载包，真机未测。运行时与本机 APK 的配对/错配边界见下方同名章节；Phase 7 完整 EngineHost 继续承担历史基线的角色。 [Phase 7 架构与证据](engine-host-graft.md)
+当前生产目标已完成**原生 manifest 核心**并封装为 Service-only APK（G3），并在 G4 接入真实无 JVM 的 sandboxed extension renderer、MV3 Service Worker、`storage.local` 与 declarativeNetRequest 静态规则：G3 真机 14/14、G4 真机 19/19，静态证据 15/15。官方 Chrome Loader、扩展消息、页面承载、UI 嫁接、隔离内容脚本与本地安装/更新已在 G5–G8 及 Phase 8.2–8.6 完成真机闭环；Phase 8.6 已提供文件选择器和上游权限/更新确认 UI，商店一键安装、CWS 下载后端与自动更新仍未接入。目标版本 `0.9.0-alpha.1` 的开发签名双包已完成[真机覆盖复验](#phase-86-原生库与内核版本修复)。正式签名构建、发行配对与发布尚未完成。运行时与本机 APK 的配对/错配边界见下方同名章节；Phase 7 完整 EngineHost 继续承担历史基线的角色。 [Phase 7 架构与证据](engine-host-graft.md)
 
 ### 嫁接形态
 
@@ -252,6 +252,24 @@ G8 把安装路径从 unpacked 目录扩展到真实 CRX3：运行时经上游 `
 
 `tools/analysis/architecture_gates.py` 新增并永久执行五项检查（AGENTS.md 11–15）：管理页必须保持宿主 `NativePage`；导航不得使用固定时间窗口猜测；发现失败不得采用未验证候选；身份不得是 URL；权限与授权保持 fail-closed。`tests/run_tests.py` 同时运行宿主集成合同测试（重复 URL 多条目、pushState/replaceState、乱序/迟到提交、标签 ID 复用、文档隔离）。
 
+## Phase 8.6 原生库与内核版本修复
+
+**宿主 JNI 加载。** `NativeLoader` 和 `HostNativeProbe` 通过 `ModuleNativeLibrary` 从 LSPosed 模块 APK 读取对应 ABI 的库。在 Chrome 私有目录创建临时文件，打开写描述符，在写入第一个字节前移除写权限。复制后核对长度与 CRC，原子替换同目录的目标，再核对只读状态并调用 `System.load`。旧文件即使已经映射也不会被截断。CRC 用于检测复制错误，APK 身份由独立的安装验签确认。两次真机冷启动均测得两个文件为 `0400`，SHA-256 与模块内条目相符，Chrome 进程有对应的可执行映射。两项 WebContents 探测均恢复为 `AVAILABLE`。
+
+**扩展恢复与版本来源。** 首次覆盖时，原生服务在恢复已安装扩展的 `minimum_chrome_version` 字段时中止。Android 的 `version_info::GetVersionNumber()` 读取 `ApkInfo` 的浏览器版本名，`base::Version` 无法解析产品版本 `0.9.0-alpha.1`。真实崩溃位置为 `minimum_chrome_version_checker.cc:43`，宿主随后报绑定超时。即使产品版本能解析为数字，也不能用它判断 Chromium 的扩展兼容性。
+
+生产目标用上游 `process_version` 从锁定的 `//chrome/VERSION` 生成四段内核版本。主进程在 `attachBaseContext` 通过 `ApkInfo.setBrowserPackageInfo` 设置专用的浏览器信息，沿用安装包的包名、版本码和应用信息。隔离子进程沿用上游父进程传递机制。Android 安装版本、握手身份、调用方授权和上游最低版本检查保持独立。新增的 DEX 静态检查要求存在锁定的内核版本字符串，实际取值路径另由有存量扩展的真机恢复验证。[来源清单](../../provenance/upstream-provenance.json)中的 `runtime_chromium_version` 记录依赖。
+
+**[保留数据覆盖记录](../../artifacts/official-chrome-phase86-in-place-upgrade.json)。** 两次安装都先逐包验签，再用 `adb install-multi-package -r` 同时替换，随后核对已安装 APK 摘要。第二次为同版本修复，Runtime 的原生 ELF 标识未变，两个 APK 的摘要和 Loader 中的运行时摘要均更新。两次冷启动均得到新会话、两个原始注册项和通过的必需能力报告。宿主自身的 `extensions.menu` 仍为 `UNSUPPORTED`，`extensions.webui` 仍为 `DEGRADED`。另外实测了移植菜单、弹窗、真实标签中的 NativePage、对应导航条目及两条扩展记录。管理页和编辑器首次读取无障碍树仅见容器，返回前台后读取成功，尚未验证首次附着时的可用性。
+
+## Phase 8.6 升级前的宿主与运行时
+
+[2026-12-19 复验](../../artifacts/official-chrome-phase86-upgrade-baseline.json)使用既有生产双包。三次冷启动均观察到 Chrome 与运行时进程更换、会话更新、服务端先提交握手再发送 HELLO_ACK，以及 ACTIVE 状态下的健康请求。最终 18 项引擎能力为 AVAILABLE，注册表恢复两项。每轮用新增目标 ID 辨认测试标签，按主框架 loaderId 核对响应和文档更换，按执行环境的 uniqueId 分别核对隔离环境。管理入口经宿主 TabCreator 新建 `chrome-native://extensions/` 标签，运行时打开 `chrome://extensions/`，原生页面附着 Surface 并匹配初始导航条目。两条扩展记录均从 Android 无障碍树复核。
+
+**宿主能力仍不完整。** `NativeLoader.extractLoaderLibrary` 与 `HostNativeProbe` 将库写入宿主私有目录，调用 `System.load` 时文件仍可写。三次冷启动在这两条路径均报告 `Attempt to load writable file`。实测两个文件模式为 0600，字节与已装 Loader APK 中对应库一致，宿主映射中均未发现它们。宿主报告将 `webcontents.is_destroyed` 和 `webcontents.is_incognito` 标为 UNSUPPORTED，前者为必需项，故 `ok=false`。本次未改文件模式或放宽校验。报告中的 `extensions.menu` 检查宿主原有桥工厂，`extensions.webui` 记录宿主缺少原生 WebUI 配置。实际移植菜单与 NativePage 另按界面和运行时对象核对。
+
+**文件选择器和会话中断。** 初次选包时系统退出信息为 `FREEZER / FREEZER BINDER TRANSACTION`，随后出现 Binder 发送失败和新会话。重连后一次安装得到 `Extension prompt decision: false` 和 `error_type=3, error_detail=22`，未写入安装记录。没有证据确定具体拒绝条件或与冻结的因果关系。重新冷启动两进程后，通过两次独立提示完成签名包安装。后台冻结和确认期间的断连恢复仍需单独验证。
+
 ## 2026-12-17　Phase 8.6 用户选择本地签名包
 
 **入口和传输**　官方 Chrome 的上游扩展菜单页脚增加一个同布局的文件选择入口。Android 的 `ACTION_OPEN_DOCUMENT` 返回单个 `content:` URI。宿主只接管发起选择的 Activity 和本次随机请求码的结果。文件只读取一次，大小上限 32 MiB，在 Chrome 私有缓存计算 SHA-256。通过已鉴权的同一连接和代次按 96 KiB 分块交给运行时，收端核对偏移、总大小和摘要。运行时不接收 Android URI，宿主不接收运行时对象。Chrome 调用方不能走验收驱动的静默安装路径。
@@ -437,7 +455,7 @@ AGENTS.md 新增永久门禁 16：IME、文本选择与无障碍必须走真实 
 
 新版 `0.9.0-alpha.1` 已从实际开发签名 APK 核对版本化握手标识 `chromorph-extension-runtime-g5-159-0.9.0-alpha.1`、协议 1 与 Runtime 摘要；以下旧版配对记录仅为历史基线。
 
-1. **Loader pin**：构建时 `build_extension_apk.py` 写入 `host.properties`，并在构建模块时嵌入 `assets/engine/host.properties`。最初审查的 Phase 8.2–8.6 构建中字段只有 `package`、`action`、`signer_sha256`、`engine_build_id`、`protocol_version`，生产值为包名 `org.chromorph.extension_runtime`、action `org.chromorph.extension_runtime.IPC`、build id `chromorph-extension-runtime-g5-159`、协议 1。`0.1.0-alpha.1` 的构建脚本已将 staged `ENGINE_BUILD_ID` 追加产品版本（形式为 `chromorph-extension-runtime-g5-159-0.1.0-alpha.1`，versionCode `524289`），并在 `host.properties` 追加最终运行时 APK 的 `runtime_sha256`；发行静态校验 `tools/release/apk.py::inspect_pair` 已在开发签名双包上核对最终 APK 摘要与该字段。**当前尚未完成正式构建与静态配对校验，未创建 tag 或发布下载包，真机未测。** 缺少或畸形 pin 拒绝绑定；signer 必须为 64 位十六进制。**运行期 `EngineHostConfig` 当前只解析并比较包名、action/signer、`engine_build_id` 与协议版本，不读取 `runtime_sha256`，也不在 Chrome 进程内重新哈希运行时 APK。**
+1. **Loader pin**：构建时 `build_extension_apk.py` 写入 `host.properties`，并在构建模块时嵌入 `assets/engine/host.properties`。最初审查的 Phase 8.2–8.6 构建中字段只有 `package`、`action`、`signer_sha256`、`engine_build_id`、`protocol_version`，生产值为包名 `org.chromorph.extension_runtime`、action `org.chromorph.extension_runtime.IPC`、build id `chromorph-extension-runtime-g5-159`、协议 1。`0.1.0-alpha.1` 的构建脚本已将 staged `ENGINE_BUILD_ID` 追加产品版本（形式为 `chromorph-extension-runtime-g5-159-0.1.0-alpha.1`，versionCode `524289`），并在 `host.properties` 追加最终运行时 APK 的 `runtime_sha256`；发行静态校验 `tools/release/apk.py::inspect_pair` 已在开发签名双包上核对最终 APK 摘要与该字段。**正式签名双包仍待构建和验证。** 缺少或畸形 pin 拒绝绑定；signer 必须为 64 位十六进制。**运行期 `EngineHostConfig` 当前只解析并比较包名、action/signer、`engine_build_id` 与协议版本，不读取 `runtime_sha256`，也不在 Chrome 进程内重新哈希运行时 APK。**
 2. **客户端绑定**：`EngineBridge.packagePinned()` 只确认运行时包存在且安装包签名证书摘要等于 pin；`connect()` 用显式 action 和包名绑定 Service。没有运行时版本码、APK 文件摘要、ELF Build ID 或构建风味校验。
 3. **服务端鉴权**：运行时 `ExtensionRuntimeService` 与实际 `EngineIpcService`/`AuthPolicy`/`ClientAcl` 要求正确 action；对确认、安装、内容交换、文档票据等方法按 Binder calling UID 做 ACL（生产 ACL 仅 `com.android.chrome` + 签名，uid 0 拒绝，未知 UID/包/证书不符、ACL 缺失或畸形均拒绝）；每事务再次核验 UID，反向回调只接受运行时 UID。透明边界本身是 fail-closed 的。
 4. **握手**：`IpcPeer` 在每帧检查协议版本；服务端依次校验 authenticator、HELLO `protocol`、HELLO `engine_build_id`、宿主 identity 结构完整性（package、version、process ABI、signer、base/split APK 摘要、native build id、versionCode、provider schema、resolver version、splits）和 resume token；客户端校验 ACK 的 `engine_build_id` 与 `session_id`。`required_capabilities` 只随 HELLO 发送，服务端没有据此拒绝；客户端也没有在 `finishAttachment` 因必需能力缺失而中止握手。
@@ -462,7 +480,7 @@ AGENTS.md 新增永久门禁 16：IME、文本选择与无障碍必须走真实 
 - `HostAttachment` 的 `MAX_CONNECT_ATTEMPTS = 4`：首次为 attempt 0；失败后按 `RECONNECT_BACKOFF_MS` 的前三项等待 2 秒、5 秒、15 秒再试，合计最多 4 次。失败原因无论是暂时性的运行时未就绪，还是确定性的签名/ACL/pin/build/protocol 不匹配，都会走同一重试路径。
 - 每次连接/握手有 15 秒超时（`IpcPeer` 握手超时）；尝试耗尽后记录 `CEM engine reconnect exhausted ... engine capabilities remain invalidated`，并把引擎能力标为失效，**直到 Chrome 进程重启**才会重新走完整挂载流程。
 - 没有用户可见的错配对话框或版本提示；诊断只落在 logcat（`CEM`）和 `/data/user/0/com.android.chrome/files/cem/compatibility.json`。
-- 现有 JVM `CapabilityIpcTest` 覆盖了服务端无 authenticator → `AUTH_DENIED`、客户端/服务端 `BUILD_MISMATCH`、协议帧 `VERSION_MISMATCH`、握手能力协商和 identity 不完整拒绝。发行静态配对检查工具 `tools/release/apk.py` 设计为核对 `runtime_sha256` 与 pin 一致性，但**尚未执行正式构建与静态配对校验，无 tag 或下载包，真机未测**。**缺少**针对“同 build id 不同 APK/Phase/验收版”的运行期错配、必需能力缺失必须拒绝、重试耗尽恢复以及设备端生产/验收运行时配对区分的自动测试。
+- 现有 JVM `CapabilityIpcTest` 覆盖了服务端无 authenticator → `AUTH_DENIED`、客户端/服务端 `BUILD_MISMATCH`、协议帧 `VERSION_MISMATCH`、握手能力协商和 identity 不完整拒绝。发行静态配对检查工具 `tools/release/apk.py` 已核对实测开发双包的 `runtime_sha256` 与 pin 一致。正式签名双包尚未验证。**缺少**针对“同 build id 不同 APK/Phase/验收版”的运行期错配、必需能力缺失必须拒绝、重试耗尽恢复以及设备端生产/验收运行时配对区分的自动测试。
 
 ### 使用与后续要求
 

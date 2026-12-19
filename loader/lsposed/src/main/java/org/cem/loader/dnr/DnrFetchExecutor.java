@@ -15,7 +15,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -53,7 +57,14 @@ public final class DnrFetchExecutor {
 
     private static final String TAG = "CEM";
     private static final String URL_PATTERN = "http://127.0.0.1:*/*";
-    private static final long EXTENSION_CACHE_MS = 3000;
+    // A frozen target can wait for the full CDP timeout. Keep discovery and
+    // paused requests off these bounded workers. Never block the CDP reader.
+    private static final ExecutorService ATTACH = new ThreadPoolExecutor(
+            4, 4, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(64), task -> {
+                Thread thread = new Thread(task, "cem-dnr-enable");
+                thread.setDaemon(true);
+                return thread;
+            });
     private static final int MAX_REDIRECTS_PER_URL = 5;
 
     private static final ExecutorService WORK = worker("cem-dnr-targets");
@@ -67,30 +78,17 @@ public final class DnrFetchExecutor {
         });
     }
 
-    private static final Map<String, String> TARGET_SESSIONS = new ConcurrentHashMap<>();
+    private static final DnrTargetSessions TARGET_SESSIONS = new DnrTargetSessions();
     private static final Map<String, Long> REDIRECT_HOPS = new ConcurrentHashMap<>();
     private static final Map<String, Long> REDIRECT_LAST = new ConcurrentHashMap<>();
     /** Extensions whose ruleset the engine has answered for at least once. */
     private static final Set<String> RULESET_READY =
             ConcurrentHashMap.newKeySet();
 
-    /**
-     * Browser contexts that were explicitly created (incognito and anything
-     * else non-default). Regular tabs also report a non-empty
-     * {@code browserContextId} on Android Chrome, so the only reliable test is
-     * membership in what {@code Target.getBrowserContexts} returned.
-     */
-    private static final Set<String> NON_DEFAULT_CONTEXTS =
-            Collections.synchronizedSet(new LinkedHashSet<String>());
-    private static volatile long sContextsRefreshedAt;
-
+    private static volatile String regularContext;
     private static volatile IpcPeer sPeer;
     private static volatile boolean sStarted;
     private static volatile CdpClient sClient;
-    private static volatile List<String> sExtensions = Collections.emptyList();
-    private static volatile long sExtensionsAt;
-
-    private DnrFetchExecutor() {}
 
     /** Starts the executor once the engine session and CDP socket both exist. */
     public static void onEngineAttached(final IpcPeer peer) {
@@ -117,30 +115,19 @@ public final class DnrFetchExecutor {
                     onCdpEvent(client, method, params, sessionId);
                 }
             });
+            Object id = client.call("Target.getBrowserContexts", null)
+                    .get("defaultBrowserContextId");
+            if (!(id instanceof String) || ((String) id).isEmpty()) {
+                client.close();
+                Log.w(TAG, "CEM DNR default context unavailable");
+                return;
+            }
+            regularContext = (String) id;
             sClient = client;
             client.call("Target.setDiscoverTargets", singletonMap("discover", true));
-            refreshBrowserContexts(client);
-            List<Map<String, Object>> targets = pageTargets(client);
-            // A cold browser lists no page target for the first seconds; the
-            // targetCreated events attach on their own, but the ready line
-            // should name a settled view.
-            for (int attempt = 0; attempt < 10 && targets.isEmpty(); attempt++) {
-                Thread.sleep(500);
-                targets = pageTargets(client);
-            }
-            StringBuilder types = new StringBuilder();
-            for (Map<String, Object> target : targets) {
-                Object type = target.get("type");
-                if (types.length() > 0) {
-                    types.append(',');
-                }
-                types.append(type);
+            for (Map<String, Object> target : pageTargets(client)) {
                 attachTarget(client, target);
             }
-            Log.i(TAG, "CEM DNR executor ready: attached "
-                    + TARGET_SESSIONS.size() + " page target(s) of "
-                    + targets.size() + " scanned (" + types
-                    + "); pattern=" + URL_PATTERN);
             startRulesetWarmUp();
         } catch (Throwable t) {
             Log.w(TAG, "CEM DNR executor cannot start", t);
@@ -207,82 +194,23 @@ public final class DnrFetchExecutor {
     private static void onCdpEvent(CdpClient source, String method, Map<String, Object> params,
                                    String sessionId) {
         if (source != sClient) return;
-        if (!"Fetch.requestPaused".equals(method)) {
-            Log.d(TAG, "CEM DNR cdp event: " + method
-                    + (sessionId == null ? "" : " session=" + sessionId));
-        }
         if ("Target.targetCreated".equals(method)) {
             Object raw = params.get("targetInfo");
-            if (!(raw instanceof Map)) {
-                return;
+            if (raw instanceof Map) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> info = (Map<String, Object>) raw;
+                attachTarget(source, info);
             }
-            @SuppressWarnings("unchecked")
-            final Map<String, Object> targetInfo = (Map<String, Object>) raw;
-            WORK.execute(new Runnable() {
-                @Override
-                public void run() {
-                    CdpClient client = sClient;
-                    if (client == null || "browser".equals(targetInfo.get("type"))
-                            || !"page".equals(targetInfo.get("type"))) {
-                        return;
-                    }
-                    if (attachTarget(client, targetInfo)) {
-                        Log.i(TAG, "CEM DNR attached late target: "
-                                + targetInfo.get("targetId"));
-                    }
-                }
+        } else if ("Target.targetDestroyed".equals(method)) {
+            TARGET_SESSIONS.destroyed(stringValue(params.get("targetId")));
+        } else if ("Target.detachedFromTarget".equals(method)) {
+            TARGET_SESSIONS.release(TARGET_SESSIONS.find(stringValue(params.get("sessionId"))));
+        } else if ("Fetch.requestPaused".equals(method)) {
+            DnrTargetSessions.Lease lease = TARGET_SESSIONS.find(sessionId);
+            IpcPeer peer = sPeer;
+            REQUESTS.execute(() -> {
+                if (source == sClient) handlePaused(source, sessionId, params, lease, peer);
             });
-            return;
-        }
-        if ("Target.targetDestroyed".equals(method)) {
-            final Object targetId = params.get("targetId");
-            WORK.execute(new Runnable() {
-                @Override
-                public void run() {
-                    if (targetId != null) {
-                        TARGET_SESSIONS.remove(String.valueOf(targetId));
-                    }
-                }
-            });
-            return;
-        }
-        if (!"Fetch.requestPaused".equals(method)) {
-            return;
-        }
-        final Map<String, Object> paused =
-                new LinkedHashMap<String, Object>(params);
-        final String session = sessionId;
-        REQUESTS.execute(() -> {
-            if (source == sClient) handlePaused(source, session, paused);
-        });
-    }
-
-    /**
-     * Re-reads the set of explicitly created browser contexts. On Android the
-     * default context is not listed; a regular tab's browserContextId simply
-     * does not appear here.
-     */
-    private static void refreshBrowserContexts(CdpClient client) {
-        try {
-            Map<String, Object> result = client.call("Target.getBrowserContexts", null);
-            Object ids = result.get("browserContextIds");
-            Set<String> refreshed = new LinkedHashSet<>();
-            if (ids instanceof List) {
-                for (Object id : (List<?>) ids) {
-                    if (id instanceof String) {
-                        refreshed.add((String) id);
-                    }
-                }
-            }
-            NON_DEFAULT_CONTEXTS.clear();
-            NON_DEFAULT_CONTEXTS.addAll(refreshed);
-            sContextsRefreshedAt = System.currentTimeMillis();
-            Log.d(TAG, "CEM DNR browser contexts: " + refreshed.size()
-                    + " explicit context(s)");
-        } catch (Throwable t) {
-            // An older CDP surface may not answer this; pages are still
-            // attached, which is the fail-open direction for regular tabs.
-            Log.d(TAG, "CEM DNR cannot read browser contexts: " + t);
         }
     }
 
@@ -303,66 +231,60 @@ public final class DnrFetchExecutor {
         return out;
     }
 
-    private static boolean attachTarget(CdpClient client,
-                                        Map<String, Object> targetInfo) {
+    private static void attachTarget(CdpClient client, Map<String, Object> info) {
+        DnrTargetSessions.Lease lease = TARGET_SESSIONS.reserve(regularContext, info);
+        if (lease == null) return;
         try {
-            if (!"page".equals(targetInfo.get("type"))) {
-                return false;
-            }
-            // Only a context that was actually created (incognito or another
-            // non-default context) is skipped. Regular Android Chrome tabs
-            // also carry a non-empty browserContextId, so "non-empty" alone
-            // must never be read as "non-default".
-            Object context = targetInfo.get("browserContextId");
-            if (context instanceof String && !((String) context).isEmpty()) {
-                String contextId = (String) context;
-                if (!NON_DEFAULT_CONTEXTS.contains(contextId)
-                        && System.currentTimeMillis() - sContextsRefreshedAt > 5000) {
-                    refreshBrowserContexts(client);
-                }
-                if (NON_DEFAULT_CONTEXTS.contains(contextId)) {
-                    Log.i(TAG, "CEM DNR skipping non-default-context target "
-                            + targetInfo.get("targetId") + " context=" + contextId);
-                    return false;
-                }
-            }
-            Object rawId = targetInfo.get("targetId");
-            if (!(rawId instanceof String)) {
-                return false;
-            }
-            String targetId = (String) rawId;
-            if (TARGET_SESSIONS.containsKey(targetId)) {
-                return false;
-            }
+            ATTACH.execute(() -> enableFetch(client, lease));
+        } catch (RejectedExecutionException e) {
+            TARGET_SESSIONS.release(lease);
+            Log.w(TAG, "CEM DNR target queue full");
+        }
+    }
+
+    private static void enableFetch(CdpClient client, DnrTargetSessions.Lease lease) {
+        String session = null;
+        boolean enabled = false;
+        try {
             Map<String, Object> params = new LinkedHashMap<>();
-            params.put("targetId", targetId);
-            params.put("flatten", Boolean.TRUE);
-            Map<String, Object> attached =
-                    client.call("Target.attachToTarget", params);
-            Object rawSession = attached.get("sessionId");
-            if (!(rawSession instanceof String)) {
-                return false;
-            }
-            String sessionId = (String) rawSession;
+            params.put("targetId", lease.target);
+            params.put("flatten", true);
+            String attached = stringValue(client.call("Target.attachToTarget", params).get("sessionId"));
+            if (attached.isEmpty()) return;
+            session = attached;
+            if (!TARGET_SESSIONS.bind(lease, session) || client != sClient) return;
             Map<String, Object> pattern = new LinkedHashMap<>();
             pattern.put("urlPattern", URL_PATTERN);
             pattern.put("requestStage", "Request");
             Map<String, Object> enable = new LinkedHashMap<>();
             enable.put("patterns", Collections.singletonList(pattern));
-            enable.put("handleAuthRequests", Boolean.FALSE);
-            client.callOnSession(sessionId, "Fetch.enable", enable);
-            TARGET_SESSIONS.put(targetId, sessionId);
-            Log.i(TAG, "CEM DNR attached target=" + targetId
-                    + " session=" + sessionId);
-            return true;
-        } catch (Throwable t) {
-            Log.w(TAG, "CEM DNR cannot attach a page target", t);
-            return false;
+            enable.put("handleAuthRequests", false);
+            client.callOnSession(session, "Fetch.enable", enable);
+            int count = TARGET_SESSIONS.enabled(lease);
+            if (count == 0 || client != sClient) return;
+            enabled = true;
+            Log.i(TAG, "CEM DNR attached target=" + lease.target + " session=" + session);
+            Log.i(TAG, "CEM DNR executor ready: attached " + count
+                    + " page target(s); pattern=" + URL_PATTERN);
+        } catch (Exception e) {
+            Log.w(TAG, "CEM DNR cannot attach a page target", e);
+        } finally {
+            if (!enabled) {
+                TARGET_SESSIONS.release(lease);
+                if (session != null) {
+                    try {
+                        client.call("Target.detachFromTarget", singletonMap("sessionId", session));
+                    } catch (Exception ignored) {
+                        // The target may already have been destroyed.
+                    }
+                }
+            }
         }
     }
 
     private static void handlePaused(CdpClient client, String sessionId,
-                                     Map<String, Object> params) {
+                                     Map<String, Object> params,
+                                     DnrTargetSessions.Lease lease, IpcPeer peer) {
         Object rawRequestId = params.get("requestId");
         if (client == null || sessionId == null || !(rawRequestId instanceof String)) {
             return;
@@ -373,25 +295,29 @@ public final class DnrFetchExecutor {
         String url = stringValue(request.get("url"));
         String method = stringValue(request.get("method"));
         String type = dnrType(stringValue(params.get("resourceType")));
-        if (url.isEmpty()) {
+        if (url.isEmpty() || lease == null || TARGET_SESSIONS.find(sessionId) != lease
+                || peer == null || peer != sPeer || !peer.isActive()) {
             continueRequest(client, sessionId, requestId, null);
             return;
         }
         Action action = null;
         String extension = null;
         try {
-            Decision decision = evaluate(url, method, type);
+            Decision decision = evaluate(peer, url, method, type);
             action = decision.action;
             extension = decision.extension;
         } catch (Throwable t) {
             Log.w(TAG, "CEM DNR evaluate failed for " + url + ": " + t);
         }
-        if (action == null) {
+        if (action == null || peer != sPeer || !peer.isActive()
+                || TARGET_SESSIONS.find(sessionId) != lease) {
             continueRequest(client, sessionId, requestId, null);
             Log.i(TAG, "CEM DNR continue (no match): url=" + url);
             return;
         }
-        if ("block".equals(action.type)) {
+        // COLLAPSE requires network cancellation as well. Fetch cannot
+        // propagate Chromium's should_collapse_initiator to the renderer.
+        if (DnrTargetSessions.cancelsRequest(action.type)) {
             Map<String, Object> fail = new LinkedHashMap<>();
             fail.put("requestId", requestId);
             fail.put("errorReason", "BlockedByClient");
@@ -493,9 +419,8 @@ public final class DnrFetchExecutor {
      * the executor applies the first match, which is exact for the single
      * ruleset it is scoped to and documented as a limitation otherwise.
      */
-    private static Decision evaluate(String url, String method, String type)
+    private static Decision evaluate(IpcPeer peer, String url, String method, String type)
             throws Exception {
-        IpcPeer peer = sPeer;
         if (peer == null || !peer.isActive()) {
             return new Decision(null, null);
         }
@@ -538,10 +463,6 @@ public final class DnrFetchExecutor {
     }
 
     private static List<String> enabledExtensions(IpcPeer peer) {
-        long now = System.currentTimeMillis();
-        if (now - sExtensionsAt < EXTENSION_CACHE_MS && !sExtensions.isEmpty()) {
-            return sExtensions;
-        }
         try {
             Map<String, Object> result = peer.requestBlocking(
                     "engine.extension.list", new LinkedHashMap<String, Object>(), 3000);
@@ -559,13 +480,9 @@ public final class DnrFetchExecutor {
                     }
                 }
             }
-            if (!ids.isEmpty()) {
-                sExtensions = new ArrayList<String>(new LinkedHashSet<String>(ids));
-            }
-            sExtensionsAt = now;
-            return sExtensions;
-        } catch (Throwable t) {
-            return sExtensions;
+            return new ArrayList<>(new LinkedHashSet<>(ids));
+        } catch (Exception e) {
+            return Collections.emptyList();
         }
     }
 

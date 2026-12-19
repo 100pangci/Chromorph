@@ -43,17 +43,20 @@ final class HostTabQuery {
         final String session;
         final long generation;
         WeakReference<Object> tab;
-        final int opener, window;
+        final ExtensionTabPlacement placement;
 
         Grant(IpcPeer peer, Map<String, Object> request) throws IpcException {
             session = peer.sessionId();
             generation = peer.generation();
             Object raw = request.get("ticket");
-            if (request.size() != 3 || !(raw instanceof String)
+            if (!(raw instanceof String)
                     || !((String) raw).matches("[0-9a-fA-F]{32}")) throw unavailable("invalid grant");
             ticket = (String) raw;
-            opener = Integer.parseInt(String.valueOf(request.get("opener")));
-            window = Integer.parseInt(String.valueOf(request.get("window")));
+            try {
+                placement = new ExtensionTabPlacement(request);
+            } catch (IllegalArgumentException e) {
+                throw unavailable("invalid tab placement");
+            }
         }
     }
 
@@ -238,17 +241,18 @@ final class HostTabQuery {
         }
         int window = activity.getTaskId();
         if (grant != null) {
-            if (window < 0 || (grant.window >= 0 && grant.window != window)
-                    || (grant.opener >= 0 && grant.opener != (int) id.invoke(active))
+            if (!grant.placement.acceptsParent(window, (int) id.invoke(active), current)
                     || (boolean) custom.invoke(active) || (boolean) destroyed.invoke(active)
                     || (boolean) closing.invoke(active)) throw unavailable("invalid parent tab");
-            Object created = HostTabBridge.createTab(activity, grant.route, true);
+            Object created = HostTabBridge.createExtensionTab(
+                    activity, grant.route, active, grant.placement.position);
             if (created == null || created == active || (boolean) privateTab.invoke(created)
                     || (boolean) custom.invoke(created) || (boolean) destroyed.invoke(created)
                     || (boolean) closing.invoke(created)) throw unavailable("invalid new tab");
             int position = (int) indexOf.invoke(selected, created);
             int tabId = (int) id.invoke(created);
-            if (position < 0 || tabId < 0 || at.invoke(selected, position) != created
+            if (!grant.placement.acceptsResult(position, (int) indexOf.invoke(selected, active))
+                    || tabId < 0 || at.invoke(selected, position) != created
                     || position != (int) index.invoke(selected)) throw unavailable("new tab not active");
             grant.tab = new WeakReference<>(created);
             GRANTS.put(created, grant);

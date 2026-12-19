@@ -31,6 +31,7 @@
 #include "engine/extension_apk/extension_descriptors.h"
 #include "extensions/browser/extensions_browser_client.h"
 #include "extensions/common/extensions_client.h"
+#include "extensions/common/user_scripts_availability.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_switches.h"
 
@@ -67,6 +68,11 @@ std::optional<int> ExtensionMainDelegate::PostEarlyInitialization(
   // The extensions client must exist before any manifest or permission is
   // parsed; ExtensionsClient::Set() performs one-time global registration.
   extensions_client_ = std::make_unique<extensions::ChromeExtensionsClient>();
+  // Mirror ScopedChromeExtensionsClient before providers cache the feature.
+  // The native check is scoped to the context and extension, defaulting to
+  // denied until UserScriptManager has supplied the user's decision.
+  extensions_client_->SetFeatureDelegatedAvailabilityCheckMap(
+      extensions::user_scripts_availability::CreateAvailabilityCheckMap());
   extensions::ExtensionsClient::Set(extensions_client_.get());
 
   extensions_browser_client_ =

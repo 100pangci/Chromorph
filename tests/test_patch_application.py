@@ -1,13 +1,14 @@
 # Copyright 2026 The Chromorph Authors
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Integration test: apply real Thorium patch hunks to real Chromium files.
+"""Apply real production and Thorium patch hunks to pinned Chromium files.
 
 This is the only way to prove the patch stack is valid without a 120 GiB
 checkout. It fetches a handful of files at the pinned Chromium revision, then
 runs the actual apply_patches.py code path (probe, apply, revert) against them.
 
-Network is required. The test skips (does not fail) when offline.
+Prefer pinned Git blobs from the local checkout, ignoring working tree edits.
+If those are missing and Gitiles is unavailable, report a skip or fail in strict mode.
 
     python tests/test_patch_application.py
     python tests/test_patch_application.py --verbose
@@ -34,6 +35,16 @@ GITILES = "https://chromium.googlesource.com/chromium/src/+/{commit}/{path}?form
 # (patch file, upstream path it edits, expected inserted token)
 CASES = [
     (
+        "patches/chromorph/core/0007-commit-persistent-script-patterns.patch",
+        "extensions/browser/extension_user_script_loader.cc",
+        "ExtensionPrefs::Get(browser_context_)->pref_service()->CommitPendingWrite();",
+    ),
+    (
+        "patches/chromorph/core/0006-preserve-script-persistence-on-update.patch",
+        "extensions/browser/api/scripting/scripting_api.cc",
+        ".contains(new_script.id))) {",
+    ),
+    (
         "patches/vendor/thorium/android-extensions-support.patch",
         "extensions/buildflags/buildflags.gni",
         "enable_desktop_android_extensions_thorium",
@@ -47,6 +58,12 @@ CASES = [
 
 
 def fetch(commit: str, path: str) -> bytes | None:
+    if (ap.SRC / ".git").exists():
+        result = subprocess.run(
+            ["git", "--no-replace-objects", "-C", str(ap.SRC), "cat-file", "blob",
+             f"{commit}:{path}"], capture_output=True, check=False)
+        if result.returncode == 0:
+            return result.stdout
     try:
         url = GITILES.format(commit=commit, path=path)
         return base64.b64decode(urllib.request.urlopen(url, timeout=60).read())
@@ -56,7 +73,9 @@ def fetch(commit: str, path: str) -> bytes | None:
 
 
 def extract_hunk(patch_text: str, path: str) -> str | None:
-    marker = f"diff --git a/{path} b/{path}"
+    if (patch_text.startswith(f"--- a/{path}\n+++ b/{path}\n")
+            and patch_text.count("\n+++ b/") == 1):
+        return patch_text
     for chunk in patch_text.split("diff --git "):
         if chunk.startswith(f"a/{path} b/{path}"):
             return "diff --git " + chunk

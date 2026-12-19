@@ -29,6 +29,9 @@ public final class HostIntegrationContractTest {
 
     public static void main(String[] args) throws Exception {
         scriptTransfer();
+        scriptPhases();
+        extensionTabPlacement();
+        org.cem.loader.dnr.DnrTargetSessionsTest.run();
         frameTreeIdentity();
         navigationMirrorIdentity();
         navigationMirrorPendingCorrelation();
@@ -41,6 +44,107 @@ public final class HostIntegrationContractTest {
             System.exit(1);
         }
         System.out.println("OK");
+    }
+
+    private static void extensionTabPlacement() {
+        var placement = new ExtensionTabPlacement(Map.of(
+                "ticket", "t", "opener", 23L, "window", 6L, "index", 3L));
+        expect("adjacent active tab", true, placement.acceptsParent(6, 23, 2));
+        expect("other window", false, placement.acceptsParent(7, 23, 2));
+        expect("other active identity", false, placement.acceptsParent(6, 24, 2));
+        expect("moved opener", false, placement.acceptsParent(6, 23, 1));
+        expect("exact placement", true, placement.acceptsResult(3, 2));
+        expect("unexpected insertion", false, placement.acceptsResult(4, 2));
+        expect("opener gone", false, placement.acceptsResult(3, -1));
+        expect("opener shifted", false, placement.acceptsResult(3, 1));
+        var implicit = new ExtensionTabPlacement(Map.of(
+                "ticket", "t", "opener", -1, "window", -1));
+        expect("original three fields", true, implicit.acceptsParent(6, 23, 2));
+        expect("missing selection", false, implicit.acceptsParent(6, 23, -1));
+        expect("missing result", false, implicit.acceptsResult(-1, 2));
+        for (Map<String, Object> request : List.<Map<String, Object>>of(
+                Map.of("ticket", "t", "window", -2, "opener", -1, "index", 1),
+                Map.of("ticket", "t", "window", -3, "opener", 0),
+                Map.of("ticket", "t", "window", 1, "opener", -2),
+                Map.of("ticket", "t", "window", 1, "opener", 0, "index", 0),
+                Map.of("ticket", "t", "window", 1, "opener", 0, "index", 2.0),
+                Map.of("ticket", "t", "window", 1, "opener", 0, "index", "3"),
+                Map.of("ticket", "t", "window", 1, "opener", 0, "index", 4294967299L),
+                Map.of("ticket", "t", "window", 1, "opener", 0, "active", true),
+                Map.of("ticket", "t", "window", 1, "index", 2))) {
+            try {
+                new ExtensionTabPlacement(request);
+                failures++;
+                System.err.println("invalid placement accepted");
+            } catch (IllegalArgumentException expected) {
+                // Reject the complete grant, never fall back to default placement.
+            }
+        }
+    }
+
+    private static void scriptPhases() throws Exception {
+        var clock = new ContentScriptPlan.Lifecycle("top", "new");
+        for (var event : List.of(
+                Map.<String, Object>of("frameId", "child", "loaderId", "new", "name", "DOMContentLoaded"),
+                Map.<String, Object>of("frameId", "top", "loaderId", "old", "name", "DOMContentLoaded"),
+                Map.<String, Object>of("frameId", "top", "loaderId", "new", "name", "networkIdle"),
+                Map.<String, Object>of("frameId", "top", "loaderId", "new", "name", "load"))) {
+            clock.observe(event);
+            expect("unrelated or out-of-order milestone", 0, clock.ready());
+        }
+        var end = Map.<String, Object>of("frameId", "top", "loaderId", "new", "name", "DOMContentLoaded");
+        clock.observe(end);
+        clock.observe(end);
+        expect("end exactly once", 1, clock.ready());
+        clock.observe(Map.of("frameId", "top", "loaderId", "new", "name", "load"));
+        clock.observe(end);
+        expect("late event cannot rewind", 2, clock.ready());
+        var plan = new ContentScriptPlan(Map.of("world", "ISOLATED", "stages", List.of(0L, 0L, 2L)));
+        plan.checkSize(3);
+        expect("private world", false, plan.main);
+        expect("first phase", 0, plan.phase());
+        plan.claim(0, 0L);
+        expect("both files consumed", 2, plan.position());
+        expect("skips empty phase", 2, plan.phase());
+        for (int invalid : new int[]{0, 1, 3}) {
+            try {
+                plan.claim(invalid, invalid);
+                expect("duplicate or out-of-order claim accepted", true, false);
+            } catch (IOException expected) {
+                expect("failed claim leaves cursor", 2, plan.position());
+            }
+        }
+        try {
+            plan.claim(2, 1L);
+            expect("wrong acknowledgement accepted", true, false);
+        } catch (IOException expected) {
+            expect("wrong ack leaves cursor", 2, plan.position());
+        }
+        plan.claim(2, 2);
+        expect("completed", true, plan.done());
+        var main = new ContentScriptPlan(Map.of("world", "MAIN", "stages", List.of(1L)));
+        expect("default world", true, main.main);
+        expect("end only", 1, main.phase());
+        try {
+            main.checkSize(2);
+            expect("extra source accepted", true, false);
+        } catch (IOException expected) {
+            expect("no partial consumption", 0, main.position());
+        }
+        for (var bad : List.of(Map.<String, Object>of(), Map.<String, Object>of("world", "other", "stages", List.of(0)),
+                Map.<String, Object>of("world", "MAIN", "stages", List.of()),
+                Map.<String, Object>of("world", "MAIN", "stages", List.of(2, 1)),
+                Map.<String, Object>of("world", "MAIN", "stages", List.of(-1)),
+                Map.<String, Object>of("world", "MAIN", "stages", List.of(0.0)),
+                Map.<String, Object>of("world", "MAIN", "stages", List.of(4294967296L)),
+                Map.<String, Object>of("world", "ISOLATED", "stages", java.util.Collections.nCopies(33, 1)))) {
+            try {
+                new ContentScriptPlan(bad);
+                expect("malformed IPC accepted", true, false);
+            } catch (IOException expected) {
+                // Fail before evaluating any file.
+            }
+        }
     }
 
     private static Map<String, Object> branch(String id, String loader, String parent) {
@@ -65,6 +169,18 @@ public final class HostIntegrationContractTest {
                 first.get("document").equals(second.get("document")));
         Map<?, ?> again = (Map<?, ?>) frames.children(tree(List.of(child)), "main", "commit", 2).get(0);
         expect("stable aliases", first, again);
+        var nested = Map.<String, Object>of("frame", child.get("frame"),
+                "childFrames", List.of(branch("inner", "nested", "a")));
+        List<Object> moved = frames.children(tree(List.of(sibling, nested)), "main", "commit", 4);
+        expect("sibling identity after reorder", second, moved.get(0));
+        expect("parent identity after reorder", first, moved.get(1));
+        expect("nested frame references actual parent", first.get("id"),
+                ((Map<?, ?>) moved.get(2)).get("parent"));
+        var other = new HostFrameTree().children(tree(List.of(nested)), "main", "commit", 3);
+        expect("no document replay across host instances", false,
+                first.get("document").equals(((Map<?, ?>) other.get(0)).get("document")));
+        expect("no sibling alias across host instances", false,
+                first.get("id").equals(((Map<?, ?>) other.get(0)).get("id")));
         Map<?, ?> reloaded = (Map<?, ?>) frames.children(
                 tree(List.of(branch("a", "document3", "main"))), "main", "commit", 2).get(0);
         expect("frame survives reload", first.get("id"), reloaded.get("id"));

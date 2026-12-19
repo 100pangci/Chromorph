@@ -1,0 +1,1246 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "c33124ae17495d60477289cd5d11f861bf0ed9bd",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "84ca6a74bb4dfd734d30d3111b9149fd233604045abc818d382bafc2b9a40a3a",
+  "runtime_sha256": "ff1b447d25a5746c15ca6d0fc004bfd664d9ae30f5f30197c27d8622aa578e47",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 213202627,
+      "sha256": "ff1b447d25a5746c15ca6d0fc004bfd664d9ae30f5f30197c27d8622aa578e47",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "8bf72649a0ccd5e1"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "ff1b447d25a5746c15ca6d0fc004bfd664d9ae30f5f30197c27d8622aa578e47"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 535818,
+      "sha256": "84ca6a74bb4dfd734d30d3111b9149fd233604045abc818d382bafc2b9a40a3a",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "window and extension access queries require upstream policy": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17834 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "java_classes": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "fixture": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 1.0 enabled",
+      "register verified",
+      "update verified",
+      "read verified",
+      "reload verified",
+      "fragment and replaceState retained the document",
+      "persisted 1.0 enabled",
+      "cold verified",
+      "toolbar",
+      "management",
+      "persisted 1.0 disabled",
+      "persisted 1.0 enabled",
+      "reenabled verified",
+      "unregister verified",
+      "after verified",
+      "persisted 1.0 enabled",
+      "cold-empty verified"
+    ],
+    "id": "gnjikkjcifobodcknabkolgfilofhcol",
+    "signed_packages": {
+      "1.0": "445cc7395f9a8a620def420c0de6b74baca8d5ce83cca396e4f8cb1255493645"
+    },
+    "documents": [
+      {
+        "action": "register",
+        "order": [
+          "page-first",
+          "isolated-start",
+          "second-file",
+          "dom",
+          "main-end",
+          "isolated-end",
+          "load",
+          "isolated-idle"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": null
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [
+          [
+            "original.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": true,
+          "explicit": false
+        }
+      },
+      {
+        "action": "update",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-original"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "read",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 6,
+          "nested": true,
+          "old": true
+        },
+        "refresh": {
+          "reloaded": true,
+          "siblingPreserved": true,
+          "oldSubtreeMissing": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "reload",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 6,
+          "nested": true,
+          "old": true
+        },
+        "refresh": {
+          "reloaded": true,
+          "siblingPreserved": true,
+          "oldSubtreeMissing": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "temporary": false,
+          "explicit": true
+        }
+      },
+      {
+        "action": "cold",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": null
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "explicit": true
+        }
+      },
+      {
+        "action": "reenabled",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": null
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [
+          [
+            "updated.js"
+          ]
+        ],
+        "persistence": {
+          "phase-check": true,
+          "explicit": true
+        }
+      },
+      {
+        "action": "unregister",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle",
+          "dynamic-updated"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [],
+        "persistence": {}
+      },
+      {
+        "action": "after",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": true
+        },
+        "new_document": true,
+        "old_document_rejected": true,
+        "registered_files": [],
+        "persistence": {}
+      },
+      {
+        "action": "cold-empty",
+        "order": [
+          "page-first",
+          "dom",
+          "load",
+          "isolated-start",
+          "second-file",
+          "main-end",
+          "isolated-end",
+          "isolated-idle"
+        ],
+        "before_first_page_script": false,
+        "main_unprivileged": true,
+        "isolated": true,
+        "policy": {
+          "incognito": false,
+          "file": false,
+          "rejected": true,
+          "snapshot": true
+        },
+        "port_round_trips": {
+          "toTab": 2,
+          "toWorker": 2
+        },
+        "frames": {
+          "count": 1,
+          "nested": false,
+          "old": null
+        },
+        "new_document": true,
+        "old_document_rejected": null,
+        "registered_files": [],
+        "persistence": {}
+      }
+    ],
+    "last_order": [
+      "page-first",
+      "dom",
+      "load",
+      "isolated-start",
+      "second-file",
+      "main-end",
+      "isolated-end",
+      "isolated-idle"
+    ],
+    "stopped_profile": [
+      {
+        "expected_count": 2,
+        "exact_patterns": true
+      },
+      {
+        "expected_count": 0,
+        "exact_patterns": true
+      }
+    ]
+  },
+  "fixture_scope": "Each of nine controlled documents verified runtime and tabs messages, authoritative worker and content senders, two request/reply rounds per Port in each direction, and remote disconnects. Five sends to stale documents refused. Two six-frame trees and reloads of individual children. Page-first in all samples.",
+  "coexistence": {
+    "ok": true,
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2.50.0 enabled",
+      "Violentmonkey installed",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2026.1218.1630 enabled",
+      "uBlock Origin Lite installed",
+      "persisted 2.4.18 enabled",
+      "persisted 4.9.135 enabled",
+      "persisted 2.50.0 enabled",
+      "persisted 2026.1218.1630 enabled",
+      "four enabled preferences after cold start",
+      "retained style and theme on public HTTPS",
+      "toolbar",
+      "Violentmonkey actionable popup",
+      "toolbar",
+      "uBlock Origin Lite actionable popup",
+      "fresh HTTPS document after both popups"
+    ],
+    "retained": [
+      {
+        "name": "Stylus",
+        "version": "2.4.18",
+        "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+        "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+      },
+      {
+        "name": "Dark Reader",
+        "version": "4.9.135",
+        "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+        "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+      }
+    ],
+    "installed_inputs": {
+      "Violentmonkey": {
+        "id": "jinjaccalgkegednnccohejagnlnfdag",
+        "version": "2.50.0",
+        "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653"
+      },
+      "uBlock Origin Lite": {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "version": "2026.1218.1630",
+        "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+      }
+    },
+    "signed_packages": {
+      "Violentmonkey": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+      "uBlock Origin Lite": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569"
+    },
+    "public": {
+      "companion_ids": [
+        "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+      ],
+      "additional_ids": [
+        "jinjaccalgkegednnccohejagnlnfdag",
+        "ddkjiahejlhfcafbddmgiahcphecmpfh"
+      ],
+      "observed": [],
+      "child_frame": false,
+      "samples": [
+        {
+          "step": "initial",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        },
+        {
+          "step": "after_popups",
+          "tls": "TLS 1.3",
+          "status": 200,
+          "secure": true,
+          "leaked": false,
+          "foreground": "rgb(232, 230, 227)",
+          "background": "rgb(24, 26, 27)",
+          "dynamic": true,
+          "styles": 10,
+          "letter_spacing": "7px"
+        }
+      ],
+      "isolated_documents": 2,
+      "site": "https://www.iana.org/help/example-domains",
+      "tls": "TLS 1.3",
+      "security_state": "secure",
+      "status": 200,
+      "observed_world_ids": [
+        [
+          "clngdbkpkpeebahjckkjfobafhncgmne",
+          "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ],
+        [
+          "clngdbkpkpeebahjckkjfobafhncgmne",
+          "ddkjiahejlhfcafbddmgiahcphecmpfh",
+          "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        ]
+      ]
+    },
+    "popups": {
+      "Violentmonkey": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 26,
+        "clickable_nodes": 9
+      },
+      "uBlock Origin Lite": {
+        "ok": true,
+        "surface": true,
+        "ax_nodes": 26,
+        "clickable_nodes": 6
+      }
+    },
+    "scope": "Four enabled in a disposable profile after cold start. Three world IDs on both IANA documents and two measured style effects, plus two actionable popups. No network filtering or user-script execution conclusion."
+  },
+  "acl": {
+    "checks": {
+      "acl-excludes-driver": true,
+      "acl-includes-chrome": true,
+      "driver-registration-refused": true,
+      "audit-deny-log": true
+    },
+    "ok": true
+  },
+  "socket": {
+    "no_test_socket_symbol": true,
+    "test_socket_absent": true,
+    "chrome_socket_present": true,
+    "runtime_running": true
+  },
+  "network_failures": [
+    {
+      "harness_revision": "2a6490bb3edec53bfad28b458752f91120cd433b",
+      "failure": "No attachment barrier. All 42 requests reached the loopback server despite correct native rule state. No blocking claim.",
+      "ok": false,
+      "steps": [
+        "connected",
+        "toolbar",
+        "menu",
+        "picker",
+        "prompt",
+        "permission warning",
+        "confirmed identity",
+        "approved",
+        "persisted 1.0 enabled",
+        "base mismatch",
+        "arm mismatch",
+        "persisted 1.0 enabled",
+        "cold mismatch",
+        "clear mismatch",
+        "toolbar",
+        "management",
+        "persisted 1.0 disabled",
+        "disabled verified",
+        "management",
+        "persisted 1.0 enabled",
+        "enabled mismatch"
+      ],
+      "id": "gmdbcbnildhgjodiakaaohmafkfmbogj",
+      "signed_packages": {
+        "1.0": "f4db5eb523675c632734eeab7ead4c083e17f3023cbd448150babd437af245f3"
+      },
+      "keys": [
+        "control",
+        "static/allow",
+        "dynamic",
+        "session",
+        "static/script",
+        "static/img",
+        "static/link"
+      ],
+      "requests": [
+        {
+          "step": "base",
+          "rules": {
+            "dynamic": [],
+            "session": [],
+            "enabled": [
+              "local"
+            ]
+          },
+          "expected": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "loaded": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "server_arrivals": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "ok": false
+        },
+        {
+          "step": "arm",
+          "rules": {
+            "dynamic": [
+              3
+            ],
+            "session": [
+              4
+            ],
+            "enabled": [
+              "local"
+            ]
+          },
+          "expected": [
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "loaded": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "server_arrivals": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "ok": false
+        },
+        {
+          "step": "cold",
+          "rules": {
+            "dynamic": [
+              3
+            ],
+            "session": [],
+            "enabled": [
+              "local"
+            ]
+          },
+          "expected": [
+            true,
+            true,
+            false,
+            true,
+            false,
+            false,
+            false
+          ],
+          "loaded": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "server_arrivals": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "ok": false
+        },
+        {
+          "step": "clear",
+          "rules": {
+            "dynamic": [],
+            "session": [],
+            "enabled": [
+              "local"
+            ]
+          },
+          "expected": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "loaded": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "server_arrivals": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "ok": false
+        },
+        {
+          "step": "disabled",
+          "rules": null,
+          "expected": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "loaded": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "server_arrivals": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "ok": true
+        },
+        {
+          "step": "enabled",
+          "rules": {
+            "dynamic": [],
+            "session": [],
+            "enabled": [
+              "local"
+            ]
+          },
+          "expected": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "loaded": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "server_arrivals": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "ok": false
+        }
+      ]
+    },
+    {
+      "harness_revision": "922af1ada480534de768529c0d878dcbb97e938f",
+      "failure": "The probe compared Android /json/list IDs to CDP target IDs. Disregard its attachment flags. A separate read of Target.getTargetInfo and Target.getTargets found the actual target IDs differ. Observed repeated Fetch.enable timeouts, partial script/style blocks and uncancelled collapse image requests. All requests after cold start reached the server.",
+      "ok": false,
+      "steps": [
+        "connected",
+        "toolbar",
+        "menu",
+        "picker",
+        "prompt",
+        "permission warning",
+        "confirmed identity",
+        "approved",
+        "persisted 1.0 enabled",
+        "no target attachment",
+        "base mismatch",
+        "arm mismatch",
+        "persisted 1.0 enabled",
+        "no target attachment",
+        "cold mismatch",
+        "clear mismatch",
+        "toolbar",
+        "management",
+        "persisted 1.0 disabled",
+        "no target attachment",
+        "disabled mismatch",
+        "management",
+        "persisted 1.0 enabled",
+        "no target attachment",
+        "enabled mismatch"
+      ],
+      "id": "khpkohlnapnlpaifdfdihpljjaodldej",
+      "signed_packages": {
+        "1.0": "efbda5a03717d3ae2c40d9281f825a312a8fb3af67d60bff0ff12f165343e330"
+      },
+      "keys": [
+        "control",
+        "static/allow",
+        "dynamic",
+        "session",
+        "static/script",
+        "static/img",
+        "static/link"
+      ],
+      "requests": [
+        {
+          "step": "base",
+          "rules": {
+            "dynamic": [],
+            "session": [],
+            "enabled": [
+              "local"
+            ]
+          },
+          "expected": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "attached": false,
+          "loaded": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            true,
+            false
+          ],
+          "server_arrivals": [
+            1,
+            1,
+            1,
+            1,
+            0,
+            1,
+            0
+          ],
+          "ok": false
+        },
+        {
+          "step": "arm",
+          "rules": {
+            "dynamic": [
+              3
+            ],
+            "session": [
+              4
+            ],
+            "enabled": [
+              "local"
+            ]
+          },
+          "expected": [
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "attached": false,
+          "loaded": [
+            true,
+            true,
+            false,
+            false,
+            false,
+            true,
+            false
+          ],
+          "server_arrivals": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "ok": false
+        },
+        {
+          "step": "cold",
+          "rules": {
+            "dynamic": [
+              3
+            ],
+            "session": [],
+            "enabled": [
+              "local"
+            ]
+          },
+          "expected": [
+            true,
+            true,
+            false,
+            true,
+            false,
+            false,
+            false
+          ],
+          "attached": false,
+          "loaded": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "server_arrivals": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "ok": false
+        },
+        {
+          "step": "clear",
+          "rules": {
+            "dynamic": [],
+            "session": [],
+            "enabled": [
+              "local"
+            ]
+          },
+          "expected": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "attached": false,
+          "loaded": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "server_arrivals": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "ok": false
+        },
+        {
+          "step": "disabled",
+          "rules": null,
+          "expected": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "attached": false,
+          "loaded": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "server_arrivals": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "ok": false
+        },
+        {
+          "step": "enabled",
+          "rules": {
+            "dynamic": [],
+            "session": [],
+            "enabled": [
+              "local"
+            ]
+          },
+          "expected": [
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            false
+          ],
+          "attached": false,
+          "loaded": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "server_arrivals": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "ok": false
+        }
+      ]
+    }
+  ],
+  "tests": [
+    "Windows Python strict suite with MSVC, JVM and Node passed 38 checks without skips.",
+    "Linux strict architecture gates and APK static checks with 10 verified patches."
+  ],
+  "excluded": [
+    "cross-extension and child routing",
+    "long-term worker suspension",
+    "public HTTP or HTTPS filtering",
+    "incognito and account sync",
+    "native start and idle",
+    "official signing"
+  ]
+}

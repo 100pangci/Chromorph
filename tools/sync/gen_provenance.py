@@ -49,6 +49,28 @@ PRODUCTION_STACK = "chromorph-production"
 #                         build, served verbatim by the runtime
 COMPONENTS = [
     {
+        "id": "runtime_chromium_version",
+        "derivation": "linked-upstream",
+        "upstream": [
+            "base/android/java/src/org/chromium/base/ApkInfo.java",
+            "base/android/apk_info.cc",
+            "base/version_info/version_info.cc",
+            "chrome/common/extensions/manifest_handlers/minimum_chrome_version_checker.cc",
+            "build/util/process_version.gni",
+            "chrome/VERSION",
+        ],
+        "local": [
+            "engine/extension_apk/BUILD.gn",
+            "engine/extension_apk/java/ChromiumVersion.java.version",
+            "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeApplication.java",
+        ],
+        "notes": [
+            "Generate the embedded version from chrome/VERSION with process_version. "
+            "Supply it through ApkInfo.setBrowserPackageInfo before native startup. "
+            "Keep the APK product version and the upstream minimum version check independent.",
+        ],
+    },
+    {
         "id": "host_isolated_content_messaging",
         "derivation": "adapted-copy",
         "upstream": [
@@ -56,7 +78,20 @@ COMPONENTS = [
             "extensions/browser/api/messaging/message_service.h",
             "extensions/browser/api/messaging/messaging_delegate.h",
             "extensions/browser/api/messaging/message_port.h",
+            "extensions/common/api/messaging/messaging_endpoint.h",
+            "extensions/renderer/api/messaging/native_renderer_messaging_service.cc",
+            "content/browser/devtools/protocol/target_handler.cc",
+            "extensions/browser/api/declarative_net_request/ruleset_matcher_base.cc",
             "extensions/browser/load_and_localize_file.cc",
+            "extensions/browser/extension_user_script_loader.cc",
+            "extensions/browser/extension_prefs.h",
+            "components/prefs/pref_service.h",
+            "extensions/browser/user_script_manager.cc",
+            "extensions/browser/api/scripting/scripting_api.cc",
+            "extensions/renderer/extension_injection_host.cc",
+            "extensions/renderer/user_script_set.cc",
+            "extensions/renderer/user_script_injector.cc",
+            "extensions/renderer/script_injection_manager.cc",
             "extensions/common/manifest_handlers/content_scripts_handler.cc",
             "extensions/common/permissions/permissions_data.cc",
             "extensions/common/user_script.cc",
@@ -67,16 +102,29 @@ COMPONENTS = [
         "local": [
             "engine/extension_apk/chromorph_content_world.cc",
             "engine/extension_apk/chromorph_content_world.h",
+            "engine/extension_apk/content_script_schedule.h",
             "engine/extension_apk/chromorph_extensions_browser_client.cc",
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptBundle.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptPlan.java",
             "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrFetchExecutor.java",
+            "loader/lsposed/src/main/java/org/cem/loader/dnr/DnrTargetSessions.java",
             "loader/lsposed/src/main/assets/engine/content-transport.js",
         ],
         "notes": [
-            "Use manifest, UserScript and PermissionsData decisions from the enabled extension. "
+            "Preserve the existing persistent ID on partial updates through production patch 0006. "
+            "Only attach loopback interception for an explicitly matched default CDP context. "
+            "Require a live target session and peer, cancel both BLOCK and COLLAPSE requests. "
+            "For negotiated tab ports, use the original MessagePort::DispatchOnConnect "
+            "sender and require its extension ID, origin and URL to agree with the receiver. "
+            "Patch 0007 schedules pending preference writes at the upstream dynamic-script "
+            "store update boundary, including removal of the final persistent registration. "
+            "Read native manifest and registered content scripts from the enabled extension. "
+            "Require explicit allowed access for each source. Deliver isolated and unprivileged "
+            "main-world files on distinct, authenticated plans using observed Blink milestones. "
+            "Post-commit and post-load delivery cannot guarantee native start and idle timing. "
             "Load signed files through Chromium. Transfer large ordered file lists in bounded "
             "parts and validate the entire list before execution. Bind each host isolated context to a fresh "
             "frame challenge and an authenticated Chrome session. Transport same-extension "
@@ -178,6 +226,15 @@ COMPONENTS = [
             "chrome/browser/extensions/api/tabs/tabs_api.h",
             "chrome/browser/extensions/api/tabs/windows_api.cc",
             "chrome/browser/extensions/api/tabs/windows_api.h",
+            "chrome/browser/extensions/api/module/module.cc",
+            "chrome/browser/extensions/api/module/module.h",
+            "chrome/browser/extensions/api/runtime/chrome_runtime_api_delegate.cc",
+            "extensions/browser/api/runtime/runtime_api.cc",
+            "extensions/browser/api/runtime/runtime_api_delegate.h",
+            "extensions/common/manifest_handlers/options_page_info.cc",
+            "chrome/browser/extensions/api/tabs/windows_util.cc",
+            "chrome/browser/extensions/window_controller.cc",
+            "extensions/browser/extension_util.cc",
             "chrome/browser/extensions/api/web_navigation/web_navigation_api.cc",
             "extensions/browser/extension_api_frame_id_map.cc",
             "content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsImpl.java",
@@ -190,6 +247,8 @@ COMPONENTS = [
         "local": [
             "engine/extension_apk/chromorph_tabs_query.cc",
             "engine/extension_apk/chromorph_tabs_query.h",
+            "engine/extension_apk/chromorph_extensions_browser_client.cc",
+            "engine/extension_apk/chromorph_developer_private.cc",
             "loader/lsposed/src/main/java/org/cem/loader/host/ExtensionsUrl.java",
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionsTabPage.java",
             "loader/lsposed/src/main/java/org/cem/loader/ui/IpcExtensionsDataSource.java",
@@ -202,12 +261,22 @@ COMPONENTS = [
             "engine/extension_apk/extension_browser_client.h",
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionPopupController.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabQuery.java",
+            "loader/lsposed/src/main/java/org/cem/loader/host/ExtensionTabPlacement.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameQuery.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostFrameTree.java",
             "loader/lsposed/src/main/java/org/cem/loader/engine/EngineBridge.java",
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
         ],
         "notes": [
+            "Project webNavigation.getFrame from the same verified tree as getAllFrames, "
+            "requiring an explicit tab and matching every supplied frame and document ID.",
+            "Limit explicit insertion to ChromeTabCreator's immediate successor of "
+            "the verified active parent. Check placement before and after creation.",
+            "Resolve runtime and management options URLs from OptionsPageInfo, sharing "
+            "the authenticated Android host document ticket with tabs.create. "
+            "Adapt the module access queries with enabled-instance checks. Use native "
+            "AllowFileAccess and IsIncognitoEnabled. Filter get/getAll results only after verifying "
+            "the single host window and scrubbing its tab data. "
             "Use generated tabs.get, tabs.create, tabs.query and windows parameters, URLPatternSet "
             "and PermissionsData. Match the ENABLE_EXTENSIONS guard in MatchesTab for the "
             "three TabLifecycleUnitExternal predicates. Allow only the caller's own foreground document in a new "
@@ -219,6 +288,26 @@ COMPONENTS = [
             "Require a verified single-process RenderFrameHost tree for webNavigation, "
             "resolve child edges via the authenticated primary document's Page.getFrameTree and use "
             "an opaque document token scoped to the host commit, never a native pointer.",
+        ],
+    },
+    {
+        "id": "user_scripts_availability",
+        "derivation": "adapted-copy",
+        "upstream": [
+            "chrome/common/scoped_chrome_extensions_client.cc",
+            "extensions/common/extensions_client.cc",
+            "extensions/common/user_scripts_availability.cc",
+            "extensions/common/user_scripts_availability.h",
+            "extensions/common/api/_api_features.json",
+        ],
+        "local": [
+            "engine/extension_apk/extension_main_delegate.cc",
+            "engine/extension_apk/chromorph_content_renderer_client.cc",
+        ],
+        "notes": [
+            "Install the upstream userScripts delegated availability map before global "
+            "ExtensionsClient registration in browser and renderer. Keep the native per-context "
+            "extension toggle and default denial. No webstore or product feature provider.",
         ],
     },
     {
@@ -529,13 +618,20 @@ def stack_patch_files() -> dict[str, list[dict]]:
             "patch": cc.rel(patch_path),
             "sha256": cc.sha256_file(patch_path),
         }
+        # The core patches also use traditional unified diffs. Require paired
+        # file headers and count a file once when both formats are present.
+        paths = set()
+        previous = ""
         for line in text.splitlines():
-            if not line.startswith("diff --git "):
-                continue
-            fields = line.split()
-            if len(fields) < 4 or not fields[3].startswith("b/"):
-                continue
-            path = fields[3][2:]
+            if line.startswith("diff --git "):
+                fields = line.split()
+                if len(fields) >= 4 and fields[3].startswith("b/"):
+                    paths.add(fields[3][2:])
+            elif (line.startswith("+++ b/") and
+                  previous.startswith(("--- a/", "--- /dev/null"))):
+                paths.add(line[6:].split("\t", 1)[0])
+            previous = line
+        for path in sorted(paths):
             mapping.setdefault(path, []).append(record)
     return mapping
 

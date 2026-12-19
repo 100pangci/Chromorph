@@ -5,6 +5,7 @@ import os
 import json
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -119,10 +120,26 @@ class ReleaseTests(unittest.TestCase):
             draft.upload(self.folder, self.tag, bundle.digest(sums))
             self.assertEqual(gh.call_count, len(bundle.FILES) + 2)
 
+    def test_runtime_needs_chromium_version_separate_from_product(self):
+        expected = '123.0.4567.89'
+        marker = bytes([len(expected)]) + expected.encode() + b'\0'
+        check_version = package.runtime.check_chromium_version
+        with zipfile.ZipFile(self.folder / 'test.apk', 'w') as archive:
+            archive.writestr('classes.dex', self.v.version_name.encode() + b'\0')
+            archive.writestr('assets/version', marker)
+            with self.assertRaises(runner.cc.CemError):
+                check_version(archive, expected)
+            archive.writestr('classes2.dex', marker)
+            check_version(archive, expected)
+            for invalid in ('0.9.0-alpha.1', '123.0.4567.90', '23.0.4567.89'):
+                with self.assertRaises(runner.cc.CemError):
+                    check_version(archive, invalid)
+
     def test_apk_plan(self):
         check_plan = package.runtime.check_apk_plan
         action = '[1/1] ACTION //engine/extension_apk:extension_runtime_java__compile_java(toolchain)\n'
         check_plan(action)
+        check_plan('[1/1] ACTION //engine/extension_apk:extension_runtime_chromium_version(toolchain)')
         check_plan('[1/1] COPY gen/engine/extension_apk/chromorph_extension_runtime_apk__compile_resources_R.txt apks/ChromorphExtensionRuntime.apk.R.txt')
         check_plan('ninja: no work to do.\n')
         for plan in ('', action * 65, '[1/1] CXX obj/foo.o', '[1/1] LINK runtime.so',

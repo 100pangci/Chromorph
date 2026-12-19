@@ -1,6 +1,6 @@
 # Chromorph 状态报告
 
-**日期**　2026-12-18（最新真机记录：2026-12-17）
+**日期**　2026-12-19（Phase 9 开发分支限项真机记录）
 **目标宿主**：`com.android.chrome` 159.0.8154.58（锁定）
 **实测宿主**　官方 Chrome `159.0.8154.107`，Android 17、SDK 37、arm64-v8a
 **Chromium**：`159.0.8154.58` @ `dddaafb376caed960222ec039fe068737c3bb2db`
@@ -10,6 +10,50 @@
 
 本报告只记录**已经发生并被验证**的事实。未完成项明确标注，不以推测代替。
 
+## 2026-12-19　Phase 9 脚本恢复、框架与原包
+
+这些记录使用开发证书的非 debuggable 生产 Runtime 和正常 release Loader。证据按制品分开，均绑定宿主 base APK 与五个 split 的 SHA-256。每次试验使用独立配置，保留配置不增加新扩展。
+
+| 生产代码 | 限定结果 | 证据 |
+| --- | --- | --- |
+| `375f112` | 修复更新时省略持久标志后丢失注册。冷启动、停用再启用与注销后验证实际执行 | [生命周期](../artifacts/official-chrome-phase9-lifecycle.json) |
+| `53ffd97` | 真实用户脚本开关和注册夹具，原版编辑器写入、重读、删除。两个匹配文档未出现用户脚本效果。签名安装、拒绝、更新提权及撤销回归 | [生产试验](../artifacts/official-chrome-phase9-production.json) |
+| `07916de` | 受限相邻自有标签，原版弹窗进入 Dashboard 和新建编辑器。返回原文档，编辑器 AX 标签观测不完整 | [标签与四包](../artifacts/official-chrome-phase9-tabs.json) |
+| `bdfdad5` | getFrame 查询同 URL 兄弟、about:blank、嵌套 srcdoc。单个子树刷新通过，另一次冷启动发现注册索引缺失 | [框架与失败](../artifacts/official-chrome-phase9-frames.json) |
+| `d05e7e1` | 更新脚本库后调度配置写入。九个文档，强制停止后分别核对两条和零条持久模式，两次冷启动符合预期 | [补丁 0007 复测](../artifacts/official-chrome-phase9-persistence.json) |
+| `c33124a` | 同扩展 Worker 与主框架双向端口，九个文档共 36 次往返、五次旧文档消息拒绝。另有两次 DNR 失败对照 | [消息与失败对照](../artifacts/official-chrome-phase9-ports.json) |
+| `754e57f` | DNR 默认上下文、目标会话和 COLLAPSE 网络取消。受控 HTTP 共 42 次请求，取消 18 次，服务端记录 24 次到达 | [生产双包与网络对照](../artifacts/official-chrome-phase9-network.json) |
+
+当前所有计时样本中，网页首段脚本都早于隔离脚本。未验证账号同步、无痕全链路、跨进程框架、BFCache、完整 Binder 故障恢复及公网网络拦截。历史版本上的回归项不能自动移用于本轮代码。
+
+## 2026-12-19　Phase 9.1 主框架脚本
+
+[首轮生产双包记录](../artifacts/official-chrome-phase9-scripts.json)绑定 `6418ae1`、Chrome 各 APK 与开发签名双包。严格门禁 13 项通过，生产 GN 闭包无浏览器产品目标。受控签名夹具完成 6 个文档、动态脚本注册/更新/注销、重载、同文档导航和 5 次旧文档拒绝。6 次内容脚本都晚于首段页面脚本。仅验证 MAIN 与隔离环境的边界及阶段下界。两个 IANA 公网 HTTPS 文档保留 Stylus 与 Dark Reader 的实际效果。新增原包安装和弹窗结果见[兼容性矩阵](COMPATIBILITY.md)。
+
+## 2026-12-19　Phase 9.0 能力审计
+
+[差异矩阵与技术依赖](architecture/phase9-compatibility.md)区分当前生产路径、上游能力和历史验收。设备双包摘要与 8.6 升级修复一致，保留配置只读检查 10/10。已离线核验 Violentmonkey 和 uBlock Origin Lite 的签名包，功能结论仍待真机操作。
+
+## 2026-12-19　Phase 8.6 原生库修复与保留数据升级
+
+**开发签名双包覆盖后，两次冷启动均通过。** 每次安装前分别验签 Loader 和 Runtime，证书与各自的原包一致。官方 Chrome 未更换。最终双包为 `0.9.0-alpha.1`（versionCode `4718593`），不可调试，未卸载、清数据或重装扩展。[双包摘要、失败记录与真机复验](../artifacts/official-chrome-phase86-in-place-upgrade.json)
+
+1. 首次从 versionCode 1 原子升级。宿主两库以 `0400` 加载，运行时恢复扩展时却把 APK 产品版本当成 Chromium 版本，触发 `MinimumChromeVersionChecker` 断言并退出。此时两款扩展的注册数据仍在。
+2. 改用锁定源码的 `159.0.8154.58` 初始化 Chromium 的版本信息，重新绑定 Loader，验签后同版本原子覆盖。两次冷启动均恢复 2/2 项注册，握手进入 `ACTIVE`，18 项引擎能力可用，必需项全部满足。两库内容与 APK 一致，均出现在 Chrome 的可执行映射中。
+3. 升级前后 10 项配置一致，扩展的原安装时间和更新时间也未变。管理页核对了两项 ID 和版本，原版编辑器保留 `ChromorphIANA8.6`。两次独立加载 IANA 页面都观察到 7px 标题字间距和动态深色主题。编辑器和管理页首次读取无障碍树时仅见容器，回到前台后才读到内容。
+
+本轮覆盖了两步升级路径。最终双包直接从 versionCode 1 一步升级、正式签名与错配测试仍待验证。[修复原理与边界](architecture/phase8-extension-runtime.md#phase-86-原生库与内核版本修复)
+
+## 2026-12-19　Phase 8.6 升级前真机基线
+
+**双扩展与重启恢复通过，宿主能力报告仍有失败项。** 设备上的 Loader、Runtime 与 12 月 17 日生产制品 SHA-256 一致。该次验收结束时已恢复原配置，本次冷启动时注册表和安装目录均为空。经确认，在官方 Chrome 菜单直接安装同一批 Stylus 2.4.18 和 Dark Reader 4.9.135 原包，保留两者和样式 `ChromorphIANA8.6`。双 APK 仍使用开发证书，未替换或清除数据。
+
+在 IANA 主文档上分别切换两款扩展的效果。先后停止 Chrome 和运行时并重新启动后，新会话恢复两项注册，权限、启用状态及固定顺序一致。原版编辑器保留了网址前缀和规则，标题字间距为 7px，动态深色主题生效。管理页在官方 Chrome 的真实标签中展示两项名称、版本和 ID。
+
+三次冷启动都出现 `Attempt to load writable file`，宿主侧两个原生库未加载，必需项 `webcontents.is_destroyed` 不可用。选包期间还观察到运行时因冻结状态下的 Binder 事务退出，重连后一次安装取消，冷启动后完成安装。详见[真机记录](../artifacts/official-chrome-phase86-upgrade-baseline.json)、[故障边界](architecture/phase8-extension-runtime.md#phase-86-升级前的宿主与运行时)和[升级前后核对步骤](COMPATIBILITY.md#phase-86-升级前后核对)。
+
+以上为第一次覆盖前的独立记录，后续结果见本页上方。
+
 ## v0.9.0-alpha.1 发行准备（未发布）
 
 [隔离探针](../artifacts/isolated-builder-probe.json)已核对 `55da7c6` 受保护主分支及其四项 CI。在独立检出中，断网测试 0 失败，4 项缺少可选输入，另有补丁原文与更新源联网测试跳过。联网回归 0 失败，3 项可选输入跳过。原生编译实验与正式发行缓存分开，探针通过不能授权签名。原全量预检下的空目录初始化受内存和磁盘门禁阻止，已验证失败目录隔离且不产生成功凭据。
@@ -18,7 +62,7 @@
 
 2026-12-19 使用锁定 JDK `21.0.12.1` 和已有开发缓存完成[本机增量演练](../artifacts/release-incremental-profile.json)。单路和双路均通过，systemd 报告内存峰值分别为 2.8 GiB 和 2.5 GiB。测量覆盖现有 Runtime 缓存上的整条本地打包流程，不能外推至 Chromium 原生编译。两次 Loader 的 ZIP 条目内容相同，7 项时间戳不同，整包摘要不同。未注册生产 Runner，未将开发缓存提升为可信缓存。首次全量构建、可信发行缓存初始化及公开仓库任务隔离仍未解决。
 
-[本次实验记录](../artifacts/release-0.9.0-alpha.1.json)：开发签名 ARM64 双 APK（4718593）已完成增量构建、绑定及目录摘要复验，正式证书校验正确拒绝。无本版真机结果。此前全量预检因内存与磁盘不足停止；[main 上的发行预检](https://github.com/100pangci/Chromorph/actions/runs/50217892255) 在检查 Runner 和环境审批配置时失败，未执行签名或草稿上传。
+[本次实验记录](../artifacts/release-0.9.0-alpha.1.json)中的开发签名 ARM64 双 APK（4718593）已完成增量构建、绑定及目录摘要复验，正式证书校验正确拒绝。其中 Runtime 的摘要与上方首次覆盖时崩溃的版本一致。修复后的两份 APK 均有新摘要。此前全量预检因内存与磁盘不足停止。[main 上的发行预检](https://github.com/100pangci/Chromorph/actions/runs/50217892255) 在检查 Runner 和环境审批配置时失败，未执行签名或草稿上传。
 
 ## 2026-12-18　文档审查、运行时错配与许可证分发义务调研（无新真机）
 
@@ -205,7 +249,7 @@ Phase 8.2 当日的生产和验收 APK 使用相同的原生库。生产 APK 不
 | Phase 5 | Chrome Integration | **独立 .so 形态不可能；方案 B 已采纳** | 参考运行时扩展验收跑到 Running（§8.2）；官方 Chrome 侧 IPC/宿主嫁接未实现（`docs/architecture/engine-host-graft.md`） |
 | Phase 6 | Upstream Update Verification | **完成（制品侧）+ 工具就绪（源码侧）** | 真实版本切换实验通过（§3.7）；`gen_lock.py` 可执行一次版本迁移 |
 | Phase 7 | 官方 Chrome × 原生扩展引擎（方案 B） | **M1–M9 真机通过（2026-12-10/11）；M10–M12 未开始** | 独立 EngineHost 真正启动 Chromium 浏览器进程与扩展系统；M3 管理、M4 storage/action/event/DNR、M5 宿主能力、M6 tabs、M7 CDP、M8 DNR 执行、M9 页面↔SW 消息均已在官方 Chrome 158 上验收，证据见 `artifacts/official-chrome-m{2..9}*.json` 与 §12.3–§12.11 |
-| Phase 8 | 独立原生扩展运行时（重制） | **G1–G4、G5–G8 及 Phase 8.2–8.6 真机通过（2026-12-17 最新证据）；目标版本 `0.9.0-alpha.1` 尚未正式构建/静态配对、无 tag/下载包且真机未测** | 独立运行时 `.so` 真机 8/8；Service-only APK 无 Activity，闭包 0 个浏览器产品目标，静态 15/15；G3 验证真实 BrowserContext/Registry/Preferences；G4 验证 javaless renderer、MV3 SW、storage 与静态 DNR；G5–G8 与 Phase 8.1–8.6 在官方 Chrome 宿主完成工具栏入口/菜单/action/badge、popup、`chrome://extensions` 标签内容区、隔离内容脚本、本地 CRX3 安装/更新/权限确认；第三方原包 Stylus 2.4.18 与 Dark Reader 4.9.135 仅部分兼容。证据见 `artifacts/phase8-extension-{runtime,apk,g4-,g5-,g7-popup,g7-toolbar-overflow,g8-}*.json`、`artifacts/official-chrome-{m2..m9,acl-production,m*-compatibility,g6-extensions-ui,g6-action-badge,phase84-recheck,phase85,phase86,third-party-stylus,stylus-styles}.json` |
+| Phase 8 | 独立原生扩展运行时（重制） | **G1–G4、G5–G8 及 Phase 8.2–8.6 真机通过。2026-12-19 复验 `0.9.0-alpha.1` 开发签名双包覆盖升级。正式签名构建和发布待完成** | 独立运行时 `.so` 真机 8/8；Service-only APK 无 Activity，闭包 0 个浏览器产品目标，静态 15/15；G3 验证真实 BrowserContext/Registry/Preferences；G4 验证 javaless renderer、MV3 SW、storage 与静态 DNR；G5–G8 与 Phase 8.1–8.6 在官方 Chrome 宿主完成工具栏入口/菜单/action/badge、popup、`chrome://extensions` 标签内容区、隔离内容脚本、本地 CRX3 安装/更新/权限确认；第三方原包 Stylus 2.4.18 与 Dark Reader 4.9.135 仅部分兼容。证据见 `artifacts/phase8-extension-{runtime,apk,g4-,g5-,g7-popup,g7-toolbar-overflow,g8-}*.json`、`artifacts/official-chrome-{m2..m9,acl-production,m*-compatibility,g6-extensions-ui,g6-action-badge,phase84-recheck,phase85,phase86,third-party-stylus,stylus-styles}.json` |
 
 ---
 

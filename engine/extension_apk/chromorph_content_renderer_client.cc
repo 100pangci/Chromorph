@@ -13,6 +13,7 @@
 #include "content/public/renderer/render_frame_observer.h"
 #include "engine/extension_apk/chromorph_extensions_renderer_client.h"
 #include "extensions/common/extensions_client.h"
+#include "extensions/common/user_scripts_availability.h"
 #include "extensions/renderer/api/core_extensions_renderer_api_provider.h"
 #include "extensions/renderer/bindings/api_bindings_system.h"
 #include "extensions/renderer/dispatcher.h"
@@ -70,6 +71,11 @@ ChromorphContentRendererClient::ChromorphContentRendererClient() {
   // parsed. Renderer processes reach this constructor before
   // PostEarlyInitialization(), so the renderer client owns the client object.
   extensions_client_ = std::make_unique<extensions::ChromeExtensionsClient>();
+  // Mirror ScopedChromeExtensionsClient before providers cache the feature.
+  // The native check is scoped to the context and extension, defaulting to
+  // denied until UserScriptManager has supplied the user's decision.
+  extensions_client_->SetFeatureDelegatedAvailabilityCheckMap(
+      extensions::user_scripts_availability::CreateAvailabilityCheckMap());
   extensions::ExtensionsClient::Set(extensions_client_.get());
 
   extensions_renderer_client_ =

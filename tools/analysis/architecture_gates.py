@@ -183,6 +183,11 @@ def upstream_modifications_are_declared(g: Gates) -> None:
 def production_stack_is_minimal(g: Gates) -> None:
     stack = ap.load_stack("chromorph-production")
     problems = []
+    declared = {entry["patch"] for entry in stack["patches"]}
+    for name in ("0006-preserve-script-persistence-on-update.patch",
+                 "0007-commit-persistent-script-patterns.patch"):
+        if "patches/chromorph/core/" + name not in declared:
+            problems.append(f"missing dynamic script persistence patch {name}")
     for entry in stack["patches"]:
         patch = entry["patch"]
         if "/legacy/" in patch:
@@ -342,6 +347,109 @@ def permissions_stay_fail_closed(g: Gates) -> None:
     g.check("permission decisions stay fail-closed", problems)
 
 
+def network_target_scope(g: Gates) -> None:
+    executor = (LOADER_JAVA / "dnr/DnrFetchExecutor.java").read_text(encoding="utf-8")
+    binding = (LOADER_JAVA / "dnr/DnrTargetSessions.java").read_text(encoding="utf-8")
+    native = (ENGINE_APK / "extension_runtime_jni.cc").read_text(encoding="utf-8")
+    problems = []
+    for source, required in (
+        (executor, ('URL_PATTERN = "http://127.0.0.1:*/*"', 'get("defaultBrowserContextId")',
+                    'pattern.put("urlPattern", URL_PATTERN)', 'peer != sPeer',
+                    'TARGET_SESSIONS.find(sessionId) != lease', 'TARGET_SESSIONS.bind(')),
+        (binding, ('!regular.equals(info.get("browserContextId"))', 'targets.remove(lease.target, lease)',
+                   '!"page".equals(info.get("type"))', 'sessions.containsKey(session)')),
+        (native.partition("dnr.evaluate request needs id and url")[2].partition(
+            "CompositeMatcher* matcher")[0], ("registry->enabled_extensions().GetByID(*id)",)),
+    ):
+        for check in required:
+            if check not in source:
+                problems.append("missing DNR scope check " + check)
+    g.check("loopback DNR requires a verified regular target and enabled extension", problems)
+
+
+def host_access_queries(g: Gates) -> None:
+    native = (ENGINE_APK / "chromorph_tabs_query.cc").read_text(encoding="utf-8")
+    problems = []
+    for filename, required in (
+        ("HostTabQuery.java", ("grant.placement.acceptsParent(", "grant.placement.acceptsResult(",
+                               "at.invoke(selected, position) != created",
+                               "position != (int) index.invoke(selected)")),
+        ("ExtensionTabPlacement.java", ("position < 1 || opener < 0", "opener == active",
+                                        "position == (long) current + 1",
+                                        "inserted == position && parentAfter == position - 1")),
+    ):
+        source = (LOADER_JAVA / "host" / filename).read_text(encoding="utf-8")
+        for check in required:
+            if check not in source:
+                problems.append(f"{filename} missing placement validation {check}")
+    manager = (ENGINE_APK / "chromorph_developer_private.cc").read_text(encoding="utf-8")
+    for required in ("render_frame_host() != contents->GetPrimaryMainFrame()",
+                     'GetLastCommittedURL().host() != "extensions"',
+                     "enabled_extensions().GetByID(params->extension_id)"):
+        if required not in manager:
+            problems.append("missing options caller check " + required)
+    for required in ("OptionsPageInfo::GetOptionsPage(extension)",
+                     "frame_filter_ && item.frame_id != *frame_filter_",
+                     "document_filter_ && item.document_id != *document_filter_",
+                     'row->FindInt("id") != frame_tab_',
+                     "registry->enabled_extensions().GetByID(extension()->id()) != extension()",
+                     "parents.contains(id) || !parents.contains(parent)",
+                     "!seen.insert(doc.ToString()).second",
+                     'position >= 0 && row->FindInt("index") != position',
+                     'window >= 0 && row->FindInt("windowId") != window',
+                     "!IsExtensionPage(*owner, url)", "context->IsOffTheRecord()",
+                     "util::AllowFileAccess(extension_id(), browser_context())",
+                     "util::IsIncognitoEnabled(extension_id(), browser_context())",
+                     "registry->enabled_extensions().GetByID(extension_id()) == extension()",
+                     "QueryWindow<windows::GetAll::Params>()",
+                     "QueryWindow<windows::Get::Params>()",
+                     'window_id_ != *reply->FindInt("windowId")',
+                     'row->FindBool("incognito").value_or(true)',
+                     "permissions->HasHostPermission(url)"):
+        if required not in native:
+            problems.append("missing native access check " + required)
+    g.check("window and extension access queries require upstream policy", problems)
+
+
+def script_worlds_stay_scoped(g: Gates) -> None:
+    """A deferred or main-world file cannot authorize a transport."""
+    native = (ENGINE_APK / "chromorph_content_world.cc").read_text(encoding="utf-8")
+    host = (LOADER_JAVA / "host/ContentScriptHost.java").read_text(encoding="utf-8")
+    problems = []
+    for name in ("extension_main_delegate.cc", "chromorph_content_renderer_client.cc"):
+        source = (ENGINE_APK / name).read_text(encoding="utf-8")
+        policy = source.find("extensions::user_scripts_availability::CreateAvailabilityCheckMap()")
+        if not 0 <= policy < source.find("extensions::ExtensionsClient::Set("):
+            problems.append(name + " must initialize native user script policy before feature lookup")
+    if "Source::kDynamicUserScript" in native:
+        problems.append("user scripts require a separate world and authorization path")
+    for forbidden in ("CanRunContentScriptOnPage(", "CanAccessPage("):
+        if forbidden in native:
+            problems.append(f"{forbidden} also permits withheld access")
+    for required in ("GetContentScriptAccess(url, -1, nullptr) == Access::kAllowed",
+                     "GetPageAccess(url, -1, nullptr) == Access::kAllowed",
+                     "endpoint.type != extensions::MessagingEndpoint::Type::kExtension",
+                     "endpoint.extension_id != target || target != world_->extension->id()",
+                     "*origin != world_->extension->origin()",
+                     "!origin->IsSameOriginWith(source_url)",
+                     "persistent && !match->tab_ports",
+                     "world->source.frame.document_id ==",
+                     "world->source.frame.tab_id == tab && world->Live(context)",
+                     "world.schedule.Claim(", "world->target == ExecutionWorld::kIsolated",
+                     "world.target != ExecutionWorld::kIsolated"):
+        if required not in native:
+            problems.append("missing native script boundary " + required)
+    for required in ('"uniqueContextId", uid', '"allowUnsafeEvalBlockedByCSP", false',
+                     '"grantUniveralAccess", false', 'first == 0 && !world.plan.main',
+                     'world.context.equals(mainContext)', '"Page.lifecycleEvent"'):
+        if required not in host:
+            problems.append("missing host script boundary " + required)
+    for forbidden in ("Page.addScriptToEvaluateOnNewDocument", "Page.setBypassCSP"):
+        if forbidden in host:
+            problems.append("unscoped host operation " + forbidden)
+    g.check("content scripts require explicit access and document proof", problems)
+
+
 def remote_page_interaction_stays_native(g: Gates) -> None:
     """IME, editing and accessibility use Chromium's real content objects."""
     problems = []
@@ -450,6 +558,9 @@ def main(argv=None) -> int:
         discovery_never_uses_unverified_candidate,
         identity_is_not_url,
         permissions_stay_fail_closed,
+        network_target_scope,
+        host_access_queries,
+        script_worlds_stay_scoped,
         remote_page_interaction_stays_native,
         provenance_is_current,
     )

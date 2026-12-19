@@ -268,6 +268,19 @@ def contains_test_socket(archive: zipfile.ZipFile, name: str) -> bool:
     return False
 
 
+def check_chromium_version(archive: zipfile.ZipFile, expected: str) -> None:
+    """A product versionName alone cannot satisfy native manifest checks."""
+    if (not re.fullmatch(r"(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,10}){3}", expected)
+            or any(int(part) > 0xffffffff for part in expected.split("."))):
+        raise cc.CemError("无效的 Chromium 锁定版本")
+    # DEX string_data_item starts with the UTF-16 length (one ULEB128 byte
+    # for a four-component ASCII version) and ends with a NUL.
+    marker = bytes([len(expected)]) + expected.encode("ascii") + b"\0"
+    if not any(marker in archive.read(name) for name in archive.namelist()
+               if re.fullmatch(r"classes[0-9]*\.dex", name)):
+        raise cc.CemError(f"Runtime DEX 缺少 Chromium 内核版本 {expected}")
+
+
 def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
                       allow_debuggable: bool = False,
                       version: build_version.BuildVersion | None = None, *,
@@ -280,6 +293,7 @@ def apk_static_checks(apk: Path, source: Path, acceptance: bool = False,
     ver = version or build_version.load_version()
     native_library = f"lib/arm64-v8a/{LIBRARY}"
     with zipfile.ZipFile(apk) as archive:
+        check_chromium_version(archive, cc.load_lock()["upstreams"]["chromium"]["tag"])
         names = archive.namelist()
         test_socket = native_library in names and contains_test_socket(archive, native_library)
         acl = archive.read("assets/engine-host/acl.properties").decode(
@@ -446,7 +460,8 @@ def check_apk_plan(plan: str) -> None:
         return
     if not 1 <= len(lines) <= 64 or any(not re.match(
             r'^\[\d+/\d+\] (?:ACTION //engine/extension_apk:'
-            r'(?:extension_runtime_acl_assets|extension_runtime_java__(?:compile_java|dex)|'
+            r'(?:extension_runtime_acl_assets|extension_runtime_chromium_version|'
+            r'extension_runtime_java__(?:compile_java|dex)|'
             r'chromorph_extension_runtime_apk__(?:merge_manifests|compile_resources|compile_java|java__dex|final_dex|create))\('
             r'|COPY (?:obj|gen)/engine/extension_apk/chromorph_extension_runtime_apk)', line)
             for line in lines):

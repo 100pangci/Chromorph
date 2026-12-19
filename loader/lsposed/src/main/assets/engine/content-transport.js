@@ -4,7 +4,7 @@
 // Wire adapter installed only in the new private execution context. No DOM
 // events, page-world objects, JS interfaces, or extension-supplied identity.
 // MessageService in the independent runtime opens and closes the actual ports.
-((id, root, endpoint) => {
+((id, root, endpoint, tabPorts) => {
   'use strict';
   if (self !== top || globalThis[endpoint] || globalThis.chrome?.runtime?.id)
     throw new Error('Invalid content world');
@@ -12,6 +12,7 @@
   const promises = new Map();
   const ports = new Map();
   const listeners = new Set();
+  const connections = new Set();
   const stringify = JSON.stringify.bind(JSON);
   const parse = JSON.parse.bind(JSON);
   let sequence = 0;
@@ -55,23 +56,38 @@
       if (typeof options !== 'object' || !options)
         throw new TypeError('Only same-extension connections are supported');
       const key = 's' + ++sequence;
-      const messages = new Set(), disconnect = new Set();
       const name = String(options.name ?? '');
       emit('connect', key, name);
-      const port = {
-        name, onMessage: event(messages), onDisconnect: event(disconnect),
-        postMessage(message) {
-          if (!ports.has(key)) throw new Error('Port is disconnected');
-          emit('post', key, stringify(message ?? null));
-        },
-        disconnect() { if (ports.delete(key)) emit('close', key); },
-      };
-      ports.set(key, {messages, disconnect, port});
-      return port;
+      return makePort(key, name);
     },
   };
+  if (tabPorts) runtime.onConnect = event(connections);
 
-  function dispatch(key, data) {
+  function makePort(key, name, sender) {
+    const messages = new Set(), disconnect = new Set();
+    const port = {
+      name, onMessage: event(messages), onDisconnect: event(disconnect),
+      postMessage(message) {
+        if (!live || ports.get(key)?.port !== port) throw new Error('Port is disconnected');
+        emit('post', key, stringify(message ?? null));
+      },
+      disconnect() {
+        if (live && ports.get(key)?.port === port && ports.delete(key)) emit('close', key);
+      },
+    };
+    if (sender) port.sender = sender;
+    ports.set(key, {messages, disconnect, port});
+    return port;
+  }
+
+  function notify(listeners, ...args) {
+    for (const listener of [...listeners]) {
+      try { listener(...args); } catch { /* Continue dispatch to other listeners. */ }
+    }
+  }
+
+  function dispatch(key, data, sender) {
+    if (tabPorts && !listeners.size) return emit('unhandled', key);
     let done = false, pending = false;
     const respond = value => {
       if (!done && live) {
@@ -81,7 +97,7 @@
     };
     for (const listener of [...listeners]) {
       try {
-        const result = listener(parse(data), {id}, respond);
+        const result = listener(parse(data), {...sender}, respond);
         if (result === true) pending = true;
         if (result instanceof Promise) {
           pending = true;
@@ -96,9 +112,18 @@
 
   function exchange(batch) {
     if (!live) return null;
-    for (const {op, id: key, data} of batch) {
+    for (const {op, id: key, data, sender} of batch) {
+      if ((op === 'incoming' || (tabPorts && op === 'request')) &&
+          (!tabPorts || !sender || sender.id !== id || sender.origin + '/' !== root ||
+           typeof sender.url !== 'string' || !sender.url.startsWith(root) ||
+           key.startsWith('s') || ports.has(key))) {
+        throw new Error('Invalid tab sender');
+      }
       if (op === 'request') {
-        dispatch(key, data);
+        dispatch(key, data, tabPorts ? sender : {id});
+      } else if (op === 'incoming') {
+        if (!connections.size) emit('unhandled', key);
+        else notify(connections, makePort(key, data, sender));
       } else if (op === 'answer' || op === 'disconnect') {
         const promise = promises.get(key);
         if (promise) {
@@ -112,12 +137,13 @@
         const channel = ports.get(key);
         if (channel && op === 'disconnect') {
           ports.delete(key);
-          for (const listener of channel.disconnect) listener(channel.port);
+          if (data) runtime.lastError = {message: data};
+          try { notify(channel.disconnect, channel.port); }
+          finally { if (data) delete runtime.lastError; }
         }
       } else if (op === 'message') {
         const channel = ports.get(key);
-        if (channel) for (const listener of channel.messages)
-          listener(parse(data), channel.port);
+        if (channel) notify(channel.messages, parse(data), channel.port);
       }
     }
     return queue.splice(0);
@@ -130,11 +156,12 @@
     live = false;
     for (const p of promises.values()) p.reject(new Error('Document unloaded'));
     for (const channel of ports.values())
-      for (const listener of channel.disconnect) listener(channel.port);
+      notify(channel.disconnect, channel.port);
     queue.length = 0;
     promises.clear();
     ports.clear();
     listeners.clear();
+    connections.clear();
   }, {once: true});
   return true;
 })

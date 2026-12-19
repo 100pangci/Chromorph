@@ -7,9 +7,36 @@ software at present.
 
 ## [Unreleased]
 
+### 2026-12-19　Phase 9 生产双包限项实测
+
+- 修复动态注册部分更新丢失持久化选择、Android 停止服务时 URL 模式延迟写入的问题，新增生产补丁 0006 和 0007。
+- 接入权限与窗口查询、清单选项页、受限相邻自有标签及普通同进程文档树的 getFrame 查询。双向 Port 使用上游 MessageService，限同扩展和普通主框架。
+- DNR 回环路径按默认上下文及目标会话挂接，取消 BLOCK 和 COLLAPSE 请求。新增实际 HTTP 到达计数和启停对照。
+- 新增四款签名原包同启用试验。Violentmonkey 编辑器可操作，未观察到用户脚本执行。uBlock Origin Lite 未验证公网过滤。详见 [Phase 9 实测与限制](docs/architecture/phase9-compatibility.md)。
+
+### 2026-12-19　Phase 9.1 主框架脚本
+
+- 为普通主文档增加分阶段脚本投递和 MAIN 隔离边界，接入上游动态内容脚本清单，拒绝待授权的文件和消息访问。
+- 增加真机签名夹具与事件顺序记录。首段网页脚本仍先执行，原生 document_start、idle 和子框架注入尚未完成。
+
+### 2026-12-19　Phase 9.0
+
+- 建立[扩展能力差异矩阵](docs/architecture/phase9-compatibility.md)，记录宿主时序、待授权状态和消息路由边界，核验两份新的 MV3 原包。
+
 ### v0.9.0-alpha.1（待发行）
 
 - 首发目标调整为 `0.9.0-alpha.1`（Android versionCode `4718593`）。沿用双 APK 包名、正式证书及 IPC 协议 1。历史开发构建 `0.1.0-alpha.1` 的验收结果不适用于新版本。
+
+### 2026-12-19　Phase 8.6 原生库修复与覆盖升级
+
+- 宿主两库在写入前设为只读，校验后原子替换，修复 Android 17 拒绝加载可写库的问题。Windows 构建使用 D8 输入清单，避免类文件路径超出命令行长度。
+- 修复 APK 预发布版本导致的扩展恢复崩溃。运行时通过上游 `ApkInfo` 使用锁定 Chromium 的版本，保留原生最低版本检查。增加内核版本静态检查、损坏库与只读替换回归。
+- [真机覆盖升级](artifacts/official-chrome-phase86-in-place-upgrade.json)沿用各自开发证书，首次升级后又做了一次同版本修复。两次冷启动均恢复双扩展和 IANA 样式，10 项配置一致。正式签名和最终构建的一步升级尚未验证。
+
+### 2026-12-19　Phase 8.6 升级前真机复验
+
+- 保留 Stylus 2.4.18、Dark Reader 4.9.135 和 IANA 测试样式。复验双扩展独立切换、冷启动恢复与管理页，增加[升级前后配置比对步骤](docs/COMPATIBILITY.md#phase-86-升级前后核对)。
+- 记录宿主拒绝加载两个可写原生库及选包期间的运行时冻结退出。宿主必需能力仍有缺项，未执行 APK 升级或 Alpha 版真机验收。[真机记录](artifacts/official-chrome-phase86-upgrade-baseline.json)
 
 ### 2026-12-19　无密钥构建隔离
 

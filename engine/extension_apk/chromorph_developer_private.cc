@@ -38,7 +38,10 @@
 #include "engine/extension_apk/chromorph_extension_info_generator.h"
 #include "engine/extension_apk/chromorph_extensions_ui.h"
 #include "engine/extension_apk/chromorph_profile_info.h"
+#include "engine/extension_apk/chromorph_tabs_query.h"
 #include "engine/extension_apk/chromorph_uninstall_confirmation.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_action_manager.h"
 #include "extensions/browser/extension_function.h"
@@ -303,6 +306,41 @@ class ChromorphUpdateProfileConfigurationFunction
     // runtime has no MV2 deprecation notice to acknowledge.
 
     return RespondNow(NoArguments());
+  }
+};
+
+class ChromorphShowOptionsFunction final : public ChromorphDeveloperPrivateFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("developerPrivate.showOptions",
+                             DEVELOPERPRIVATE_SHOWOPTIONS)
+
+ private:
+  ~ChromorphShowOptionsFunction() override = default;
+  ResponseAction Run() override {
+    auto params = developer::ShowOptions::Params::Create(args());
+    EXTENSION_FUNCTION_VALIDATE(params);
+    auto* contents = GetSenderWebContents();
+    if (source_context_type() != extensions::mojom::ContextType::kWebUi ||
+        !contents || !contents->GetWebUI() ||
+        render_frame_host() != contents->GetPrimaryMainFrame() ||
+        !contents->GetLastCommittedURL().SchemeIs("chrome") ||
+        contents->GetLastCommittedURL().host() != "extensions") {
+      return RespondNow(Error("The extensions management page is required."));
+    }
+    const Extension* owner = ExtensionRegistry::Get(browser_context())
+                                 ->enabled_extensions().GetByID(params->extension_id);
+    if (!owner) return RespondNow(NoSuchExtensionError());
+    OpenExtensionOptions(browser_context(), owner,
+                         base::BindOnce(&ChromorphShowOptionsFunction::OnCreated, this));
+    return RespondLater();
+  }
+
+  void OnCreated(bool created) {
+    if (!created) {
+      Respond(Error("Could not open the extension options page."));
+      return;
+    }
+    Respond(NoArguments());
   }
 };
 
@@ -606,6 +644,7 @@ void RegisterDeveloperPrivateFunctions(ExtensionFunctionRegistry* registry) {
   registry->RegisterFunction<ChromorphGetProfileConfigurationFunction>();
   registry->RegisterFunction<ChromorphUpdateProfileConfigurationFunction>();
   registry->RegisterFunction<ChromorphUpdateExtensionConfigurationFunction>();
+  registry->RegisterFunction<ChromorphShowOptionsFunction>();
   registry->RegisterFunction<ChromorphReloadFunction>();
   registry->RegisterFunction<ChromorphRemoveMultipleExtensionsFunction>();
   registry->RegisterFunction<ChromorphGetExtensionSizeFunction>();

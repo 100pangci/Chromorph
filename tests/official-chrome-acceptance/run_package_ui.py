@@ -174,17 +174,26 @@ class Trial:
             self.step('cold start')
             self.persisted('2.0', False)
             self.ax = True
-            if not any(n['content-desc'] == nav.PAGE_LABEL for n in self.nodes()):
-                self.menu()
-                self.tap(self.text(*nav.MANAGE_ROW))
-            self.step('management')
-            self.find(lambda n: n['content-desc'] == nav.PAGE_LABEL)
+            self.open_manager()
             self.manager_actions()
         finally:
             interaction.restore_setting(self.serial, 'enabled_accessibility_services', services)
             interaction.restore_setting(self.serial, 'accessibility_enabled', enabled)
 
-    def row(self, enabled):
+    def open_manager(self):
+        # A retained extension document or a details subpage also has the
+        # NativePage label. Require the signed identity and list action.
+        nodes = self.nodes()
+        if not (any(n['content-desc'] == nav.PAGE_LABEL for n in nodes)
+                and any(self.report['id'] in n['text'] for n in nodes)
+                and any(n['text'] in ('Remove', '移除') for n in nodes)):
+            self.menu()
+            self.tap(self.text(*nav.MANAGE_ROW))
+        self.find(lambda n: n['content-desc'] == nav.PAGE_LABEL)
+        self.find(lambda n: self.report['id'] in n['text'])
+        self.step('management')
+
+    def row(self, enabled, version='2.0'):
         end = time.monotonic() + 12
         while time.monotonic() < end:
             nodes = self.nodes()
@@ -192,7 +201,7 @@ class Trial:
             buttons = [n for n in nodes if n['class'].endswith('Button') and
                        n['text'] in ('移除', 'Remove')]
             if len(identity) == len(buttons) == 1 and any(
-                    n['text'] == '2.0' for n in nodes):
+                    n['text'] == version for n in nodes):
                 _, top, _, bottom = interaction.bounds_rect(buttons[0]['bounds'])
                 switches = [n for n in nodes if n['class'].endswith('Switch') and
                             top <= interaction.bounds_rect(n['bounds'])[1] < bottom]
@@ -272,20 +281,31 @@ class RejectionTrial(Trial):
         paths['tampered'].write_bytes(crx.build_crx(public_key, bad, signed, archive))
         return extension_id, paths
 
+    def decisions(self):
+        return {line for line in interaction.log_text(self.serial).splitlines()
+                if 'CRX3 install result:' in line and self.report['id'] in line}
+
     def rejected(self, start, detail):
-        tail = interaction.wait_log_after(self.serial, 'CRX3 install result:', start, 20)
-        result = next((line for line in tail.splitlines() if 'CRX3 install result:' in line
-                       and self.report['id'] in line), '')
+        # logcat is a ring. Identify a fresh result for this signed ID.
+        end = time.monotonic() + 20
+        while time.monotonic() < end:
+            fresh = self.decisions() - start
+            if fresh:
+                break
+            time.sleep(.25)
+        if len(fresh) != 1:
+            raise cd.ProbeError('missing or ambiguous installer decision')
+        result = fresh.pop()
         if 'ok=false' not in result or detail not in result:
             raise cd.ProbeError('unexpected installer decision')
         self.step('rejected ' + detail)
 
     def exercise(self, paths):
-        start = len(interaction.log_text(self.serial))
+        start = self.decisions()
         self.choose(paths['tampered'])
         self.rejected(start, 'sandbox_failure_detail=')
         self.persisted(None)
-        start = len(interaction.log_text(self.serial))
+        start = self.decisions()
         self.choose(paths['1.0'])
         self.confirm(('Install extension', '安装扩展程序'), False)
         self.rejected(start, 'error_detail=22')
@@ -295,7 +315,7 @@ class RejectionTrial(Trial):
         self.persisted('2.0')
         self.find(lambda n: n['content-desc'] == 'Package lifecycle check' and
                   n['class'].endswith('ImageButton'))
-        start = len(interaction.log_text(self.serial))
+        start = self.decisions()
         self.choose(paths['1.0'])
         self.confirm(('Update installed extension', '更新已安装的扩展程序'))
         self.rejected(start, 'error_detail=19')

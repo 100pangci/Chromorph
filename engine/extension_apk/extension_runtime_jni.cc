@@ -2837,7 +2837,10 @@ std::string JNI_ExtensionRuntimeService_NativeDnrEvaluate(
   if (!id || !url_string) {
     return ErrorJson("dnr.evaluate request needs id and url");
   }
-  const extensions::Extension* extension = registry->GetInstalledExtension(*id);
+  // An install record survives disable. A queued host request must not use
+  // a matcher belonging to a disabled extension during ruleset teardown.
+  const extensions::Extension* extension =
+      registry->enabled_extensions().GetByID(*id);
   if (!extension) {
     base::DictValue dict;
     dict.Set("ok", false);

@@ -327,6 +327,10 @@ def test_host_integration_contract() -> tuple[bool, str]:
         str(host_root / "HostTabContext.java"),
         str(host_root / "HostFrameTree.java"),
         str(host_root / "ContentScriptBundle.java"),
+        str(host_root / "ContentScriptPlan.java"),
+        str(host_root / "ExtensionTabPlacement.java"),
+        str(host_root.parent / "dnr" / "DnrTargetSessions.java"),
+        str(REPO_ROOT / "tests" / "DnrTargetSessionsTest.java"),
         str(host_root.parent / "ipc" / "Json.java"),
         str(host_root / "NavigationMirror.java"),
         str(host_root / "NativePageSemantics.java"),
@@ -348,6 +352,28 @@ def test_host_integration_contract() -> tuple[bool, str]:
     return run.returncode == 0, detail
 
 
+def test_script_schedule() -> tuple[bool, str]:
+    compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
+    msvc = shutil.which("cl.exe") if os.name == "nt" else None
+    if not (compiler or msvc):
+        return SKIP, "host C++20 compiler unavailable"
+    output = REPO_ROOT / "builds" / "tests" / "content_script_schedule"
+    if os.name == "nt":
+        output = output.with_suffix(".exe")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    source = REPO_ROOT / "tests/content_script_schedule_test.cc"
+    if msvc:
+        command = [msvc, "/nologo", "/std:c++20", "/EHsc", "/W4", "/WX", "/UNDEBUG",
+                   "/I" + str(REPO_ROOT), str(source), "/Fo" + str(output.with_suffix(".obj")),
+                   "/Fe" + str(output)]
+    else:
+        command = [compiler, "-std=c++20", "-Wall", "-Wextra", "-Werror", "-UNDEBUG",
+                   "-I", str(REPO_ROOT), str(source), "-o", str(output)]
+    subprocess.run(command, check=True, timeout=90)
+    result = subprocess.run([str(output)], timeout=10)
+    return result.returncode == 0, "ordered claims, replay, empty phases and bounds"
+
+
 def test_content_transport() -> tuple[bool, str]:
     node = shutil.which("node")
     if not node:
@@ -357,32 +383,26 @@ def test_content_transport() -> tuple[bool, str]:
     return result.returncode == 0, (result.stdout + result.stderr).strip()
 
 
-def test_engine_manifest() -> tuple[bool, str]:
-    """The engine manifest, exercised on the JVM against a real temp file.
-
-    EngineManifest has no Android dependencies on purpose, so the tamper path
-    (same length, one bit changed; truncation) and every field/path rejection
-    can be asserted without a device. run_tests.py compiles it the same way the
-    module does and fails if any branch stops refusing.
-    """
+def native_bridge_jvm_test(name: str) -> tuple[bool, str]:
+    """Exercise the Android-independent staging code with real files on the JVM."""
     try:
         javac = cc.java_tool("javac")
         java = cc.java_tool("java")
     except cc.CemError as exc:
         return False, str(exc)
     src_root = REPO_ROOT / "loader" / "lsposed" / "src" / "main" / "java"
-    out = REPO_ROOT / "builds" / "tests" / "manifest" / "classes"
+    out = REPO_ROOT / "builds" / "tests" / name / "classes"
     out.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(
         [str(javac), "-encoding", "UTF-8", "-d", str(out),
-         str(src_root / "org" / "cem" / "loader" / "nativebridge" / "EngineManifest.java"),
-         str(REPO_ROOT / "tests" / "EngineManifestTest.java")],
+         str(src_root / "org" / "cem" / "loader" / "nativebridge" / f"{name}.java"),
+         str(REPO_ROOT / "tests" / f"{name}Test.java")],
         capture_output=True, text=True, timeout=300)
     if proc.returncode != 0:
         return False, "javac failed:\n" + proc.stdout + proc.stderr
     try:
         run = subprocess.run(
-            [str(java), "-cp", str(out), "org.cem.loader.nativebridge.EngineManifestTest"],
+            [str(java), "-cp", str(out), f"org.cem.loader.nativebridge.{name}Test"],
             capture_output=True, text=True, timeout=300)
     finally:
         jrun.sweep_orphans(quiet=True)
@@ -811,8 +831,10 @@ def main(argv=None) -> int:
         ("host adapters", test_host_adapters_present),
         ("host dex parser", test_host_dex_parser),
         ("host integration contract", test_host_integration_contract),
+        ("native script schedule", test_script_schedule),
         ("isolated content transport", test_content_transport),
-        ("engine manifest", test_engine_manifest),
+        ("engine manifest", lambda: native_bridge_jvm_test("EngineManifest")),
+        ("read-only JNI libraries", lambda: native_bridge_jvm_test("ModuleNativeLibrary")),
         ("capability framework + IPC", test_capability_ipc),
         ("engine host routing/honesty", test_engine_host),
         ("engine identity from checkout", test_engine_identity),
