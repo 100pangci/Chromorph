@@ -29,6 +29,8 @@ class ExtensionBrowserClient : public content::ContentBrowserClient {
   ExtensionBrowserClient& operator=(const ExtensionBrowserClient&) = delete;
 
   // content::ContentBrowserClient:
+  std::string GetUserAgent() override;
+  blink::UserAgentMetadata GetUserAgentMetadata() override;
   void CreateThrottlesForNavigation(content::NavigationThrottleRegistry& registry) override;
   void CreateThrottlesForCommitWithoutUrlLoader(
       content::NavigationThrottleRegistry& registry) override;

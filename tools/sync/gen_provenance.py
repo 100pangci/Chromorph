@@ -404,6 +404,26 @@ COMPONENTS = [
         ],
     },
     {
+        "id": "extension_embedder_user_agent",
+        "derivation": "adapted-copy",
+        "upstream": [
+            "content/public/browser/content_browser_client.cc",
+            "chrome/browser/chrome_content_browser_client.cc",
+            "components/embedder_support/user_agent_utils.cc",
+            "components/embedder_support/user_agent_utils.h",
+            "components/embedder_support/BUILD.gn",
+        ],
+        "local": [
+            "engine/extension_apk/extension_browser_client.cc",
+            "engine/extension_apk/extension_browser_client.h",
+            "engine/extension_apk/BUILD.gn",
+        ],
+        "notes": [
+            "Use the linked Chromium embedder's own UA and metadata methods. "
+            "No user agent switch, brand injection or host version import.",
+        ],
+    },
+    {
         "id": "renderer_tabs_messaging",
         "derivation": "adapted-copy",
         "upstream": [

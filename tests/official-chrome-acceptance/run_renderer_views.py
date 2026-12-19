@@ -43,7 +43,8 @@ class ViewTrial(PhaseTrial):
                 FourPage.stable_control(self, named('Confirmed live popup'))
                 cd.press_back(self.serial)
                 interaction.wait_log_after(self.serial, 'CEM popup surface detached: ' + popup, 0, 8)
-                self.report['popups'].append(dict(stats, live_view_after_click=True))
+                self.report['popups'].append(dict(stats, live_view_after_click=True,
+                                                  matching_worker_ua=True, chromium_android=True))
         finally:
             interaction.restore_setting(self.serial, 'enabled_accessibility_services', services)
             interaction.restore_setting(self.serial, 'accessibility_enabled', enabled)

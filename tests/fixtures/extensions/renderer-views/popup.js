@@ -1,9 +1,15 @@
 // Copyright 2026 The Chromorph Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// No service worker, background page or other extension tab in this fixture.
+// A service worker has no window and must never appear in getViews.
 const result = document.getElementById('result');
-try {
+async function checkViews() {
+  const identity = await chrome.runtime.sendMessage({
+    ua: navigator.userAgent,
+    platform: navigator.userAgentData?.platform
+  });
+  if (!identity?.same || !identity.android || !identity.chromium)
+    throw new Error('inconsistent runtime identity');
   const views = chrome.extension.getViews();
   const popups = chrome.extension.getViews({type: 'popup'});
   if (views.length !== 1 || views[0] !== window ||
@@ -23,6 +29,8 @@ try {
       button.textContent = 'Confirmed live popup';
   }, {once: true});
   result.replaceChildren(button);
-} catch (error) {
-  result.textContent = 'View verification failed';
 }
+
+checkViews().catch(() => {
+  result.textContent = 'View verification failed';
+});

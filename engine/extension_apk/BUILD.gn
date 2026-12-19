@@ -233,6 +233,7 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     # crx_file::id_util derives the id from the signed CRX3 header so the
     # installer callback can name the extension the archive declares.
     "//components/crx_file",
+    "//components/embedder_support:user_agent",
     "//components/keyed_service/content",
     "//components/keyed_service/core",
     "//components/language/core/browser",

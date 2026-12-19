@@ -5,9 +5,9 @@
       "id": "runtime_apk_optimization",
       "local": [
         {
-          "bytes": 20166,
+          "bytes": 20214,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "dfc688368d24dc727c7ead581dfb4588c909f1a78568249fb27e13e44ed1519c"
+          "sha256": "dc327c3cc74a6594a8f6e6fb31a1fd0430162a9aeb5ce951d41193cc107619e2"
         }
       ],
       "notes": [
@@ -50,9 +50,9 @@
       "id": "runtime_chromium_version",
       "local": [
         {
-          "bytes": 20166,
+          "bytes": 20214,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "dfc688368d24dc727c7ead581dfb4588c909f1a78568249fb27e13e44ed1519c"
+          "sha256": "dc327c3cc74a6594a8f6e6fb31a1fd0430162a9aeb5ce951d41193cc107619e2"
         },
         {
           "bytes": 335,
@@ -632,14 +632,14 @@
       "id": "debug_extension_target_inspection",
       "local": [
         {
-          "bytes": 14447,
+          "bytes": 14878,
           "path": "engine/extension_apk/extension_browser_client.cc",
-          "sha256": "fc7eccde9ad455dcde23650d61b1f2baf417e02452c8ac12ed7cf48faed0432b"
+          "sha256": "e3b87245c8351b920e0d9fa050b58c29bc5e45170487e277eb1c231d1c6874b7"
         },
         {
-          "bytes": 3775,
+          "bytes": 3874,
           "path": "engine/extension_apk/extension_browser_client.h",
-          "sha256": "dd33fd1771dd3e1824820f906a880bac4907f84d44254c5bc640630828b50c28"
+          "sha256": "f9cc3d94ff730e05a4b60e4f17295a9a9e49aaaa85a21ec67af66467bc29f395"
         },
         {
           "bytes": 134798,
@@ -647,9 +647,9 @@
           "sha256": "183bd99a11aa1176e62da4c02f189e8c6c95c9cf266340cc0ed33f2fee02a90c"
         },
         {
-          "bytes": 20166,
+          "bytes": 20214,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "dfc688368d24dc727c7ead581dfb4588c909f1a78568249fb27e13e44ed1519c"
+          "sha256": "dc327c3cc74a6594a8f6e6fb31a1fd0430162a9aeb5ce951d41193cc107619e2"
         }
       ],
       "notes": [
@@ -986,14 +986,14 @@
           "sha256": "183bd99a11aa1176e62da4c02f189e8c6c95c9cf266340cc0ed33f2fee02a90c"
         },
         {
-          "bytes": 14447,
+          "bytes": 14878,
           "path": "engine/extension_apk/extension_browser_client.cc",
-          "sha256": "fc7eccde9ad455dcde23650d61b1f2baf417e02452c8ac12ed7cf48faed0432b"
+          "sha256": "e3b87245c8351b920e0d9fa050b58c29bc5e45170487e277eb1c231d1c6874b7"
         },
         {
-          "bytes": 3775,
+          "bytes": 3874,
           "path": "engine/extension_apk/extension_browser_client.h",
-          "sha256": "dd33fd1771dd3e1824820f906a880bac4907f84d44254c5bc640630828b50c28"
+          "sha256": "f9cc3d94ff730e05a4b60e4f17295a9a9e49aaaa85a21ec67af66467bc29f395"
         },
         {
           "bytes": 22260,
@@ -1524,6 +1524,82 @@
           "patches": [],
           "path": "extensions/common/api/_api_features.json",
           "sha256": "f0f1ab610f962c5195fb3f88938a21fc3d1f13b1f9fa6381bf37cdf0ff915306"
+        }
+      ]
+    },
+    {
+      "derivation": "adapted-copy",
+      "id": "extension_embedder_user_agent",
+      "local": [
+        {
+          "bytes": 14878,
+          "path": "engine/extension_apk/extension_browser_client.cc",
+          "sha256": "e3b87245c8351b920e0d9fa050b58c29bc5e45170487e277eb1c231d1c6874b7"
+        },
+        {
+          "bytes": 3874,
+          "path": "engine/extension_apk/extension_browser_client.h",
+          "sha256": "f9cc3d94ff730e05a4b60e4f17295a9a9e49aaaa85a21ec67af66467bc29f395"
+        },
+        {
+          "bytes": 20214,
+          "path": "engine/extension_apk/BUILD.gn",
+          "sha256": "dc327c3cc74a6594a8f6e6fb31a1fd0430162a9aeb5ce951d41193cc107619e2"
+        }
+      ],
+      "notes": [
+        "Use the linked Chromium embedder's own UA and metadata methods. No user agent switch, brand injection or host version import."
+      ],
+      "upstream": [
+        {
+          "blob": "3b1deaf4612c08e9fa7faee81a54e4fbd507f6bc",
+          "bytes": 66218,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/public/browser/content_browser_client.cc",
+          "sha256": "3555b8adbf11d9fca97ec9e35b6448f64917e2c27475cd7b3f92c31826feb68f"
+        },
+        {
+          "blob": "2437a87460c0861438e737e62f55cfea984c5958",
+          "bytes": 417778,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-support.patch",
+              "sha256": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+            }
+          ],
+          "path": "chrome/browser/chrome_content_browser_client.cc",
+          "sha256": "dc9295de461dcb735ca2af9eaf571a958bf7a673af7f34c74df92f6318bb134f"
+        },
+        {
+          "blob": "833293873f5e82151264c849bae2230c0b94904c",
+          "bytes": 32725,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-support.patch",
+              "sha256": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+            }
+          ],
+          "path": "components/embedder_support/user_agent_utils.cc",
+          "sha256": "b3eb390912deec66b1f56117e3164f25365938fc8b8748972b73403ecd5b1365"
+        },
+        {
+          "blob": "969d223d70c33bf497b9761682cdae8d47d503e8",
+          "bytes": 6426,
+          "origin": "upstream",
+          "patches": [],
+          "path": "components/embedder_support/user_agent_utils.h",
+          "sha256": "8ca0d6ed4f9af92817e63b1861688125c30ee6f6054715c5193c97d10adb99cb"
+        },
+        {
+          "blob": "4fcfc8913e46530d7e69c268d29830bb198bc792",
+          "bytes": 3100,
+          "origin": "upstream",
+          "patches": [],
+          "path": "components/embedder_support/BUILD.gn",
+          "sha256": "72acee4c10c49dbe8f45ce46e6cc441bb0fb8961968cc7672525ae503ad871b4"
         }
       ]
     },

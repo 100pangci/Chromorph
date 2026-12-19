@@ -529,6 +529,21 @@ def extension_views(g: Gates) -> None:
     g.check("extension views use native renderer hooks and typed WebContents", problems)
 
 
+def extension_user_agent(g: Gates) -> None:
+    client = (ENGINE_APK / "extension_browser_client.cc").read_text(encoding="utf-8")
+    problems = []
+    for method in ("GetUserAgent", "GetUserAgentMetadata"):
+        passthrough = (rf"ExtensionBrowserClient::{method}\(\)\s*\{{\s*"
+                       rf"return embedder_support::{method}\(\);\s*\}}")
+        if not re.search(passthrough, client):
+            problems.append("expected native Chromium " + method)
+    for source in ENGINE_APK.glob("*.cc"):
+        if re.search(r'AppendSwitch\w*\(\s*(?:"user-agent"|[\w:]*kUserAgent\b)',
+                     source.read_text(encoding="utf-8")):
+            problems.append(f"unexpected user agent override in {source.name}")
+    g.check("extension renderer identity comes from the linked Chromium embedder", problems)
+
+
 def script_worlds_stay_scoped(g: Gates) -> None:
     """A deferred or main-world file cannot authorize a transport."""
     native = (ENGINE_APK / "chromorph_content_world.cc").read_text(encoding="utf-8")
@@ -729,6 +744,7 @@ def main(argv=None) -> int:
         network_target_scope,
         host_access_queries,
         extension_views,
+        extension_user_agent,
         script_worlds_stay_scoped,
         remote_page_interaction_stays_native,
         provenance_is_current,
