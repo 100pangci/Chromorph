@@ -104,13 +104,15 @@ def click(serial, label='Request three resources'):
     cd.adb(serial, ['shell', 'input', 'tap', str(x0 + (x1 - x0) // 7), str((y0 + y1) // 2)])
 
 
-def set_filter_enabled(serial, enabled, report, *, styles=None):
+def set_filter_enabled(serial, enabled, report, *, styles=None, companion=VM_ID):
     """Drive only the confirmed filter card on an isolated test profile."""
     import run_g7_interaction as interaction
     from run_package_ui import Trial
     settings = json.loads(cd.read_remote_text(serial, cd.ENGINE_PROFILE + '/Preferences'))
     rows = settings['extensions']['settings']
-    expected = {VM_ID, UBOL_ID}
+    if companion == UBOL_ID or (styles is not None and companion != VM_ID):
+        raise cd.ProbeError('ambiguous comparison profile')
+    expected = {companion, UBOL_ID}
     if styles is not None:
         from run_direct_dual import ORIGINALS
         for (_, version, key, digest), path in zip(ORIGINALS, styles, strict=True):
@@ -133,9 +135,18 @@ def set_filter_enabled(serial, enabled, report, *, styles=None):
         nodes = trial.nodes()
         # Refuse a missing or ambiguous card, including the global switches.
         [identity] = [n for n in nodes if UBOL_ID in n['text']]
-        [other] = [n for n in nodes if VM_ID in n['text']]
-        [remove] = [n for n in nodes if n['text'] in ('Remove', '移除') and
-                    top(identity) < top(n) < top(other)]
+        [other] = [n for n in nodes if companion in n['text']]
+        buttons = [n for n in nodes if n['text'] in ('Remove', '移除')]
+        if styles is None:
+            # In a two-card profile either name may sort first. Require both
+            # signed IDs and a distinct action row directly after each ID.
+            first, second = sorted((identity, other), key=top)
+            upper, lower = sorted(buttons, key=top)
+            if not top(first) < top(upper) < top(second) < top(lower):
+                raise cd.ProbeError('ambiguous action rows')
+            remove = upper if first is identity else lower
+        else:
+            [remove] = [n for n in buttons if top(identity) < top(n) < top(other)]
         bottom = interaction.bounds_rect(remove['bounds'])[3]
         [control] = [n for n in nodes if n['class'].endswith('Switch') and
                      top(remove) <= top(n) < bottom]
@@ -157,7 +168,7 @@ def set_filter_enabled(serial, enabled, report, *, styles=None):
             x0, top, x1, _ = interaction.bounds_rect(identity['bounds'])
             x = str((x0 + x1) // 2)
             cd.adb(serial, ['shell', 'input', 'swipe', x, str(top), x, str(top // 2), '500'])
-        trial.find(lambda n: VM_ID in n['text'])
+        trial.find(lambda n: companion in n['text'])
         interaction.activate_node(serial, switch(not enabled))
         trial.persisted(version, enabled)
         # The NativePage may still display its previous model after the

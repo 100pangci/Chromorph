@@ -11,9 +11,45 @@ from cem_device import ProbeError
 from run_script_phases import check_trace
 from run_userscript_start import check
 from run_frame_ports import validate
+from run_public_fetch import Observer, blocked, delivered
 
 
 class TimingTests(unittest.TestCase):
+    def test_request_evidence(self):
+        page = 'https://example.com/?test'
+        url = 'https://example.com/?request'
+        start = dict(requestId='one', frameId='root', loaderId='load', documentURL=page,
+                     request=dict(url=url, method='GET'), type='XHR', initiator=dict(type='script'))
+        def observe():
+            o = Observer(page, {}, {url: ('XHR', 'control')})
+            o.frame = dict(id='root', loaderId='load')
+            return o
+        for change in (dict(type='Fetch'), dict(loaderId='other'), dict(documentURL=''),
+                       dict(frameId='other'), dict(redirectResponse={}), dict(initiator=dict(type='parser'))):
+            with self.subTest(change=change), self.assertRaises(ProbeError):
+                observe()('Network.requestWillBeSent', dict(start, **change))
+        observer = observe()
+        observer('Network.requestWillBeSent', start)
+        with self.assertRaises(ProbeError):
+            observer('Network.requestWillBeSent', dict(start, requestId='two'))
+        observer('Network.loadingFailed', dict(requestId='one', blockedReason='inspector',
+                                              errorText='net::ERR_BLOCKED_BY_CLIENT.Inspector'))
+        row = observer.results['control']
+        self.assertTrue(blocked(row))
+        self.assertFalse(blocked(dict(row, failed='net::ERR_FAILED')))
+        self.assertFalse(blocked(dict(row, status=200)))
+        with self.assertRaises(ProbeError):
+            observer('Network.loadingFinished', dict(requestId='one', encodedDataLength=12))
+        response = dict(url=url, status=200, securityState='secure', securityDetails=dict(protocol='TLS 1.3'))
+        for cached in (False, True):
+            observer = observe()
+            observer('Network.requestWillBeSent', start)
+            if cached:
+                observer('Network.requestServedFromCache', dict(requestId='one'))
+            observer('Network.responseReceived', dict(requestId='one', response=response))
+            observer('Network.loadingFinished', dict(requestId='one', encodedDataLength=12))
+            self.assertEqual(not cached, delivered(observer.results['control']))
+
     def test_child_clock_and_renderer(self):
         rows = [dict(frameId=i, documentId=str(i), process=2 if parent == 0 else 1,
                      parent=parent, order='first,dom,load,start,end,idle,',

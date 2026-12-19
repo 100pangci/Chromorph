@@ -83,6 +83,9 @@ def original(serial, report, path):
     if hashlib.sha256(raw).hexdigest() != row['sha256'] or set(settings(serial)) != {report['id']}:
         raise cd.ProbeError('unexpected input before original filter')
     install = report['original'] = dict(package=row)
+    # The last test tab was just closed. Begin a fresh foreground session
+    # before launching DocumentsUI, without replaying a failed prompt.
+    cold_start(serial)
     Install(serial, install, row, raw).run()
     cold_start(serial)
     rows = settings(serial)
@@ -94,6 +97,24 @@ def original(serial, report, path):
     if not (net.delivered(before['requests']['beacon']) and net.blocked(after['requests']['beacon'])):
         raise cd.ProbeError('no direct XHR delivery and cancellation pair')
     install['beacon_blocked'] = True
+    toggle(serial, report)
+
+
+def toggle(serial, report):
+    for enabled in (False, True):
+        action = 'reenabled' if enabled else 'disabled'
+        state = report.setdefault('toggles', {})[action] = {}
+        net.set_filter_enabled(serial, enabled, state, companion=report['id'])
+        cold_start(serial)
+        rows = settings(serial)
+        if (set(rows) != {report['id'], net.UBOL_ID} or rows[report['id']].get('disable_reasons')
+                or bool(rows[net.UBOL_ID].get('disable_reasons')) == enabled
+                or rows[net.UBOL_ID]['manifest']['version'] != report['original']['package']['version']):
+            raise cd.ProbeError('unexpected state after filter toggle')
+        visit(serial, report, action, {'allow'})
+        check = net.blocked if enabled else net.delivered
+        if not check(report['rounds'][-1]['requests']['beacon']):
+            raise cd.ProbeError('filter XHR control failed at ' + action)
 
 
 def run(serial, report, ubol=None):
