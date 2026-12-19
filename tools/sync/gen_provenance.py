@@ -408,6 +408,9 @@ COMPONENTS = [
         "derivation": "adapted-copy",
         "upstream": [
             "chrome/renderer/extensions/api/chrome_extensions_renderer_api_provider.cc",
+            "chrome/renderer/extensions/api/extension_hooks_delegate.cc",
+            "chrome/renderer/extensions/api/extension_hooks_delegate.h",
+            "extensions/renderer/extension_frame_helper.cc",
             "chrome/renderer/extensions/api/tabs_hooks_delegate.cc",
             "chrome/renderer/extensions/api/tabs_hooks_delegate.h",
             "extensions/browser/api/messaging/message_service.cc",
@@ -416,7 +419,8 @@ COMPONENTS = [
             "engine/extension_apk/chromorph_content_renderer_client.cc",
         ],
         "notes": [
-            "Register unmodified TabsHooksDelegate alongside CoreExtensionsRendererAPIProvider. "
+            "Register upstream ExtensionHooksDelegate and TabsHooksDelegate alongside core. "
+            "ExtensionFrameHelper filters live V8 views by context, extension and view options. "
             "MessageService owns port validation and disconnects for unavailable receivers.",
         ],
     },
@@ -561,6 +565,9 @@ COMPONENTS = [
         "id": "extension_action_popup",
         "derivation": "adapted-port",
         "upstream": [
+            "extensions/browser/extension_host.cc",
+            "extensions/browser/view_type_utils.cc",
+            "extensions/common/mojom/view_type.mojom",
             "chrome/browser/ui/android/extensions/extension_action_popup_contents.cc",
             "chrome/browser/ui/android/extensions/extension_action_popup_contents.h",
             "chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionActionPopupContents.java",
@@ -571,13 +578,15 @@ COMPONENTS = [
         "local": [
             "engine/extension_apk/chromorph_popup.cc",
             "engine/extension_apk/chromorph_popup.h",
+            "engine/extension_apk/extension_runtime_jni.cc",
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionPopupController.java",
             "loader/lsposed/src/main/java/org/cem/loader/ui/ExtensionPopupWindow.java",
         ],
         "notes": [
             "The runtime hosts a real WebContents for the action popup and "
             "composites its cc::slim tree into a Surface passed to the host; "
-            "the upstream popup contents/controller are the working reference.",
+            "the upstream popup contents/controller are the working reference. "
+            "Set ExtensionHost's popup view type only for the verified action path.",
         ],
     },
     {

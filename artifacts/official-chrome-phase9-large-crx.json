@@ -1,0 +1,285 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "a68002076c860196622caca626e61f0184098c85",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "26deb6e747056f41498a81fad2bf7a5845052f4c4f6c72af0c82c45e6e1e8a66",
+  "runtime_sha256": "a52f7c510867a47919fff73043fc14284e7769cfa6c978529668d2fd10376e20",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 190678400,
+      "sha256": "a52f7c510867a47919fff73043fc14284e7769cfa6c978529668d2fd10376e20",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "9d849c98fbb2eb82"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "a52f7c510867a47919fff73043fc14284e7769cfa6c978529668d2fd10376e20"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 552202,
+      "sha256": "26deb6e747056f41498a81fad2bf7a5845052f4c4f6c72af0c82c45e6e1e8a66",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "toolbar invalidation follows the pinned profile list": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "DNR requires a verified regular target, request identity and native policy": true,
+    "window and extension access queries require upstream policy": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17838 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "localized_accept_languages": true,
+    "java_classes": true,
+    "optimized_apk_layout": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "trial": {
+    "ok": false,
+    "package": {
+      "name": "Bitwarden",
+      "id": "nngceckbapebfimnlniiiahkandclblb",
+      "version": "2026.11.2",
+      "size": 34949722,
+      "sha256": "d6a45622bbfc74831db3975435f4ffe75bddbf3edd0c79453b0186866819bce7",
+      "manifest": 3,
+      "static_scripts": 2,
+      "rulesets": 0,
+      "verified_spki_sha256": [
+        "b5e4096227b83f82101fc2aa49f2a251accde3d98471464dd17d1819b43786b0",
+        "dd6242a10f4158cdbd88807a0d32b1b17dff823ad0d500825a999c8a1458bdf0",
+        "61f7f2a6bfcf74cd0bc1fe2497cc9b04254c658f79f2145392867ea8366367cf"
+      ],
+      "source": "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=159.0.8154.107&acceptformat=crx3&x=id%3Dnngceckbapebfimnlniiiahkandclblb%26uc",
+      "listing": "https://chromewebstore.google.com/detail/bitwarden-password-manage/nngceckbapebfimnlniiiahkandclblb",
+      "menu_title": "Bitwarden Password Manager",
+      "source_revision": "7bc27da"
+    },
+    "steps": [
+      "connected",
+      "toolbar",
+      "menu",
+      "picker",
+      "prompt",
+      "permission warning",
+      "confirmed identity",
+      "approved",
+      "persisted 2026.11.2 enabled"
+    ],
+    "id": "nngceckbapebfimnlniiiahkandclblb",
+    "signed_packages": {
+      "2026.11.2": "d6a45622bbfc74831db3975435f4ffe75bddbf3edd0c79453b0186866819bce7"
+    },
+    "enabled_after_restart": true,
+    "user_scripts_enabled": false,
+    "popup_observation": {
+      "actionable": false,
+      "last_ax_nodes": 3,
+      "runtime_error": "Unknown Extension API - extension.getViews"
+    }
+  },
+  "toolbar": {
+    "ok": true,
+    "steps": [
+      "toolbar",
+      "management",
+      "detail opened",
+      "detail unpin",
+      "detail pin",
+      "toolbar",
+      "menu unpin",
+      "toolbar",
+      "menu pin",
+      "persisted 4.9.135 disabled",
+      "disabled",
+      "persisted 4.9.135 enabled",
+      "reenabled",
+      "cold restore"
+    ],
+    "observed": [
+      {
+        "action": "detail opened",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": true,
+        "observed_ms": 266
+      },
+      {
+        "action": "detail unpin",
+        "visible": [
+          "Stylus"
+        ],
+        "persisted": [
+          "Stylus"
+        ],
+        "detail_checked": false,
+        "observed_ms": 500
+      },
+      {
+        "action": "detail pin",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": true,
+        "observed_ms": 515
+      },
+      {
+        "action": "menu unpin",
+        "visible": [
+          "Stylus"
+        ],
+        "persisted": [
+          "Stylus"
+        ],
+        "detail_checked": false,
+        "observed_ms": 531
+      },
+      {
+        "action": "menu pin",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": true,
+        "observed_ms": 813
+      },
+      {
+        "action": "disabled",
+        "visible": [
+          "Stylus"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": null,
+        "observed_ms": 203
+      },
+      {
+        "action": "reenabled",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": null,
+        "observed_ms": 266
+      },
+      {
+        "action": "cold restore",
+        "visible": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "persisted": [
+          "Stylus",
+          "Dark Reader"
+        ],
+        "detail_checked": null,
+        "observed_ms": 703
+      }
+    ],
+    "inputs": [
+      {
+        "name": "Stylus",
+        "version": "2.4.18",
+        "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+        "sha256": "a41690b6c565e01bb2fa040c60d54cb576313fe9e459c4d38e41e74709ce8dea"
+      },
+      {
+        "name": "Dark Reader",
+        "version": "4.9.135",
+        "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+        "sha256": "0b7857ae92fd3aeab4292bb755aa0f108de6b68bc12f18d0c87fe757cdd40a9d"
+      }
+    ],
+    "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+  },
+  "scope": "Unmodified CRX3, new disposable extension profile, Chrome menu, Android picker, native permission prompt with ID check. Cold restart of Chrome and the runtime, then open the action. Separate toolbar run uses a copy of the retained two-extension profile.",
+  "limits": [
+    "Action did not become interactive in 20 s. No login, credential entry or autofill attempted. The missing synchronous hook is a confirmed dispatch error, not proof of the only cause.",
+    "Toolbar measured with two slots. No narrow viewport test."
+  ]
+}

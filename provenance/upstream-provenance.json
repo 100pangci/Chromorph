@@ -5,9 +5,9 @@
       "id": "runtime_apk_optimization",
       "local": [
         {
-          "bytes": 20085,
+          "bytes": 20166,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "da48f95cf1b25996c0555c46bfa08d4704a6a3e7c0376d1d44bd870580276903"
+          "sha256": "dfc688368d24dc727c7ead581dfb4588c909f1a78568249fb27e13e44ed1519c"
         }
       ],
       "notes": [
@@ -50,9 +50,9 @@
       "id": "runtime_chromium_version",
       "local": [
         {
-          "bytes": 20085,
+          "bytes": 20166,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "da48f95cf1b25996c0555c46bfa08d4704a6a3e7c0376d1d44bd870580276903"
+          "sha256": "dfc688368d24dc727c7ead581dfb4588c909f1a78568249fb27e13e44ed1519c"
         },
         {
           "bytes": 335,
@@ -642,14 +642,14 @@
           "sha256": "dd33fd1771dd3e1824820f906a880bac4907f84d44254c5bc640630828b50c28"
         },
         {
-          "bytes": 134418,
+          "bytes": 134798,
           "path": "engine/extension_apk/extension_runtime_jni.cc",
-          "sha256": "4a17ef67c2fc74f072692353b9dcc7d1df09575e950a8bccd0f95c91c83c6a6f"
+          "sha256": "183bd99a11aa1176e62da4c02f189e8c6c95c9cf266340cc0ed33f2fee02a90c"
         },
         {
-          "bytes": 20085,
+          "bytes": 20166,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "da48f95cf1b25996c0555c46bfa08d4704a6a3e7c0376d1d44bd870580276903"
+          "sha256": "dfc688368d24dc727c7ead581dfb4588c909f1a78568249fb27e13e44ed1519c"
         }
       ],
       "notes": [
@@ -757,9 +757,9 @@
           "sha256": "9b5907a5b48106c7c0333eecbec7c70a7fd5507a9ce5a23ed393077d4041df6d"
         },
         {
-          "bytes": 134418,
+          "bytes": 134798,
           "path": "engine/extension_apk/extension_runtime_jni.cc",
-          "sha256": "4a17ef67c2fc74f072692353b9dcc7d1df09575e950a8bccd0f95c91c83c6a6f"
+          "sha256": "183bd99a11aa1176e62da4c02f189e8c6c95c9cf266340cc0ed33f2fee02a90c"
         },
         {
           "bytes": 51690,
@@ -981,9 +981,9 @@
           "sha256": "4303c0e9a48f4e254619019c97a92bcbcca7673e512cb44087ce5d1275883b9b"
         },
         {
-          "bytes": 134418,
+          "bytes": 134798,
           "path": "engine/extension_apk/extension_runtime_jni.cc",
-          "sha256": "4a17ef67c2fc74f072692353b9dcc7d1df09575e950a8bccd0f95c91c83c6a6f"
+          "sha256": "183bd99a11aa1176e62da4c02f189e8c6c95c9cf266340cc0ed33f2fee02a90c"
         },
         {
           "bytes": 14447,
@@ -1476,9 +1476,9 @@
           "sha256": "fffa7791555622892ef1437e9415431a9040fa19842b7dddfea637be66988281"
         },
         {
-          "bytes": 6404,
+          "bytes": 6653,
           "path": "engine/extension_apk/chromorph_content_renderer_client.cc",
-          "sha256": "0f7a7157ba8ffbb09099fa86bbb80367e93626af43a46710bdd879143bbc44aa"
+          "sha256": "d8d03747c351b81213400f27b5b6ca10036e881873851680ba056b1e42a4eacc"
         }
       ],
       "notes": [
@@ -1532,13 +1532,13 @@
       "id": "renderer_tabs_messaging",
       "local": [
         {
-          "bytes": 6404,
+          "bytes": 6653,
           "path": "engine/extension_apk/chromorph_content_renderer_client.cc",
-          "sha256": "0f7a7157ba8ffbb09099fa86bbb80367e93626af43a46710bdd879143bbc44aa"
+          "sha256": "d8d03747c351b81213400f27b5b6ca10036e881873851680ba056b1e42a4eacc"
         }
       ],
       "notes": [
-        "Register unmodified TabsHooksDelegate alongside CoreExtensionsRendererAPIProvider. MessageService owns port validation and disconnects for unavailable receivers."
+        "Register upstream ExtensionHooksDelegate and TabsHooksDelegate alongside core. ExtensionFrameHelper filters live V8 views by context, extension and view options. MessageService owns port validation and disconnects for unavailable receivers."
       ],
       "upstream": [
         {
@@ -1548,6 +1548,30 @@
           "patches": [],
           "path": "chrome/renderer/extensions/api/chrome_extensions_renderer_api_provider.cc",
           "sha256": "06a31b1729bf36d4595d016de3ae07fb0f48ef51f863ba470d6cab09928c75b2"
+        },
+        {
+          "blob": "d466f955583fca521a61f4972b469610ded3fe00",
+          "bytes": 14917,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/renderer/extensions/api/extension_hooks_delegate.cc",
+          "sha256": "79cff257a6c8222ae908aff45b90be2195662016e808b4517c78da88fdb5ea9a"
+        },
+        {
+          "blob": "45617df70ad5d86b615f11671656d7c546ed1cd9",
+          "bytes": 2640,
+          "origin": "upstream",
+          "patches": [],
+          "path": "chrome/renderer/extensions/api/extension_hooks_delegate.h",
+          "sha256": "41c3a0b1395897b5fd501f4aba1890cf2e37cb99a077976b5cd4c54eb37370b8"
+        },
+        {
+          "blob": "7faa27b43289319441b0e7230f09a5491259e884",
+          "bytes": 25193,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/renderer/extension_frame_helper.cc",
+          "sha256": "57b7f6e150eafae7afe931c3c580ff8addcaaa131b10ebd0bf64d29ebb452193"
         },
         {
           "blob": "cfcb28a085eba82fe204d89361a56f8be336eb8d",
@@ -2111,6 +2135,11 @@
           "sha256": "a507796efeb85ee566dba6b9db5c6d23fb2b6c808d08df743ad9e212b8f22bff"
         },
         {
+          "bytes": 134798,
+          "path": "engine/extension_apk/extension_runtime_jni.cc",
+          "sha256": "183bd99a11aa1176e62da4c02f189e8c6c95c9cf266340cc0ed33f2fee02a90c"
+        },
+        {
           "bytes": 22260,
           "path": "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionPopupController.java",
           "sha256": "59369210011e716c38716c5aee03cd1a634c98da1a368c85de35405f48512dc3"
@@ -2122,9 +2151,38 @@
         }
       ],
       "notes": [
-        "The runtime hosts a real WebContents for the action popup and composites its cc::slim tree into a Surface passed to the host; the upstream popup contents/controller are the working reference."
+        "The runtime hosts a real WebContents for the action popup and composites its cc::slim tree into a Surface passed to the host; the upstream popup contents/controller are the working reference. Set ExtensionHost's popup view type only for the verified action path."
       ],
       "upstream": [
+        {
+          "blob": "bf13a22eb1340e3f7717f90a1223b010e7cd5b39",
+          "bytes": 25017,
+          "origin": "upstream",
+          "patches": [
+            {
+              "patch": "patches/vendor/thorium/android-extensions-support.patch",
+              "sha256": "23e363de8d3d0577c23af8b302bb821a4bfda1f25a29e2b4362c217aee6c454b"
+            }
+          ],
+          "path": "extensions/browser/extension_host.cc",
+          "sha256": "202b5efb1010b3ac9aaa2de77e793ff3c0b8e73920858b7e787b082b791d2a75"
+        },
+        {
+          "blob": "545b651edba6aff5d80588f7603b06c527ad3af8",
+          "bytes": 2143,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/browser/view_type_utils.cc",
+          "sha256": "1482687ccc05247e3f3f11674a6599e761044c86f6e4b56830814b03a287a660"
+        },
+        {
+          "blob": "d0aa204630e677ba610065360420ed215be94f48",
+          "bytes": 1049,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/common/mojom/view_type.mojom",
+          "sha256": "5522ad6b1d53e50d689d6aaad8219b7d04e107e114abbb4fa8eeabbc34b9d631"
+        },
         {
           "blob": "d26cb84ce48cc9aee3effd248d5a6a3745aa0d3a",
           "bytes": 6140,

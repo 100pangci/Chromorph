@@ -111,6 +111,7 @@
 #include "extensions/browser/service_worker/worker_id.h"
 #include "extensions/browser/uninstall_reason.h"
 #include "extensions/browser/unpacked_installer.h"
+#include "extensions/browser/view_type_utils.h"
 #include "extensions/common/api/declarative_net_request.h"
 #include "extensions/common/api/declarative_net_request/dnr_manifest_data.h"
 #include "extensions/common/api/extension_action/action_info.h"
@@ -121,6 +122,7 @@
 #include "extensions/common/event_args.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/manifest.h"
+#include "extensions/common/mojom/view_type.mojom.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/url_pattern.h"
 #include "ui/android/window_android.h"
@@ -3088,6 +3090,10 @@ std::string JNI_ExtensionRuntimeService_NativePopupCreate(
   state->popups.erase(popup_id);
   auto popup = std::make_unique<::chromorph::ChromorphPopup>(
       state->context.get(), popup_id, extension, popup_url, window_android);
+  // As in ExtensionHost, publish the view type before the first navigation.
+  // Only this checked action path creates popups. Ticketed documents are tabs.
+  extensions::SetViewType(popup->web_contents(),
+                          extensions::mojom::ViewType::kExtensionPopup);
   const gfx::Size preferred = popup->preferred_size();
   state->popups.emplace(popup_id, std::move(popup));
 

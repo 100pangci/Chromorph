@@ -503,6 +503,32 @@ def host_access_queries(g: Gates) -> None:
     g.check("window and extension access queries require upstream policy", problems)
 
 
+def extension_views(g: Gates) -> None:
+    """View enumeration must stay synchronous inside Chromium's renderer."""
+    problems = []
+    renderer = (ENGINE_APK / "chromorph_content_renderer_client.cc").read_text(encoding="utf-8")
+    build = (ENGINE_APK / "BUILD.gn").read_text(encoding="utf-8")
+    for api, delegate in (("extension", "Extension"), ("tabs", "Tabs")):
+        if f'"//chrome/renderer/extensions/api/{api}_hooks_delegate.cc"' not in build:
+            problems.append(f"missing upstream {api} renderer source")
+        binding = (rf'RegisterHooksDelegate\(\s*"{api}",\s*'
+                   rf'std::make_unique<extensions::{delegate}HooksDelegate>\('
+                   r'\s*system->messaging_service\(\)\)\)')
+        if len(re.findall(binding, renderer)) != 1:
+            problems.append(f"missing or ambiguous renderer hook for {api}")
+    jni = (ENGINE_APK / "extension_runtime_jni.cc").read_text(encoding="utf-8")
+    action = jni.partition("JNI_ExtensionRuntimeService_NativePopupCreatePage(")[0]
+    if not (0 <= action.rfind("popup_url.host() != extension->id()")
+            < action.rfind("extensions::SetViewType(popup->web_contents()")
+            < action.rfind("extensions::mojom::ViewType::kExtensionPopup")
+            < action.rfind("state->popups.emplace(")) or jni.count("kExtensionPopup") != 1:
+        problems.append("popup type must be bound only to a validated action")
+    if "extensions::mojom::ViewType::kTabContents" not in (
+            ENGINE_APK / "chromorph_tabs_query.cc").read_text(encoding="utf-8"):
+        problems.append("missing extension tab type")
+    g.check("extension views use native renderer hooks and typed WebContents", problems)
+
+
 def script_worlds_stay_scoped(g: Gates) -> None:
     """A deferred or main-world file cannot authorize a transport."""
     native = (ENGINE_APK / "chromorph_content_world.cc").read_text(encoding="utf-8")
@@ -702,6 +728,7 @@ def main(argv=None) -> int:
         permissions_stay_fail_closed,
         network_target_scope,
         host_access_queries,
+        extension_views,
         script_worlds_stay_scoped,
         remote_page_interaction_stays_native,
         provenance_is_current,
