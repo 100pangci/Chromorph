@@ -54,3 +54,13 @@
 在已初始化的空测试配置上执行 `python tests/official-chrome-acceptance/run_script_phases.py --out report.json`。通过菜单安装签名夹具，脚本保留用于后续验证。测试页面用 defer 脚本与图片分开阻塞两个事件，快页取消阻塞。页面及两个执行世界自行写入事件序列，观察器只导航和读数。Worker 注册、更新、查询及注销持久脚本，向上一文档 ID 发消息并检查接收端不存在。片段与 replaceState 核对脚本状态，未覆盖所有 SPA。测试报告的 ok 只表示通过这些限定断言，早期注入独立读数见 [6 个文档和两款原包的实测](../../artifacts/official-chrome-phase9-scripts.json)。
 
 尚需证明宿主解析前回调、逐帧来源和销毁、样式表所有权、真实 ScriptExecutor 返回值及授权变更。无论一次投递多早到达，均不能据此解除这些约束。
+
+## 9.1 持久化及 9.3 选项页和权限
+
+[更新后丢失的实测](../../artifacts/official-chrome-phase9-queries.json)显示重启后注册表和 URL 匹配偏好均为空。锁定版 ScriptingUpdateContentScriptsFunction::ApplyUpdate 在省略 persistAcrossSessions 时查询了用于输出的空集合。生产栈 0006 仅将该判断改为读取当前 ExtensionUserScriptLoader 的持久 ID 集合。显式 true 和 false 的原路径不变。串行更新后，夹具中三个注册分别按原设置、明确启用和明确停用处理。冷启动仅前两个恢复，开关扩展后仍然如此，注销后新文档未执行动态文件。[8 文档证据](../../artifacts/official-chrome-phase9-lifecycle.json)绑定 `375f112`。带 `--toggle` 的脚本回归还需要支持 chrome_nodes 的输入驱动。
+
+windows.get 和 getAll 使用现有单普通窗口委派。先验证最新宿主快照、扩展实例及非无痕标签，再投影允许读取的属性。类型过滤没有命中时 getAll 返回空列表，取不到可信快照时报错。extension.isAllowedIncognitoAccess 与 isAllowedFileSchemeAccess 分别读取上游 IsIncognitoEnabled 和 AllowFileAccess。夹具默认均为 false，不能据此推导无痕窗口和文件站点支持。
+
+Chromium Android 的 ExtensionTabUtil 将 options_ui 和 options_page 打开在标签中。管理页 showOptions 要求 WebUI、主框架及 chrome://extensions 宿主，目标必须是已启用实例。RuntimeAPIDelegate 接收上游 runtime.openOptionsPage 调用。二者只从 OptionsPageInfo 取 URL，与 tabs.create 共用受限的宿主真实标签创建、一次性票据和销毁检查。异步回调要求相同启用实例、有效 BrowserContext 及普通活动标签，返回值仅表示标签获批创建。尚未支持复用已打开的选项页，弹窗可能需手动关闭。
+
+管理页开关原已接入 UserScriptManager。锁定版 ScopedChromeExtensionsClient 还会在注册全局 ExtensionsClient 前安装委派检查。运行时主进程和 renderer 均接入 user_scripts_availability::CreateAvailabilityCheckMap，按真实 context 和扩展读取授权，未确认时拒绝。注册成功不允许 Loader 将 USER_SCRIPT 或带用户脚本授权的 MAIN 作为普通动态内容脚本执行。完整实现还需由宿主提供上游世界配置、CSP、通信授权及逐文档销毁。

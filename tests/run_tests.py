@@ -351,15 +351,22 @@ def test_host_integration_contract() -> tuple[bool, str]:
 
 def test_script_schedule() -> tuple[bool, str]:
     compiler = shutil.which("c++") or shutil.which("clang++") or shutil.which("g++")
-    if not compiler:
+    msvc = shutil.which("cl.exe") if os.name == "nt" else None
+    if not (compiler or msvc):
         return SKIP, "host C++20 compiler unavailable"
     output = REPO_ROOT / "builds" / "tests" / "content_script_schedule"
     if os.name == "nt":
         output = output.with_suffix(".exe")
     output.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run([compiler, "-std=c++20", "-Wall", "-Wextra", "-Werror",
-                    "-I", str(REPO_ROOT), str(REPO_ROOT / "tests/content_script_schedule_test.cc"),
-                    "-o", str(output)], check=True, timeout=90)
+    source = REPO_ROOT / "tests/content_script_schedule_test.cc"
+    if msvc:
+        command = [msvc, "/nologo", "/std:c++20", "/EHsc", "/W4", "/WX", "/UNDEBUG",
+                   "/I" + str(REPO_ROOT), str(source), "/Fo" + str(output.with_suffix(".obj")),
+                   "/Fe" + str(output)]
+    else:
+        command = [compiler, "-std=c++20", "-Wall", "-Wextra", "-Werror", "-UNDEBUG",
+                   "-I", str(REPO_ROOT), str(source), "-o", str(output)]
+    subprocess.run(command, check=True, timeout=90)
     result = subprocess.run([str(output)], timeout=10)
     return result.returncode == 0, "ordered claims, replay, empty phases and bounds"
 

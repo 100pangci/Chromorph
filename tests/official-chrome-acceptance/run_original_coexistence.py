@@ -103,17 +103,20 @@ class Coexistence(Trial):
                 # Use the unique named row in the actual extension menu.
                 self.menu()
                 row = self.find(lambda n: n['text'] in labels and n['class'].endswith('TextView'))
-                before = len(interaction.log_text(self.serial))
+                previous = package.popup_ids(self.serial)
                 self.tap(row)
-                popup, before, result = package.observe_action(self.serial, before)
+                popup, before, result = package.observe_action(self.serial, previous)
                 popups[name] = result
                 self.step(name + ' actionable popup')
                 cd.press_back(self.serial)
                 interaction.wait_log_after(self.serial, 'CEM popup surface detached: ' + popup,
-                                           before, 8)
+                                           0, 8)
             page.close_target()
             page.navigate()
             page.attach('after_popups')
+            page.verify_worlds()
+            if page.frame()['loaderId'] != page.loader:
+                raise cd.ProbeError('document changed after popup checks')
             self.step('fresh HTTPS document after both popups')
         finally:
             try:

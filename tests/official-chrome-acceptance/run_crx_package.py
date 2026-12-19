@@ -137,22 +137,37 @@ def open_action(serial, title):
         time.sleep(0.5)
     else:
         raise cd.ProbeError("unique extension toolbar action not found")
-    before = len(interaction.log_text(serial))
+    previous = popup_ids(serial)
     interaction.activate_node(serial, buttons[0])
-    return observe_action(serial, before)
+    return observe_action(serial, previous)
 
 
-def observe_action(serial, before):
-    """Require a new popup, live surface, and actionable accessibility tree."""
-    tail = interaction.wait_log_after(serial, "CEM extension popup shown: ", before, 25)
-    match = re.search(r"CEM extension popup shown: (\S+) ", tail)
-    if not match:
-        raise cd.ProbeError("no popup ID")
-    pid = match[1]
+def popup_ids(serial):
+    return set(re.findall(r"CEM extension popup shown: (\S+) ", interaction.log_text(serial)))
+
+
+def observe_action(serial, previous):
+    """A rotated log may shrink. Match the new runtime UUID, never a byte offset."""
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        fresh = popup_ids(serial) - previous
+        if len(fresh) > 1:
+            raise cd.ProbeError("ambiguous popup identity")
+        if fresh:
+            break
+        time.sleep(.4)
+    else:
+        raise cd.ProbeError("no new popup ID")
+    pid = fresh.pop()
+    marker = 'CEM extension popup shown: ' + pid + ' '
     deadline = time.monotonic() + 20
     count = 0
     while time.monotonic() < deadline:
-        tail = interaction.log_text(serial)[before:]
+        text = interaction.log_text(serial)
+        before = text.rfind(marker)
+        if before < 0:
+            raise cd.ProbeError("lost popup identity during observation")
+        tail = text[before:]
         snapshots = re.findall("CEM remote page AX snapshot: page=" + re.escape(pid)
                                + r" nodes=(\d+) roots=(\d+) clicks=(\d+)", tail)
         if snapshots:
@@ -165,7 +180,7 @@ def observe_action(serial, before):
                 and int(snapshots[-1][2]) > 0):
             time.sleep(1)
             xml = interaction.chrome_nodes(serial)
-            if ("CEM popup surface detached: " + pid not in interaction.log_text(serial)[before:]
+            if ("CEM popup surface detached: " + pid not in interaction.log_text(serial)
                     and interaction.resumed_package(serial) == cd.CHROME_PACKAGE
                     and any(n["class"].endswith("WebView") for n in cd._nodes(xml))):
                 return pid, before, {"ok": True, "surface": True, "ax_nodes": count,

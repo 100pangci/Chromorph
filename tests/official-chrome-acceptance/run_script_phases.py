@@ -18,7 +18,7 @@ import threading
 import time
 
 import cem_device as cd
-from run_package_ui import Trial, crx, interaction, nav
+from run_package_ui import Trial, crx, interaction
 from secure_document import Target
 
 SOURCE = cd.REPO_ROOT / 'tests/fixtures/extensions/script-phases'
@@ -194,10 +194,7 @@ class PhaseTrial(Trial):
             interaction.set_enabled_services(self.serial, services,
                                              (interaction.MENU_SERVICE_COMPONENT,))
             self.ax = True
-            if not any(n['content-desc'] == nav.PAGE_LABEL for n in self.nodes()):
-                self.menu()
-                self.tap(self.text(*nav.MANAGE_ROW))
-            self.find(lambda n: n['content-desc'] == nav.PAGE_LABEL)
+            self.open_manager()
             for state in (False, True):
                 _, control = self.row(not state, '1.0')
                 interaction.activate_node(self.serial, control)
