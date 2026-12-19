@@ -12,6 +12,14 @@
 | 升级后接口发现 | 同版本重启真机通过，跨版本未验收 | 3 个新会话匹配完整安装集，构建身份变化和旧会话拒绝有 JVM 测试 |
 | 动态注入与生命周期 | 签名夹具复测通过 | 两次执行与 CSS 撤销、跨进程和同进程树、主文档 BFCache 和两轮进程替换。14 份文档均未取得原生 document_start 时序 |
 
+[四款原包同配置复测](../artifacts/official-chrome-phase9-four-originals-reuse.json)使用原版管理页和编辑器。测试使用者输入了两份脚本，扩展包保持原样。
+
+| 原包 | 已观察到 | 限制 |
+|---|---|---|
+| Violentmonkey | 在原版编辑器新建并保存脚本。两组 GM_getValue 和 GM_setValue 在刷新和双进程重启后连续递增，六次 GM_xmlhttpRequest 的正文与 Chrome 直访相同。SPA 不重跑，排除页未见标记 | 观察到的用户脚本均晚于 load，未验证全套 run-at、编辑删除及所有站点权限组合 |
+| uBlock Origin Lite | 真实公网 HTTPS Fetch 在启用、停用、重新启用后依次取消、加载 10,474 字节、取消。控制资源三次均为 TLS 200 | 只计明确的客户端取消。analytics.js 普通网络错误不计入，未覆盖所有资源、规则与仲裁 |
+| Stylus 和 Dark Reader | 弹窗操作前后两个新 TLS 页面均为 7px 字距和动态暗色主题。单独三次新会话复测均验证两个隔离环境 | 冷启动首个文档曾三次未形成动态主题，仍有间歇风险 |
+
 ### Phase 9 执行与恢复
 
 [Chrome 159 真机记录与失败对照](../artifacts/official-chrome-phase9-execution-lifecycle.json)使用生产双包和三个独立签名夹具。下表只说明夹具实际覆盖的范围。

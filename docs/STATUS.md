@@ -1,5 +1,7 @@
 # Chromorph 状态报告
 
+**四原包复测**　[同一测试配置的运行证据](../artifacts/official-chrome-phase9-four-originals-reuse.json)覆盖 Violentmonkey 原版编辑器保存、GM 读写与跨域 HTTPS、uBlock Origin Lite 公网 Fetch 启停复测、Stylus 字距及 Dark Reader 动态主题。相同目标从取消变为 TLS 200 加载 10,474 字节，再次启用后取消。另一个分析请求仅普通网络失败。冷启动首个文档曾有三次仅出现一张暗色样式表。随后同配置优化前后各三次和新驱动三次均通过，间歇失败的原因仍待确认。
+
 **Phase 9.7 宿主复用实验**　[生产双包真机对照](../artifacts/official-chrome-phase9-runtime-reuse.json)绑定 `ace4975`。官方 Chrome 159.0.8154.107 直接导航到两个原版 Popup 地址均返回 `net::ERR_ABORTED`，没有获得扩展来源。保留 Runtime 的扩展 WebContents、渲染进程和 Surface。两款弹窗的原生来源与进程检查、四包共存、真实工具栏联动、程序化注入、两棵嵌套树、BFCache 与两次渲染器重建已复测。14 份文档的首段内联脚本仍全部先执行。
 
 **体积和 Chrome 更新**　对扩展专用目标启用体积优化，arm64 APK 从 181.91 降至 181.53 MiB。Loader 核对当前签名、完整 APK 集、ABI 和原生构建，并在新进程重新发现接口。三次冷启动记录均与独立读取的六份 APK 哈希及新会话相符。跨版本替换只有自动化失效测试，未在用户手机上更换 Chrome。详见[架构和复现](architecture/phase9-compatibility.md#phase-97-宿主复用与更新)。

@@ -7,6 +7,8 @@ software at present.
 
 ## [Unreleased]
 
+- Rechecked four original extensions together, including GM persistence, TLS response bodies and an enable/disable/enable comparison on a public Fetch request. Added a separate first-document cold-start check and recorded intermittent dynamic theme failures.
+
 - Revalidate the current Chrome signer, base and split APKs and native build before binding discovered host calls. Exercise invalidation on identity changes and verify live session reports against installed APKs.
 - Verify the popup's committed origin and extension process. Direct Chrome navigations to two original popup resources failed, so the production path retains the Runtime renderer.
 - Apply size optimization to extension-only Android targets and guard ARM64 package and ELF sizes. The measured production APK shrank by 384 KiB.

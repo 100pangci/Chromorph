@@ -2,6 +2,14 @@
 
 ## Phase 9.7 宿主复用与更新
 
+### 四原包和冷启动复现
+
+[同配置对照](../../artifacts/official-chrome-phase9-four-originals-reuse.json)从 Phase 8.6 保留 7px 样式的副本开始。经 Chrome 菜单安装两个待测签名包，在原版详情页授予用户脚本权限。分别从原版弹窗打开新脚本，通过 Android 输入法在编辑器录入仓库中的 `phase9-gm.user.js` 和 `phase9-network-input.user.js`，使用 Save & Close。每次独立试验使用完整的测试副本，不写入扩展内部数据库。第二次打开编辑器的受控网页也匹配首份脚本，计数仅在各组三次观测内部比较。
+
+在 `tests/official-chrome-acceptance/` 运行 `python run_four_originals.py --crx-directory <以扩展ID命名的原包目录> --stylus <原包> --dark-reader <原包> --retained-style --compare-filter --out <报告>`。需测试输入服务及隔离的测试副本。验证四包哈希和启用状态后，通过真实管理页切换过滤，分别在冷启动和刷新后点击用户脚本生成的按钮。核对 frame、loader、请求 ID、响应来源、TLS 和接收字节。随后检查 GM 调用、两个样式所有者和弹窗所在的独立进程。普通网络失败单列，不能计为规则命中。
+
+把上述两个测试开关替换为 `--cold-styles` 可单独测三次冷启动首个文档。该路径不预开管理页或弹窗。每次单独检查当前会话和宿主安装集，并保留超时样本。先前有三次在 15 秒内只出现一张暗色样式表。一个早期观测脚本还对第三次成功加载的文档重复检查了同一批上下文，被重用保护拒绝。后续驱动保留初次检查，按文档只执行一次。相同副本两版双包各三次及新增驱动三次均成功，仍需追踪间歇的动态主题启动失败。
+
 ### Popup 的实际所有者
 
 使用 `run_original_coexistence.py --host-popup`，在保留样式配置的独立副本上，通过 Chrome 菜单安装两个未经改动的签名包。第一次走原生产路径。Chrome 的窗口接收 Surface 和真实输入，Runtime 创建带 `kExtensionPopup` 的 WebContents。主帧完成加载时检查活跃扩展、BrowserContext、渲染器存活及独立进程、上游 ProcessMap、已提交来源和完成加载的 URL。测试以新弹窗 ID、可操作 AX 节点和当前 Runtime 的新检查结果共同判定。再开公网 TLS 页面检查样式。
