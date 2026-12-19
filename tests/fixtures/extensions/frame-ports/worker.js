@@ -85,6 +85,10 @@ async function check(s, round) {
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (!verified(sender)) return;
+  if (!sender.frameId && message.op === 'echo' && clients.get(sender.documentId)?.report) {
+    reply(message.value);
+    return;
+  }
   if (message.op === 'report') {
     const client = clients.get(sender.documentId);
     if (client?.nonce !== message.nonce || client.sender.frameId !== sender.frameId ||

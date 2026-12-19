@@ -30,4 +30,12 @@ port.onMessage.addListener(async message => {
     }
     if (!round) document.dispatchEvent(new Event('refresh-child'));
   }
+  if (!location.pathname.endsWith('/cost')) return;
+  const latency = [];
+  for (let i = 0; i < 12; ++i) {
+    const before = performance.now();
+    if (await rt.sendMessage({op:'echo', value:i}) !== i) throw new Error('echo');
+    latency.push(performance.now() - before);
+  }
+  marks.latency = JSON.stringify(latency);
 });

@@ -8,7 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
 from pathlib import Path
+import re
 import secrets
+import shlex
 import threading
 import time
 
@@ -45,12 +47,12 @@ def site(serial):
         def do_GET(self):
             path = self.path.removeprefix(prefix)
             if not self.path.startswith(prefix) or path not in (
-                    'remote', 'local', 'child', 'same', 'grand'):
+                    'remote', 'local', 'child', 'same', 'grand', 'cost'):
                 self.send_error(404)
                 return
             page = PAGE
-            if path in ('remote', 'local'):
-                host, name = ('localhost', 'child') if path == 'remote' else ('127.0.0.1', 'same')
+            if path in ('remote', 'local', 'cost'):
+                host, name = ('127.0.0.1', 'same') if path == 'local' else ('localhost', 'child')
                 page += f'<iframe src="http://{host}:{port}{prefix}{name}"></iframe>' * 2
             elif path in ('child', 'same'):
                 page += f'<iframe src="http://127.0.0.1:{port}{prefix}grand"></iframe>'
@@ -110,18 +112,76 @@ def validate(samples, remote):
 
 class FrameTrial(PhaseTrial):
     source = cd.REPO_ROOT / 'tests/fixtures/extensions/frame-ports'
+    cost = False
 
     def measure(self):
         self.report['trees'] = []
         self.target = None
+        if self.cost:
+            self.cold_measurements()
         with site(self.serial) as self.base:
             try:
-                self.open_test('remote')
+                self.open_test('cost' if self.cost else 'remote')
                 self.observe_tree(True)
+                if self.cost:
+                    self.echo_measurements()
                 self.go('local')
                 self.observe_tree(False)
             finally:
                 self.close_test()
+
+    def cold_measurements(self):
+        def shell(*args):
+            return cd.adb(self.serial, ['shell', *args]).stdout.strip()
+        path = shell('pm', 'path', cd.ENGINE_PACKAGE)
+        if not re.fullmatch(r'package:/data/app/[A-Za-z0-9_/+=.~\-]+/base.apk', path):
+            raise cd.ProbeError('unexpected runtime layout')
+        folder = shlex.quote(path[8:].rsplit('/', 1)[0])
+        kb = int(cd.su(self.serial, 'du -sk ' + folder, check=True).stdout.split()[0])
+        samples = []
+        self.report['cost'] = dict(apk_directory_kib=kb, cold=samples)
+        for _ in range(3):
+            for package in (cd.CHROME_PACKAGE, cd.ENGINE_PACKAGE):
+                cd.force_stop(self.serial, package)
+                if cd.adb(self.serial, ['shell', 'pidof', package], check=False).stdout.strip():
+                    raise cd.ProbeError('old process still running')
+            start = time.monotonic()
+            cd.start_chrome(self.serial)
+            while time.monotonic() - start < 25:
+                pid = cd.adb(self.serial, ['shell', 'pidof', cd.CHROME_PACKAGE],
+                             check=False).stdout.strip()
+                if pid.isdecimal() and 'CEM engine session' in shell(
+                        'logcat', '-d', '--pid=' + pid, 'CEM:I', '*:S'):
+                    break
+                time.sleep(.1)
+            else:
+                raise cd.ProbeError('session unavailable')
+            elapsed = round((time.monotonic() - start) * 1000)
+            time.sleep(4)
+            runtime = shell('pidof', cd.ENGINE_PACKAGE)
+            if not runtime.isdecimal():
+                raise cd.ProbeError('missing runtime')
+            info = shell('dumpsys', 'meminfo', runtime)
+            match = re.search(r'TOTAL PSS:\s+(\d+)', info)
+            if not match or runtime != shell('pidof', cd.ENGINE_PACKAGE):
+                raise cd.ProbeError('missing stable PSS')
+            samples.append(dict(session_observed_ms=elapsed, runtime_pss_kib=int(match.group(1))))
+        self.step('three process-cold starts and idle PSS sampled')
+
+    def echo_measurements(self):
+        end = time.monotonic() + 16
+        while time.monotonic() < end:
+            raw = self.target.evaluate('document.documentElement.dataset.latency || null')
+            if raw:
+                values = json.loads(raw)
+                if (len(values) != 12 or self.frame()['loaderId'] != self.loader or
+                        not all(isinstance(x, (float, int)) and math.isfinite(x) and x > 0
+                                for x in values)):
+                    raise cd.ProbeError('invalid echo measurements')
+                self.report['cost']['content_worker_echo_ms'] = [round(x, 2) for x in values]
+                return
+            time.sleep(.15)
+        raise cd.ProbeError('missing echo measurements')
 
     def observe_tree(self, remote):
         end = time.monotonic() + 28
@@ -155,6 +215,8 @@ class FrameTrial(PhaseTrial):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', required=True, type=Path)
+    parser.add_argument('--cost', action='store_true',
+                        help='Sample package footprint, startup, PSS and end-to-end worker replies.')
     args = parser.parse_args()
     serial = cd.device_serial(None)
     report = dict(schema='chromorph.frame-ports/1', ok=False)
@@ -164,7 +226,9 @@ def main():
         prefs = cd.read_remote_text(serial, cd.ENGINE_PROFILE + '/Preferences')
         if not prefs or json.loads(prefs).get('extensions', {}).get('settings'):
             raise cd.ProbeError('requires initialized, empty test profile')
-        FrameTrial(serial, report).run()
+        trial = FrameTrial(serial, report)
+        trial.cost = args.cost
+        trial.run()
         report['ok'] = True
     except Exception as exc:
         report['error'] = type(exc).__name__
