@@ -4,9 +4,35 @@
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'official-chrome-acceptance'))
 from run_public_fetch import BEACON, CONTROL, Observer, blocked, cd, delivered
+import run_crx_package
+import run_g7_interaction as interaction
+
+
+class ObservationTest(unittest.TestCase):
+    def test_popup_after_rotation(self):
+        log = ('CEM extension popup shown: unique extension\n'
+               'CEM popup surface layout: unique size=320x400 at=16,72\n')
+        with patch.object(interaction, 'log_text', return_value=log):
+            self.assertEqual(run_crx_package.popup_bounds(None, 'unique', 999), (16, 72, 336, 472))
+        for extra in ('CEM popup surface detached: unique\n',
+                      'CEM extension popup shown: newer extension\n', log):
+            with patch.object(interaction, 'log_text', return_value=log + extra):
+                with self.assertRaises(cd.ProbeError):
+                    run_crx_package.popup_bounds(None, 'unique', 0)
+
+    def test_rolling_log(self):
+        with patch.object(interaction, 'log_text', return_value='first' * 100 + 'anchor\n'):
+            checkpoint = interaction.log_checkpoint(None)
+        with patch.object(interaction, 'log_text', return_value='old\n' + checkpoint + 'new\n'):
+            self.assertEqual(interaction.wait_log_after(None, 'new', checkpoint, 1), 'new\n')
+        for text in ('new\n', checkpoint * 2 + 'new\n'):
+            with patch.object(interaction, 'log_text', return_value=text):
+                with self.assertRaises(cd.ProbeError):
+                    interaction.wait_log_after(None, 'new', checkpoint, 1)
 
 
 class NetworkOutcomeTest(unittest.TestCase):

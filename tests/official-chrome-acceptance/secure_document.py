@@ -101,7 +101,7 @@ class PublicDocument:
         self.loader = None
 
     def open(self):
-        start = len(interaction.log_text(self.serial))
+        start = interaction.log_checkpoint(self.serial)
         cd.open_url(self.serial, self.url)
         interaction.wait_log_after(self.serial, 'CEM host commit commit{url=' + self.url + ',',
                                    start, 24)
