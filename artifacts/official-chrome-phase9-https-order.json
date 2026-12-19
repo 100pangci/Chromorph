@@ -1,0 +1,312 @@
+{
+  "schema": "chromorph.phase9.device/1",
+  "date": "2026-12-19",
+  "source_revision": "cd87c3943eda6ce0c434f4ee917f6bfcc1560a95",
+  "chrome": "159.0.8154.107",
+  "chrome_apks": {
+    "base.apk": "5bb533347cc07dde44e935576017ea915b97222afc1171d5596c2f6c45c99561",
+    "split_chrome.apk": "57b73449e9ab1c2ac902bb0fe9533ef65a592d025d7571881731f895e9be959c",
+    "split_config.en.apk": "24497076aa38f6dd9df82aedb8df7022b51085e4afeaf36cd9bb8e2d9889fb43",
+    "split_config.ja.apk": "41ac30cd029c87105a759fc96999f32d1fbda9cd77941cf61d461030c26b4a42",
+    "split_config.zh.apk": "ec4da3501ba65dc6c529153b75b8a01b3776189db5e085cd79a9616db429ba5f",
+    "split_on_demand.apk": "8cae78b04a96e781bbd02728e6a69b2327f386d252455878ddc428f0e210108a"
+  },
+  "android": "17",
+  "abi": "arm64-v8a",
+  "loader_sha256": "5ba03db092c6c17396298e54f92a0b8e7eca71c89f9f5c43463be29c5e461532",
+  "runtime_sha256": "2bdea928b808e75f15357ff7cadee458f8f56b0dbf75cac7a5b26edbcc32fa43",
+  "sdk": 37,
+  "pair": {
+    "runtime": {
+      "package": "org.chromorph.extension_runtime",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 213202627,
+      "sha256": "2bdea928b808e75f15357ff7cadee458f8f56b0dbf75cac7a5b26edbcc32fa43",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "schemes": [
+        "v2"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libchromorph_extension_runtime_apk.so": "370a91b42e85c42d"
+      }
+    },
+    "binding": {
+      "package": "org.chromorph.extension_runtime",
+      "action": "org.chromorph.extension_runtime.IPC",
+      "signer_sha256": "32a2fc74d731105859e5a85df16d95f102d85b22099b8064c5d8915c61dad1e0",
+      "engine_build_id": "chromorph-extension-runtime-g5-159-0.9.0-alpha.1",
+      "protocol_version": "1",
+      "runtime_sha256": "2bdea928b808e75f15357ff7cadee458f8f56b0dbf75cac7a5b26edbcc32fa43"
+    },
+    "loader": {
+      "package": "org.cem.loader",
+      "version_code": "4718593",
+      "version_name": "0.9.0-alpha.1",
+      "debuggable": false,
+      "launchable_activity": false,
+      "bytes": 539914,
+      "sha256": "5ba03db092c6c17396298e54f92a0b8e7eca71c89f9f5c43463be29c5e461532",
+      "signer_sha256": "1d7935d6a524286eb25a10d909a38a03946ef2f640764f8748127b611846cb6e",
+      "schemes": [
+        "v3"
+      ],
+      "elf_build_ids": {
+        "lib/arm64-v8a/libcem_host_probe.so": "eb86d2e5d8c34bcfc387490df905527495a10d03",
+        "lib/arm64-v8a/libcem_loader.so": "9d6f156b0ef87a669ae1d43dec91026458377671"
+      }
+    }
+  },
+  "flavor": "release Loader, production runtime, development certificates",
+  "strict_gates": {
+    "no build script applies patches": true,
+    "upstream modifications are declared": true,
+    "production stack excludes legacy and test entries": true,
+    "production safety defaults": true,
+    "production GN closure has no browser product target": true,
+    "management page stays a host NativePage": true,
+    "no fixed time-window navigation guessing": true,
+    "host discovery never uses an unverified candidate": true,
+    "navigation and document identity are not URLs": true,
+    "permission decisions stay fail-closed": true,
+    "DNR requires a verified regular target, request identity and native policy": true,
+    "window and extension access queries require upstream policy": true,
+    "content scripts require explicit access and document proof": true,
+    "remote page interaction stays on the native pipeline": true,
+    "provenance manifest is current": true
+  },
+  "gn_desc": "17834 targets, 0 browser product targets",
+  "static_apk": {
+    "package": true,
+    "no_launchable_activity": true,
+    "service_manifest": true,
+    "single_arm64_library": true,
+    "assets": true,
+    "java_classes": true,
+    "signature_v2": true,
+    "elf_identity": true,
+    "sixteen_kb_aligned": true,
+    "jni_onload": true,
+    "jni_service_methods": true,
+    "no_chrome_product_symbols": true,
+    "runtime_symbols_present": true,
+    "no_browser_product_targets": true,
+    "key_targets": true
+  },
+  "trial": {
+    "ok": false,
+    "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+    "steps": [
+      "persisted 2026.1218.1630 disabled",
+      "toolbar",
+      "management",
+      "persisted 2026.1218.1630 enabled"
+    ],
+    "checked": true,
+    "packages": [
+      {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "version": "2026.1218.1630",
+        "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569",
+        "enabled": true
+      },
+      {
+        "id": "jinjaccalgkegednnccohejagnlnfdag",
+        "version": "2.50.0",
+        "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+        "enabled": true
+      }
+    ],
+    "state": "enabled",
+    "input_sha256": "eed28895203c4a6dc7312c59227b6ff09ac75b848e1429e2cdad78262002caaa",
+    "requests": {
+      "https://static.cloudflareinsights.com/beacon.min.js": {
+        "main_frame": true,
+        "main_loader": true,
+        "type": "Fetch",
+        "method": "GET",
+        "status": 200,
+        "security": "secure",
+        "tls": "TLS 1.3",
+        "from_cache": false,
+        "loaded": true,
+        "bytes": 10474
+      },
+      "https://www.google-analytics.com/analytics.js": {
+        "main_frame": true,
+        "main_loader": true,
+        "type": "Fetch",
+        "method": "GET",
+        "failed": "net::ERR_FAILED",
+        "reason": null
+      },
+      "https://example.com/?control": {
+        "main_frame": true,
+        "main_loader": true,
+        "type": "Fetch",
+        "method": "GET",
+        "status": 200,
+        "security": "secure",
+        "tls": "TLS 1.3",
+        "from_cache": false,
+        "loaded": true,
+        "bytes": 524
+      }
+    },
+    "page": {
+      "origin": "https://example.com",
+      "tls": "TLS 1.3",
+      "status": 200
+    },
+    "host_decisions": []
+  },
+  "earlier": {
+    "source_revision": "44219adfeabc6f1dddd84c7f4ecbb01bab1eca46",
+    "ok": false,
+    "packages": [
+      {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "version": "2026.1218.1630",
+        "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569",
+        "enabled": true
+      },
+      {
+        "id": "jinjaccalgkegednnccohejagnlnfdag",
+        "version": "2.50.0",
+        "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+        "enabled": true
+      }
+    ],
+    "state": "enabled",
+    "input_sha256": "eed28895203c4a6dc7312c59227b6ff09ac75b848e1429e2cdad78262002caaa",
+    "requests": {
+      "https://static.cloudflareinsights.com/beacon.min.js": {
+        "main_frame": true,
+        "main_loader": true,
+        "type": "Fetch",
+        "method": "GET",
+        "failed": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+        "reason": "inspector"
+      },
+      "https://www.google-analytics.com/analytics.js": {
+        "main_frame": true,
+        "main_loader": true,
+        "type": "Fetch",
+        "method": "GET",
+        "failed": "net::ERR_FAILED",
+        "reason": null
+      },
+      "https://example.com/?control": {
+        "main_frame": true,
+        "main_loader": true,
+        "type": "Fetch",
+        "method": "GET",
+        "status": 200,
+        "security": "secure",
+        "tls": "TLS 1.3",
+        "from_cache": false,
+        "loaded": true,
+        "bytes": 524
+      }
+    },
+    "page": {
+      "origin": "https://example.com",
+      "tls": "TLS 1.3",
+      "status": 200
+    }
+  },
+  "disabled": {
+    "source_revision": "d82c47c74d7277300817d0e77dfb87193c5e7e94",
+    "ok": true,
+    "packages": [
+      {
+        "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+        "version": "2026.1218.1630",
+        "sha256": "443c6e36ee1d46600b0b21832793ff6517b297ecdccddd9566e0147c82123569",
+        "enabled": false
+      },
+      {
+        "id": "jinjaccalgkegednnccohejagnlnfdag",
+        "version": "2.50.0",
+        "sha256": "4344181e4ec3f3495763e5dadcd57fd733a6c099589adc2cdf69d2cda0e7d653",
+        "enabled": true
+      }
+    ],
+    "state": "disabled",
+    "input_sha256": "eed28895203c4a6dc7312c59227b6ff09ac75b848e1429e2cdad78262002caaa",
+    "requests": {
+      "https://static.cloudflareinsights.com/beacon.min.js": {
+        "main_frame": true,
+        "main_loader": true,
+        "type": "Fetch",
+        "method": "GET",
+        "status": 200,
+        "security": "secure",
+        "tls": "TLS 1.3",
+        "from_cache": false,
+        "loaded": true,
+        "bytes": 10474
+      },
+      "https://www.google-analytics.com/analytics.js": {
+        "main_frame": true,
+        "main_loader": true,
+        "type": "Fetch",
+        "method": "GET",
+        "failed": "net::ERR_FAILED",
+        "reason": null
+      },
+      "https://example.com/?control": {
+        "main_frame": true,
+        "main_loader": true,
+        "type": "Fetch",
+        "method": "GET",
+        "status": 200,
+        "security": "secure",
+        "tls": "TLS 1.3",
+        "from_cache": false,
+        "loaded": true,
+        "bytes": 524
+      }
+    },
+    "page": {
+      "origin": "https://example.com",
+      "tls": "TLS 1.3",
+      "status": 200
+    },
+    "host_decisions": []
+  },
+  "manager_read_race": {
+    "source_revision": "d82c47c74d7277300817d0e77dfb87193c5e7e94",
+    "ok": false,
+    "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+    "steps": [
+      "persisted 2026.1218.1630 disabled",
+      "toolbar",
+      "management",
+      "persisted 2026.1218.1630 enabled"
+    ]
+  },
+  "manager_disable": {
+    "source_revision": "44219adfeabc6f1dddd84c7f4ecbb01bab1eca46",
+    "ok": true,
+    "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+    "steps": [
+      "persisted 2026.1218.1630 enabled",
+      "toolbar",
+      "management",
+      "persisted 2026.1218.1630 disabled"
+    ],
+    "observations": {
+      "action": "Chrome NativePage disable signed filter",
+      "checked": false
+    }
+  },
+  "operation": "Real menu install in https-initial, user manager NativePage disable then re-enable, cold-start on each state. Click the same input button on a fresh verified top-level Chrome document and correlate Network events.",
+  "failure": "After re-enable the candidate was delivered. One pause had no prior proof and the other two were refused due to overlapping child process numbers. The earlier Inspector cancellation was rejected by the old observer expecting a bare error. An immediate manager read also raced the model update after preferences changed.",
+  "limits": [
+    "No reliable cancellation on this pair. The analytics resource also failed with no filter and is excluded as evidence.",
+    "Same original signed package bytes and production profile snapshots. No incognito, redirects, main document, third-party script execution or claim of broad DNR coverage."
+  ]
+}

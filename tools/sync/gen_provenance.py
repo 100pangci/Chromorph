@@ -81,6 +81,9 @@ COMPONENTS = [
             "extensions/common/api/messaging/messaging_endpoint.h",
             "extensions/renderer/api/messaging/native_renderer_messaging_service.cc",
             "content/browser/devtools/protocol/target_handler.cc",
+            "content/public/browser/child_process_host.h",
+            "content/browser/child_process_host_impl.cc",
+            "content/browser/devtools/devtools_url_loader_interceptor.cc",
             "extensions/browser/api/declarative_net_request/ruleset_matcher_base.cc",
             "extensions/browser/api/declarative_net_request/request_params.cc",
             "extensions/browser/api/declarative_net_request/request_action.h",
@@ -122,6 +125,8 @@ COMPONENTS = [
             "engine/extension_apk/chromorph_content_world.cc",
             "engine/extension_apk/chromorph_content_world.h",
             "engine/extension_apk/content_script_schedule.h",
+            "engine/extension_apk/network_renderer.h",
+            "loader/lsposed/src/main/java/org/cem/loader/cdp/CdpClient.java",
             "engine/extension_apk/chromorph_extensions_browser_client.cc",
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/ExtensionRuntimeService.java",
             "engine/extension_apk/java/src/org/chromorph/extension_runtime/NativeExtensionEngineRuntime.java",
@@ -142,6 +147,8 @@ COMPONENTS = [
             "Preserve the existing persistent ID on partial updates through production patch 0006. "
             "Retain the existing loopback executor. Separately join secure top-level GET Fetch "
             "observations by verified renderer, document, frame, loader, session and network ID. "
+            "Accept either event order and release unverified pauses unchanged. Reserve embedder "
+            "child IDs through ChildProcessHost for the lifetime of the authenticated renderer mapping. "
             "Use WebRequestPermissions and RulesetManager before cancelling a paused HTTPS fetch. "
             "Require a live target session and peer, cancel both BLOCK and COLLAPSE requests. "
             "For negotiated tab ports, use the original MessagePort::DispatchOnConnect "

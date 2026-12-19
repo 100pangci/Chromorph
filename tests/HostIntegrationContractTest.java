@@ -83,7 +83,13 @@ public final class HostIntegrationContractTest {
         }
     }
 
-    private static void documentRequests() {
+    private static String proof(DocumentRequests ledger, Map<String, Object> paused)
+            throws Exception {
+        DocumentRequests.Match match = ledger.pause(paused);
+        return match == null ? null : match.await(0);
+    }
+
+    private static void documentRequests() throws Exception {
         var ledger = new DocumentRequests("main", "loader", "https://page.test");
         String page = "https://page.test/";
         String url = "https://asset.test/resource";
@@ -94,36 +100,70 @@ public final class HostIntegrationContractTest {
         var paused = Map.<String, Object>of("networkId", "N", "frameId", "main",
                 "resourceType", "XHR", "request", request);
         ledger.observe(event, page);
-        expect("verified GET fetch", url, ledger.consume(paused));
-        expect("fetch consumed once", true, ledger.consume(paused) == null);
+        expect("verified GET fetch", url, proof(ledger, paused));
+        expect("fetch consumed once", true, proof(ledger, paused) == null);
+        ledger.finished(event);
+        var first = ledger.pause(paused);
+        expect("pause alone", true, first.await(0) == null);
+        ledger.observe(event, page);
+        expect("pause before network", url, first.await(0));
+        ledger.finished(event);
+        expect("revoke during decision", false, first.valid());
+        var delayed = ledger.pause(paused);
+        var redirected = new java.util.HashMap<>(event);
+        redirected.put("redirectResponse", Map.of());
+        ledger.observe(redirected, page);
+        ledger.observe(event, page);
+        expect("redirect cannot rearm", true, delayed.await(0) == null);
+        ledger.finished(event);
         for (var key : List.of("requestId", "frameId", "loaderId", "type", "documentURL",
                                "redirectResponse", "initiator")) {
             var stale = new java.util.HashMap<>(event);
             stale.put(key, "other");
             ledger.observe(stale, page);
-            expect("deny changed " + key, true, ledger.consume(paused) == null);
+            expect("deny changed " + key, true, proof(ledger, paused) == null);
             // A different network ID is an independent, valid request.
             ledger.finished(stale);
+            ledger.finished(event);
         }
         for (var key : List.of("networkId", "frameId", "resourceType", "redirectedRequestId",
                                "request", "responseStatusCode")) {
             ledger.observe(event, page);
             var stale = new java.util.HashMap<>(paused);
             stale.put(key, "other");
-            expect("deny paused " + key, true, ledger.consume(stale) == null);
+            expect("deny paused " + key, true, proof(ledger, stale) == null);
             ledger.finished(event);
+            ledger.finished(Map.of("requestId", "other"));
         }
         var invalid = new java.util.HashMap<>(event);
         invalid.put("request", Map.of("url", url, "method", "GET",
                 "headers", Map.of("origin", "https://other.test")));
         ledger.observe(invalid, page);
-        expect("foreign origin", true, ledger.consume(paused) == null);
+        expect("foreign origin", true, proof(ledger, paused) == null);
+        ledger.finished(event);
+        var different = new java.util.HashMap<>(paused);
+        different.put("request", Map.of("url", url + "2", "method", "GET", "headers", Map.of()));
+        ledger.observe(event, page);
+        expect("wrong resource", true, proof(ledger, different) == null);
+        ledger.finished(event);
         ledger.observe(event, page);
         ledger.observe(event, page);
-        expect("ambiguous request", true, ledger.consume(paused) == null);
+        ledger.observe(event, page);
+        expect("ambiguous request", true, proof(ledger, paused) == null);
+        ledger.finished(event);
         ledger.observe(event, page);
         ledger.finished(event);
-        expect("late pause", true, ledger.consume(paused) == null);
+        expect("late pause", true, proof(ledger, paused) == null);
+        ledger.finished(event);
+        for (int i = 0; i < 128; i++) {
+            var pending = new java.util.HashMap<>(paused);
+            pending.put("networkId", "id" + i);
+            expect("bounded pending", true, ledger.pause(pending) != null);
+        }
+        expect("full ledger", true, ledger.pause(paused) == null);
+        ledger.finished(Map.of("requestId", "id0"));
+        ledger.observe(event, page);
+        expect("slot released", url, proof(ledger, paused));
     }
 
     private static void scriptPhases() throws Exception {

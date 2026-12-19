@@ -24,8 +24,10 @@
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/child_process_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "engine/extension_apk/content_script_schedule.h"
+#include "engine/extension_apk/network_renderer.h"
 #include "extensions/browser/api/declarative_net_request/request_action.h"
 #include "extensions/browser/api/declarative_net_request/rules_monitor_service.h"
 #include "extensions/browser/api/declarative_net_request/ruleset_manager.h"
@@ -103,6 +105,7 @@ struct NetworkDocument {
   url::Origin origin;
   ExtensionApiFrameIdMap::FrameData frame;
   int process;
+  content::ChildProcessId child;
   base::TimeTicks seen;
   int last_sequence = 0;
 };
@@ -122,7 +125,8 @@ void PrepareNetwork(content::BrowserContext* context, const std::string& peer,
     const auto& old = entry.second;
     return entry.first == tab || old.peer != peer || now - old.seen >= kLease;
   });
-  if (!offered || context->IsOffTheRecord() || !url.SchemeIs("https") ||
+  if (!offered || process <= 0 || peer.empty() || context->IsOffTheRecord() ||
+      !url.SchemeIs("https") ||
       url.has_username() || url.has_password() || documents.size() >= 32) {
     return;
   }
@@ -141,8 +145,10 @@ void PrepareNetwork(content::BrowserContext* context, const std::string& peer,
     frame.frame_type = extensions::api::extension_types::FrameType::kOutermostFrame;
     frame.document_lifecycle = extensions::api::extension_types::DocumentLifecycle::kActive;
     auto key = Token();
+    auto child = NetworkRenderer(documents, context, peer, process,
+        &content::ChildProcessHost::GenerateChildProcessUniqueId);
     documents.emplace(tab, NetworkDocument{context, peer, key,
-        url::Origin::Create(url), frame, process, now});
+        url::Origin::Create(url), frame, process, child, now});
     result.Set("networkKey", std::move(key));
     return;
   }
@@ -193,11 +199,11 @@ base::DictValue NetworkRequest(content::BrowserContext* context,
   if (!service || !service->ruleset_manager() || !permissions) {
     return Failure("network policy unavailable");
   }
-  // The verified child ID belongs to the other browser process. Reject any
-  // local collision. Never supply a local frame routing ID or look up an RFH
-  // using a remote identity. Top-level subresources use their true initiator.
-  auto child = content::ChildProcessId::FromUnsafeValue(document.process);
-  if (content::RenderProcessHost::FromID(child)) {
+  // Reserve an embedder child ID in this runtime's namespace. Never resolve
+  // a Chrome process number against a local privileged renderer or supply a
+  // local frame routing ID. The real Chrome process is checked above.
+  auto child = document.child;
+  if (child.is_null() || content::RenderProcessHost::FromID(child)) {
     return Failure("ambiguous renderer identity");
   }
   extensions::WebRequestInfoInitParams params;

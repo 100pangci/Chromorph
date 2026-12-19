@@ -17,6 +17,9 @@
       "role": "engine-source",
       "phase9_references": [
         "content/browser/devtools/protocol/target_handler.cc",
+        "content/public/browser/child_process_host.h",
+        "content/browser/child_process_host_impl.cc",
+        "content/browser/devtools/devtools_url_loader_interceptor.cc",
         "extensions/browser/api/declarative_net_request/ruleset_matcher_base.cc",
         "extensions/browser/api/declarative_net_request/request_params.cc",
         "extensions/browser/api/declarative_net_request/request_action.h",

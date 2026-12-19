@@ -5,9 +5,9 @@
       "id": "runtime_chromium_version",
       "local": [
         {
-          "bytes": 19363,
+          "bytes": 19389,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "ae04a9e48b48fa5ca88449b2c1973768692b73a62db860e38e39f1f264b592de"
+          "sha256": "f3ed32d577635cb986f1b8558965ebd2c7f1b8fc3736d44221a92993cbccd94a"
         },
         {
           "bytes": 335,
@@ -79,9 +79,9 @@
       "id": "host_isolated_content_messaging",
       "local": [
         {
-          "bytes": 37910,
+          "bytes": 38196,
           "path": "engine/extension_apk/chromorph_content_world.cc",
-          "sha256": "7ace1b6c249e1e9921f85515eaab134778338acbbd69eec38f62a57b76eea04d"
+          "sha256": "450f8935a11f3b72101879b5d8f0de0d4375da0a4d92282faabbba76e4c47083"
         },
         {
           "bytes": 999,
@@ -92,6 +92,16 @@
           "bytes": 1273,
           "path": "engine/extension_apk/content_script_schedule.h",
           "sha256": "2e129656aae13d752d93ac169309d8ba83f1f13eb18a06f3151b0c97391e3b59"
+        },
+        {
+          "bytes": 934,
+          "path": "engine/extension_apk/network_renderer.h",
+          "sha256": "371d757be1f92aa0a39acd077308ef6062305d56f482fb57a8cec5f6023be95b"
+        },
+        {
+          "bytes": 22039,
+          "path": "loader/lsposed/src/main/java/org/cem/loader/cdp/CdpClient.java",
+          "sha256": "69db7c184cc2b352f8be3bea69c79cde4454799f85c31c3ff1eed23f774865ac"
         },
         {
           "bytes": 40155,
@@ -109,9 +119,9 @@
           "sha256": "5ff5bed1b4b8e08811851028f90e02de998ced318416fd40b57d0d08034e6a31"
         },
         {
-          "bytes": 33177,
+          "bytes": 34003,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
-          "sha256": "f8dc38cb3aefee4cd070dc3b4cf12d3faf663cd16716fe30eee01c4cfbf5516c"
+          "sha256": "a260e3dd272fbe32a09685a3633c74a2f49f7bc85a730ca8c11ce24abfedbfe6"
         },
         {
           "bytes": 3171,
@@ -124,9 +134,9 @@
           "sha256": "68d3317fa882cd0b4b0c616e30e7e256b00097dbc4849c31fcc60b25b1b2b5fe"
         },
         {
-          "bytes": 3524,
+          "bytes": 5195,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/DocumentRequests.java",
-          "sha256": "acca97acb04c84fda0060afb94e41ea1dc62664008a46df63a3ba475d77be6d3"
+          "sha256": "fc268770c93e8e40ef5838f88d366076eab4c6e0e6be87f09ed2a2eff0697db9"
         },
         {
           "bytes": 22629,
@@ -145,7 +155,7 @@
         }
       ],
       "notes": [
-        "Patch 0008 preserves native user-script endpoints under the same remote-frame ACL. Select the default USER_SCRIPT world from Chromium registrations only with an active permission, per-extension toggle and allowed page. Validate the isolated CSP through Chromium, preserving extension self sources. Require typed host CSP support and the configured messaging bit before attaching user-script transport. Preserve the existing persistent ID on partial updates through production patch 0006. Retain the existing loopback executor. Separately join secure top-level GET Fetch observations by verified renderer, document, frame, loader, session and network ID. Use WebRequestPermissions and RulesetManager before cancelling a paused HTTPS fetch. Require a live target session and peer, cancel both BLOCK and COLLAPSE requests. For negotiated tab ports, use the original MessagePort::DispatchOnConnect sender and require its extension ID, origin and URL to agree with the receiver. Patch 0007 schedules pending preference writes at the upstream dynamic-script store update boundary, including removal of the final persistent registration. Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
+        "Patch 0008 preserves native user-script endpoints under the same remote-frame ACL. Select the default USER_SCRIPT world from Chromium registrations only with an active permission, per-extension toggle and allowed page. Validate the isolated CSP through Chromium, preserving extension self sources. Require typed host CSP support and the configured messaging bit before attaching user-script transport. Preserve the existing persistent ID on partial updates through production patch 0006. Retain the existing loopback executor. Separately join secure top-level GET Fetch observations by verified renderer, document, frame, loader, session and network ID. Accept either event order and release unverified pauses unchanged. Reserve embedder child IDs through ChildProcessHost for the lifetime of the authenticated renderer mapping. Use WebRequestPermissions and RulesetManager before cancelling a paused HTTPS fetch. Require a live target session and peer, cancel both BLOCK and COLLAPSE requests. For negotiated tab ports, use the original MessagePort::DispatchOnConnect sender and require its extension ID, origin and URL to agree with the receiver. Patch 0007 schedules pending preference writes at the upstream dynamic-script store update boundary, including removal of the final persistent registration. Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
       ],
       "upstream": [
         {
@@ -222,6 +232,30 @@
           "patches": [],
           "path": "content/browser/devtools/protocol/target_handler.cc",
           "sha256": "9d1d2896a073f7227a7e04abe5147824ec349f0a77bc333b594179c74ca2c9f0"
+        },
+        {
+          "blob": "27d3d73b82b0c9dbb00daa175d7d4a343e3e285c",
+          "bytes": 7867,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/public/browser/child_process_host.h",
+          "sha256": "8acbbd412e297a6abd485ff535c386e8742d0fb5ea6aea4a04e99bdd290cb6df"
+        },
+        {
+          "blob": "b88914c13590e3d22804b7131f9224bd76f63faf",
+          "bytes": 10891,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/browser/child_process_host_impl.cc",
+          "sha256": "ddb01fca0642812ea66240bdbd1184b0119e608ddf44de646705d78362d63d70"
+        },
+        {
+          "blob": "baaf473771c32e7214f3cac61cd19fdf91fcd368",
+          "bytes": 95458,
+          "origin": "upstream",
+          "patches": [],
+          "path": "content/browser/devtools/devtools_url_loader_interceptor.cc",
+          "sha256": "8b784e2371538216ac03ff48f2f54662305e4adc43819c85c95fc4dd8deb58f5"
         },
         {
           "blob": "518e3a3d69f8f6ec893ab7a35b2cde1c34782cd2",
@@ -543,9 +577,9 @@
           "sha256": "c26d32ddde3cb5d01a3a7f469a367e94f4a0a77a71a29068691bdfb31995eb93"
         },
         {
-          "bytes": 19363,
+          "bytes": 19389,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "ae04a9e48b48fa5ca88449b2c1973768692b73a62db860e38e39f1f264b592de"
+          "sha256": "f3ed32d577635cb986f1b8558965ebd2c7f1b8fc3736d44221a92993cbccd94a"
         }
       ],
       "notes": [

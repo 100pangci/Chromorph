@@ -26,10 +26,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipFile;
 
@@ -37,7 +40,8 @@ import java.util.zip.ZipFile;
 final class ContentScriptHost {
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final ExecutorService IO = Executors.newFixedThreadPool(2);
-    private static final ExecutorService REQUESTS = Executors.newSingleThreadExecutor();
+    private static final ExecutorService REQUESTS = new ThreadPoolExecutor(1, 1, 0,
+            TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(16));
     private static final Map<Integer, ContentScriptHost> LIVE = new ConcurrentHashMap<>();
     private static final Object PREPARE = new Object();
     // Private to Chrome's proof world. A BFCache restore or IPC reconnect
@@ -329,16 +333,35 @@ final class ContentScriptHost {
                 "documentId", commit.documentId, "key", networkKey);
     }
 
+    private void resume(String id) {
+        try {
+            client.resumeRequest(session, id);
+        } catch (IOException disconnected) {
+            // Detaching releases all outstanding pauses in this session.
+            invalidated = true;
+            client.close();
+        }
+    }
+
     private void paused(Map<String, Object> event) {
         Object id = event.get("requestId");
         if (!(id instanceof String) || ((String) id).isEmpty()) return;
         DocumentRequests active = requests;
-        String url = active == null ? null : active.consume(event);
+        DocumentRequests.Match match = active == null ? null : active.pause(event);
+        if (match == null) {
+            resume((String) id);
+            return;
+        }
         boolean trace = networkSamples++ < 4;
         HostTabBridge.CommitInfo document = commit;
-        REQUESTS.execute(() -> {
+        // Time only bounds the wait for evidence. It never identifies a
+        // request, a document, or its source. Do not block the CDP reader.
+        long deadline = android.os.SystemClock.elapsedRealtime() + 300;
+        Runnable decide = () -> {
             boolean cancel = false;
             try {
+                long remaining = deadline - android.os.SystemClock.elapsedRealtime();
+                String url = remaining > 0 ? match.await(remaining) : null;
                 if (url != null && active == requests && live() && verified && document == commit) {
                     int serial = ++sequence;
                     Map<String, Object> message = networkCommand("evaluate");
@@ -353,9 +376,7 @@ final class ContentScriptHost {
                             ((Number) answer.get("sequence")).longValue() == serial;
                     if (trace) Log.d("CEM", "CEM fetch policy evaluated cancel=" + cancel);
                 } else if (trace) {
-                    Log.d("CEM", "CEM fetch policy no proof; networkId="
-                            + event.containsKey("networkId") + " pending="
-                            + (active != null && active.observedFetch));
+                    Log.d("CEM", "CEM fetch policy no current proof");
                 }
             } catch (Exception unavailable) {
                 if (trace) {
@@ -368,19 +389,20 @@ final class ContentScriptHost {
                 }
             }
             try {
-                if (cancel && active == requests && verified && live() && document == commit) {
+                if (cancel && match.valid() && active == requests && verified && live() && document == commit) {
                     call("Fetch.failRequest", map("requestId", id, "errorReason", "BlockedByClient"));
                     return;
                 }
             } catch (IOException unavailable) {
                 // Resume below if Chrome still has this request.
             }
-            try {
-                call("Fetch.continueRequest", map("requestId", id));
-            } catch (IOException detached) {
-                // A detached target is no longer owned by this session.
-            }
-        });
+            resume((String) id);
+        };
+        try {
+            REQUESTS.execute(decide);
+        } catch (RejectedExecutionException busy) {
+            resume((String) id);
+        }
     }
 
     private void loadScripts(World world) throws Exception {

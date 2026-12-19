@@ -199,6 +199,19 @@ public final class CdpClient implements Closeable {
         return entry.result == null ? new LinkedHashMap<String, Object>() : entry.result;
     }
 
+    /** Release a pause unchanged without waiting for a reply on the reader.
+     * No pending entry is needed. This is the only operation used when the
+     * policy queue is full, or a request is outside its verified scope. */
+    public void resumeRequest(String sessionId, String requestId) throws IOException {
+        if (closed || sessionId == null || requestId == null) throw new IOException();
+        Map<String, Object> message = new LinkedHashMap<>();
+        message.put("id", nextId.getAndIncrement());
+        message.put("sessionId", sessionId);
+        message.put("method", "Fetch.continueRequest");
+        message.put("params", java.util.Collections.singletonMap("requestId", requestId));
+        writeText(Json.write(message));
+    }
+
     public void addListener(EventListener listener) {
         synchronized (listeners) {
             listeners.add(listener);

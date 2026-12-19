@@ -142,6 +142,7 @@ shared_library_with_jni("libchromorph_extension_runtime_apk") {
     "chromorph_content_world.cc",
     "chromorph_content_world.h",
     "content_script_schedule.h",
+    "network_renderer.h",
     "chromorph_browser_context.cc",
     "chromorph_browser_context.h",
     "chromorph_content_renderer_client.cc",
