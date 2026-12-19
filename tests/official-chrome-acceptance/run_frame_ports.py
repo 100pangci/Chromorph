@@ -124,6 +124,8 @@ def process_cost(serial):
                 role = 'chrome'
             elif name == cd.ENGINE_PACKAGE:
                 role = 'runtime'
+            elif name == cd.ENGINE_PACKAGE + '_zygote_native':
+                role = 'zygote'
             elif name.startswith(cd.ENGINE_PACKAGE + ':sandboxed_process'):
                 role = 'sandbox'
             elif name.startswith(cd.ENGINE_PACKAGE + ':'):
@@ -138,8 +140,10 @@ def process_cost(serial):
         raise cd.ProbeError('main process identity unavailable')
     report = {}
     for pid, role in processes.items():
-        info = cd.adb(serial, ['shell', 'dumpsys', 'meminfo', pid]).stdout
-        pss = re.search(r'TOTAL PSS:\s+(\d+)', info)
+        # Native-only isolated services have no Android application thread
+        # to answer dumpsys meminfo. Sample the same kernel counter for all.
+        info = cd.su(serial, f"grep '^Pss:' /proc/{pid}/smaps_rollup", check=True).stdout.strip()
+        pss = re.fullmatch(r'Pss:\s+(\d+)\s+kB', info)
         if not pss:
             raise cd.ProbeError('missing process PSS')
         group = report.setdefault(role, dict(count=0, pss_kib=0))
@@ -179,7 +183,8 @@ class FrameTrial(PhaseTrial):
         folder = shlex.quote(path[8:].rsplit('/', 1)[0])
         kb = int(cd.su(self.serial, 'du -sk ' + folder, check=True).stdout.split()[0])
         samples = []
-        self.report['cost'] = dict(apk_directory_kib=kb, cold=samples)
+        self.report['cost'] = dict(apk_directory_kib=kb, cold=samples,
+                                   pss_source='smaps_rollup.Pss', idle_seconds=4)
         for _ in range(3):
             for package in (cd.CHROME_PACKAGE, cd.ENGINE_PACKAGE):
                 cd.force_stop(self.serial, package)
