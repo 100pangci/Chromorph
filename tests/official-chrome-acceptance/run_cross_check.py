@@ -22,8 +22,12 @@ from run_userscript_gm import cold_start, VM_ID
 
 
 def settings(serial):
-    return json.loads(cd.read_remote_text(serial, cd.ENGINE_PROFILE + '/Preferences'))[
-        'extensions']['settings']
+    # A freshly initialized profile omits the empty extension settings map.
+    prefs = json.loads(cd.read_remote_text(serial, cd.ENGINE_PROFILE + '/Preferences'))
+    rows = prefs['extensions'].get('settings', {})
+    if not isinstance(rows, dict):
+        raise cd.ProbeError('invalid extension registry')
+    return rows
 
 
 class Install(Trial):
