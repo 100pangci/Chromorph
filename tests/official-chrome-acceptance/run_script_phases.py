@@ -78,6 +78,15 @@ def site(serial):
             if self.path == prefix + 'read':
                 data += (b'<iframe src="child.html"></iframe><iframe src="child.html"></iframe>'
                          b'<iframe src="about:blank"></iframe>')
+                data += b"""<script>
+                  document.addEventListener('refresh-child', () => {
+                    const child = document.querySelector('iframe');
+                    child.addEventListener('load', () => {
+                      document.dispatchEvent(new Event('child-reloaded'));
+                    }, {once:true});
+                    child.contentWindow.location.reload();
+                  }, {once:true});
+                </script>"""
             if self.path == prefix + 'child.html':
                 data = b'<!doctype html><iframe srcdoc="nested"></iframe>'
             if self.path.endswith('barrier.js'):
@@ -267,6 +276,10 @@ class PhaseTrial(Trial):
         sample['frames'] = result.get('frames')
         if sample['frames'] != dict(count=6 if nested else 1, nested=nested, old=result['stale']):
             raise cd.ProbeError('frame identity or stale document mismatch')
+        if nested:
+            sample['refresh'] = result.get('refresh')
+            if sample['refresh'] != dict(reloaded=True, siblingPreserved=True, oldSubtreeMissing=True):
+                raise cd.ProbeError('child reload lost frame identity or retained a stale document')
         self.seen.add(result['doc'])
         self.previous = result
         sample.update(new_document=True, old_document_rejected=result['stale'],

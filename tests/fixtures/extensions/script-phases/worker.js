@@ -1,7 +1,8 @@
 const id = 'phase-check';
 const ids = [id, 'temporary', 'explicit'];
 
-async function checkFrames(sender, previous, nested) {
+async function checkFrames(sender, previous, command) {
+  const nested = command === 'read' || command === 'child-reloaded';
   const tabId = sender.tab.id;
   const all = await chrome.webNavigation.getAllFrames({tabId});
   const frame = filter => chrome.webNavigation.getFrame({tabId, ...filter});
@@ -33,6 +34,9 @@ async function checkFrames(sender, previous, nested) {
     old = await frame({frameId: 0, documentId: previous.doc}) === null;
     if (!old) throw new RangeError('stale document');
   }
+  if (command === 'cold' && (await chrome.storage.session.get('tree')).tree !== undefined) {
+    throw new RangeError('session survived process restart');
+  }
   if (nested) {
     const twins = all.filter(f => f.parentFrameId === 0 && f.url.endsWith('/child.html'));
     if (all.length !== 6 || twins.length !== 2 || twins[0].url !== twins[1].url ||
@@ -47,6 +51,29 @@ async function checkFrames(sender, previous, nested) {
       try { await frame(query); } catch { rejected = true; }
       if (!rejected) throw new RangeError('invalid filter');
     }
+    if (command === 'child-reloaded') {
+      const {tree} = await chrome.storage.session.get('tree');
+      if (!tree || tree.tabId !== tabId || tree.root !== root.documentId) {
+        throw new RangeError('wrong document');
+      }
+      const replaced = tree.twins.filter(before => twins.some(after =>
+        after.frameId === before.frameId && after.documentId !== before.documentId));
+      const unchanged = tree.twins.filter(before => twins.some(after =>
+        after.frameId === before.frameId && after.documentId === before.documentId));
+      if (replaced.length !== 1 || unchanged.length !== 1) throw new RangeError('child reload');
+      const {frameId, documentId} = replaced[0];
+      if (await frame({frameId, documentId}) !== null ||
+          await frame({documentId}) !== null ||
+          await frame({documentId: replaced[0].subdoc}) !== null ||
+          (await frame({documentId: unchanged[0].subdoc})).parentDocumentId !==
+              unchanged[0].documentId) throw new RangeError('old descendant');
+      return {reloaded: true, siblingPreserved: true, oldSubtreeMissing: true};
+    }
+    await chrome.storage.session.set({tree: {
+      tabId, root: root.documentId, twins: twins.map(({frameId, documentId}) => ({
+        frameId, documentId, subdoc: all.find(f => f.parentFrameId === frameId).documentId,
+      })),
+    }});
   }
   return {count: all.length, nested, old};
 }
@@ -58,7 +85,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   (async () => {
     const command = message.command;
     const previous = (await chrome.storage.local.get('last')).last;
-    const frames = await checkFrames(sender, previous, command === 'read');
+    const frames = await checkFrames(sender, previous, command);
+    if (command === 'child-reloaded') return reply(frames);
     let stale = null;
     if (previous && previous.tab === sender.tab.id && previous.doc !== sender.documentId) {
       try {
