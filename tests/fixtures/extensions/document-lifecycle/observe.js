@@ -8,7 +8,8 @@
     data.probes = String(count);
     try {
       const reply = await chrome.runtime.sendMessage('probe');
-      data.reply = JSON.stringify({count, doc: reply.doc, ok: reply.matched && reply.frame === 0 &&
+      data.reply = JSON.stringify({count, doc: reply.doc, process: reply.process, tab: reply.tabId,
+        ok: reply.matched && reply.frame === 0 && !data.misrouted &&
         reply.marker === globalThis.lifecycleMarker});
     } catch {
       data.reply = JSON.stringify({count, ok: false});

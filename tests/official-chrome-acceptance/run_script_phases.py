@@ -91,7 +91,7 @@ def site(serial):
                 return
             data, mime = PAGE, 'text/html'
             command = self.path[len(prefix):]
-            lifecycle = command in ('life-a', 'life-b')
+            lifecycle = command in ('life-a', 'life-b', 'life-renderer')
             if lifecycle:
                 data = b"""<!doctype html><script>
                   const data = document.documentElement.dataset;
@@ -158,7 +158,7 @@ def site(serial):
             self.send_header('Content-Length', str(len(data)))
             self.send_header('Cache-Control', 'private, max-age=60' if lifecycle else 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
-            if (command in ('oopif', 'oopif-entry', 'grand.html')
+            if (command in ('oopif', 'oopif-entry', 'grand.html', 'life-renderer')
                     or self.headers.get('Host') == f'localhost:{port}'):
                 self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
                 self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
@@ -474,6 +474,7 @@ class PhaseTrial(Trial):
 
 class LifecycleTrial(PhaseTrial):
     source = SOURCE.parent / 'document-lifecycle'
+    renderer = False
 
     def read_page(self, label, path):
         deadline = time.monotonic() + 20
@@ -504,6 +505,48 @@ class LifecycleTrial(PhaseTrial):
         self.report['lifecycle'][label]['message_and_injection'] = value['reply'].get('ok') is True
         return value
 
+    def restart_renderer(self):
+        # The Chromium termination test URL exits the renderer without a
+        # crash dump. Only exercise it in our own single-frame isolated site.
+        self.go('life-renderer')
+        first = self.read_page('before_exit', 'life-renderer')
+        target = self.target
+        with target.http.open(f'http://{target.host}/json/list', timeout=5) as response:
+            loopback = [item['id'] for item in json.load(response)
+                        if item.get('url', '').startswith('http://127.0.0.1:')]
+        if (loopback != [target.target_id] or not first['reply'].get('ok') or
+                self.frame()['loaderId'] != first['loader'] or
+                not target.evaluate("crossOriginIsolated && !opener && window === top && !frames.length")):
+            raise cd.ProbeError('disposable isolated renderer not proven')
+        before = cd.adb(self.serial, ['shell', 'pidof', cd.CHROME_PACKAGE]).stdout.strip()
+        if not before.isdecimal():
+            raise cd.ProbeError('missing host process')
+        target.call('Inspector.enable')
+        target.sequence += 1
+        target.ws.send(json.dumps(dict(id=target.sequence, method='Page.navigate',
+                                       params={'url': 'chrome://kill/'})))
+        deadline = time.monotonic() + 12
+        while time.monotonic() < deadline:
+            event = json.loads(target.ws.recv(timeout=12))
+            if event.get('method') == 'Inspector.targetCrashed':
+                break
+            if event.get('id') == target.sequence and 'error' in event:
+                raise cd.ProbeError('renderer termination unavailable')
+        else:
+            raise cd.ProbeError('renderer exit not observed')
+        self.report['renderer'] = dict(exit_event=True)
+        self.go('life-renderer', reload=True)
+        fresh = self.read_page('rebuilt', 'life-renderer')
+        self.report['renderer'].update(
+            host_preserved=before == cd.adb(self.serial, ['shell', 'pidof', cd.CHROME_PACKAGE]).stdout.strip(),
+            same_tab=first['reply']['tab'] == fresh['reply']['tab'],
+            new_process=first['reply']['process'] != fresh['reply']['process'],
+            new_document=first['reply']['doc'] != fresh['reply']['doc'],
+            new_loader=first['loader'] != fresh['loader'],
+            executed_once=fresh['starts'] == 1 and fresh['reply'].get('ok') is True)
+        if not all(self.report['renderer'].values()):
+            raise cd.ProbeError('renderer replacement not proven')
+
     def measure(self):
         self.report['lifecycle'] = {}
         with site(self.serial) as (self.base, dom, load, _, _):
@@ -527,12 +570,16 @@ class LifecycleTrial(PhaseTrial):
                     back_same_page=back['token'] == a['token'],
                     back_same_loader=back['loader'] == a['loader'],
                     back_same_document=back['reply'].get('doc') == a['reply'].get('doc'),
+                    back_same_renderer=back['reply'].get('process') == a['reply'].get('process'),
+                    same_tab=len({x['reply'].get('tab') for x in (a, b, back, reload)}) == 1,
                     new_documents=len({x['reply'].get('doc') for x in (a, b, reload)}) == 3,
                     reload_replaced=reload['loader'] != back['loader'] and reload['token'] != back['token'])
                 if (not all(self.report['identity'].values()) or not back['persisted'] or
                         back['shown'] != 2 or any(v['starts'] != 1 or not v['message_and_injection']
                         for v in self.report['lifecycle'].values())):
                     raise cd.ProbeError('restored document not confirmed')
+                if self.renderer:
+                    self.restart_renderer()
             finally:
                 self.close_test()
 
@@ -603,6 +650,8 @@ def main():
     fixture = parser.add_mutually_exclusive_group()
     fixture.add_argument('--lifecycle', action='store_true',
                          help='Require a real BFCache restore, fresh messages and same-URL reload.')
+    parser.add_argument('--renderer', action='store_true',
+                        help='After --lifecycle, terminate only the isolated test renderer and reload.')
     fixture.add_argument('--injections', action='store_true',
                         help='Use the signed executeScript and CSS fixture on load and reload.')
     parser.add_argument('--oopif', action='store_true',
@@ -612,6 +661,8 @@ def main():
     parser.add_argument('--toggle', action='store_true',
                         help='Also disable and re-enable via the Chrome manager using the AX driver.')
     args = parser.parse_args()
+    if args.renderer and not args.lifecycle:
+        parser.error('--renderer requires --lifecycle')
     if (args.injections or args.lifecycle) and (args.oopif or args.stream or args.toggle):
         parser.error('these fixtures require separate runs')
     serial = cd.device_serial(None)
@@ -625,6 +676,7 @@ def main():
         trial = (InjectionTrial if args.injections else
                  LifecycleTrial if args.lifecycle else PhaseTrial)(serial, report)
         trial.toggle = args.toggle
+        trial.renderer = args.renderer
         trial.oopif = args.oopif
         trial.stream = args.stream
         trial.run()

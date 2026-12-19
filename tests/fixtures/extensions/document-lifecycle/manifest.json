@@ -3,7 +3,9 @@
   "name": "Chromorph active document check",
   "version": "1.0",
   "permissions": [
-    "scripting"
+    "scripting",
+    "webNavigation",
+    "storage"
   ],
   "host_permissions": [
     "http://127.0.0.1/*"
