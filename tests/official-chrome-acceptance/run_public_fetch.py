@@ -45,7 +45,7 @@ class Observer:
                 raise cd.ProbeError('duplicate request or redirect')
             if url not in (BEACON, ANALYTICS, CONTROL):
                 return
-            if (event.get('frameId') != self.frame['id'] or
+            if (not isinstance(key, str) or not key or event.get('frameId') != self.frame['id'] or
                     event.get('loaderId') != self.frame['loaderId'] or
                     event.get('documentURL') != self.url or event.get('type') != 'Fetch' or
                     request['method'] != 'GET' or 'redirectResponse' in event or
@@ -55,8 +55,13 @@ class Observer:
                                                         type='Fetch', method='GET')
         elif key in self.pending:
             row = self.pending[key]
+            if ('failed' in row or 'loaded' in row) and method in (
+                    'Network.loadingFailed', 'Network.loadingFinished', 'Network.responseReceived'):
+                raise cd.ProbeError('conflicting terminal events')
             if method == 'Network.responseReceived':
                 data = event['response']
+                if 'status' in row or self.results.get(data['url']) is not row:
+                    raise cd.ProbeError('unverified response')
                 row.update(status=data['status'], security=data.get('securityState'),
                            tls=data.get('securityDetails', {}).get('protocol'),
                            from_cache=bool(data.get('fromDiskCache') or data.get('fromServiceWorker')
@@ -76,6 +81,14 @@ def delivered(row):
             and not row.get('failed'))
 
 
+def blocked(row):
+    # DevToolsURLLoaderInterceptor adds kInspector to BlockedByClient.
+    # DNS, CORS, generic client failures and post-response errors do not count.
+    return (row.get('failed') == 'net::ERR_BLOCKED_BY_CLIENT.Inspector' and
+            row.get('reason') == 'inspector' and not row.get('cache_event') and
+            not any(key in row for key in ('status', 'loaded', 'bytes')))
+
+
 def click(serial):
     hits = [node for node in ElementTree.fromstring(cd.ui_xml(serial)).iter()
             if node.get('text') == 'Request three resources' and
@@ -84,6 +97,53 @@ def click(serial):
         raise cd.ProbeError('expected one enabled input button')
     x0, y0, x1, y1 = map(int, re.findall(r'\d+', hits[0].get('bounds')))
     cd.adb(serial, ['shell', 'input', 'tap', str(x0 + (x1 - x0) // 7), str((y0 + y1) // 2)])
+
+
+def set_filter_enabled(serial, enabled, report):
+    """Drive the NativePage switch on the two-package test profile."""
+    import run_g7_interaction as interaction
+    from run_package_ui import Trial
+    settings = json.loads(cd.read_remote_text(serial, cd.ENGINE_PROFILE + '/Preferences'))
+    rows = settings['extensions']['settings']
+    if set(rows) != {VM_ID, UBOL_ID}:
+        raise cd.ProbeError('requires the disposable two-extension profile')
+    version = rows[UBOL_ID]['manifest']['version']
+    report['id'] = UBOL_ID
+    trial = Trial(serial, report)
+    trial.ax = True
+
+    def switch(expected):
+        def top(node):
+            return interaction.bounds_rect(node['bounds'])[1]
+
+        nodes = trial.nodes()
+        # Refuse a missing or ambiguous card, including the global switches.
+        [identity] = [n for n in nodes if UBOL_ID in n['text']]
+        [other] = [n for n in nodes if VM_ID in n['text']]
+        [remove] = [n for n in nodes if n['text'] in ('Remove', '移除') and
+                    top(identity) < top(n) < top(other)]
+        bottom = interaction.bounds_rect(remove['bounds'])[3]
+        [control] = [n for n in nodes if n['class'].endswith('Switch') and
+                     top(remove) <= top(n) < bottom]
+        if control['checked'] != str(expected).lower():
+            raise cd.ProbeError('unexpected switch state')
+        return control
+
+    original = interaction.secure_get(serial, 'enabled_accessibility_services')
+    prior = interaction.secure_get(serial, 'accessibility_enabled')
+    try:
+        interaction.set_enabled_services(serial, original, (interaction.MENU_SERVICE_COMPONENT,))
+        cold_start(serial)
+        trial.persisted(version, not enabled)
+        trial.open_manager()
+        trial.find(lambda n: VM_ID in n['text'])
+        interaction.activate_node(serial, switch(not enabled))
+        trial.persisted(version, enabled)
+        switch(enabled)
+        report['checked'] = enabled
+    finally:
+        interaction.restore_setting(serial, 'enabled_accessibility_services', original)
+        interaction.restore_setting(serial, 'accessibility_enabled', prior)
 
 
 def visit(serial, report):
@@ -150,18 +210,27 @@ def run(serial, directory, state, report):
             raise cd.ProbeError('package or state mismatch')
         report['packages'].append(dict(id=key, version=package['version'],
                                        sha256=package['sha256'], enabled=enabled))
+    if {p['id'] for p in report['packages']} != set(settings):
+        raise cd.ProbeError('missing signed package provenance')
     report['state'] = state
     script = Path(__file__).with_name('phase9-network-input.user.js')
     report['input_sha256'] = hashlib.sha256(script.read_bytes()).hexdigest()
     cold_start(serial)
-    visit(serial, report)
+    try:
+        visit(serial, report)
+    finally:
+        pid = cd.adb(serial, ['shell', 'pidof', cd.CHROME_PACKAGE], check=False).stdout.strip()
+        if pid.isdecimal():
+            logs = cd.adb(serial, ['logcat', '-d', '--pid=' + pid, 'CEM:D', '*:S']).stdout
+            # Diagnostics from this Chrome process. Only wire observations
+            # below can qualify a request as delivered or blocked.
+            report['host_decisions'] = re.findall(r'CEM fetch policy evaluated cancel=(true|false)', logs)
     rows = report['requests']
     if not delivered(rows[CONTROL]):
         raise cd.ProbeError('control did not load over HTTPS')
     candidate = rows[BEACON]
     if state == 'enabled':
-        if (candidate.get('failed') != 'net::ERR_BLOCKED_BY_CLIENT' or
-                'status' in candidate or 'loaded' in candidate):
+        if not blocked(candidate):
             raise cd.ProbeError('unconfirmed block')
     elif not delivered(candidate):
         raise cd.ProbeError('missing successful baseline')
@@ -172,6 +241,8 @@ if __name__ == '__main__':
     parser.add_argument('--serial')
     parser.add_argument('--crx-directory', type=Path, required=True)
     parser.add_argument('--state', choices=['absent', 'enabled', 'disabled'], required=True)
+    parser.add_argument('--toggle', action='store_true',
+                        help='Change to the requested state via the manager before the cold start')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     device = cd.device_serial(args.serial)
@@ -179,6 +250,10 @@ if __name__ == '__main__':
     try:
         cd.require_unlocked(device)
         result.update(identity(device))
+        if args.toggle:
+            if args.state == 'absent':
+                raise cd.ProbeError('cannot toggle an absent extension')
+            set_filter_enabled(device, args.state == 'enabled', result)
         run(device, args.crx_directory, args.state, result)
         result['ok'] = True
     except Exception as exc:
