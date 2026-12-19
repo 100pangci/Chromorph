@@ -125,7 +125,7 @@ class DualTrial(ThemeTrial):
             if not self.sample('style_on' if enabled else 'style_off', True, 8):
                 raise cd.ProbeError('theme changed when toggling spacing')
             cd.press_back(serial)
-            interaction.wait_log_after(serial, 'CEM popup surface detached: ' + page, before, 6)
+            interaction.wait_log_after(serial, 'CEM popup surface detached: ' + page, 0, 6)
 
 
 if __name__ == '__main__':

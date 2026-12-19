@@ -83,9 +83,9 @@ class ThemeTrial(stylus_roundtrip.StyleTrial):
             self.report[step + '_live'] = changed
             print(step, 'live', changed, flush=True)
             cd.press_back(serial)
-            interaction.wait_log_after(serial, 'CEM popup surface detached: ' + page, before, 6)
+            interaction.wait_log_after(serial, 'CEM popup surface detached: ' + page, 0, 6)
             # Check persistence independently, even when live delivery failed.
-            offset = len(interaction.log_text(serial))
+            offset = interaction.log_checkpoint(serial)
             self.target.call('Page.reload', ignoreCache=True)
             interaction.wait_log_after(serial, 'CEM host commit commit{url=' + self.url + ',',
                                        offset, 16)

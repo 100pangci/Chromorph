@@ -81,7 +81,14 @@ def open_test_page(serial: str) -> None:
 
 
 def popup_bounds(serial, page, before):
-    tail = interaction.log_text(serial)[before:]
+    # The ring can drop bytes before a live popup, even between two AX reads.
+    # Require the unique popup from observe_action to still be the latest.
+    log = interaction.log_text(serial)
+    prefix = "CEM extension popup shown: "
+    marker = prefix + page + " "
+    if log.count(marker) != 1 or log.rfind(prefix) != log.index(marker):
+        raise cd.ProbeError("popup no longer current")
+    tail = log[log.index(marker):]
     layouts = re.findall("CEM popup surface layout: " + re.escape(page)
                          + r" size=(\d+)x(\d+) at=(\d+),(\d+)", tail)
     if not layouts or "CEM popup surface detached: " + page in tail:

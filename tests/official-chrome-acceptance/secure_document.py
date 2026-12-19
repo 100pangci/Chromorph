@@ -114,7 +114,7 @@ class PublicDocument:
         # Android does not always emit visibleSecurityStateChanged. Check the
         # certificate-backed document response of a fresh, uncached reload.
         self.target.call('Network.enable')
-        before = len(interaction.log_text(self.serial))
+        before = interaction.log_checkpoint(self.serial)
         self.target.call('Page.reload', ignoreCache=True)
         interaction.wait_log_after(self.serial, 'CEM host commit commit{url=' + self.url + ',',
                                    before, 24)
