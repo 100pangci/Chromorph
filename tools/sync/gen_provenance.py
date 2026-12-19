@@ -212,6 +212,11 @@ COMPONENTS = [
             "chrome/browser/extensions/api/tabs/tabs_api.h",
             "chrome/browser/extensions/api/tabs/windows_api.cc",
             "chrome/browser/extensions/api/tabs/windows_api.h",
+            "chrome/browser/extensions/api/module/module.cc",
+            "chrome/browser/extensions/api/module/module.h",
+            "chrome/browser/extensions/api/tabs/windows_util.cc",
+            "chrome/browser/extensions/window_controller.cc",
+            "extensions/browser/extension_util.cc",
             "chrome/browser/extensions/api/web_navigation/web_navigation_api.cc",
             "extensions/browser/extension_api_frame_id_map.cc",
             "content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsImpl.java",
@@ -242,6 +247,9 @@ COMPONENTS = [
             "loader/lsposed/src/main/java/org/cem/loader/host/HostTabBridge.java",
         ],
         "notes": [
+            "Adapt the module access queries with enabled-instance checks. Use native "
+            "AllowFileAccess and IsIncognitoEnabled. Filter get/getAll results only after verifying "
+            "the single host window and scrubbing its tab data. "
             "Use generated tabs.get, tabs.create, tabs.query and windows parameters, URLPatternSet "
             "and PermissionsData. Match the ENABLE_EXTENSIONS guard in MatchesTab for the "
             "three TabLifecycleUnitExternal predicates. Allow only the caller's own foreground document in a new "

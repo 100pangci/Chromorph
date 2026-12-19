@@ -18,7 +18,7 @@ import threading
 import time
 
 import cem_device as cd
-from run_package_ui import Trial, crx
+from run_package_ui import Trial, crx, interaction, nav
 from secure_document import Target
 
 SOURCE = cd.REPO_ROOT / 'tests/fixtures/extensions/script-phases'
@@ -104,6 +104,8 @@ def site(serial):
 
 
 class PhaseTrial(Trial):
+    toggle = False
+
     def prepare(self, directory):
         meta = crx.build(SOURCE, directory)
         path = directory / ('Chromorph-' + secrets.token_hex(5) + '.crx')
@@ -122,12 +124,9 @@ class PhaseTrial(Trial):
         self.seen = set()
         with site(self.serial) as (base, dom, load):
             self.base = base
-            self.target = Target(self.serial, 'chrome_devtools_remote')
+            self.target = None
             try:
-                cd.open_url(self.serial, base + 'register')
-                self.target.connect(lambda url: url == base + 'register')
-                self.target.call('Page.enable')
-                self.loader = self.frame()['loaderId']
+                self.open_test('register')
                 self.wait_for(lambda v: 'second-file' in v['order'])
                 dom.set()
                 self.wait_for(lambda v: 'isolated-end' in v['order'] and 'main-end' in v['order'])
@@ -146,18 +145,68 @@ class PhaseTrial(Trial):
                         json.loads(current['result'])['doc'] != self.previous['doc']):
                     raise cd.ProbeError('same-document navigation replaced the script state')
                 self.step('fragment and replaceState retained the document')
+                self.close_test()
+                cd.force_stop(self.serial, cd.CHROME_PACKAGE)
+                cd.force_stop(self.serial, cd.ENGINE_PACKAGE)
+                offset = len(interaction.log_text(self.serial))
+                cd.start_chrome(self.serial)
+                interaction.wait_log_after(self.serial, 'CEM engine session', offset, 30)
+                self.persisted('1.0')
+                self.open_test('cold')
+                self.observe('cold', 'dynamic-updated', 'updated.js')
+                if self.toggle:
+                    self.close_test()
+                    self.toggle_extension()
+                    self.open_test('reenabled')
+                    self.observe('reenabled', 'dynamic-updated', 'updated.js')
                 self.go('unregister')
                 self.observe('unregister', 'dynamic-updated', None)
                 self.go('after')
                 self.observe('after', None, None)
             finally:
-                try:
-                    if self.target.ws and self.frame()['url'].startswith(base):
-                        with self.target.http.open(
-                                f'http://{self.target.host}/json/close/{self.target.target_id}', timeout=5):
-                            pass
-                finally:
-                    self.target.close()
+                self.close_test()
+
+    def open_test(self, command):
+        self.previous = None
+        address = self.base + command
+        self.target = Target(self.serial, 'chrome_devtools_remote')
+        cd.open_url(self.serial, address)
+        self.target.connect(lambda url: url == address)
+        self.target.call('Page.enable')
+        self.loader = self.frame()['loaderId']
+
+    def close_test(self):
+        target, self.target = self.target, None
+        if not target:
+            return
+        try:
+            if target.ws and target.call('Page.getFrameTree')['frameTree']['frame']['url'].startswith(self.base):
+                with target.http.open(
+                        f'http://{target.host}/json/close/{target.target_id}', timeout=5):
+                    pass
+        finally:
+            target.close()
+
+    def toggle_extension(self):
+        services = interaction.secure_get(self.serial, 'enabled_accessibility_services')
+        enabled = interaction.secure_get(self.serial, 'accessibility_enabled')
+        try:
+            interaction.set_enabled_services(self.serial, services,
+                                             (interaction.MENU_SERVICE_COMPONENT,))
+            self.ax = True
+            if not any(n['content-desc'] == nav.PAGE_LABEL for n in self.nodes()):
+                self.menu()
+                self.tap(self.text(*nav.MANAGE_ROW))
+            self.find(lambda n: n['content-desc'] == nav.PAGE_LABEL)
+            for state in (False, True):
+                _, control = self.row(not state, '1.0')
+                interaction.activate_node(self.serial, control)
+                self.persisted('1.0', state)
+                self.row(state, '1.0')
+        finally:
+            self.ax = False
+            interaction.restore_setting(self.serial, 'enabled_accessibility_services', services)
+            interaction.restore_setting(self.serial, 'accessibility_enabled', enabled)
 
     def frame(self):
         return self.target.call('Page.getFrameTree')['frameTree']['frame']
@@ -209,6 +258,9 @@ class PhaseTrial(Trial):
                 result['doc'] in self.seen or (self.previous and (
                     self.previous['tab'] != result['tab'] or result.get('stale') is not True))):
             raise cd.ProbeError('sender or previous-document rejection failed')
+        sample['policy'] = result.get('policy')
+        if sample['policy'] != dict(incognito=False, file=False, rejected=True, snapshot=True):
+            raise cd.ProbeError('unexpected policy or window response')
         self.seen.add(result['doc'])
         self.previous = result
         sample.update(new_document=True, old_document_rejected=result['stale'],
@@ -238,6 +290,8 @@ def identity(serial):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', required=True, type=Path)
+    parser.add_argument('--toggle', action='store_true',
+                        help='Also disable and re-enable via the Chrome manager using the AX driver.')
     args = parser.parse_args()
     serial = cd.device_serial(None)
     report = dict(schema='chromorph.script-phases/1', ok=False)
@@ -247,7 +301,9 @@ def main():
         prefs = cd.read_remote_text(serial, cd.ENGINE_PROFILE + '/Preferences')
         if not prefs or json.loads(prefs).get('extensions', {}).get('settings'):
             raise cd.ProbeError('requires initialized, empty test profile')
-        PhaseTrial(serial, report).run()
+        trial = PhaseTrial(serial, report)
+        trial.toggle = args.toggle
+        trial.run()
         report['ok'] = True
     except Exception as exc:
         report['error'] = type(exc).__name__

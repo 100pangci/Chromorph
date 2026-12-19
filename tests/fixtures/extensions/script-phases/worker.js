@@ -28,7 +28,27 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       await chrome.scripting.unregisterContentScripts({ids: [id]});
     }
     const entries = await chrome.scripting.getRegisteredContentScripts({ids: [id]});
-    reply({id: sender.id, ...current, stale, files: entries.map(entry => entry.js)});
+    const [incognito, file, windows, excluded] = await Promise.all([
+      chrome.extension.isAllowedIncognitoAccess(),
+      chrome.extension.isAllowedFileSchemeAccess(),
+      chrome.windows.getAll({populate: true, windowTypes: ['normal']}),
+      chrome.windows.getAll({windowTypes: ['popup']}),
+    ]);
+    const win = windows.find(w => w.tabs?.some(t =>
+      t.id === current.tab && t.windowId === w.id && t.url === sender.url));
+    if (windows.length !== 1 || !win || win.incognito || excluded.length) {
+      throw new RangeError('snapshot');
+    }
+    const same = await chrome.windows.get(win.id);
+    let rejected = false;
+    try {
+      await chrome.windows.get(chrome.windows.WINDOW_ID_NONE);
+    } catch {
+      rejected = true;
+    }
+    reply({id: sender.id, ...current, stale, files: entries.map(entry => entry.js),
+      policy: {incognito, file, rejected, snapshot: same.id === win.id &&
+        same.type === 'normal' && !('tabs' in same)}});
   })().catch(e => reply({failure: e.name}));
   return true;
 });

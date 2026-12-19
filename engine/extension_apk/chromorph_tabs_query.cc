@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -39,6 +40,7 @@
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_function_registry.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/browser/extension_util.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/mojom/api_permission_id.mojom-shared.h"
 #include "extensions/common/permissions/permissions_data.h"
@@ -234,10 +236,14 @@ class HostSnapshotFunction : public ExtensionFunction {
       return RespondNow(Error(kUnavailable));
     }
     const auto& options = params->query_options;
-    if (options && options->window_types &&
-        !std::ranges::contains(*options->window_types, windows::WindowType::kNormal)) {
-      return RespondNow(Error("No matching browser window."));
+    // WindowController treats a missing or empty type list as no filter.
+    exclude_normal_ = options && options->window_types &&
+        !options->window_types->empty() &&
+        !std::ranges::contains(*options->window_types, windows::WindowType::kNormal);
+    if constexpr (std::is_same_v<Params, windows::Get::Params>) {
+      window_id_ = params->window_id;
     }
+    all_windows_ = std::is_same_v<Params, windows::GetAll::Params>;
     return_window_ = true;
     populate_ = options && options->populate.value_or(false);
     return Request();
@@ -276,7 +282,7 @@ class HostSnapshotFunction : public ExtensionFunction {
     auto* registry = browser_context()
                          ? extensions::ExtensionRegistry::Get(browser_context())
                          : nullptr;
-    if (!rows || !reply->FindInt("windowId") ||
+    if (!rows || reply->FindInt("windowId").value_or(-1) < 0 ||
         !reply->FindBool("focused") || !registry || !extension() ||
         registry->enabled_extensions().GetByID(extension()->id()) != extension()) {
       Respond(Error(kUnavailable));
@@ -373,6 +379,17 @@ class HostSnapshotFunction : public ExtensionFunction {
     if (return_window_) {
       // Multi-window, picture-in-picture and custom tabs are rejected by
       // the host. Do not guess optional geometry or desktop state.
+      // Even a filter with no matches requires a valid authenticated
+      // snapshot. Missing capabilities must not look like an empty result.
+      if (exclude_normal_ || (window_id_ != windows::WINDOW_ID_CURRENT &&
+                              window_id_ != *reply->FindInt("windowId"))) {
+        if (all_windows_) {
+          Respond(WithArguments(base::ListValue()));
+        } else {
+          Respond(Error("No matching browser window."));
+        }
+        return;
+      }
       base::DictValue window;
       window.Set("id", *reply->FindInt("windowId"));
       window.Set("focused", *reply->FindBool("focused"));
@@ -382,7 +399,13 @@ class HostSnapshotFunction : public ExtensionFunction {
       if (populate_) {
         window.Set("tabs", std::move(result));
       }
-      Respond(WithArguments(std::move(window)));
+      if (all_windows_) {
+        base::ListValue list;
+        list.Append(std::move(window));
+        Respond(WithArguments(std::move(list)));
+      } else {
+        Respond(WithArguments(std::move(window)));
+      }
     } else {
       Respond(WithArguments(std::move(result)));
     }
@@ -466,6 +489,9 @@ class HostSnapshotFunction : public ExtensionFunction {
 
   tabs::Query::Params::QueryInfo query_;
   extensions::URLPatternSet urls_;
+  int window_id_ = windows::WINDOW_ID_CURRENT;
+  bool all_windows_ = false;
+  bool exclude_normal_ = false;
   bool return_window_ = false;
   bool populate_ = false;
   int frame_tab_ = -1;
@@ -489,6 +515,53 @@ class ChromorphTabsQueryFunction final : public HostSnapshotFunction {
  public:
   DECLARE_EXTENSION_FUNCTION("tabs.query", TABS_QUERY)
   ResponseAction Run() override { return QueryTabs(); }
+};
+
+class ChromorphWindowsGetFunction final : public HostSnapshotFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("windows.get", WINDOWS_GET)
+  ResponseAction Run() override { return QueryWindow<windows::Get::Params>(); }
+};
+
+class ChromorphWindowsGetAllFunction final : public HostSnapshotFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("windows.getAll", WINDOWS_GETALL)
+  ResponseAction Run() override { return QueryWindow<windows::GetAll::Params>(); }
+};
+
+// Adapted from chrome/browser/extensions/api/module/module.cc. Read the
+// calling instance's native policy, independently of available host windows.
+class AccessQueryFunction : public ExtensionFunction {
+ protected:
+  bool IsEnabledCaller() {
+    auto* registry = browser_context()
+                         ? extensions::ExtensionRegistry::Get(browser_context())
+                         : nullptr;
+    return registry && extension() &&
+           registry->enabled_extensions().GetByID(extension_id()) == extension();
+  }
+};
+
+class IncognitoAccessFunction final : public AccessQueryFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("extension.isAllowedIncognitoAccess",
+                             EXTENSION_ISALLOWEDINCOGNITOACCESS)
+  ResponseAction Run() override {
+    if (!IsEnabledCaller()) return RespondNow(Error(kUnavailable));
+    return RespondNow(WithArguments(
+        extensions::util::IsIncognitoEnabled(extension_id(), browser_context())));
+  }
+};
+
+class FileSchemeAccessFunction final : public AccessQueryFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("extension.isAllowedFileSchemeAccess",
+                             EXTENSION_ISALLOWEDFILESCHEMEACCESS)
+  ResponseAction Run() override {
+    if (!IsEnabledCaller()) return RespondNow(Error(kUnavailable));
+    return RespondNow(WithArguments(
+        extensions::util::AllowFileAccess(extension_id(), browser_context())));
+  }
 };
 
 class ChromorphWindowsGetCurrentFunction final : public HostSnapshotFunction {
@@ -519,6 +592,10 @@ void RegisterTabsQuery(ExtensionFunctionRegistry* registry) {
   registry->RegisterFunction<GetCurrentTabFunction>();
   registry->RegisterFunction<ChromorphTabsQueryFunction>();
   registry->RegisterFunction<ChromorphTabsGetFunction>();
+  registry->RegisterFunction<IncognitoAccessFunction>();
+  registry->RegisterFunction<FileSchemeAccessFunction>();
+  registry->RegisterFunction<ChromorphWindowsGetFunction>();
+  registry->RegisterFunction<ChromorphWindowsGetAllFunction>();
   registry->RegisterFunction<ChromorphWindowsGetCurrentFunction>();
   registry->RegisterFunction<ChromorphWindowsGetLastFocusedFunction>();
   registry->RegisterFunction<ChromorphGetAllFramesFunction>();

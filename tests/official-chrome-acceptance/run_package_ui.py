@@ -184,7 +184,7 @@ class Trial:
             interaction.restore_setting(self.serial, 'enabled_accessibility_services', services)
             interaction.restore_setting(self.serial, 'accessibility_enabled', enabled)
 
-    def row(self, enabled):
+    def row(self, enabled, version='2.0'):
         end = time.monotonic() + 12
         while time.monotonic() < end:
             nodes = self.nodes()
@@ -192,7 +192,7 @@ class Trial:
             buttons = [n for n in nodes if n['class'].endswith('Button') and
                        n['text'] in ('移除', 'Remove')]
             if len(identity) == len(buttons) == 1 and any(
-                    n['text'] == '2.0' for n in nodes):
+                    n['text'] == version for n in nodes):
                 _, top, _, bottom = interaction.bounds_rect(buttons[0]['bounds'])
                 switches = [n for n in nodes if n['class'].endswith('Switch') and
                             top <= interaction.bounds_rect(n['bounds'])[1] < bottom]

@@ -342,6 +342,22 @@ def permissions_stay_fail_closed(g: Gates) -> None:
     g.check("permission decisions stay fail-closed", problems)
 
 
+def host_access_queries(g: Gates) -> None:
+    native = (ENGINE_APK / "chromorph_tabs_query.cc").read_text(encoding="utf-8")
+    problems = []
+    for required in ("util::AllowFileAccess(extension_id(), browser_context())",
+                     "util::IsIncognitoEnabled(extension_id(), browser_context())",
+                     "registry->enabled_extensions().GetByID(extension_id()) == extension()",
+                     "QueryWindow<windows::GetAll::Params>()",
+                     "QueryWindow<windows::Get::Params>()",
+                     'window_id_ != *reply->FindInt("windowId")',
+                     'row->FindBool("incognito").value_or(true)',
+                     "permissions->HasHostPermission(url)"):
+        if required not in native:
+            problems.append("missing native access check " + required)
+    g.check("window and extension access queries require upstream policy", problems)
+
+
 def script_worlds_stay_scoped(g: Gates) -> None:
     """A deferred or main-world file cannot authorize a transport."""
     native = (ENGINE_APK / "chromorph_content_world.cc").read_text(encoding="utf-8")
@@ -475,6 +491,7 @@ def main(argv=None) -> int:
         discovery_never_uses_unverified_candidate,
         identity_is_not_url,
         permissions_stay_fail_closed,
+        host_access_queries,
         script_worlds_stay_scoped,
         remote_page_interaction_stays_native,
         provenance_is_current,

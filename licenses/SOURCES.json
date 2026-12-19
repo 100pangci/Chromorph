@@ -16,6 +16,11 @@
       "name": "Chromium",
       "role": "engine-source",
       "phase9_references": [
+        "chrome/browser/extensions/api/module/module.cc",
+        "chrome/browser/extensions/api/module/module.h",
+        "chrome/browser/extensions/api/tabs/windows_util.cc",
+        "chrome/browser/extensions/window_controller.cc",
+        "extensions/browser/extension_util.cc",
         "extensions/browser/api/scripting/scripting_api.cc",
         "extensions/browser/extension_user_script_loader.cc",
         "extensions/browser/user_script_manager.cc",
