@@ -343,6 +343,10 @@ def permissions_stay_fail_closed(g: Gates) -> None:
     register = runtime_text.find("language::LanguagePrefs::RegisterProfilePrefs(registry.get())")
     if not 0 <= register < runtime_text.find("pref_service_factory.Create(registry)"):
         problems.append("i18n requires upstream LanguagePrefs before creating PrefService")
+    gn = (ENGINE_APK / "BUILD.gn").read_text(encoding="utf-8")
+    for locale in ("en-US", "${locale}"):
+        if f"components/strings/components_locale_settings_{locale}.pak" not in gn:
+            problems.append(f"missing component locale settings for {locale}")
     menu = LOADER_JAVA / "ui/ExtensionsMenuBridge.java"
     menu_text = menu.read_text(encoding="utf-8", errors="replace") \
         if menu.is_file() else ""

@@ -300,6 +300,9 @@ repack("extension_runtime_pak") {
     # The upstream chrome://extensions string table (IDS_EXTENSIONS_*) that the
     # management page's data source reads.
     "$root_gen_dir/chrome/generated_resources_en-US.pak",
+    # LanguagePrefs reads IDS_ACCEPT_LANGUAGES from components locale
+    # settings at profile creation, before any worker or page can start.
+    "$root_gen_dir/components/strings/components_locale_settings_en-US.pak",
     # SandboxedUnpacker runs the out-of-process unzip service, whose display
     # name lives in components strings. Without this pak CRX3 install aborts
     # in ResourceBundle before verification can even run.
@@ -338,6 +341,7 @@ repack("extension_runtime_pak") {
     "//chrome/app:branded_strings",
     "//chrome/app:generated_resources",
     "//chrome/common:resources",
+    "//components/strings:components_locale_settings",
     "//components/strings:components_strings",
     "//content:content_resources",
     "//extensions:extensions_browser_resources",
@@ -364,6 +368,7 @@ foreach(locale, runtime_locales) {
     sources = [
       "$root_gen_dir/chrome/branded_strings_${locale}.pak",
       "$root_gen_dir/chrome/generated_resources_${locale}.pak",
+      "$root_gen_dir/components/strings/components_locale_settings_${locale}.pak",
       "$root_gen_dir/components/strings/components_strings_${locale}.pak",
       "$root_gen_dir/extensions/strings/extensions_strings_${locale}.pak",
       "$root_gen_dir/third_party/blink/public/strings/blink_strings_${locale}.pak",
@@ -374,6 +379,7 @@ foreach(locale, runtime_locales) {
     deps = [
       "//chrome/app:branded_strings",
       "//chrome/app:generated_resources",
+      "//components/strings:components_locale_settings",
       "//components/strings:components_strings",
       "//extensions/strings",
       "//third_party/blink/public/strings",

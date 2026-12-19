@@ -268,6 +268,9 @@ COMPONENTS = [
             "components/language/core/browser/BUILD.gn",
             "components/language/core/browser/language_prefs.cc",
             "components/language/core/browser/language_prefs.h",
+            "components/strings/BUILD.gn",
+            "components/components_locale_settings.grd",
+            "tools/grit/grit/format/data_pack.py",
             "extensions/browser/api/i18n/i18n_api.cc",
             "extensions/common/manifest_handlers/options_page_info.cc",
             "chrome/browser/extensions/api/tabs/windows_util.cc",
@@ -307,7 +310,8 @@ COMPONENTS = [
         ],
         "notes": [
             "Register upstream LanguagePrefs on the independent extension profile before "
-            "PrefService creation. i18n.getAcceptLanguages uses the runtime locale resources. "
+            "PrefService creation. Repack the upstream component locale settings for the default "
+            "and localized runtime resources consumed by i18n.getAcceptLanguages. "
             "Project webNavigation.getFrame from the same verified tree as getAllFrames, "
             "requiring an explicit tab and matching every supplied frame and document ID.",
             "Limit explicit insertion to ChromeTabCreator's immediate successor of "

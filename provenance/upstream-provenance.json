@@ -5,9 +5,9 @@
       "id": "runtime_chromium_version",
       "local": [
         {
-          "bytes": 19431,
+          "bytes": 19846,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "c05c5c681ce4e7d600bf25a0bbc415a2140ca4869f4f6ef6e163d5da0ec146d9"
+          "sha256": "28f87017e6c52e7ef0c6bfa785715a05cb5c52dded98ba1748dc2e40c9b2a58f"
         },
         {
           "bytes": 335,
@@ -577,9 +577,9 @@
           "sha256": "4a17ef67c2fc74f072692353b9dcc7d1df09575e950a8bccd0f95c91c83c6a6f"
         },
         {
-          "bytes": 19431,
+          "bytes": 19846,
           "path": "engine/extension_apk/BUILD.gn",
-          "sha256": "c05c5c681ce4e7d600bf25a0bbc415a2140ca4869f4f6ef6e163d5da0ec146d9"
+          "sha256": "28f87017e6c52e7ef0c6bfa785715a05cb5c52dded98ba1748dc2e40c9b2a58f"
         }
       ],
       "notes": [
@@ -947,7 +947,7 @@
         }
       ],
       "notes": [
-        "Register upstream LanguagePrefs on the independent extension profile before PrefService creation. i18n.getAcceptLanguages uses the runtime locale resources. Project webNavigation.getFrame from the same verified tree as getAllFrames, requiring an explicit tab and matching every supplied frame and document ID.",
+        "Register upstream LanguagePrefs on the independent extension profile before PrefService creation. Repack the upstream component locale settings for the default and localized runtime resources consumed by i18n.getAcceptLanguages. Project webNavigation.getFrame from the same verified tree as getAllFrames, requiring an explicit tab and matching every supplied frame and document ID.",
         "Limit explicit insertion to ChromeTabCreator's immediate successor of the verified active parent. Check placement before and after creation.",
         "Resolve runtime and management options URLs from OptionsPageInfo, sharing the authenticated Android host document ticket with tabs.create. Adapt the module access queries with enabled-instance checks. Use native AllowFileAccess and IsIncognitoEnabled. Filter get/getAll results only after verifying the single host window and scrubbing its tab data. Use generated tabs.get, tabs.create, tabs.query and windows parameters, URLPatternSet and PermissionsData. Match the ENABLE_EXTENSIONS guard in MatchesTab for the three TabLifecycleUnitExternal predicates. Allow only the caller's own foreground document in a new regular tab. Bind a one-use ticket to the authenticated host and TabCreator result. Restrict navigation and resolve tabs.getCurrent with the bound WebContents, enabled extension instance and a fresh host tab snapshot. Replace browser-window enumeration with a fresh authenticated Android TabModel read. Only one unambiguous regular window is supported. Require a verified single-process RenderFrameHost tree for webNavigation, resolve child edges via the authenticated primary document's Page.getFrameTree and use an opaque document token scoped to the host commit, never a native pointer."
       ],
@@ -1092,6 +1092,30 @@
           "patches": [],
           "path": "components/language/core/browser/language_prefs.h",
           "sha256": "104562bd8c9db7c00f03d09061f9cf835580327907767616833a5a3d64e9697f"
+        },
+        {
+          "blob": "c43c4e1867f4d8ad8ffde907985d2b2bd49b43c5",
+          "bytes": 6403,
+          "origin": "upstream",
+          "patches": [],
+          "path": "components/strings/BUILD.gn",
+          "sha256": "1d5c40839799b165c5a0474370198c70e0ea890fa96f96e8c11e877c70ea8bd1"
+        },
+        {
+          "blob": "b38478da3f5dbbda810dda1d1c4a44af6a410296",
+          "bytes": 37965,
+          "origin": "upstream",
+          "patches": [],
+          "path": "components/components_locale_settings.grd",
+          "sha256": "1468357e552ae78b9ccd486d8a7e7494f470e92aee6147f6bea3a1349c92140f"
+        },
+        {
+          "blob": "66c929a3135c9dd977361c9ec76d918144c70e30",
+          "bytes": 11663,
+          "origin": "upstream",
+          "patches": [],
+          "path": "tools/grit/grit/format/data_pack.py",
+          "sha256": "323cc5492ec6037a65408f0ea0413bd9d098a06b7c0216067e8abf7b64f09d4e"
         },
         {
           "blob": "0cf138fc235ac3e4b5cc81b3406a2aa5f3567b9d",
