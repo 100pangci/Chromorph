@@ -67,12 +67,14 @@ final class ContentScriptHost {
     private static final class World {
         final String key, id, root;
         final ContentScriptPlan plan;
+        final boolean tabPorts;
         final String endpoint;
         String context;
         List<?> scripts;
         Object outbound = Collections.emptyList();
         World(Map<String, Object> item) throws IOException {
             plan = new ContentScriptPlan(item);
+            tabPorts = !plan.main && Boolean.TRUE.equals(item.get("tabPorts"));
             key = (String) item.get("key");
             id = (String) item.get("id");
             root = (String) item.get("root");
@@ -194,7 +196,8 @@ final class ContentScriptHost {
             // Prepare retires previous leases for this tab. Serialize it with
             // the live() recheck so a queued old job cannot retire a new one.
             synchronized (PREPARE) {
-                result = exchange(map("op", "prepare", "tab", row, "scriptProtocol", 2));
+                result = exchange(map("op", "prepare", "tab", row, "scriptProtocol", 2,
+                        "tabPorts", true));
             }
             Set<String> seen = new HashSet<>();
             for (Object item : list(result.get("plans"))) {
@@ -297,7 +300,7 @@ final class ContentScriptHost {
         if (first == 0 && !world.plan.main) {
             if (world.context.equals(mainContext)) throw new IOException();
             String args = Json.write(world.id) + "," + Json.write(world.root)
-                    + "," + Json.write(world.endpoint);
+                    + "," + Json.write(world.endpoint) + "," + world.tabPorts;
             Object ready = evaluate(world.context, bindings() + "(" + args + ")", true);
             if (!Boolean.TRUE.equals(ready)) throw new IOException();
         }

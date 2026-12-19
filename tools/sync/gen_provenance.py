@@ -78,6 +78,8 @@ COMPONENTS = [
             "extensions/browser/api/messaging/message_service.h",
             "extensions/browser/api/messaging/messaging_delegate.h",
             "extensions/browser/api/messaging/message_port.h",
+            "extensions/common/api/messaging/messaging_endpoint.h",
+            "extensions/renderer/api/messaging/native_renderer_messaging_service.cc",
             "extensions/browser/load_and_localize_file.cc",
             "extensions/browser/extension_user_script_loader.cc",
             "extensions/browser/extension_prefs.h",
@@ -110,6 +112,8 @@ COMPONENTS = [
         ],
         "notes": [
             "Preserve the existing persistent ID on partial updates through production patch 0006. "
+            "For negotiated tab ports, use the original MessagePort::DispatchOnConnect "
+            "sender and require its extension ID, origin and URL to agree with the receiver. "
             "Patch 0007 schedules pending preference writes at the upstream dynamic-script "
             "store update boundary, including removal of the final persistent registration. "
             "Read native manifest and registered content scripts from the enabled extension. "

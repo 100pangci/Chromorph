@@ -16,6 +16,10 @@
       "name": "Chromium",
       "role": "engine-source",
       "phase9_references": [
+        "extensions/browser/api/messaging/message_service.cc",
+        "extensions/browser/api/messaging/message_port.h",
+        "extensions/common/api/messaging/messaging_endpoint.h",
+        "extensions/renderer/api/messaging/native_renderer_messaging_service.cc",
         "chrome/browser/extensions/api/web_navigation/web_navigation_api.cc",
         "chrome/android/java/src/org/chromium/chrome/browser/tabmodel/ChromeTabCreator.java",
         "chrome/common/scoped_chrome_extensions_client.cc",

@@ -408,6 +408,13 @@ def script_worlds_stay_scoped(g: Gates) -> None:
             problems.append(f"{forbidden} also permits withheld access")
     for required in ("GetContentScriptAccess(url, -1, nullptr) == Access::kAllowed",
                      "GetPageAccess(url, -1, nullptr) == Access::kAllowed",
+                     "endpoint.type != extensions::MessagingEndpoint::Type::kExtension",
+                     "endpoint.extension_id != target || target != world_->extension->id()",
+                     "*origin != world_->extension->origin()",
+                     "!origin->IsSameOriginWith(source_url)",
+                     "persistent && !match->tab_ports",
+                     "world->source.frame.document_id ==",
+                     "world->source.frame.tab_id == tab && world->Live(context)",
                      "world.schedule.Claim(", "world->target == ExecutionWorld::kIsolated",
                      "world.target != ExecutionWorld::kIsolated"):
         if required not in native:

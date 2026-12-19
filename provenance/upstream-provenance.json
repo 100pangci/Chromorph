@@ -79,9 +79,9 @@
       "id": "host_isolated_content_messaging",
       "local": [
         {
-          "bytes": 23184,
+          "bytes": 25550,
           "path": "engine/extension_apk/chromorph_content_world.cc",
-          "sha256": "bf978371e38182b7977e72039a3569c3e28b2f21862002771ed7860568e48e74"
+          "sha256": "e7ca46614c55031e40781a655de3c617f898443bf62af81c2332812c4f1cb611"
         },
         {
           "bytes": 999,
@@ -109,9 +109,9 @@
           "sha256": "5ff5bed1b4b8e08811851028f90e02de998ced318416fd40b57d0d08034e6a31"
         },
         {
-          "bytes": 25359,
+          "bytes": 25536,
           "path": "loader/lsposed/src/main/java/org/cem/loader/host/ContentScriptHost.java",
-          "sha256": "f57254e581ad0578bb0d03744f977b73e5346df8ae46b559241edf6aadb64ee5"
+          "sha256": "4397dd9c69651b5646d69c5976428a55033ab9ca98e326b3475b5cd96438d6b6"
         },
         {
           "bytes": 3171,
@@ -129,13 +129,13 @@
           "sha256": "2dcc27a0b1c0983c7340def09934e7c010ac3cb27b18fb139e6c008609b7bf95"
         },
         {
-          "bytes": 5055,
+          "bytes": 6186,
           "path": "loader/lsposed/src/main/assets/engine/content-transport.js",
-          "sha256": "0bbbaa8368423653086902e87d9efd5e507caf3997275d140e2812a793ac3001"
+          "sha256": "2fcb626f282ee1fa24d24894979fc638923abf1c3950de129703b87dd4cf711b"
         }
       ],
       "notes": [
-        "Preserve the existing persistent ID on partial updates through production patch 0006. Patch 0007 schedules pending preference writes at the upstream dynamic-script store update boundary, including removal of the final persistent registration. Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
+        "Preserve the existing persistent ID on partial updates through production patch 0006. For negotiated tab ports, use the original MessagePort::DispatchOnConnect sender and require its extension ID, origin and URL to agree with the receiver. Patch 0007 schedules pending preference writes at the upstream dynamic-script store update boundary, including removal of the final persistent registration. Read native manifest and registered content scripts from the enabled extension. Require explicit allowed access for each source. Deliver isolated and unprivileged main-world files on distinct, authenticated plans using observed Blink milestones. Post-commit and post-load delivery cannot guarantee native start and idle timing. Load signed files through Chromium. Transfer large ordered file lists in bounded parts and validate the entire list before execution. Bind each host isolated context to a fresh frame challenge and an authenticated Chrome session. Transport same-extension JSON messages through native MessagePort and MessageService, retaining sender checks on ordinary renderer requests. Keep handling paused loopback requests independent of target discovery and attachment."
       ],
       "upstream": [
         {
@@ -184,6 +184,22 @@
           "patches": [],
           "path": "extensions/browser/api/messaging/message_port.h",
           "sha256": "ba72e333f17ee79077ea3fe488121557a64762c982623c43e46512a09c035b14"
+        },
+        {
+          "blob": "d0ae45b835bfda12b8ca5eb4d364ac95c2a35e37",
+          "bytes": 3042,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/common/api/messaging/messaging_endpoint.h",
+          "sha256": "b454c44ac8b4afdabc0a0df2c23102778f382726103f61a54e7c382a6014af1f"
+        },
+        {
+          "blob": "27c4756cd9e1803442861f16142e784d0daebcc2",
+          "bytes": 37573,
+          "origin": "upstream",
+          "patches": [],
+          "path": "extensions/renderer/api/messaging/native_renderer_messaging_service.cc",
+          "sha256": "64ee0f2d91146d513e3b4884d97b246c7502e4d434d3bcc85a55f56f97ded7b3"
         },
         {
           "blob": "0cbb950f8a8d14ce173bfcf449cb8ac22d088d06",

@@ -1,6 +1,42 @@
 const id = 'phase-check';
 const ids = [id, 'temporary', 'explicit'];
 
+function fromDocument(sender) {
+  return sender?.id === chrome.runtime.id && sender.frameId === 0 &&
+      sender.documentId && sender.documentLifecycle === 'active' &&
+      Number.isInteger(sender.tab?.id) && sender.url?.startsWith('http://127.0.0.1:') &&
+      sender.tab.url === sender.url && sender.origin === new URL(sender.url).origin;
+}
+
+chrome.runtime.onConnect.addListener(port => {
+  const s = port.sender;
+  if (port.name !== 'to-worker' || !fromDocument(s)) return port.disconnect();
+  port.onMessage.addListener(value => {
+    if (value === 'done') port.disconnect();
+    else port.postMessage({value: value + 1, doc: s.documentId, tab: s.tab.id});
+  });
+});
+
+async function pingTab(sender) {
+  const tab = sender.tab.id;
+  const documentId = sender.documentId;
+  const response = await chrome.tabs.sendMessage(tab, 'identify', {documentId});
+  if (response !== 'verified') throw new Error('unverified worker');
+  return new Promise((resolve, reject) => {
+    const port = chrome.tabs.connect(tab, {name: 'to-tab', documentId});
+    let count = 0;
+    port.onMessage.addListener(value => {
+      if (value !== ++count) return reject(new Error('wrong sequence'));
+      port.postMessage(count === 2 ? 'done' : count);
+    });
+    port.onDisconnect.addListener(() => {
+      if (chrome.runtime.lastError || count !== 2) reject(new Error('early disconnect'));
+      else resolve(count);
+    });
+    port.postMessage(0);
+  });
+}
+
 async function checkFrames(sender, previous, command) {
   const nested = command === 'read' || command === 'child-reloaded';
   const tabId = sender.tab.id;
@@ -79,14 +115,13 @@ async function checkFrames(sender, previous, command) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  if (sender.id !== chrome.runtime.id || sender.frameId !== 0 ||
-      !sender.documentId || !Number.isInteger(sender.tab?.id) ||
-      !sender.url?.startsWith('http://127.0.0.1:')) return;
+  if (!fromDocument(sender)) return reply({failure: 'sender'});
   (async () => {
     const command = message.command;
     const previous = (await chrome.storage.local.get('last')).last;
     const frames = await checkFrames(sender, previous, command);
     if (command === 'child-reloaded') return reply(frames);
+    const toTab = await pingTab(sender);
     let stale = null;
     if (previous && previous.tab === sender.tab.id && previous.doc !== sender.documentId) {
       try {
@@ -135,7 +170,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     } catch {
       rejected = true;
     }
-    reply({id: sender.id, ...current, stale, persisted, frames,
+    reply({id: sender.id, ...current, stale, persisted, frames, toTab,
       files: entries.filter(s => s.id === id).map(entry => entry.js),
       policy: {incognito, file, rejected, snapshot: same.id === win.id &&
         same.type === 'normal' && !('tabs' in same)}});

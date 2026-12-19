@@ -10,14 +10,14 @@ const assert = require('node:assert/strict');
 const source = fs.readFileSync(path.join(__dirname,
     '../loader/lsposed/src/main/assets/engine/content-transport.js'), 'utf8');
 
-function isolated(id) {
+function isolated(id, tabPorts = false) {
   const listeners = {};
   const world = vm.createContext({
     addEventListener(type, fn) { listeners[type] = fn; },
   });
   vm.runInContext('self = top = globalThis', world);
   const bind = vm.runInContext(source, world);
-  assert.equal(bind(id, 'chrome-extension://' + id + '/', 'testEndpoint'), true);
+  assert.equal(bind(id, 'chrome-extension://' + id + '/', 'testEndpoint', tabPorts), true);
   assert.throws(() => bind(id, '', 'second'), /Invalid content world/);
   return {world, runtime: world.chrome.runtime, close: listeners.pagehide,
           tick: events => JSON.parse(JSON.stringify(world.testEndpoint(events || [])))};
@@ -27,6 +27,38 @@ async function test() {
   const a = isolated('a'), b = isolated('b');
   assert.equal(a.runtime.id, 'a');
   assert.equal(b.runtime.id, 'b');
+  assert.equal(a.runtime.onConnect, undefined);
+  const tab = isolated('c', true);
+  const sender = {id: 'c', origin: 'chrome-extension://c', url: 'chrome-extension://c/w.js'};
+  const incoming = {op: 'incoming', id: 'R1', data: 'dialog', sender};
+  assert.throws(() => b.tick([incoming]), /Invalid tab sender/);
+  for (const bad of [undefined, {...sender, id: 'a'}, {...sender, origin: 'null'},
+                     {...sender, url: 'chrome-extension://ca/w.js'}]) {
+    assert.throws(() => tab.tick([{...incoming, sender: bad}]), /Invalid tab sender/);
+  }
+  assert.throws(() => tab.tick([{...incoming, id: 's1'}]), /Invalid tab sender/);
+  assert.equal(tab.tick([incoming])[0].op, 'unhandled');
+  let remote, disconnected = 0;
+  tab.runtime.onConnect.addListener(() => { throw new Error('listener failure'); });
+  tab.runtime.onConnect.addListener(p => {
+    remote = p;
+    p.onMessage.addListener(n => p.postMessage(n + 1));
+    p.onDisconnect.addListener(() => { disconnected++; });
+  });
+  assert.deepEqual(tab.tick([incoming, {op: 'message', id: 'R1', data: '5'}]),
+                   [{op: 'post', id: 'R1', data: '6'}]);
+  assert.equal(remote.name, 'dialog');
+  assert.equal(remote.sender.url, sender.url);
+  assert.throws(() => tab.tick([incoming]), /Invalid tab sender/);
+  const end = {op: 'disconnect', id: 'R1', data: ''};
+  tab.tick([end, end]);
+  assert.equal(disconnected, 1);
+  assert.throws(() => remote.postMessage(1), /disconnected/);
+  tab.runtime.onMessage.addListener((_, from, reply) => reply(from.url));
+  assert.equal(tab.tick([{op: 'request', id: 'R2', data: '0', sender}])[0].data,
+               JSON.stringify(sender.url));
+  tab.close();
+  assert.equal(tab.tick([incoming]), null);
   const sub = {self: {}, top: {}};
   assert.throws(() => vm.runInNewContext(source, sub)('x', '', 'y'), /Invalid/);
   assert.throws(() => a.runtime.sendMessage('b', {hello: 1}), /same-extension/);

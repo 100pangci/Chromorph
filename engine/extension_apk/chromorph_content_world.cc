@@ -179,6 +179,7 @@ struct World {
   MessageService::RemoteFrame source;
   ExecutionWorld target = ExecutionWorld::kIsolated;
   bool staged = false;
+  bool tab_ports = false;
   std::vector<File> files;
   ContentScriptSchedule schedule;
   bool loaded = false;
@@ -205,7 +206,8 @@ struct World {
     });
   }
 
-  void Queue(const std::string& op, const std::string& id, std::string data) {
+  void Queue(const std::string& op, const std::string& id, std::string data,
+             const base::DictValue* sender = nullptr) {
     if (events.size() >= 32 || data.size() > kMessageBudget) {
       failed = true;
       return;
@@ -214,6 +216,9 @@ struct World {
     event.Set("op", op);
     event.Set("id", id);
     event.Set("data", std::move(data));
+    if (sender) {
+      event.Set("sender", sender->Clone());
+    }
     events.Append(std::move(event));
   }
 };
@@ -235,6 +240,38 @@ class HostPort final : public MessagePort {
     return world_ && !world_->failed && world_->channels.contains(key_);
   }
 
+  // OpenChannelToTabImpl derives these values from the actual initiating
+  // extension frame or worker. Never take a sender from the content wire.
+  void DispatchOnConnect(
+      ChannelType type, const std::string& name,
+      std::optional<base::DictValue> source_tab,
+      const ExtensionApiFrameIdMap::FrameData&,
+      int, int, const extensions::MessagingEndpoint& endpoint,
+      const std::string& target, const GURL& source_url,
+      std::optional<url::Origin> origin,
+      const std::set<base::UnguessableToken>&) override {
+    if (!IsValidPort() || !world_->tab_ports) {
+      return;
+    }
+    const auto& channel = world_->channels.at(key_);
+    if (!channel.inbound || source_tab || sender_ || name.size() > 512 ||
+        type != (channel.persistent ? ChannelType::kConnect : ChannelType::kSendMessage) ||
+        endpoint.type != extensions::MessagingEndpoint::Type::kExtension ||
+        endpoint.extension_id != target || target != world_->extension->id() ||
+        !origin || *origin != world_->extension->origin() ||
+        !source_url.is_valid() || !origin->IsSameOriginWith(source_url)) {
+      world_->failed = true;
+      return;
+    }
+    sender_.emplace();
+    sender_->Set("id", target);
+    sender_->Set("url", source_url.spec());
+    sender_->Set("origin", origin->Serialize());
+    if (channel.persistent) {
+      world_->Queue("incoming", key_, name, &*sender_);
+    }
+  }
+
   void DispatchOnMessage(Message message) override {
     if (!IsValidPort()) {
       return;
@@ -244,9 +281,13 @@ class HostPort final : public MessagePort {
       return;
     }
     const auto& channel = world_->channels.at(key_);
-    world_->Queue(channel.inbound ? "request" :
-                  (channel.persistent ? "message" : "answer"),
-                  key_, message.data());
+    if (channel.inbound && world_->tab_ports && !sender_) {
+      world_->failed = true;
+      return;
+    }
+    world_->Queue(channel.persistent ? "message" :
+                  (channel.inbound ? "request" : "answer"),
+                  key_, message.data(), sender_ && !channel.persistent ? &*sender_ : nullptr);
   }
 
   void DispatchOnDisconnect(const std::string& error) override {
@@ -260,6 +301,7 @@ class HostPort final : public MessagePort {
  private:
   const base::WeakPtr<World> world_;
   const std::string key_;
+  std::optional<base::DictValue> sender_;
 };
 
 void Drop(content::BrowserContext* context, const std::string& key) {
@@ -333,7 +375,7 @@ void DidLoad(base::WeakPtr<World> world, std::vector<std::string> contents,
 
 base::DictValue Prepare(content::BrowserContext* context,
                         const std::string& peer, const base::DictValue& tab,
-                        bool staged) {
+                        bool staged, bool tab_ports) {
   const auto doc = ExtensionApiFrameIdMap::DocumentIdFromString(
       String(tab, "documentId"));
   const int tab_id = tab.FindInt("id").value_or(-1);
@@ -380,6 +422,7 @@ base::DictValue Prepare(content::BrowserContext* context,
       world->peer = peer;
       world->url = url;
       world->staged = staged;
+      world->tab_ports = staged && tab_ports && target == ExecutionWorld::kIsolated;
       world->target = target;
       world->files = std::move(selected);
       world->schedule = std::move(schedule);
@@ -407,6 +450,9 @@ base::DictValue Prepare(content::BrowserContext* context,
       item.Set("root", extension->url().spec());
       if (staged) {
         item.Set("world", target == ExecutionWorld::kMain ? "MAIN" : "ISOLATED");
+        if (world->tab_ports) {
+          item.Set("tabPorts", true);
+        }
         base::ListValue stages;
         for (int stage : world->schedule.stages()) {
           stages.Append(stage);
@@ -460,12 +506,15 @@ bool Handle(content::BrowserContext* context, World& world, const base::DictValu
     return true;  // The other end already closed or timed out.
   }
   const auto channel = it->second;
-  if (op == "close" || (op == "reply" && channel.inbound)) {
+  const bool unhandled = op == "unhandled" && channel.inbound && world.tab_ports;
+  if (op == "close" || unhandled ||
+      (op == "reply" && channel.inbound && !channel.persistent)) {
     world.channels.erase(it);
     if (op == "reply") {
       service->PostMessage(channel.port, Message(std::move(data), false));
     }
-    service->CloseChannel(channel.port, std::string());
+    service->CloseChannel(channel.port, unhandled
+        ? "Could not establish connection. Receiving end does not exist." : "");
     return true;
   }
   if (op == "post" && channel.persistent) {
@@ -489,7 +538,9 @@ base::DictValue ExchangeContent(content::BrowserContext* context,
     if (staged && request.FindInt("scriptProtocol") != 2) {
       return Failure("unsupported script protocol");
     }
-    return tab ? Prepare(context, peer, *tab, staged) : Failure("missing tab");
+    return tab ? Prepare(context, peer, *tab, staged,
+                         request.FindBool("tabPorts").value_or(false))
+               : Failure("missing tab");
   }
   const auto key = String(request, "key");
   auto it = Worlds().find(key);
@@ -611,7 +662,7 @@ std::unique_ptr<MessagePort> HostContentReceiver(
     ChannelType type) {
   if ((frame != ExtensionApiFrameIdMap::kInvalidFrameId &&
        frame != ExtensionApiFrameIdMap::kTopFrameId) ||
-      type != ChannelType::kSendMessage) {
+      (type != ChannelType::kSendMessage && type != ChannelType::kConnect)) {
     return nullptr;
   }
   World* match = nullptr;
@@ -627,11 +678,12 @@ std::unique_ptr<MessagePort> HostContentReceiver(
       match = world.get();
     }
   }
-  if (!match || match->channels.size() >= 32) {
+  const bool persistent = type == ChannelType::kConnect;
+  if (!match || (persistent && !match->tab_ports) || match->channels.size() >= 32) {
     return nullptr;
   }
   const auto id = Token();
-  match->channels.emplace(id, Channel{port, true, false,
+  match->channels.emplace(id, Channel{port, true, persistent,
                                        base::TimeTicks::Now() + kReplyTimeout});
   return std::make_unique<HostPort>(MessageService::Get(context), port, *match, id);
 }
