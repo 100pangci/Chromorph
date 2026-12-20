@@ -100,7 +100,13 @@ def match_live(rows, report):
     named_frame_methods = (
         scan['both_named_main_frame_getters'] is True
         and scan['named_global_frame_id_getter'] is True)
-    generic_frame_methods = scan.get('generic_frame_lookup_supported') is True
+    # A static shape pair is not enough for a complete device observation.
+    # Future acceptance reports may opt into the fallback only after the
+    # running host returned a unique main frame and a matching reverse-ID
+    # lookup.  Older reports contain no such proof and stay on the named path.
+    generic_frame_methods = (
+        scan.get('generic_frame_lookup_supported') is True
+        and report.get('frame_lookup_mode') == 'shape-paired-and-runtime-verified')
     if (not named_frame_methods and not generic_frame_methods) or \
             scan['rfh_execute_string_callback'] != 1:
         raise ValueError('missing uniquely verified frame methods for the measured document path')
