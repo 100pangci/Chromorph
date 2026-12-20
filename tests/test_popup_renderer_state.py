@@ -101,7 +101,7 @@ class PopupRendererStateTests(unittest.TestCase):
             "popup-renderer-evidence",
             "CEM extension popup renderer verified:",
             "renderer_match.group(1) == expected_origin",
-            "renderer_match.group(2) == expected_origin",
+            "site_origin == expected_origin",
         ):
             with self.subTest(token=token):
                 self.assertIn(token, self.acceptance)

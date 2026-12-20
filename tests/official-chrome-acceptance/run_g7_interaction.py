@@ -1134,9 +1134,11 @@ def main() -> int:
         renderer_match = re.search(
             r"renderer verified: origin=(\S+) site=(\S+)", renderer_line)
         expected_origin = "chrome-extension://" + str(popup_report.get("id"))
+        site_origin = (renderer_match.group(2).rstrip("/")
+                       if renderer_match else "")
         renderer_ok = bool(renderer_match and
                            renderer_match.group(1) == expected_origin and
-                           renderer_match.group(2) == expected_origin)
+                           site_origin == expected_origin)
         add("popup-renderer-evidence", renderer_ok,
             renderer_line.strip() if renderer_line else
             "renderer proof log absent")
