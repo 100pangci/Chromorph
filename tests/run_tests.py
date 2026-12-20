@@ -112,6 +112,7 @@ TESTS = [
     ("tests/test_phase9_timing.py", [], None),
     ("tests/test_start_order.py", [], None),
     ("tests/test_host_scheme.py", [], None),
+    ("tests/test_popup_renderer_state.py", [], None),
     ("tests/test_host_upgrade.py", [], None),
     ("tools/analysis/host_artifacts.py", [], None),
     ("tests/test_runtime_footprint.py", [], None),

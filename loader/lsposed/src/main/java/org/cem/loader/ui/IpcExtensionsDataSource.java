@@ -935,6 +935,9 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
             public void run() {
                 boolean loaded = false;
                 boolean closed = false;
+                boolean rendererVerified = false;
+                String rendererOrigin = "";
+                String rendererSiteUrl = "";
                 int width = 25;
                 int height = 25;
                 String error = null;
@@ -953,6 +956,16 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                         } else {
                             loaded = Boolean.TRUE.equals(response.get("loaded"));
                             closed = Boolean.TRUE.equals(response.get("closed"));
+                            rendererVerified = Boolean.TRUE.equals(
+                                    response.get("renderer_verified"));
+                            Object rawOrigin = response.get("renderer_origin");
+                            if (rawOrigin instanceof String) {
+                                rendererOrigin = (String) rawOrigin;
+                            }
+                            Object rawSiteUrl = response.get("renderer_site_url");
+                            if (rawSiteUrl instanceof String) {
+                                rendererSiteUrl = (String) rawSiteUrl;
+                            }
                             width = intValue(response.get("width"), width);
                             height = intValue(response.get("height"), height);
                         }
@@ -963,6 +976,9 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                 }
                 final boolean loadedResult = loaded;
                 final boolean closedResult = closed;
+                final boolean rendererVerifiedResult = rendererVerified;
+                final String rendererOriginResult = rendererOrigin;
+                final String rendererSiteUrlResult = rendererSiteUrl;
                 final int widthResult = width;
                 final int heightResult = height;
                 final String failure = error;
@@ -971,11 +987,14 @@ public final class IpcExtensionsDataSource implements ExtensionsDataSource {
                     public void run() {
                         if (delivered.compareAndSet(false, true)) {
                             if (peer != HostAttachment.peer()) {
-                                callback.onResult(false, true, 0, 0, "engine session retired");
+                                callback.onResult(false, true, 0, 0, false, "", "",
+                                        "engine session retired");
                                 return;
                             }
                             callback.onResult(loadedResult, closedResult,
-                                    widthResult, heightResult, failure);
+                                    widthResult, heightResult, rendererVerifiedResult,
+                                    rendererOriginResult, rendererSiteUrlResult,
+                                    failure);
                         }
                     }
                 });

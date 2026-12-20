@@ -36,6 +36,21 @@ class WindowAndroid;
 
 namespace chromorph {
 
+// Evidence captured from the live primary RenderFrameHost.  The values are
+// deliberately limited to structured state that the authenticated host can
+// use for acceptance and diagnostics.  No native pointer, object address or
+// OS process handle crosses the runtime boundary.
+struct PopupRendererEvidence {
+  bool is_extension_view = false;
+  bool renderer_live = false;
+  bool browser_context_matches = false;
+  bool process_map_member = false;
+  bool same_origin = false;
+  bool verified = false;
+  std::string committed_origin;
+  std::string site_url;
+};
+
 // The real extension action popup inside the extension runtime.
 //
 // This is the runtime half of the ported upstream ExtensionActionPopup: the
@@ -112,6 +127,9 @@ class ChromorphPopup : public content::WebContentsObserver,
   const GURL& url() const { return url_; }
   bool loaded() const { return loaded_; }
   bool closed() const { return closed_; }
+  const PopupRendererEvidence& renderer_evidence() const {
+    return renderer_evidence_;
+  }
   // Preferred content size in DIPs; updated by the renderer's auto-resize.
   const gfx::Size& preferred_size() const { return preferred_size_; }
 
@@ -159,6 +177,8 @@ class ChromorphPopup : public content::WebContentsObserver,
   void UpdateLayerTreeHost() override;
 
  private:
+  void RefreshRendererEvidence(content::RenderFrameHost* render_frame_host,
+                               const GURL& validated_url);
   void SetUpAutoResize(content::RenderFrameHost* render_frame_host);
   void ApplySize(const gfx::Size& size_px);
 
@@ -181,6 +201,7 @@ class ChromorphPopup : public content::WebContentsObserver,
   bool loaded_ = false;
   bool closed_ = false;
   bool auto_resize_configured_ = false;
+  PopupRendererEvidence renderer_evidence_;
   // Set by WebContentsDestroyed when something other than this class's
   // destructor destroyed the WebContents; the owning pointer is not cleared
   // from inside WebContentsImpl's destructor.

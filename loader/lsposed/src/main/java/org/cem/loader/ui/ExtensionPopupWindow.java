@@ -309,7 +309,9 @@ final class ExtensionPopupWindow implements PopupWindow.OnDismissListener,
         mSource.popupState(popup.popupId, new ExtensionsDataSource.PopupStateCallback() {
             @Override
             public void onResult(boolean loaded, boolean closed, int widthDip,
-                                 int heightDip, String error) {
+                                 int heightDip, boolean rendererVerified,
+                                 String rendererOrigin, String rendererSiteUrl,
+                                 String error) {
                 if (mClosed) {
                     return;
                 }
@@ -330,6 +332,20 @@ final class ExtensionPopupWindow implements PopupWindow.OnDismissListener,
                     applyPreferredSize();
                 }
                 if (loaded) {
+                    // A loaded flag alone is insufficient.  The runtime must
+                    // have completed its live RenderFrameHost, origin and
+                    // ProcessMap proof before the host presents a surface.
+                    // This remains a fail-closed check when an older runtime
+                    // omits the structured evidence fields.
+                    if (!rendererVerified) {
+                        Log.w(TAG, "CEM extension popup renderer proof unavailable"
+                                + ": origin=" + rendererOrigin
+                                + " site=" + rendererSiteUrl);
+                        close();
+                        return;
+                    }
+                    Log.i(TAG, "CEM extension popup renderer verified: origin="
+                            + rendererOrigin + " site=" + rendererSiteUrl);
                     showWhenLoaded();
                 } else if (SystemClock.uptimeMillis() - mOpenedAtMs > LOAD_TIMEOUT_MS) {
                     Log.w(TAG, "CEM extension popup did not load within "

@@ -151,7 +151,8 @@ public interface ExtensionsDataSource {
     /** One popup state poll, delivered on the main thread. */
     interface PopupStateCallback {
         void onResult(boolean loaded, boolean closed, int widthDip, int heightDip,
-                      String error);
+                      boolean rendererVerified, @NonNull String rendererOrigin,
+                      @NonNull String rendererSiteUrl, String error);
     }
 
     /**

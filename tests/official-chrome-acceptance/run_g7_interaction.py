@@ -1124,6 +1124,25 @@ def main() -> int:
         if not popup_shown:
             raise cd.ProbeError("extension popup did not open")
 
+        # The popup window only presents after the authenticated popupState
+        # response carries the runtime's live RenderFrameHost proof.  Require
+        # the structured origin/site values in the host log so this device
+        # check cannot pass on a surface-only or URL-only placeholder.
+        renderer_line = next(
+            (line for line in log_text(serial)[before_len:].splitlines()
+             if "CEM extension popup renderer verified:" in line), "")
+        renderer_match = re.search(
+            r"renderer verified: origin=(\S+) site=(\S+)", renderer_line)
+        expected_origin = "chrome-extension://" + str(popup_report.get("id"))
+        renderer_ok = bool(renderer_match and
+                           renderer_match.group(1) == expected_origin and
+                           renderer_match.group(2) == expected_origin)
+        add("popup-renderer-evidence", renderer_ok,
+            renderer_line.strip() if renderer_line else
+            "renderer proof log absent")
+        if not renderer_ok:
+            raise cd.ProbeError("popup renderer evidence was not verified")
+
         shown_text = log_text(serial)[before_len:]
         shown_line = next((line for line in shown_text.splitlines()
                            if "CEM extension popup shown" in line), "")

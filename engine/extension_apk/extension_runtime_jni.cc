@@ -3257,6 +3257,19 @@ std::string JNI_ExtensionRuntimeService_NativePopupState(
   dict.Set("url", popup->url().spec());
   dict.Set("loaded", popup->loaded());
   dict.Set("closed", popup->closed());
+  // This is structured evidence from the live runtime WebContents.  It is
+  // returned through the existing authenticated IPC operation and contains no
+  // native pointer, address, or process handle.  The host uses it to
+  // distinguish a real extension renderer from a surface-only placeholder.
+  const auto& renderer = popup->renderer_evidence();
+  dict.Set("renderer_is_extension_view", renderer.is_extension_view);
+  dict.Set("renderer_live", renderer.renderer_live);
+  dict.Set("renderer_context_matches", renderer.browser_context_matches);
+  dict.Set("renderer_process_map_member", renderer.process_map_member);
+  dict.Set("renderer_same_origin", renderer.same_origin);
+  dict.Set("renderer_verified", renderer.verified);
+  dict.Set("renderer_origin", renderer.committed_origin);
+  dict.Set("renderer_site_url", renderer.site_url);
   // The page's own document title is the source of truth for the host tab's
   // title; the loader pushes it into the TabImpl native-page navigation entry.
   std::string title;

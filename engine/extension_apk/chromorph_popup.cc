@@ -17,6 +17,8 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/security_principal.h"
+#include "content/public/browser/site_instance.h"
 #include "engine/extension_apk/extension_runtime_jni_headers/ExtensionRuntimeService_jni.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/process_map.h"
@@ -280,20 +282,28 @@ void ChromorphPopup::DidFinishLoad(content::RenderFrameHost* render_frame_host,
       render_frame_host != web_contents_->GetPrimaryMainFrame()) {
     return;
   }
+  RefreshRendererEvidence(render_frame_host, validated_url);
   if (extensions::GetViewType(render_frame_host) ==
       extensions::mojom::ViewType::kExtensionPopup) {
+    // Keep the principal checks explicit at the load boundary as well as in
+    // the structured evidence helper.  This is the fail-closed guard that
+    // prevents a state poll from ever turning an unverified surface into a
+    // usable popup.
     auto* process = render_frame_host->GetProcess();
     auto* registry = extensions::ExtensionRegistry::Get(context_);
     auto* processes = extensions::ProcessMap::Get(context_);
-    const auto* extension = registry ?
-        registry->enabled_extensions().GetByID(extension_id_) : nullptr;
+    const auto* extension = registry
+                                ? registry->enabled_extensions().GetByID(
+                                      extension_id_)
+                                : nullptr;
     if (!extension || !processes || !render_frame_host->IsRenderFrameLive() ||
         !process || process->GetBrowserContext() != context_ ||
         !process->GetProcess().IsValid() ||
         process->GetProcess().Pid() == base::GetCurrentProcId() ||
         !processes->Contains(extension_id_, process->GetID()) ||
         render_frame_host->GetLastCommittedOrigin() != extension->origin() ||
-        !extension->origin().IsSameOriginWith(validated_url)) {
+        !extension->origin().IsSameOriginWith(validated_url) ||
+        !renderer_evidence_.verified) {
       loaded_ = false;
       LOG(WARNING) << "Chromorph popup principal unavailable";
       return;
@@ -301,6 +311,57 @@ void ChromorphPopup::DidFinishLoad(content::RenderFrameHost* render_frame_host,
     LOG(INFO) << "Chromorph popup primary origin and renderer verified";
   }
   loaded_ = true;
+}
+
+void ChromorphPopup::RefreshRendererEvidence(
+    content::RenderFrameHost* render_frame_host,
+    const GURL& validated_url) {
+  renderer_evidence_ = PopupRendererEvidence();
+  if (!render_frame_host || !web_contents_ ||
+      render_frame_host != web_contents_->GetPrimaryMainFrame()) {
+    return;
+  }
+
+  renderer_evidence_.is_extension_view =
+      extensions::GetViewType(render_frame_host) ==
+      extensions::mojom::ViewType::kExtensionPopup;
+  renderer_evidence_.renderer_live = render_frame_host->IsRenderFrameLive();
+  renderer_evidence_.committed_origin =
+      render_frame_host->GetLastCommittedOrigin().Serialize();
+  if (content::SiteInstance* site_instance =
+          render_frame_host->GetSiteInstance()) {
+    // `GetDeprecatedSiteURL()` is the public M159 SiteInstance principal
+    // identity.  The committed origin above remains the authoritative page
+    // check because a SiteInstance can host more than one site on Android.
+    renderer_evidence_.site_url =
+        site_instance->GetSecurityPrincipal().GetDeprecatedSiteURL().spec();
+  }
+
+  content::RenderProcessHost* process = render_frame_host->GetProcess();
+  renderer_evidence_.browser_context_matches =
+      process && process->GetBrowserContext() == context_;
+
+  extensions::ExtensionRegistry* registry =
+      extensions::ExtensionRegistry::Get(context_);
+  extensions::ProcessMap* processes = extensions::ProcessMap::Get(context_);
+  const extensions::Extension* extension =
+      registry ? registry->enabled_extensions().GetByID(extension_id_)
+               : nullptr;
+  if (process && processes && extension) {
+    renderer_evidence_.process_map_member =
+        processes->Contains(extension_id_, process->GetID());
+    renderer_evidence_.same_origin =
+        render_frame_host->GetLastCommittedOrigin() == extension->origin();
+    renderer_evidence_.verified =
+        renderer_evidence_.is_extension_view &&
+        renderer_evidence_.renderer_live &&
+        renderer_evidence_.browser_context_matches &&
+        process->GetProcess().IsValid() &&
+        process->GetProcess().Pid() != base::GetCurrentProcId() &&
+        renderer_evidence_.process_map_member &&
+        renderer_evidence_.same_origin &&
+        extension->origin().IsSameOriginWith(validated_url);
+  }
 }
 
 void ChromorphPopup::DidFinishNavigation(
@@ -324,6 +385,13 @@ void ChromorphPopup::DidFinishNavigation(
       !navigation_handle->HasCommitted() ||
       navigation_handle->IsErrorPage() || navigation_handle->IsDownload()) {
     return;
+  }
+  // A new document invalidates the previous renderer proof.  DidFinishLoad
+  // refreshes it from the newly committed primary frame before marking the
+  // popup loaded again.
+  if (!navigation_handle->IsSameDocument()) {
+    loaded_ = false;
+    renderer_evidence_ = PopupRendererEvidence();
   }
   // The committed entry is the identity the host maps to. Read it back and
   // require it to describe the URL this handle actually committed; if the
