@@ -15,7 +15,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -50,6 +52,29 @@ public final class HostArtifactScanTest {
         return owners == 1 ? matches : -1;
     }
 
+    /** Count shape-only frame identity accessor/reverse-lookup pairs. */
+    private static int frameIdentityPairs(List<HostDex> dexes, String frame,
+                                          String contents, String frameReturn) {
+        Set<String> idTypes = new HashSet<>();
+        for (HostDex dex : dexes) {
+            for (String[] method : dex.declaredMethods(frame)) {
+                int flags = Integer.parseInt(method[2]);
+                String descriptor = method[1];
+                if (!java.lang.reflect.Modifier.isStatic(flags)
+                        && !java.lang.reflect.Modifier.isAbstract(flags)
+                        && descriptor.startsWith("()L")) {
+                    idTypes.add(descriptor.substring(2));
+                }
+            }
+        }
+        int pairs = 0;
+        for (String idType : idTypes) {
+            String lookup = "(" + idType + ")" + frameReturn;
+            if (instances(dexes, contents, null, lookup) == 1) pairs++;
+        }
+        return pairs;
+    }
+
     private static void scan(String[] args) throws IOException {
         if (!"--scan".equals(args[0]) || args.length < 3) {
             throw new IllegalArgumentException("usage: --scan <process-abi> <apk> ...");
@@ -70,9 +95,20 @@ public final class HostArtifactScanTest {
         int accessors = instances(dexes, CALLER, "getNativePointer", "()J");
         boolean namedMain = instances(dexes, CALLER, "getMainFrame", null) == 1
                 && instances(dexes, frame, "getMainFrame", null) == 1;
+        int frameReturnShapes = instances(dexes, frame, null,
+                "()Lorg/chromium/content_public/browser/RenderFrameHost;");
+        int contentsReturnShapes = instances(dexes, CALLER, null,
+                "()Lorg/chromium/content_public/browser/RenderFrameHost;");
+        int identityPairs = frameIdentityPairs(dexes, frame, CALLER,
+                "Lorg/chromium/content_public/browser/RenderFrameHost;");
         System.out.println("{\"native_build_id\":" + (id == null ? "null" : "\"" + id + "\"")
                 + ",\"unique_pointer_accessor\":" + (accessors == 1)
                 + ",\"both_named_main_frame_getters\":" + namedMain
+                + ",\"rfh_frame_return_shapes\":" + frameReturnShapes
+                + ",\"webcontents_frame_return_shapes\":" + contentsReturnShapes
+                + ",\"generic_frame_identity_pairs\":" + identityPairs
+                + ",\"generic_frame_lookup_supported\":"
+                + (frameReturnShapes == 1 && contentsReturnShapes >= 1 && identityPairs == 1)
                 + ",\"named_global_frame_id_getter\":"
                 + (instances(dexes, frame, "getGlobalRenderFrameHostId", null) == 1)
                 + ",\"rfh_string_callback_shapes\":"

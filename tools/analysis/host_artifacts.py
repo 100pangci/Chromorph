@@ -93,12 +93,17 @@ def match_live(rows, report):
     if (scan['unique_pointer_accessor'] is not True or any(
             scan[name] != 'UNIQUE' for name in ('webcontents.isIncognito', 'webcontents.isDestroyed'))):
         raise ValueError('offline ABI discovery did not confirm the live probes')
-    # These are necessary conditions for the current HostFrameQuery. In
-    # particular, a same-shaped method with a different name is insufficient.
-    if (scan['both_named_main_frame_getters'] is not True or
-            scan['named_global_frame_id_getter'] is not True or
-            scan['rfh_execute_string_callback'] != 1):
-        raise ValueError('missing named frame methods for the measured document path')
+    # A pinned name is preferred, but R8-renamed releases can be resolved from
+    # a unique frame-return shape paired with the reverse global-ID lookup.
+    # HostFrameQuery validates that pair again on live objects, so a static
+    # shape alone never authorizes a candidate.
+    named_frame_methods = (
+        scan['both_named_main_frame_getters'] is True
+        and scan['named_global_frame_id_getter'] is True)
+    generic_frame_methods = scan.get('generic_frame_lookup_supported') is True
+    if (not named_frame_methods and not generic_frame_methods) or \
+            scan['rfh_execute_string_callback'] != 1:
+        raise ValueError('missing uniquely verified frame methods for the measured document path')
     cycles = report.get('cycles', [report['recovery']])
     if not cycles or cycles[-1] != report['recovery']:
         raise ValueError('missing or inconsistent last recovery')

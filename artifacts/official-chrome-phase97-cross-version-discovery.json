@@ -1,0 +1,70 @@
+{
+  "abi": "arm64-v8a",
+  "builds": [
+    {
+      "apk_sha256": {
+        "base.apk": "39bf46441c5b4d079386459cb49d2c8cce76db680c9607254cd1626ec63222e0",
+        "split_chrome.apk": "8cceaa0faf3beee55bb1dc270b55a88e02935030d27c86e165e832e375727a0f",
+        "split_config.en.apk": "2b12739428caf244ca1c75ecbe8bf5e688368386cd9b39067ab2362b783bdca7",
+        "split_on_demand.apk": "ae94cd99f31168dbb67d9c57471ba14eb5d390508ba57f5768c18d5ede18870f"
+      },
+      "discovery": {
+        "both_named_main_frame_getters": false,
+        "dex_count": 3,
+        "frame_lookup_mode": "shape-paired-and-runtime-verified",
+        "generic_frame_identity_pairs": 1,
+        "generic_frame_lookup_supported": true,
+        "named_global_frame_id_getter": false,
+        "native_build_id": "0466a44bcf743a82578b9d598b29d056158f3633",
+        "rfh_execute_string_callback": 0,
+        "rfh_execute_string_int_callback": 0,
+        "rfh_frame_return_shapes": 1,
+        "rfh_origin_return_shapes": 1,
+        "rfh_string_callback_shapes": 1,
+        "runtime_identity_validation": "required for every candidate; shape evidence never selects a frame",
+        "unique_pointer_accessor": true,
+        "webcontents.isDestroyed": "UNIQUE",
+        "webcontents.isIncognito": "UNIQUE",
+        "webcontents_frame_return_shapes": 2
+      },
+      "package": "com.android.chrome",
+      "process_abi": "arm64-v8a",
+      "signer_sha256": "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83",
+      "version": "157.0.8103.78",
+      "version_code": 810307804
+    },
+    {
+      "apk_sha256": {
+        "base.apk": "a94edd7f86369b498f37adcd90d73f53e0b56d4e9aec33793b167f8f582afab3",
+        "split_chrome.apk": "ecc72a82c4e1516ed77325e77432d23c1ac9dea368bb31e3bff6e69c16b336a7",
+        "split_on_demand.apk": "28415b35a2da7cdcdca9a9b62fe09ed73e00dbcbe82593afad8da18cb5d2d5d4"
+      },
+      "discovery": {
+        "both_named_main_frame_getters": true,
+        "dex_count": 3,
+        "frame_lookup_mode": "named-and-runtime-verified",
+        "generic_frame_identity_pairs": 1,
+        "generic_frame_lookup_supported": true,
+        "named_global_frame_id_getter": true,
+        "native_build_id": "12bc2fc5eb8176410e9dff1799a0dc9304705c30",
+        "rfh_execute_string_callback": 1,
+        "rfh_execute_string_int_callback": 0,
+        "rfh_frame_return_shapes": 1,
+        "rfh_origin_return_shapes": 1,
+        "rfh_string_callback_shapes": 1,
+        "runtime_identity_validation": "required for every candidate; shape evidence never selects a frame",
+        "unique_pointer_accessor": true,
+        "webcontents.isDestroyed": "UNIQUE",
+        "webcontents.isIncognito": "UNIQUE",
+        "webcontents_frame_return_shapes": 2
+      },
+      "package": "com.android.chrome",
+      "process_abi": "arm64-v8a",
+      "signer_sha256": "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83",
+      "version": "158.0.8127.107",
+      "version_code": 812710704
+    }
+  ],
+  "schema": "chromorph.phase97.cross-version-frame-discovery/1",
+  "scope": "offline signed Chrome split APK discovery; no live frame claim"
+}
