@@ -35,6 +35,15 @@ class ChromorphContentRendererClient : public content::ContentRendererClient {
   // content::ContentRendererClient:
   void RenderThreadStarted() override;
   void RenderFrameCreated(content::RenderFrame* render_frame) override;
+  // Forward Blink's document lifecycle notifications into the upstream
+  // ExtensionsRendererClient. This is the renderer-side entry point used by
+  // ChromeContentRendererClient for native document_start/document_end/idle
+  // content scripts. Keeping the forwarding here lets the standalone runtime
+  // use the same ExtensionFrameHelper and ScriptInjectionManager path without
+  // inventing a browser-side timing signal.
+  void RunScriptsAtDocumentStart(content::RenderFrame* render_frame) override;
+  void RunScriptsAtDocumentEnd(content::RenderFrame* render_frame) override;
+  void RunScriptsAtDocumentIdle(content::RenderFrame* render_frame) override;
   void DidInitializeServiceWorkerContextOnWorkerThread(
       blink::WebServiceWorkerContextProxy* context_proxy,
       const GURL& service_worker_scope,

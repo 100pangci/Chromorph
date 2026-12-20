@@ -4,6 +4,7 @@
 """First-inline ordering and actual response byte boundaries, without a device."""
 import io
 from pathlib import Path
+import re
 import sys
 import unittest
 from unittest.mock import Mock
@@ -121,6 +122,53 @@ class StartOrderTests(unittest.TestCase):
         delivery.send(handler, 'headers')
         self.assertTrue(delivery.timeout.is_set())
         self.assertEqual(PAGE, handler.wfile.getvalue())
+
+
+class StandaloneRendererLifecycleTests(unittest.TestCase):
+    """Keep the standalone extension renderer on Chromium's native path.
+
+    The official Chrome tab renderer is a separate process and is intentionally
+    outside this assertion. These checks protect the runtime renderer seam so
+    its own extension pages continue to receive the same synchronous lifecycle
+    callbacks as Chrome's ContentRendererClient.
+    """
+
+    def test_document_lifecycle_forwarding_matches_m159_api(self):
+        root = Path(__file__).resolve().parents[1]
+        client_header = (root / 'engine' / 'extension_apk'
+                         / 'chromorph_content_renderer_client.h').read_text()
+        client_source = (root / 'engine' / 'extension_apk'
+                         / 'chromorph_content_renderer_client.cc').read_text()
+        upstream_header = (root / 'upstream' / 'chromium' / 'src' / 'content'
+                           / 'public' / 'renderer' / 'content_renderer_client.h').read_text()
+        upstream_source = (root / 'upstream' / 'chromium' / 'src' / 'extensions'
+                           / 'renderer' / 'extensions_renderer_client.cc').read_text()
+        version = (root / 'upstream' / 'chromium' / 'src' / 'chrome' / 'VERSION').read_text()
+        self.assertIn('MAJOR=159', version)
+        for stage in ('Start', 'End', 'Idle'):
+            signature = (f'void RunScriptsAtDocument{stage}('
+                         'content::RenderFrame* render_frame)')
+            self.assertIn(signature + ' override;', client_header)
+            self.assertRegex(
+                client_source,
+                rf'void ChromorphContentRendererClient::RunScriptsAtDocument{stage}'
+                rf'\(\s*content::RenderFrame\* render_frame\) \{{')
+            self.assertIn(f'extensions_renderer_client_->RunScriptsAtDocument{stage}'
+                          '(render_frame);', client_source)
+            self.assertRegex(
+                upstream_header,
+                rf'virtual void RunScriptsAtDocument{stage}'
+                rf'\(RenderFrame\* render_frame\) \{{\}}')
+            self.assertRegex(
+                upstream_source,
+                rf'void ExtensionsRendererClient::RunScriptsAtDocument{stage}'
+                rf'\(\s*content::RenderFrame\* render_frame\)')
+
+        # Forwarding must stay synchronous. A browser round trip or posted task
+        # would be a different timing contract and cannot claim native ordering.
+        start = client_source.index('RunScriptsAtDocumentStart(')
+        end = client_source.index('DidInitializeServiceWorkerContext', start)
+        self.assertNotIn('PostTask', client_source[start:end])
 
 
 if __name__ == '__main__':

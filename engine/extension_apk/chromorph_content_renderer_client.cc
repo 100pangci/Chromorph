@@ -101,6 +101,28 @@ void ChromorphContentRendererClient::RenderFrameCreated(
                                                   frame_registry->registry());
 }
 
+void ChromorphContentRendererClient::RunScriptsAtDocumentStart(
+    content::RenderFrame* render_frame) {
+  // The callback is synchronous on Blink's parser lifecycle. Do not route it
+  // through the browser or a task runner, since that would run after the page
+  // has already started parsing. The upstream dispatcher performs the real
+  // permission, world and document checks.
+  extensions_renderer_client_->RunScriptsAtDocumentStart(render_frame);
+  // `render_frame` may be destroyed by an extension script.
+}
+
+void ChromorphContentRendererClient::RunScriptsAtDocumentEnd(
+    content::RenderFrame* render_frame) {
+  extensions_renderer_client_->RunScriptsAtDocumentEnd(render_frame);
+  // `render_frame` may be destroyed by an extension script.
+}
+
+void ChromorphContentRendererClient::RunScriptsAtDocumentIdle(
+    content::RenderFrame* render_frame) {
+  extensions_renderer_client_->RunScriptsAtDocumentIdle(render_frame);
+  // `render_frame` may be destroyed by an extension script.
+}
+
 void ChromorphContentRendererClient::
     DidInitializeServiceWorkerContextOnWorkerThread(
         blink::WebServiceWorkerContextProxy* context_proxy,

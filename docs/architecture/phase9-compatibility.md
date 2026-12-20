@@ -14,6 +14,8 @@
 
 上游 `ChromeContentRendererClient::RunScriptsAtDocumentStart` 经 `ExtensionFrameHelper`、`ScriptInjectionManager` 和 `ScriptInjection` 在 renderer 内同步执行，随扩展身份选择世界和 CSP。Android 的 `RenderFrameHostImpl::ExecuteJavaScriptInIsolatedWorld` 先检查已提交的帧，再通过 Mojo 发给 `LocalFrameMojoHandler`。接收后的同步执行没有暂停先前的解析。WebView 的 `AwContents.addDocumentStartJavaScript` 需要另一套 renderer 客户端，`JavascriptInjector` 只在 MAIN 绑定 Java 对象。以上路径均未引入。接入仍需可验证的宿主 renderer 回调，在首段脚本前按实际文档和扩展执行上游授权与世界选择。
 
+Phase 9.7 已补齐独立 Runtime 自有扩展页面的 renderer 回调。`ChromorphContentRendererClient` 同步转发 `RunScriptsAtDocumentStart`、`RunScriptsAtDocumentEnd` 和 `RunScriptsAtDocumentIdle` 到上游 `ExtensionsRendererClient`，因此 Runtime 创建的 Popup、管理页及扩展自有标签继续走 `ExtensionFrameHelper`、`ScriptInjectionManager` 和真实执行世界。这条修复只作用于 Runtime 自己创建的扩展 WebContents。它没有挂接官方 Chrome 的普通标签 renderer，也没有改变 `HostTabBridge` 的 CDP 投递路径，不能作为官方 Chrome 网页的原生 `document_start` 证据。后者仍保持未完成并继续要求宿主 renderer 内同步入口。
+
 **重连**　Binder 失败先关闭原 peer。宿主串行退休匹配的会话，清理标签、消息、DNR、页面事件与远端输入。旧页面 ID、回调和排队的 Surface 操作不能跨 peer 使用。可见管理页在原 Chrome NativePage 内重新打开，旧扩展自有页的一次性授权不会复用。连续失败仍有上限，成功附件断开重新计数。旧页面消息桥的授权来自定期更新的快照，过期或多候选拒绝投递。这一检查不证明实时撤权或完整的 `externally_connectable` 语义。
 
 重连再次读取安装集和原生构建身份。构建改变时撤销旧清单和关联提供方，等待新进程重新发现。DEX 声明要求跨拆包唯一，重复类、未知容器格式和原生 ABI 冲突不能成为候选。原生句柄只通过 `WebContentsImpl.getNativePointer()J` 获取，禁止从字段顺序推测。对两个 WebContents 查询还要与 Java 结果核对。
