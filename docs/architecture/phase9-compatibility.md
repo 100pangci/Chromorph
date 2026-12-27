@@ -4,6 +4,8 @@
 
 ### 宿主协议、解析时序与重连
 
+本节使用的 Loader 与先前四原包测试的 Loader 不同，见[制品摘要与各自的验证范围](../COMPATIBILITY.md#两组真机记录的制品对照)。同一版本中的多次恢复各自建立了新会话。一次连接连续失败时，[宿主连接器](../../loader/lsposed/src/main/java/org/cem/loader/engine/HostAttachment.java)把首次连接计入 4 次上限，成功连接后再次断开才重新计数。
+
 [同一双包的证据](../../artifacts/official-chrome-phase97-host.json)中 `common_device_run` 适用于各真机用例。各用例使用独立测试配置，四款原包用例共用一份配置。静态分析与设备操作分开记录。构建沿用开发证书、release Loader 和未开启调试的生产 Runtime，未改发行配置。
 
 **扩展来源**　官方 Chrome 159 普通主帧在默认上下文中对原版 Popup 地址和同 ID 根路径各创建独立的 `Origin`。两组 `URL.origin` 均返回字符串 `null`，`opaque` 为真，同一 ID 的不同路径及不同 ID 均不相同。HTTPS 与 `chrome://version` 正对照有同源关系，未知协议负对照为不透明来源。两次实际导航均为 `net::ERR_ABORTED`，主帧保留，没有新的 loader。这是普通 WebContents 的观测，无法据此推断官方二进制的全部编译选项。

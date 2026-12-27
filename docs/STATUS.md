@@ -1,5 +1,7 @@
 # Chromorph 状态报告
 
+**阅读本页时请区分两组制品。** [四款原包复测](../artifacts/official-chrome-phase9-four-originals-reuse.json)与[宿主重连复测](../artifacts/official-chrome-phase97-host.json)使用同一 Runtime，但 Loader 不同。[制品对照](COMPATIBILITY.md#两组真机记录的制品对照)列出摘要前缀及各自覆盖的场景。下文按阶段保留当时的结果，尚无正式签名双包的发行验收结论。
+
 **Phase 9.7 宿主与恢复**　基于 #14 合并点 `c5fe134`，生产代码 `db28699`。[真机及静态证据](../artifacts/official-chrome-phase97-host.json)绑定 Chrome 159.0.8154.107、Android 17 arm64 及生产双包。单次断连和另一轮连续 5 次断连均保留 Chrome 进程与当前 loader。每次新会话均复核宿主安装集，后续导航拒绝旧文档消息，双向 Port 各往返两次。打开的管理页能用新页面身份继续交互。首次工具栏测试停用后未能稳定定位重新启用控件，独立重跑通过。
 
 **原生复用仍受阻**　官方 Chrome 普通文档把两个原包 Popup 的地址解析成不透明来源，两次导航均中止。保留 Runtime 渲染和原有依赖。两轮共 10 份未等待扩展的文档、6 份重连后文档均由网页首段脚本先执行。仅主动延后的对照提前执行。未完成原生 `document_start`。157、158 仅做签名 APK 离线核对，157 缺失当前帧绑定所需的具名方法。没有对手机执行 Chrome 版本替换。

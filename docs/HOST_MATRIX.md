@@ -1,10 +1,12 @@
 # 官方 Chrome 宿主能力矩阵
 
 **历史实测宿主（2026-12-06 基线）**：`com.android.chrome` **158.0.8127.107**（versionCode 812710704，arm64-v8a，Android 17/SDK 37，实测设备）
-**当前实测宿主（2026-12-17/18 文档整理）**：官方 Google Chrome **159.0.8154.107**，Android 17 / SDK 37 / arm64-v8a；生产栈为 release Loader + `org.chromorph.extension_runtime`。安装与配对见[安装指南](INSTALLATION.md)。
+**Phase 9.7 实测宿主**：官方 Google Chrome **159.0.8154.107**，Android 17 / SDK 37 / arm64-v8a；生产栈为 release Loader + `org.chromorph.extension_runtime`。安装与配对见[安装指南](INSTALLATION.md)。
 **锁定目标**：`159.0.8154.58`（Chromium `dddaafb376caed960222ec039fe068737c3bb2db`）
 
-> **版本差异说明**：本文正文的类/符号/可行性实测数据来自 2026-12-06 的 **158.0.8127.107**，属于历史基线；源码分析基于 159 checkout。当前真机运行 159.0.8154.107，与锁定源码补丁号 159.0.8154.58 不同。实际适配中 `Chrome159StableAdapter` 仅声明同 tag 且 `verified=false`，159.0.8154.107 使用 `GenericChromeAdapter`，能力探测 fail-closed；宿主版本/APK 摘要没有硬门禁。158 的扩展编译开关结论和具体类名/方法名保留情况应结合对应版本证据阅读，不能直接当作 159 二进制事实。
+[Phase 9.7 证据](../artifacts/official-chrome-phase97-host.json)中，157、158 仅供离线对照。Chrome 159 在同一版本内验证了 Runtime 重连，尚未执行保留配置的 Chrome 跨版本升级。下文 158 的设备数据来自更早的构建，不能作为当前双包在 158 上的通过记录。
+
+> **版本差异说明**：本文正文的类/符号/可行性实测数据来自 2026-12-06 的 **158.0.8127.107**，属于历史基线；源码分析基于 159 checkout。当前真机运行 159.0.8154.107，与锁定源码补丁号 159.0.8154.58 不同。实际适配中 `Chrome159StableAdapter` 仅声明同 tag 且 `verified=false`，159.0.8154.107 使用 `GenericChromeAdapter`，能力探测 fail-closed；重连时会复核安装集和原生构建身份。若宿主已变更或信息不完整，原会话无法直接复用，详见[重连和升级边界](architecture/phase9-compatibility.md)。158 的扩展编译开关结论和具体类名/方法名保留情况应结合对应版本证据阅读，不能直接当作 159 二进制事实。
 
 ---
 
