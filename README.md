@@ -8,11 +8,13 @@
 
 **在官方 Chrome for Android 上嫁接 Chromium 扩展系统。**
 
-Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩展框架，而是把上游 Chromium、Thorium 的扩展组件接进宿主进程。上游扩展源码保持完整，本仓库只维护嫁接层。
+Chromorph 由宿主模块（Loader）和独立扩展运行时（Runtime）组成。官方 Chrome 负责普通网页、标签、账户和同步。Runtime 复用 Chromium 扩展组件，负责扩展页面、权限和后台任务。管理页与弹窗在 Chrome 内呈现，目前仍由 Runtime 渲染。
 
 > **研究原型。** 在 Android 17 真机的官方 Chrome 159.0.8154.107 上，生产版已通过扩展菜单直接安装原版 Stylus 2.4.18 和 Dark Reader 4.9.135。在 IANA 公网 HTTPS 页面用原版编辑器保存样式后，字间距和深色主题可独立切换。另用同密钥签名的测试包验证了手动更新、权限增加后的重新授权、停用、启用和移除。暂不支持商店一键安装和自动更新。[真机复验](artifacts/official-chrome-phase86.json) · [操作与兼容性](docs/COMPATIBILITY.md#phase-86-公网双扩展与本地安装)
 >
-> [安装指南](docs/INSTALLATION.md) · [项目状态](docs/STATUS.md) · [兼容性矩阵](docs/COMPATIBILITY.md) · [真机证据](artifacts/official-chrome-g82-159-device.json)
+> **Phase 9.7 进度。** [四款原包复测](artifacts/official-chrome-phase9-four-originals-reuse.json)记录了 Stylus、Dark Reader、Violentmonkey 和 uBlock Origin Lite 的部分功能。随后更换 Loader 的[宿主与恢复测试](artifacts/official-chrome-phase97-host.json)验证了同版 Chrome 中连续 5 次 Runtime 断连恢复。两组均使用开发证书，尚未验证 Chrome 原位升级。
+>
+> [安装指南](docs/INSTALLATION.md) · [项目状态](docs/STATUS.md) · [兼容性矩阵](docs/COMPATIBILITY.md) · [Phase 9 架构与验证边界](docs/architecture/phase9-compatibility.md)
 >
 > `0.9.0-alpha.1` 的[早期增量构建](artifacts/release-0.9.0-alpha.1.json)在恢复扩展时崩溃。修复后，同版本开发签名双包通过[保留数据覆盖复验](artifacts/official-chrome-phase86-in-place-upgrade.json)。请按 APK 摘要区分这两次构建。
 >
@@ -24,7 +26,7 @@ Chromorph 是一个 LSPosed 模块加一套构建工具。它不重新实现扩�
 
 | 结论 | 证据 |
 |---|---|
-| 官方 Chrome 手机版**不含**扩展系统 | GN 闭包 183 个目标中 175 个 `engine_only`；可复用的只有 URL-override shim，扩展 API 与 `ExtensionRegistry` 均不存在，0 个扩展 JNI 入口 |
+| 历史基线中的官方 Chrome 158 手机版未提供完整扩展系统 | GN 闭包 183 个目标中 175 个 `engine_only`；可复用的只有 URL-override shim，扩展 API 与 `ExtensionRegistry` 均不存在，0 个扩展 JNI 入口 |
 | `libchrome.so` 提供 **0 个** C++ 导出 | 动态符号表实测，因此"dlopen 宿主"方案被数据否决 |
 | 经 JNI 面**可以**从原生代码拿到真实宿主对象 | `WebContentsImpl.isIncognito` 普通页 `false`、无痕页 `true`，VM 调用与直接指针调用一致 |
 | switch 号**必须运行时解析，不能写死** | 官方 158：`isIncognito=ZJ#133`、`isDestroyed=ZJ#130`；ChromePublic 159 已无 `isIncognito`、`isDestroyed=ZJ#128`；Titanium 158 `isDestroyed=ZJ#132`。`HostDex` 从安装包字节码读出，测试按构建断言 |
@@ -103,6 +105,7 @@ python tools/sync/gen_provenance.py --check
 - [`docs/HOST_MATRIX.md`](docs/HOST_MATRIX.md) — 宿主能力矩阵（含 158 历史实测与 159 当前基线说明）
 - [`docs/ARTIFACTS.md`](docs/ARTIFACTS.md) — 预构建制品管理、版本等级规则、同版本二进制差实测、验收证据索引
 - [`docs/ENGINE_CAPABILITY_MATRIX.md`](docs/ENGINE_CAPABILITY_MATRIX.md) — M159 逐能力源码分类与运行时验证状态
+- [`docs/architecture/phase9-compatibility.md`](docs/architecture/phase9-compatibility.md) — 宿主版本差异、四款原包、脚本时序和断连恢复
 - [`docs/architecture/phase8-extension-runtime.md`](docs/architecture/phase8-extension-runtime.md) — Phase 8 独立扩展运行时、门禁、错配边界与复现
 - [`docs/architecture/engine-host-graft.md`](docs/architecture/engine-host-graft.md) — Phase 7 历史基线：EngineHost 与官方 Chrome 的边界与分工
 - [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) — 扩展兼容性矩阵与原包复验步骤
@@ -114,8 +117,9 @@ python tools/sync/gen_provenance.py --check
 
 - 扩展系统在官方手机 Chrome 中不存在；生产路线是独立扩展运行时 + 鉴权 IPC（Phase 8；Phase 7 的 EngineHost 方案 B 为历史基线），不是把引擎 `.so` 塞进 Chrome。官方 Chrome 不导出引擎所需的 C++ 符号，独立 .so 接入已被实测否决；
 - 官方 Chrome 上已有扩展工具栏入口、扩展菜单与 action 按钮/badge（G6）；action Popup 与 `chrome://extensions` 由独立运行时渲染真实上游页面，像素与输入经 Surface/事件通道接入 Chrome 标签内容区域（G7，真机通过）；Back 键保持 Chrome 自身行为，不额外劫持。Phase 8.6 已提供扩展菜单内的“安装或更新 CRX 扩展程序”、系统文件选择器、上游权限确认框与本地更新流程；商店一键安装、后台自动检查和批量更新尚未接入；
-- 内容脚本只覆盖普通标签的主文档和静态声明的隔离脚本。执行发生在提交校验之后，不能保证早于网页首段脚本。已测公网 HTTPS 主文档（Stylus）、受控 HTTP 主文档（Dark Reader）和带同进程 `srcdoc` 子框架的页面枚举；Stylus 2.4.18 与 Dark Reader 4.9.135 都只记作**部分兼容**，详见[兼容性矩阵](docs/COMPATIBILITY.md)。尚未验证所有网站、子框架注入、MAIN world、`document_idle`、动态注册、跨扩展外部消息和完整编辑器选项；uBlock Origin Lite、AdGuard、Tampermonkey 和 Bitwarden 尚未完成原包验收；
-- 标签事件中的 `windowId` 仍为 `-1`、`isWindowClosing` 为 `false`（只读标签/窗口查询另行使用 Chrome 的 Android 任务 ID）。页面桥只对新文档注入，已打开页面需要重载。DNR 执行范围目前限定在回环地址，多扩展同时匹配时取首个动作。`0.9.0-alpha.1` 的构建脚本在 staged `ENGINE_BUILD_ID` 追加产品版本，并让 `host.properties` 携带 `runtime_sha256` 供发行静态校验绑定最终运行时 APK；**正式签名双包尚未构建和实测**。运行期 Loader 仍只校验证书、包名、`engine_build_id` 与协议，不读取 APK 摘要，因此安装或更新任一侧 APK 后仍需按[安装指南](docs/INSTALLATION.md)核对配对并 force-stop Chrome；
+- **原包仅部分兼容。** [兼容性矩阵](docs/COMPATIBILITY.md)分别记录了 Stylus 2.4.18 的样式、Dark Reader 4.9.135 的动态主题、Violentmonkey 2.50.0 的编辑器与部分 GM 操作，以及 uBlock Origin Lite 2026.1218.1630 对指定公网 HTTPS 请求的过滤。冷启动时曾有动态主题未生效的情况，原因仍待确认。AdGuard、Tampermonkey 和 Bitwarden 尚未完成原包验收。
+- **脚本时序仍有限制。** 跨进程子框架、动态注册和单目标执行已有签名测试扩展的限定结果。未等待扩展的页面仍由网页首段脚本先执行，不能保证原生 `document_start`。这些用例的通过范围不能直接推广到所有网站和第三方扩展。
+- 标签事件中的 `windowId` 仍为 `-1`、`isWindowClosing` 为 `false`（只读标签/窗口查询另行使用 Chrome 的 Android 任务 ID）。页面桥只对新文档注入，已打开页面需要重载。DNR 的回环测试与公网测试覆盖范围不同。公网记录仅验证特定请求随原包启停而改变，未覆盖所有资源与规则冲突。`0.9.0-alpha.1` 的构建脚本在 staged `ENGINE_BUILD_ID` 追加产品版本，并让 `host.properties` 携带 `runtime_sha256` 供发行静态校验绑定最终运行时 APK；**正式签名双包尚未构建和实测**。运行期 Loader 仍只校验证书、包名、`engine_build_id` 与协议，不读取 APK 摘要，因此安装或更新任一侧 APK 后仍需按[安装指南](docs/INSTALLATION.md)核对配对并 force-stop Chrome；
 - 模块 APK 默认不打包 `libcem_engine.so`；只有显式 staging 引擎产物与清单（`tools/build/build_module.py --engine-dir`）的历史路径才会打包，默认不打包时不冒充已打包。生产扩展能力来自独立扩展运行时 `org.chromorph.extension_runtime` 的鉴权 IPC 会话（Phase 7 的 EngineHost 为历史基线）；
 - Windows 上只能构建 LSPosed 模块与原生 loader；
 - 按 GPL-3.0-or-later 分发，**不提供任何担保**。二进制分发的第三方许可证与对应源码材料尚未补齐；公开发布 APK 前请先完成[许可证与分发义务](docs/LICENSE_COMPLIANCE.md)中的清单。

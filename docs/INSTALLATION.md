@@ -14,7 +14,7 @@
 |---|---|---|
 | 目标发行版本 | `0.9.0-alpha.1`（versionCode 4718593） | 仅开发签名双包完成覆盖复验，正式签名双包待验证 |
 | 设备 | Android 17 / SDK 37，arm64-v8a | 此前真机基线；运行时 APK `minSdk 29`、`targetSdk 37`；只构建了 arm64 |
-| 宿主 | 官方 Google Chrome `com.android.chrome`，此前的真机实测 `159.0.8154.107` | `upstream.lock` 锁定源码 `159.0.8154.58`；其他版本未经真机验收 |
+| 宿主 | 官方 Google Chrome `com.android.chrome`，Phase 9.7 真机实测 `159.0.8154.107` | `upstream.lock` 锁定源码 `159.0.8154.58`。当轮对 157 和 158 只做了静态比较，未验证跨版本升级，见[宿主矩阵](HOST_MATRIX.md) |
 | 框架 | 可用的 root + LSPosed（真机记录使用 LSPosed 2.2.2） | 模块 scope 只应勾选 `com.android.chrome` |
 | Loader | `org.cem.loader`，release 构建 | 必须嵌入与当前运行时同一构建的 `host.properties` |
 | 扩展运行时 | `org.chromorph.extension_runtime`，Service-only、不可调试 | ACL 仅允许官方 Chrome 包名和签名；没有 launcher Activity |
@@ -130,8 +130,10 @@ sha256sum build-dir/ChromorphExtensionRuntime.apk
 
 - 用 `adb logcat -d | grep 'CEM'` 查看宿主挂载日志，应能看到 host attachment、握手和 session 信息；完整兼容报告位于 `/data/user/0/com.android.chrome/files/cem/compatibility.json`（读取通常需要 root）。
 - 扩展菜单能显示真实 registry 中的扩展；安装本地 CRX3 后，扩展出现在管理页和工具栏/扩展菜单中。
-- 在普通 HTTP/HTTPS 标签中验证一个已验收扩展的主文档效果；当前真正完成真机验证的原始第三方包只有 Stylus 2.4.18 与 Dark Reader 4.9.135，且都只记作**部分兼容**。未验证所有网站、跨进程子框架、MAIN world、`document_idle`、完整编辑器选项以及扩展间外部消息。
+- 在普通 HTTPS 标签中检查 Stylus 的样式和 Dark Reader 的动态主题。另有 [Violentmonkey 和 uBlock Origin Lite 的原包记录](COMPATIBILITY.md#第三方原包实测)。四者都只验证了列明的功能。若遇到问题，记录 Chrome 与扩展版本、两份 APK 的摘要、冷启动或重载后的差异。
 - 冷启动后重新检查已安装扩展仍在、启停与权限状态保持；重启后旧文档消息不应被新文档接收。
+
+[Phase 9.7 的连续 5 次恢复](../artifacts/official-chrome-phase97-host.json)发生在同一 Chrome 版本中，期间每次都重新建立了会话。它与单次连接持续失败时的重试上限是两件事。更换 APK 后仍须按第 3 节重启 Chrome。
 
 ## 5. 故障排查
 
@@ -139,8 +141,8 @@ sha256sum build-dir/ChromorphExtensionRuntime.apk
 |---|---|---|
 | 扩展菜单入口不出现 | LSPosed 未启用模块、scope 不含 `com.android.chrome`、Chrome 未冷启动，或 loader 没有内嵌 pin | 核对 LSPosed 启用状态与作用域；确认 loader 由 `--engine-host-pin` 构建；force-stop Chrome 后重开；查看 `CEM` 日志 |
 | 扩展菜单出现但安装、管理或内容脚本报“engine not attached”/请求失败 | 运行时未安装、运行时被停用、签名与 pin 不符、ACL 拒绝、握手超时，或运行时版本不对 | 确认已安装**生产**运行时且签名与 pin 中 `signer_sha256` 一致；核对 loader 与运行时来自同一构建；查看 `CEM` 日志与 `compatibility.json`；force-stop Chrome 后重试 |
-| 安装运行时后界面仍偶发失败，重启 Chrome 才好 | 握手失败后会按 2s/5s/15s 退避重试，最多四次；耗尽后能力失效，直到 Chrome 进程重启 | 不要等待无限重试；修复配对或权限问题后 force-stop Chrome 重启进程 |
-| 明明装的是运行时，却缺少功能或 API 行为异常 | 可能装了旧 Phase 运行时或验收版；当前握手无法通过 APK 摘要区分两者 | 卸载设备上的运行时，重新安装本次配对构建的生产 APK；强制停止 Chrome 后重开。不要依赖“安装成功/握手成功”判断版本正确 |
+| 安装运行时后界面仍偶发失败，重启 Chrome 才好 | [连接逻辑](../loader/lsposed/src/main/java/org/cem/loader/engine/HostAttachment.java)在首次尝试后最多再试 3 次，间隔 2、5、15 秒。连续失败耗尽次数后需重启 Chrome 进程 | 不要等待无限重试；修复配对或权限问题后 force-stop Chrome 重启进程 |
+| 明明装的是运行时，却缺少功能或 API 行为异常 | 可能装了旧 Phase 运行时或验收版；当前握手无法通过 APK 摘要区分两者 | 先按第 2 节核对构建与证书。证书一致且允许覆盖时，使用配对的生产 APK 覆盖后重启 Chrome。卸载运行时会删除扩展数据，证书不一致时请先保留原安装 |
 | 日志出现 `BUILD_MISMATCH`、`VERSION_MISMATCH`、`AUTH_DENIED` 或 ACL 拒绝 | loader pin 与运行时 build id/协议不一致，或调用方不在生产 ACL | 重新构建并安装配对的 loader 与运行时；不要把测试驱动或验收 ACL 带到生产设备 |
 | 更新 Chrome 后部分能力不可用 | 官方 Chrome 版本变化，loader 以 `GenericChromeAdapter` 进行能力探测；不匹配的能力 fail-closed | 查看 `compatibility.json` 中各能力状态与日志；不要假定新版本兼容，等待重新验收或适配 |
 | 弹窗或管理页输入、无障碍异常 | 仅部分 RemotePage 输入/无障碍路径经过真机验收；运行时页面内部 DOM 不进入宿主无障碍树 | 参考[兼容性矩阵](COMPATIBILITY.md)与 Phase 8.2/8.3 记录，按已知边界处理，不要绕过权限或改用自绘 UI |

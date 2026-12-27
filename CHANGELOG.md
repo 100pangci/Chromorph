@@ -7,6 +7,8 @@ software at present.
 
 ## [Unreleased]
 
+- Updated the installation guide and [compatibility matrix](docs/COMPATIBILITY.md) to distinguish the two development-signed Loader builds used for the four-extension tests and Runtime recovery checks.
+
 - Revalidated the installed Chrome APK set before Runtime reattachment. Retired stale page, message, surface and input work with the old peer. Reopened the visible manager on its Chrome tab.
 - Added signed APK comparison and device checks across repeated Runtime restarts. Recorded the missing named frame methods in Chrome 157 and the limits of static discovery.
 - Measured opaque extension origins and late first-script execution on Chrome 159. Retained the Runtime renderer. Rechecked four original packages together, nested frames, dynamic CSS, BFCache and renderer replacement.

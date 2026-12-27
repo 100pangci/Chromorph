@@ -1,5 +1,14 @@
 # 扩展兼容性矩阵
 
+## 两组真机记录的制品对照
+
+两组记录均来自 Android 17 arm64 和 Chrome 159.0.8154.107，使用开发证书。下面仅显示 SHA-256 的前 12 位用于查找记录，核验安装包时请使用原始 JSON 中的完整摘要。
+
+| 证据 | Loader | Runtime | 主要覆盖 |
+|---|---|---|---|
+| [四款原包同配置](../artifacts/official-chrome-phase9-four-originals-reuse.json) | `592ade50f47b` | `8efbab8a4afb` | 原版编辑器、部分 GM 操作、指定 HTTPS 请求过滤和页面样式 |
+| [Phase 9.7 宿主恢复](../artifacts/official-chrome-phase97-host.json) | `6e2908d17b3a` | `8efbab8a4afb` | 同版重连、可见管理页、原包共存及签名测试扩展。未重跑上一组的完整 GM 和过滤用例 |
+
 ### Phase 9.7 宿主复用与升级
 
 [合并 #14 后的验证](../artifacts/official-chrome-phase97-host.json)使用非调试 Runtime 和 release Loader。下面各行只覆盖列明的场景。
